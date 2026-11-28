@@ -5,6 +5,7 @@ import { montarTeste } from './ficha.ts';
 import {
   gastarImpetoNoAtributo,
   gastarImpetoNoTeste,
+  maximoDaBarraDePerfil,
   registrarResultadoNoImpeto,
   temImpeto,
 } from './impeto.ts';
@@ -74,6 +75,9 @@ describe('gastar Ímpeto', () => {
     expect(aAtr.impetoAtributo).toBe('mente');
     const vigilante = { ...fichaDoDavi(), perfil: 'vigilante' as const, impeto: 3 };
     expect(erroDe(() => gastarImpetoNoAtributo(vigilante, 'fisico')).campo).toBe('impeto');
+    expect(maximoDaBarraDePerfil({ perfil: 'executor', nivel: 6 })).toBe(3);
+    expect(maximoDaBarraDePerfil({ perfil: 'executor', nivel: 7 })).toBe(4);
+    expect(maximoDaBarraDePerfil({ perfil: 'analista', nivel: 10 })).toBe(3);
   });
 });
 

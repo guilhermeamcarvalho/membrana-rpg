@@ -60,10 +60,13 @@ describe('schema da ficha de Ordem Paranormal', () => {
     );
   });
 
-  it('atributo do recurso precisa ser válido; itens não repetem o id', () => {
+  it('atributo do recurso precisa ser válido e Vigilante não sobe atributo; itens não repetem o id', () => {
     expect(erros({ ...fichaDoDavi(), perfil: 'analista', impetoAtributo: 'forca' })[0]?.campo).toBe(
       'impetoAtributo',
     );
+    expect(
+      erros({ ...fichaDoDavi(), perfil: 'vigilante', impetoAtributo: 'fisico' })[0]?.campo,
+    ).toBe('impetoAtributo');
     const item = { id: 'a', nome: 'Faca', descricao: '' };
     expect(erros({ ...fichaDoDavi(), itens: [item, item] })[0]?.campo).toBe('itens');
   });
