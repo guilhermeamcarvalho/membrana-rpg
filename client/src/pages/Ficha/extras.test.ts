@@ -24,7 +24,9 @@ describe('bônus da perícia', () => {
       { tipo: 'd4', origem: 'Ímpeto', armado: true },
     ]);
     expect(bonusDaPericia({ ...davi, impeto: 0 }, 'luta', ligado)).toEqual([]);
-    expect(bonusDaPericia({ ...davi, perfil: 'analista' }, 'luta', ligado)).toEqual([]);
+    expect(bonusDaPericia({ ...davi, perfil: 'analista' }, 'luta', ligado)).toEqual([
+      { tipo: 'd4', origem: 'Ímpeto', armado: true },
+    ]);
   });
 });
 

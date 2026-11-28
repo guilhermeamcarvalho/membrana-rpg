@@ -206,7 +206,7 @@ describe('Ficha: 20 perícias com prévia de teste (#46)', () => {
     expect(
       screen.getByRole('button', { name: 'Testar Máquinas: d6 de atributo e d10 de perícia' }),
     ).toBeDefined();
-    expect(screen.getByRole('combobox', { name: 'DT' })).toHaveProperty('value', '7');
+    expect(screen.queryByRole('combobox', { name: 'DT' })).toBeNull();
   });
 
   it('em dados virtuais, clicar pede o resultado oficial ao servidor e mostra o cartão', async () => {
@@ -222,7 +222,6 @@ describe('Ficha: 20 perícias com prévia de teste (#46)', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Usar no próximo teste' }));
-    fireEvent.change(screen.getByRole('combobox', { name: 'DT' }), { target: { value: '10' } });
     fireEvent.click(
       screen.getByRole('button', {
         name: 'Testar Máquinas: d6 de atributo, d10 de perícia e d4 de Gambiarra',
@@ -232,11 +231,11 @@ describe('Ficha: 20 perícias com prévia de teste (#46)', () => {
     const resultado = await screen.findByRole('region', { name: 'Resultado do teste' });
     expect(chamadas.find((c) => c.metodo === 'POST')?.corpo).toEqual({
       periciaId: 'maquinas',
-      dt: 10,
+      dt: 7,
       habilidades: ['gambiarra'],
     });
     expect(within(resultado).getByText('17')).toBeDefined();
-    expect(within(resultado).getByText('Sucesso · DT 7')).toBeDefined();
+    expect(within(resultado).queryByText(/Sucesso/)).toBeNull();
     expect(within(resultado).getByText('Gambiarra usada: −2 PV.')).toBeDefined();
     expect(within(resultado).getByText('Máquinas · Mente · agora')).toBeDefined();
     // A ficha passa a ser a que o servidor devolveu.
@@ -348,7 +347,8 @@ describe('Ficha: modal de dados físicos (#50, #51)', () => {
     valor(janela, 'Valor do d6 de Mente', '5');
     valor(janela, 'Valor do d10 de Máquinas', '9');
     expect(within(janela).getByText('5 + 9')).toBeDefined();
-    expect(within(janela).getByText('14 · Sucesso')).toBeDefined();
+    expect(within(janela).getByText('Total 14')).toBeDefined();
+    expect(within(janela).queryByText(/Sucesso/)).toBeNull();
     fireEvent.click(enviar(janela));
 
     await waitFor(() => {
@@ -391,39 +391,11 @@ describe('Ficha: modal de dados físicos (#50, #51)', () => {
     });
   });
 
-  it('só o resultado: escolhe o veredito, lembra o jeito e envia sem os números', async () => {
-    const { chamadas, janela } = await abrirModal({
-      [URL_INFORMADO]: json(201, {
-        teste: registro({ origem: 'fisico' }),
-        personagem: personagem({}, { modoDados: 'fisico' }),
-      }),
-    });
-
-    fireEvent.click(within(janela).getByRole('tab', { name: 'Só o resultado' }));
-    fireEvent.click(within(janela).getByRole('button', { name: 'Falha' }));
-    expect(within(janela).getByText(/Ímpeto \+1 \(2\/3\)/)).toBeDefined();
-    fireEvent.click(enviar(janela));
-
-    await waitFor(() => {
-      expect(informados(chamadas)).toHaveLength(1);
-    });
-    expect(informados(chamadas)[0]?.corpo).toEqual({
-      periciaId: 'maquinas',
-      dt: 7,
-      resultado: { modo: 'veredito', veredito: 'falha' },
-    });
-    expect(localStorage.getItem('membrana.dadosFisicos.jeito')).toBe('veredito');
-  });
-
-  it('a soma informada que não combina com o veredito aparece no campo', async () => {
+  it('não exibe aba de veredito nem DT fixa para o jogador', async () => {
     const { janela } = await abrirModal();
 
-    fireEvent.click(within(janela).getByRole('tab', { name: 'Só o resultado' }));
-    fireEvent.click(within(janela).getByRole('button', { name: 'Sucesso' }));
-    valor(janela, 'Soma dos 3 maiores', '5');
-
-    expect(within(janela).getByText('5 não alcança a DT 7: é falha.')).toBeDefined();
-    expect(enviar(janela).disabled).toBe(true);
+    expect(within(janela).queryByRole('tab', { name: 'Só o resultado' })).toBeNull();
+    expect(within(janela).queryByText(/DT /)).toBeNull();
   });
 
   it('se o servidor recusar, o modal fica aberto com o motivo', async () => {

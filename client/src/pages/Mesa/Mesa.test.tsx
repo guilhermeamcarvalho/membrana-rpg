@@ -158,7 +158,7 @@ describe('conexão', () => {
     expect((socket().opcoes as { auth: unknown }).auth).toEqual({ campanhaId: 'cmp_1' });
     expect(await screen.findByTestId('palco')).toHaveProperty('textContent', 'Rádio, 2º andar');
     expect(screen.getByRole('heading', { name: 'O Sinal de Santa Ermida' })).toBeDefined();
-    expect(screen.getByText('Rodada 3')).toBeDefined();
+    expect(screen.getByText(/sua vez/)).toBeDefined();
     expect(screen.getByText('Ao vivo')).toBeDefined();
   });
 
@@ -1418,11 +1418,11 @@ describe('inventário na mesa (#90)', () => {
         nome: 'Davi Marins',
         atributos: { fisico: 'd4', mente: 'd8', emocao: 'd8' },
         itens: [
-          { id: 'itm_1', nome: 'Lanterna tática', descricao: 'Ilumina até 15 m.', espacos: 1 },
-          { id: 'itm_2', nome: 'Caderno', descricao: '', espacos: 1 },
-          { id: 'itm_3', nome: 'Câmera', descricao: '', espacos: 1 },
-          { id: 'itm_4', nome: 'Gravador', descricao: '', espacos: 1 },
-          { id: 'itm_5', nome: 'Canivete', descricao: '', espacos: 1 },
+          { id: 'itm_1', nome: 'Lanterna tática', descricao: 'Ilumina até 15 m.', espacos: 2 },
+          { id: 'itm_2', nome: 'Caderno', descricao: '', espacos: 2 },
+          { id: 'itm_3', nome: 'Câmera', descricao: '', espacos: 2 },
+          { id: 'itm_4', nome: 'Gravador', descricao: '', espacos: 2 },
+          { id: 'itm_5', nome: 'Canivete', descricao: '', espacos: 2 },
         ],
       },
     );
@@ -1435,9 +1435,9 @@ describe('inventário na mesa (#90)', () => {
 
     fireEvent.click(await screen.findByRole('tab', { name: 'Itens' }));
     expect(await screen.findByText('Lanterna tática')).toBeDefined();
-    expect(screen.getByText('5 / 4 espaços')).toBeDefined();
+    expect(screen.getByText('10 / 9 espaços')).toBeDefined();
     expect(screen.getByRole('meter', { name: 'Espaços de itens ocupados' })).toBeDefined();
-    expect(screen.getByText(/Inventário acima do limite \(5 de 4 espaços\)/)).toBeDefined();
+    expect(screen.getByText(/Inventário acima do limite \(10 de 9 espaços\)/)).toBeDefined();
   });
 
   it('aba Pistas mostra filtros Todas, Minhas e Do grupo e filtra corretamente', async () => {
