@@ -159,10 +159,10 @@ describe('Ficha: topo, atributos, PV/PD, Ímpeto e Gambiarra (#45)', () => {
   });
 
   it('Ímpeto e Gambiarra só aparecem para quem tem a habilidade', async () => {
-    await abrirDavi({ perfil: 'analista', ocupacao: 'Jornalista' });
+    await abrirDavi({ perfil: 'analista', ocupacao: 'Investigador' });
     expect(screen.queryByText('Ímpeto · Executor')).toBeNull();
+    expect(screen.getByText('Plano · Analista')).toBeDefined();
     expect(screen.queryByText('Gambiarra')).toBeNull();
-    expect(screen.queryByRole('button', { name: /Gastar 1/ })).toBeNull();
   });
 
   it('Gastar 3 sobe o atributo escolhido até o fim da cena', async () => {
@@ -206,7 +206,7 @@ describe('Ficha: 20 perícias com prévia de teste (#46)', () => {
     expect(
       screen.getByRole('button', { name: 'Testar Máquinas: d6 de atributo e d10 de perícia' }),
     ).toBeDefined();
-    expect(screen.getByRole('combobox', { name: 'DT' })).toHaveProperty('value', '7');
+    expect(screen.queryByRole('combobox', { name: 'DT' })).toBeNull();
   });
 
   it('em dados virtuais, clicar pede o resultado oficial ao servidor e mostra o cartão', async () => {
@@ -222,7 +222,6 @@ describe('Ficha: 20 perícias com prévia de teste (#46)', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Usar no próximo teste' }));
-    fireEvent.change(screen.getByRole('combobox', { name: 'DT' }), { target: { value: '10' } });
     fireEvent.click(
       screen.getByRole('button', {
         name: 'Testar Máquinas: d6 de atributo, d10 de perícia e d4 de Gambiarra',
@@ -232,11 +231,11 @@ describe('Ficha: 20 perícias com prévia de teste (#46)', () => {
     const resultado = await screen.findByRole('region', { name: 'Resultado do teste' });
     expect(chamadas.find((c) => c.metodo === 'POST')?.corpo).toEqual({
       periciaId: 'maquinas',
-      dt: 10,
+      dt: 7,
       habilidades: ['gambiarra'],
     });
     expect(within(resultado).getByText('17')).toBeDefined();
-    expect(within(resultado).getByText('Sucesso · DT 7')).toBeDefined();
+    expect(within(resultado).queryByText(/Sucesso/)).toBeNull();
     expect(within(resultado).getByText('Gambiarra usada: −2 PV.')).toBeDefined();
     expect(within(resultado).getByText('Máquinas · Mente · agora')).toBeDefined();
     // A ficha passa a ser a que o servidor devolveu.
@@ -255,7 +254,7 @@ describe('Ficha: 20 perícias com prévia de teste (#46)', () => {
       },
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Gastar 1 · +d4' }));
+    fireEvent.click(screen.getByRole('button', { name: /Gastar 1 · \+d4/ }));
     fireEvent.click(
       screen.getByRole('button', {
         name: 'Testar Luta: d8 de atributo, d8 de perícia e d4 de Ímpeto',
@@ -268,7 +267,10 @@ describe('Ficha: 20 perícias com prévia de teste (#46)', () => {
       dt: 7,
       impeto: true,
     });
-    expect(screen.getByRole('button', { name: 'Gastar 1 · +d4' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: /Gastar 1 · \+d4/ })).toHaveProperty(
+      'disabled',
+      true,
+    );
   });
 
   it('erro do servidor no teste aparece como aviso e não muda a ficha', async () => {
@@ -345,7 +347,8 @@ describe('Ficha: modal de dados físicos (#50, #51)', () => {
     valor(janela, 'Valor do d6 de Mente', '5');
     valor(janela, 'Valor do d10 de Máquinas', '9');
     expect(within(janela).getByText('5 + 9')).toBeDefined();
-    expect(within(janela).getByText('14 · Sucesso')).toBeDefined();
+    expect(within(janela).getByText('Total 14')).toBeDefined();
+    expect(within(janela).queryByText(/Sucesso/)).toBeNull();
     fireEvent.click(enviar(janela));
 
     await waitFor(() => {
@@ -388,39 +391,11 @@ describe('Ficha: modal de dados físicos (#50, #51)', () => {
     });
   });
 
-  it('só o resultado: escolhe o veredito, lembra o jeito e envia sem os números', async () => {
-    const { chamadas, janela } = await abrirModal({
-      [URL_INFORMADO]: json(201, {
-        teste: registro({ origem: 'fisico' }),
-        personagem: personagem({}, { modoDados: 'fisico' }),
-      }),
-    });
-
-    fireEvent.click(within(janela).getByRole('tab', { name: 'Só o resultado' }));
-    fireEvent.click(within(janela).getByRole('button', { name: 'Falha' }));
-    expect(within(janela).getByText(/Ímpeto \+1 \(2\/3\)/)).toBeDefined();
-    fireEvent.click(enviar(janela));
-
-    await waitFor(() => {
-      expect(informados(chamadas)).toHaveLength(1);
-    });
-    expect(informados(chamadas)[0]?.corpo).toEqual({
-      periciaId: 'maquinas',
-      dt: 7,
-      resultado: { modo: 'veredito', veredito: 'falha' },
-    });
-    expect(localStorage.getItem('membrana.dadosFisicos.jeito')).toBe('veredito');
-  });
-
-  it('a soma informada que não combina com o veredito aparece no campo', async () => {
+  it('não exibe aba de veredito nem DT fixa para o jogador', async () => {
     const { janela } = await abrirModal();
 
-    fireEvent.click(within(janela).getByRole('tab', { name: 'Só o resultado' }));
-    fireEvent.click(within(janela).getByRole('button', { name: 'Sucesso' }));
-    valor(janela, 'Soma dos 3 maiores', '5');
-
-    expect(within(janela).getByText('5 não alcança a DT 7: é falha.')).toBeDefined();
-    expect(enviar(janela).disabled).toBe(true);
+    expect(within(janela).queryByRole('tab', { name: 'Só o resultado' })).toBeNull();
+    expect(within(janela).queryByText(/DT /)).toBeNull();
   });
 
   it('se o servidor recusar, o modal fica aberto com o motivo', async () => {
@@ -468,7 +443,9 @@ describe('Ficha: seletor de dados e foto (#49, #52)', () => {
       `/api/arquivos/${'a'.repeat(64)}.webp`,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Trocar foto e token' }));
-    expect(await screen.findByRole('dialog', { name: 'Foto e token' })).toBeDefined();
+    const dialog = await screen.findByRole('dialog', { name: 'Foto e token' });
+    expect(dialog).toBeDefined();
+    expect(within(dialog).getByRole('button', { name: 'Token pronto' })).toBeDefined();
   });
 });
 
@@ -477,7 +454,7 @@ describe('Ficha: abas Itens, Pistas, Anotações e Histórico (#54)', () => {
     await abrirDavi();
     const abas = screen.getAllByRole('tab').map((t) => t.textContent);
     expect(abas).toEqual(['Itens4', 'Pistas0', 'Anotações', 'Histórico']);
-    expect(screen.getByText('4 de 8 ocupados')).toBeDefined();
+    expect(screen.getByText('4 de 13 ocupados')).toBeDefined();
     expect(screen.getByText('Kit de ferramentas')).toBeDefined();
   });
 
@@ -498,13 +475,21 @@ describe('Ficha: abas Itens, Pistas, Anotações e Histórico (#54)', () => {
   });
 
   it('item sem nome não entra; acima do limite, avisa sem bloquear', async () => {
-    await abrirDavi({ atributos: { fisico: 'd4', mente: 'd6', emocao: 'd6' } });
+    await abrirDavi({
+      atributos: { fisico: 'd4', mente: 'd6', emocao: 'd6' },
+      itens: Array.from({ length: 9 }, (_, i) => ({
+        id: `it_${String(i)}`,
+        nome: `Item ${String(i)}`,
+        descricao: '',
+        espacos: 1,
+      })),
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
     expect(screen.getByText('Dê um nome ao item.')).toBeDefined();
 
     fireEvent.change(screen.getByLabelText('Novo item'), { target: { value: 'Corda' } });
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
-    expect(await screen.findByText(/Passa do limite do Físico \(4 espaços\)/)).toBeDefined();
+    expect(await screen.findByText(/Passa do limite do Físico \(9 espaços\)/)).toBeDefined();
   });
 
   it('anotações salvam ao sair do campo', async () => {
@@ -569,7 +554,7 @@ describe('Ficha: abas Itens, Pistas, Anotações e Histórico (#54)', () => {
   });
 
   it('novoIdDeItem não repete um id que já existe', () => {
-    const existentes = [{ id: 'item-a', nome: 'A', descricao: '' }];
+    const existentes = [{ id: 'item-a', nome: 'A', descricao: '', espacos: 1 }];
     expect(novoIdDeItem(existentes, 10)).toBe('item-b');
     expect(novoIdDeItem([], 10)).toBe('item-a');
   });

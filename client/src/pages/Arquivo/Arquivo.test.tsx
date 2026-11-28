@@ -184,10 +184,10 @@ describe('levar item para a ficha (#91)', () => {
         nome: 'Caio Lotado',
         atributos: { fisico: 'd4', mente: 'd6', emocao: 'd6' },
         itens: [
-          { id: 'itm_1', nome: 'Item 1', descricao: '' },
-          { id: 'itm_2', nome: 'Item 2', descricao: '' },
-          { id: 'itm_3', nome: 'Item 3', descricao: '' },
-          { id: 'itm_4', nome: 'Item 4', descricao: '' },
+          { id: 'itm_1', nome: 'Item 1', descricao: '', espacos: 3 },
+          { id: 'itm_2', nome: 'Item 2', descricao: '', espacos: 2 },
+          { id: 'itm_3', nome: 'Item 3', descricao: '', espacos: 2 },
+          { id: 'itm_4', nome: 'Item 4', descricao: '', espacos: 2 },
         ],
       },
     );

@@ -47,11 +47,11 @@ describe('schema da ficha de Ordem Paranormal', () => {
     ]);
   });
 
-  it('dados só de d4 a d12; Ímpeto de 0 a 3; perfil conhecido', () => {
+  it('dados só de d4 a d12; Ímpeto de 0 a 4; perfil conhecido', () => {
     expect(
       erros({ ...fichaDoDavi(), atributos: { fisico: 'd20', mente: 'd6', emocao: 'd6' } }),
     ).not.toEqual([]);
-    expect(erros({ ...fichaDoDavi(), impeto: 4 })[0]?.campo).toBe('impeto');
+    expect(erros({ ...fichaDoDavi(), impeto: 5 })[0]?.campo).toBe('impeto');
     expect(erros({ ...fichaDoDavi(), perfil: 'mago' })[0]?.msg).toBe(
       'Escolha Executor, Analista ou Vigilante.',
     );
@@ -60,9 +60,12 @@ describe('schema da ficha de Ordem Paranormal', () => {
     );
   });
 
-  it('só o Executor tem atributo do Ímpeto; itens não repetem o id', () => {
+  it('atributo do recurso precisa ser válido e Vigilante não sobe atributo; itens não repetem o id', () => {
+    expect(erros({ ...fichaDoDavi(), perfil: 'analista', impetoAtributo: 'forca' })[0]?.campo).toBe(
+      'impetoAtributo',
+    );
     expect(
-      erros({ ...fichaDoDavi(), perfil: 'analista', impetoAtributo: 'fisico' })[0]?.campo,
+      erros({ ...fichaDoDavi(), perfil: 'vigilante', impetoAtributo: 'fisico' })[0]?.campo,
     ).toBe('impetoAtributo');
     const item = { id: 'a', nome: 'Faca', descricao: '' };
     expect(erros({ ...fichaDoDavi(), itens: [item, item] })[0]?.campo).toBe('itens');

@@ -158,7 +158,7 @@ describe('conexão', () => {
     expect((socket().opcoes as { auth: unknown }).auth).toEqual({ campanhaId: 'cmp_1' });
     expect(await screen.findByTestId('palco')).toHaveProperty('textContent', 'Rádio, 2º andar');
     expect(screen.getByRole('heading', { name: 'O Sinal de Santa Ermida' })).toBeDefined();
-    expect(screen.getByText('Rodada 3')).toBeDefined();
+    expect(screen.getByText(/sua vez/)).toBeDefined();
     expect(screen.getByText('Ao vivo')).toBeDefined();
   });
 
@@ -909,8 +909,11 @@ describe('dados, testes, chat e registro na página da Mesa', () => {
     fireEvent.click(await within(painel).findByRole('button', { name: /Testar Percepção/ }));
 
     const modal = await screen.findByRole('dialog');
-    fireEvent.click(within(modal).getByRole('tab', { name: 'Só o resultado' }));
-    fireEvent.click(within(modal).getByRole('button', { name: /Sucesso$/i }));
+    expect(within(modal).queryByText(/^DT /)).toBeNull();
+    const campos = within(modal).getAllByLabelText(/^Valor do /);
+    for (const campo of campos) {
+      fireEvent.change(campo, { target: { value: '4' } });
+    }
     fireEvent.click(within(modal).getByRole('button', { name: 'Enviar resultado' }));
 
     await waitFor(() => {
@@ -919,7 +922,7 @@ describe('dados, testes, chat e registro na página da Mesa', () => {
         personagemId: 'chr_davi',
         periciaId: 'percepcao',
         dt: 7,
-        resultado: { modo: 'veredito', veredito: 'sucesso' },
+        resultado: { modo: 'dados', valores: campos.map(() => 4) },
       });
     });
   });
@@ -982,6 +985,42 @@ describe('layout recolhível, painel do jogador e ordem da rodada', () => {
       visao({
         papel: 'mestre',
         rodada: { numero: 3, agiram: ['usr_1'] },
+        tokens: [
+          {
+            id: 'tok_z',
+            nome: 'Zumbi',
+            imagem: null,
+            x: 100,
+            y: 100,
+            tamanho: 1,
+            oculto: false,
+            donoId: null,
+            personagemId: null,
+          },
+        ],
+        escudo: JSON.stringify({
+          regras: [],
+          ameacas: [
+            {
+              id: 'amc_z',
+              titulo: 'Zumbi',
+              texto: '',
+              ficha: {
+                fisico: 'd6',
+                mente: 'd4',
+                emocao: 'd4',
+                acrobacia: 'd6',
+                luta: 'd6',
+                pontaria: 'd4',
+                pvMax: 10,
+                pdMax: 6,
+                patamar: 'capanga',
+              },
+            },
+          ],
+          relogios: [],
+          segredos: [],
+        }),
       }),
       {
         'GET /api/campanhas/cmp_1': json(200, {
@@ -1015,9 +1054,11 @@ describe('layout recolhível, painel do jogador e ordem da rodada', () => {
     expect(within(caioItem).getByText('Agindo')).toBeDefined();
     expect(within(teoItem).getByText('ausente')).toBeDefined();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Encerrar rodada' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Iniciar combate' }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Iniciar combate' });
+    fireEvent.click(within(dialogo).getByRole('button', { name: /iniciar/i }));
     await waitFor(() => {
-      expect(socket().comandos).toContainEqual({ type: 'round.end' });
+      expect(socket().comandos.some((c) => c.type === 'combat.start')).toBe(true);
     });
   });
 
@@ -1120,7 +1161,20 @@ describe('layout recolhível, painel do jogador e ordem da rodada', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Salas, ferramenta do mestre' }));
+    expect(await screen.findByRole('heading', { name: 'Salas (1)' })).toBeDefined();
+    expect(await screen.findByText('Recepção')).toBeDefined();
+    const btnAdicionar = screen.getByRole('button', { name: 'Adicionar sala' });
+    fireEvent.click(btnAdicionar);
+    expect(await screen.findByText('Desenhe no mapa a área da nova sala.')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Recepção' }));
     expect(await screen.findByDisplayValue('Recepção')).toBeDefined();
+    const btnTamanho = screen.getByRole('button', {
+      name: 'Redimensionar área de Recepção',
+    });
+    fireEvent.click(btnTamanho);
+    expect(btnTamanho.getAttribute('aria-pressed')).toBe('true');
+    expect(btnAdicionar.getAttribute('aria-pressed')).toBe('false');
+    expect(await screen.findByText(/Editando o tamanho de/i)).toBeDefined();
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Pontos de interesse, ferramenta do mestre' }),
@@ -1364,11 +1418,11 @@ describe('inventário na mesa (#90)', () => {
         nome: 'Davi Marins',
         atributos: { fisico: 'd4', mente: 'd8', emocao: 'd8' },
         itens: [
-          { id: 'itm_1', nome: 'Lanterna tática', descricao: 'Ilumina até 15 m.' },
-          { id: 'itm_2', nome: 'Caderno', descricao: '' },
-          { id: 'itm_3', nome: 'Câmera', descricao: '' },
-          { id: 'itm_4', nome: 'Gravador', descricao: '' },
-          { id: 'itm_5', nome: 'Canivete', descricao: '' },
+          { id: 'itm_1', nome: 'Lanterna tática', descricao: 'Ilumina até 15 m.', espacos: 2 },
+          { id: 'itm_2', nome: 'Caderno', descricao: '', espacos: 2 },
+          { id: 'itm_3', nome: 'Câmera', descricao: '', espacos: 2 },
+          { id: 'itm_4', nome: 'Gravador', descricao: '', espacos: 2 },
+          { id: 'itm_5', nome: 'Canivete', descricao: '', espacos: 2 },
         ],
       },
     );
@@ -1381,9 +1435,9 @@ describe('inventário na mesa (#90)', () => {
 
     fireEvent.click(await screen.findByRole('tab', { name: 'Itens' }));
     expect(await screen.findByText('Lanterna tática')).toBeDefined();
-    expect(screen.getByText('5 / 4 espaços')).toBeDefined();
+    expect(screen.getByText('10 / 9 espaços')).toBeDefined();
     expect(screen.getByRole('meter', { name: 'Espaços de itens ocupados' })).toBeDefined();
-    expect(screen.getByText(/Inventário acima do limite \(5 de 4 espaços\)/)).toBeDefined();
+    expect(screen.getByText(/Inventário acima do limite \(10 de 9 espaços\)/)).toBeDefined();
   });
 
   it('aba Pistas mostra filtros Todas, Minhas e Do grupo e filtra corretamente', async () => {
