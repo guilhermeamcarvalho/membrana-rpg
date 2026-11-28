@@ -271,6 +271,7 @@ function projetarParaJogador(
     case 'combat.ended':
     case 'mist.changed':
     case 'board.pinged':
+    case 'group.testRequested':
       return [evento];
 
     case 'combat.updated':

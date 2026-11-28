@@ -42,11 +42,23 @@ export interface SegredoDoEscudo {
   reveladoNaSessao: string | null;
 }
 
+export interface ItemDoRoteiro {
+  id: string;
+  texto: string;
+  feito: boolean;
+}
+
+export interface GuiaDaCena {
+  abertura: string;
+  roteiro: ItemDoRoteiro[];
+}
+
 export interface NotasDoEscudo {
   regras: BlocoDoEscudo[];
   ameacas: BlocoDoEscudo[];
   relogios: RelogioDoEscudo[];
   segredos: SegredoDoEscudo[];
+  guia?: GuiaDaCena | undefined;
 }
 
 const textoId = z.string().trim().min(1).max(64);
@@ -97,11 +109,23 @@ export const esquemaSegredoDoEscudo = z.object({
   reveladoNaSessao: z.string().trim().min(1).max(40).nullable(),
 });
 
+export const esquemaItemDoRoteiro = z.object({
+  id: textoId,
+  texto: z.string().trim().min(1).max(300),
+  feito: z.boolean(),
+});
+
+export const esquemaGuiaDaCena = z.object({
+  abertura: textoBloco,
+  roteiro: z.array(esquemaItemDoRoteiro).max(50),
+});
+
 export const esquemaNotasDoEscudo = z.object({
   regras: z.array(esquemaBlocoDoEscudo).max(40),
   ameacas: z.array(esquemaBlocoDoEscudo).max(60),
   relogios: z.array(esquemaRelogioDoEscudo).max(20),
   segredos: z.array(esquemaSegredoDoEscudo).max(60),
+  guia: esquemaGuiaDaCena.optional(),
 });
 
 export function modeloPadraoDoEscudo(): NotasDoEscudo {

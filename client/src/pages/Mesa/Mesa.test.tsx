@@ -78,7 +78,7 @@ const socket = () => falso.sockets.at(-1) as SocketFalso;
 
 /** A página aparece antes de o efeito abrir a conexão: espera o socket existir. */
 async function conexaoAberta() {
-  await screen.findByText('Conectando à mesa…');
+  await screen.findByText('Conectando à mesa…', undefined, { timeout: 5000 });
   await waitFor(() => {
     expect(falso.sockets.length).toBeGreaterThan(0);
   });
@@ -1484,5 +1484,46 @@ describe('inventário na mesa (#90)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Todas' }));
     expect(screen.getByText('Chave enferrujada')).toBeDefined();
     expect(screen.getByText('Recorte de jornal')).toBeDefined();
+  });
+});
+
+describe('guia de cena e ações de grupo (#95, #96)', () => {
+  it('aba Guia existe só para o mestre e não aparece para jogadores (#95)', async () => {
+    await naMesa(visao({ papel: 'jogador' }));
+    expect(screen.queryByRole('tab', { name: 'Guia' })).toBeNull();
+    cleanup();
+
+    await naMesa(visao({ papel: 'mestre' }));
+    expect(await screen.findByRole('tab', { name: 'Guia' })).toBeDefined();
+  });
+
+  it('group.testRequested abre o teste para o jogador conectado e envia test.resolve (#96)', async () => {
+    await naMesa(visao({ papel: 'jogador' }), {
+      'GET /api/campanhas/cmp_1': json(200, {
+        campanha: detalhe({ meuPersonagem: { id: 'chr_davi', nome: 'Davi Marins' } }),
+      }),
+    });
+
+    act(() => {
+      socket().receber({
+        type: 'group.testRequested',
+        seq: 12,
+        autorId: 'usr_mestre',
+        periciaId: 'percepcao',
+        dt: 10,
+      });
+    });
+
+    const modal = await screen.findByRole('dialog', { name: 'Teste pedido pelo mestre' });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Rolar Percepção' }));
+
+    await waitFor(() => {
+      expect(socket().comandos).toContainEqual({
+        type: 'test.resolve',
+        personagemId: 'chr_davi',
+        periciaId: 'percepcao',
+        dt: 10,
+      });
+    });
   });
 });

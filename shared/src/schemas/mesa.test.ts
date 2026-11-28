@@ -159,6 +159,8 @@ describe('validarComando', () => {
         'combat.updateParticipant',
         'combat.reorder',
         'board.ping',
+        'group.requestTest',
+        'group.adjustPd',
       ].sort(),
     );
   });

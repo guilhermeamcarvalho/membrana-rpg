@@ -3,6 +3,7 @@
 // O servidor já filtrou o que esta pessoa pode ver; aqui só se aplica.
 import type {
   EventoDaMesa,
+  PericiaOp2,
   PresencaNaMesa,
   RegistroDeTeste,
   TipoDeEvento,
@@ -72,6 +73,13 @@ export interface MesaNoCliente {
   } | null;
   /** O último ponto marcado no mapa ao vivo (#79). */
   ultimoPulso: { seq: number; autorId: string; x: number; y: number } | null;
+  /** Último pedido de teste em grupo feito pelo mestre (#96). */
+  ultimoPedidoDeTeste: {
+    seq: number;
+    autorId: string;
+    periciaId: PericiaOp2;
+    dt: number;
+  } | null;
   /** Informações recém-reveladas em um POI, para dar destaque no cartão (#86). */
   ultimasDescobertas: { poiId: string; infoIds: string[] } | null;
   /** Contador por personagem: sobe a cada `character.changed`, para recarregar a ficha aberta. */
@@ -87,6 +95,7 @@ export const MESA_VAZIA: MesaNoCliente = {
   ultimoTeste: null,
   ultimaRolagem: null,
   ultimoPulso: null,
+  ultimoPedidoDeTeste: null,
   ultimasDescobertas: null,
   versaoPersonagens: {},
 };
@@ -140,6 +149,20 @@ export function aplicarEvento(mesa: MesaNoCliente, evento: EventoDaMesa): MesaNo
       seq: Math.max(mesa.seq, evento.seq),
       eventos,
       ultimaRolagem: { seq: evento.seq, autorId, expressao, dados, total },
+    };
+  }
+
+  if (evento.type === 'group.testRequested') {
+    return {
+      ...mesa,
+      seq: Math.max(mesa.seq, evento.seq),
+      eventos,
+      ultimoPedidoDeTeste: {
+        seq: evento.seq,
+        autorId: evento.autorId,
+        periciaId: evento.periciaId,
+        dt: evento.dt,
+      },
     };
   }
 
