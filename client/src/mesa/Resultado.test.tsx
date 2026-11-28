@@ -14,10 +14,9 @@ const REGISTRO: RegistroDeTeste = {
   personagemId: 'chr_1',
   personagemNome: 'Davi',
   autor: { id: 'usr_1', nome: 'Gui' },
-  periciaId: 'investigacao',
-  atributo: 'intelecto',
+  periciaId: 'percepcao',
+  atributo: 'mente',
   origem: 'virtual',
-  impeto: false,
   resultado: {
     dados: [
       { papel: 'atributo', tipo: 'd6', valor: 5, descartado: false },

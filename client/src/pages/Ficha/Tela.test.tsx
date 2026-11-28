@@ -582,7 +582,7 @@ describe('Ficha: abas Itens, Pistas, Anotações e Histórico (#54)', () => {
   });
 
   it('novoIdDeItem não repete um id que já existe', () => {
-    const existentes = [{ id: 'item-a', nome: 'A', descricao: '' }];
+    const existentes = [{ id: 'item-a', nome: 'A', descricao: '', espacos: 1 }];
     expect(novoIdDeItem(existentes, 10)).toBe('item-b');
     expect(novoIdDeItem([], 10)).toBe('item-a');
   });

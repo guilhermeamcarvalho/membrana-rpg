@@ -126,7 +126,14 @@ function CampoOcupacao({
               setAberto((v) => !v);
             }}
           >
-            <Icon name={aberto ? 'up' : 'down'} size="sm" />
+            <span
+              style={{
+                display: 'inline-flex',
+                transform: aberto ? 'rotate(180deg)' : undefined,
+              }}
+            >
+              <Icon name="down" size="sm" />
+            </span>
           </button>
         </div>
       </Field>

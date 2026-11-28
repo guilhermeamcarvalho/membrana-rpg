@@ -87,6 +87,7 @@ function PainelLevar({
       id: novoIdDeItem(itensAntes, Date.now()),
       nome: entrada.titulo.slice(0, 80),
       descricao: entrada.resumo.slice(0, 200),
+      espacos: 1,
     };
     const fichaNova: FichaOp2 = { ...ficha, itens: [...itensAntes, novoItem] };
     setSalvando(true);

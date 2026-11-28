@@ -1418,11 +1418,11 @@ describe('inventário na mesa (#90)', () => {
         nome: 'Davi Marins',
         atributos: { fisico: 'd4', mente: 'd8', emocao: 'd8' },
         itens: [
-          { id: 'itm_1', nome: 'Lanterna tática', descricao: 'Ilumina até 15 m.' },
-          { id: 'itm_2', nome: 'Caderno', descricao: '' },
-          { id: 'itm_3', nome: 'Câmera', descricao: '' },
-          { id: 'itm_4', nome: 'Gravador', descricao: '' },
-          { id: 'itm_5', nome: 'Canivete', descricao: '' },
+          { id: 'itm_1', nome: 'Lanterna tática', descricao: 'Ilumina até 15 m.', espacos: 1 },
+          { id: 'itm_2', nome: 'Caderno', descricao: '', espacos: 1 },
+          { id: 'itm_3', nome: 'Câmera', descricao: '', espacos: 1 },
+          { id: 'itm_4', nome: 'Gravador', descricao: '', espacos: 1 },
+          { id: 'itm_5', nome: 'Canivete', descricao: '', espacos: 1 },
         ],
       },
     );

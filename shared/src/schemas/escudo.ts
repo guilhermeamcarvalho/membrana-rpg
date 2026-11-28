@@ -10,22 +10,22 @@ export interface FichaDeAmeaca {
   acrobacia: Dado;
   luta: Dado;
   pontaria: Dado;
-  percepcao?: Dado;
-  furtividade?: Dado;
-  vigor?: Dado;
-  disciplina?: Dado;
+  percepcao?: Dado | undefined;
+  furtividade?: Dado | undefined;
+  vigor?: Dado | undefined;
+  disciplina?: Dado | undefined;
   pvMax: number;
   pdMax: number;
-  rd?: number;
-  ataques?: string;
-  patamar?: 'capanga' | 'tenente' | 'chefe';
+  rd?: number | undefined;
+  ataques?: string | undefined;
+  patamar?: 'capanga' | 'tenente' | 'chefe' | undefined;
 }
 
 export interface BlocoDoEscudo {
   id: string;
   titulo: string;
   texto: string;
-  ficha?: FichaDeAmeaca | null;
+  ficha?: FichaDeAmeaca | null | undefined;
 }
 
 export interface RelogioDoEscudo {

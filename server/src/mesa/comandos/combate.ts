@@ -136,7 +136,8 @@ export const tratadoresDeCombate: Tratadores = {
     const ehDoJogador =
       daVez &&
       (daVez.donoId === ctx.quem.id ||
-        (ctx.personagemId !== null && daVez.personagemId === ctx.personagemId));
+        (daVez.personagemId !== null &&
+          ctx.personagem(daVez.personagemId)?.donoId === ctx.quem.id));
     if (!podeConduzirMesa(ctx.quem, ctx.campanha) && !ehDoJogador) {
       throw new Recusa('Não é o seu turno para encerrar.');
     }
