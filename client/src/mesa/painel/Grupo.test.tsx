@@ -1,0 +1,90 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { json, MARTA, personagem, servidor } from '../../teste/apoio.tsx';
+import { ToastProvider } from '../../ui/index.ts';
+import { Grupo } from './Grupo.tsx';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('Ações de grupo do mestre (#96)', () => {
+  it('exibe PV e PD reais, envia sussurro, pede teste a todos e aplica dano/descanso de PD', async () => {
+    const davi = personagem(
+      { id: 'chr_davi' },
+      { nome: 'Davi Rocha', pv: 9, pvMax: 12, pd: 7, pdMax: 12 },
+    );
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, { personagem: davi }),
+    });
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+
+    render(
+      <ToastProvider>
+        <Grupo
+          membros={[
+            {
+              id: MARTA.id,
+              nome: MARTA.nome,
+              papel: 'jogador',
+            },
+          ]}
+          personagens={[
+            { id: 'chr_davi', donoId: MARTA.id, nome: 'Davi Rocha', perfil: 'executor' },
+          ]}
+          online={[MARTA.id]}
+          versaoPersonagens={{}}
+          enviar={enviar}
+        />
+      </ToastProvider>,
+    );
+
+    expect(await screen.findByText('PV 9/12')).toBeDefined();
+    expect(screen.getByText('PD 7/12')).toBeDefined();
+
+    // Sussurrar
+    fireEvent.click(screen.getByRole('button', { name: 'Sussurrar para Davi Rocha' }));
+    fireEvent.change(screen.getByLabelText('Mensagem secreta para Davi Rocha'), {
+      target: { value: 'Você ouve passos atrás da porta.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'chat.send',
+        texto: 'Você ouve passos atrás da porta.',
+        para: MARTA.id,
+      });
+    });
+
+    // Pedir teste a todos
+    fireEvent.change(screen.getByLabelText('Perícia do teste em grupo'), {
+      target: { value: 'ocultismo' },
+    });
+    fireEvent.change(screen.getByLabelText('DT do teste em grupo'), {
+      target: { value: '10' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Pedir a todos' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'group.requestTest',
+        periciaId: 'ocultismo',
+        dt: 10,
+      });
+    });
+
+    // Dano emocional e descanso
+    fireEvent.click(screen.getByRole('button', { name: '−d4 PD' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({ type: 'group.adjustPd', modo: 'd4' });
+    });
+    fireEvent.click(screen.getByRole('button', { name: '−d6 PD' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({ type: 'group.adjustPd', modo: 'd6' });
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Descanso (+2 PD)' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({ type: 'group.adjustPd', modo: 'descanso' });
+    });
+  });
+});

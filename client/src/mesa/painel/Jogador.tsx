@@ -38,6 +38,7 @@ import {
 } from '../../pages/Ficha/extras.ts';
 import { NOME_DO_PERFIL, primeiroNome, TOM_DO_PERFIL } from '../../personagens/formatos.ts';
 import { FichaCompleta } from '../../pages/Ficha/Ficha.tsx';
+import { Grupo } from './Grupo.tsx';
 import {
   Async,
   Avatar,
@@ -952,7 +953,7 @@ export function Jogador({
           </p>
         )
       ) : (
-        <div className="col jogador-secao">
+        <div className="col jogador-secao" style={{ gap: 10 }}>
           <Button
             size="sm"
             className="mesa-btn-secundario"
@@ -961,6 +962,14 @@ export function Jogador({
           >
             Rolagem secreta ou testes
           </Button>
+          <Grupo
+            membros={membros}
+            personagens={personagens}
+            online={online.map((o) => o.id)}
+            versaoPersonagens={versaoPersonagens}
+            dtPadrao={dtPadrao}
+            enviar={enviar}
+          />
         </div>
       )}
 

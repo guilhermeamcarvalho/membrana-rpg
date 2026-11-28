@@ -5,6 +5,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import {
+  nomeDaPericia,
   tituloDaPagina,
   type CampanhaDetalhe,
   type FormaDoBreu,
@@ -30,6 +31,7 @@ import { descreverNevoa, NevoaDaMembrana } from '../../mesa/NevoaDaMembrana.tsx'
 import type { PincelDoBreu } from '../../mesa/Breu.tsx';
 import { FerramentaDoBreu } from '../../mesa/painel/Breu.tsx';
 import { DadosETestes } from '../../mesa/painel/DadosETestes.tsx';
+import { Guia } from '../../mesa/painel/Guia.tsx';
 import { Jogador } from '../../mesa/painel/Jogador.tsx';
 import { ModalCombate } from '../../mesa/painel/ModalCombate.tsx';
 import { FerramentaDaNevoa } from '../../mesa/painel/Nevoa.tsx';
@@ -64,7 +66,7 @@ import './mesa.css';
 
 type Ferramenta =
   'dados' | 'tokens' | 'props' | 'breu' | 'salas' | 'guia' | 'pistas' | 'nevoa' | 'mapa';
-type AbaLateral = 'chat' | 'registro' | 'pistas' | 'itens';
+type AbaLateral = 'chat' | 'registro' | 'pistas' | 'itens' | 'guia';
 
 interface PaineisSalvos {
   esquerdo: boolean;
@@ -261,6 +263,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const [seqResultadoFechado, setSeqResultadoFechado] = useState(0);
   // O pop-up do resultado: só para quem rolou, e some depois de visto.
   const [seqRevelacaoFechada, setSeqRevelacaoFechada] = useState(0);
+  const [seqPedidoTesteFechado, setSeqPedidoTesteFechado] = useState(0);
+  const [enviandoPedidoTeste, setEnviandoPedidoTeste] = useState(false);
   const [escolhendoGrupo, setEscolhendoGrupo] = useState(false);
   const [prepararAberto, setPrepararAberto] = useState(true);
   const [escolhendoPoi, setEscolhendoPoi] = useState<((ponto: Ponto) => void) | null>(null);
@@ -1307,6 +1311,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                       ...(visao.inventario.length > 0 && { count: visao.inventario.length }),
                     },
                     { id: 'itens', label: 'Itens' },
+                    ...(mestre ? [{ id: 'guia' as const, label: 'Guia' }] : []),
                   ]}
                 />
                 <Button
@@ -1358,6 +1363,18 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                         ? (mesa.versaoPersonagens[detalhe.meuPersonagem.id] ?? 0)
                         : 0
                     }
+                  />
+                )}
+                {mestre && aba === 'guia' && (
+                  <Guia
+                    campanhaId={campanhaId}
+                    salas={visao.salas ?? []}
+                    pois={visao.pois.filter((p): p is PoiNaMesa => 'contextoMestre' in p)}
+                    enviar={enviar}
+                    aoFocarSala={(salaId) => {
+                      setSalaFocada((prev) => ({ salaId, seq: (prev?.seq ?? 0) + 1 }));
+                    }}
+                    aoAbrirPoi={setPoiAbertoId}
                   />
                 )}
               </TabPanel>
@@ -1504,6 +1521,71 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           </div>
         </div>
       </Modal>
+
+      {(() => {
+        const pedido =
+          !mestre &&
+          detalhe?.meuPersonagem &&
+          mesa.ultimoPedidoDeTeste &&
+          mesa.ultimoPedidoDeTeste.seq > seqPedidoTesteFechado
+            ? mesa.ultimoPedidoDeTeste
+            : null;
+        return (
+          <Modal
+            open={Boolean(pedido)}
+            onClose={() => {
+              if (pedido) setSeqPedidoTesteFechado(pedido.seq);
+            }}
+            title="Teste pedido pelo mestre"
+          >
+            {pedido && detalhe?.meuPersonagem && (
+              <div className="col" style={{ gap: 14 }}>
+                <p className="small">
+                  O mestre pediu um teste de <b>{nomeDaPericia(pedido.periciaId)}</b> para o grupo.
+                </p>
+                <div className="row end" style={{ gap: 8 }}>
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setSeqPedidoTesteFechado(pedido.seq);
+                    }}
+                  >
+                    Dispensar
+                  </Button>
+                  <Button
+                    variant="primary"
+                    loading={enviandoPedidoTeste}
+                    icon={<Icon name="dice" size="sm" />}
+                    onClick={() => {
+                      const meuPersonagemId = detalhe.meuPersonagem?.id;
+                      if (!meuPersonagemId) return;
+                      setEnviandoPedidoTeste(true);
+                      void enviar({
+                        type: 'test.resolve',
+                        personagemId: meuPersonagemId,
+                        periciaId: pedido.periciaId,
+                        dt: pedido.dt,
+                      }).then((r) => {
+                        setEnviandoPedidoTeste(false);
+                        setSeqPedidoTesteFechado(pedido.seq);
+                        if (!r.ok) {
+                          avisos.show({
+                            type: 'err',
+                            title: 'Não deu para rolar o teste',
+                            text: r.motivo,
+                          });
+                        }
+                      });
+                    }}
+                  >
+                    Rolar {nomeDaPericia(pedido.periciaId)}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </Modal>
+        );
+      })()}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import type { Papel } from '../permissoes.ts';
 import { MAPAS_PRONTOS, NPCS_PRONTOS, PISTAS_PRONTAS, PROPS_PRONTOS } from '../mesa/prontos.ts';
 import type { PerfilOp2 } from './ficha-op2.ts';
 import type { EstadoDoDesafio } from '../regras/op2/desafios.ts';
+import { IDS_DAS_PERICIAS_OP2, type PericiaOp2 } from '../regras/op2/pericias.ts';
 import { esquemaPedidoDeTeste, esquemaTesteInformado, type RegistroDeTeste } from './teste-op2.ts';
 
 /** O maior lado de um mapa depois do upload é 4096 px; a folga cobre token na borda. */
@@ -371,6 +372,14 @@ const combatReorder = comando('combat.reorder', {
 
 const boardPing = comando('board.ping', { x: coordenada, y: coordenada });
 
+const groupRequestTest = comando('group.requestTest', {
+  periciaId: z.enum(IDS_DAS_PERICIAS_OP2),
+  dt: z.int().min(1).max(30).default(7),
+});
+const groupAdjustPd = comando('group.adjustPd', {
+  modo: z.enum(['d4', 'd6', 'descanso']),
+});
+
 export const esquemaComando = z.discriminatedUnion(
   'type',
   [
@@ -422,6 +431,8 @@ export const esquemaComando = z.discriminatedUnion(
     combatUpdateParticipant,
     combatReorder,
     boardPing,
+    groupRequestTest,
+    groupAdjustPd,
   ],
   { error: 'Comando desconhecido.' },
 );
@@ -819,7 +830,13 @@ export type EventoDaMesaSemSeq =
   | { type: 'combat.started'; rodada: number; participantes: number }
   | { type: 'combat.roundChanged'; rodada: number }
   | { type: 'combat.ended'; rodada: number }
-  | { type: 'board.pinged'; autorId: string; x: number; y: number };
+  | { type: 'board.pinged'; autorId: string; x: number; y: number }
+  | {
+      type: 'group.testRequested';
+      autorId: string;
+      periciaId: PericiaOp2;
+      dt: number;
+    };
 
 /** Todo evento leva o número de sequência da mesa: chegam e se aplicam nessa ordem. */
 export type EventoDaMesa = EventoDaMesaSemSeq & { seq: number };

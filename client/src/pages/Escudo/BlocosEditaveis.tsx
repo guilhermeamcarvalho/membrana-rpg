@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { DADOS, type BlocoDoEscudo, type Dado, type FichaDeAmeaca } from '@membrana/shared';
 import { Button, Checkbox, Field, Icon, Input, Modal, Select, Textarea } from '../../ui/index.ts';
+import { RoladorDeAmeaca } from './Ameacas.tsx';
 
 const PRESETS_PATAMAR: Record<'capanga' | 'tenente' | 'chefe', FichaDeAmeaca> = {
   capanga: {
@@ -297,6 +298,9 @@ export function BlocosEditaveis({
                   <p className="small muted" style={{ marginTop: 4 }}>
                     {bloco.texto}
                   </p>
+                )}
+                {!aberto && comFicha && bloco.ficha && (
+                  <RoladorDeAmeaca nome={bloco.titulo} ficha={bloco.ficha} />
                 )}
                 {aberto && (
                   <div className="col" style={{ gap: 8, marginTop: 8 }}>
