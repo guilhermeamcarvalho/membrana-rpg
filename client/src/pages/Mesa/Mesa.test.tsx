@@ -1528,8 +1528,8 @@ describe('guia de cena e ações de grupo (#95, #96)', () => {
   });
 });
 
-describe('ver como jogador, atalhos entre mapas e controle celular (#97, #167, #98)', () => {
-  it('mestre clica em POI de atalho no palco e dispara map.activate (#167)', async () => {
+describe('ver como jogador, atalhos entre mapas e controle celular (3.16, 3.20, 3.17)', () => {
+  it('mestre clica em POI de atalho no palco e dispara map.activate (3.20)', async () => {
     await naMesa(
       visao({
         papel: 'mestre',
