@@ -50,6 +50,7 @@ import './escudo.css';
 interface DadosDoEscudo {
   campanha: { id: string; nome: string };
   mapa: MapaNaMesa | null;
+  mapas?: { id: string; nome: string }[];
   salas: SalaNaMesa[];
   pois: PoiNaMesa[];
   pistas?: PistaNaMesa[];
@@ -937,6 +938,7 @@ export function Escudo() {
                         pois={escudo.pois}
                         temMapa={Boolean(escudo.mapa)}
                         mapa={escudo.mapa}
+                        mapas={escudo.mapas ?? []}
                         aoExecutar={executar}
                         criarEmModal
                         centroPadrao={
