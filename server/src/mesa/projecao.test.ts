@@ -602,4 +602,46 @@ describe('projetarRegistro (session_log)', () => {
     expect(projetarEventos(ANA, [pulso], estado, estado)).toEqual([pulso]);
     expect(projetarEventos(BIA, [pulso], estado, estado)).toEqual([pulso]);
   });
+
+  it('destinoMapaId de POI de atalho nunca vaza para jogadores na visão nem em poi.changed (#167)', () => {
+    const poiAtalho = {
+      id: 'poi_atalho',
+      salaId: null,
+      numero: 1,
+      nome: 'Entrada da casa',
+      descricao: 'Porta de madeira',
+      x: 80,
+      y: 90,
+      pericias: [],
+      informacoes: [],
+      desafio: null,
+      contextoMestre: 'Leva ao mapa interno',
+      destinoMapaId: 'map_casa',
+    };
+    const estado: EstadoDaMesa = {
+      ...estadoVazioDaMesa(),
+      pois: [poiAtalho],
+    };
+
+    const visaoJogador = projetarEstado(BIA, estado);
+    expect(visaoJogador.pois).toHaveLength(1);
+    expect('destinoMapaId' in (visaoJogador.pois[0] ?? {})).toBe(false);
+
+    const visaoMestre = projetarEstado(ANA, estado);
+    expect(
+      (visaoMestre.pois[0] as { destinoMapaId?: string | null } | undefined)?.destinoMapaId,
+    ).toBe('map_casa');
+
+    const evento: EventoDaMesa = {
+      type: 'poi.changed',
+      poiId: 'poi_atalho',
+      poi: poiAtalho,
+      seq: 20,
+    };
+    const paraJogador = projetarEventos(BIA, [evento], estadoVazioDaMesa(), estado);
+    expect(paraJogador).toHaveLength(1);
+    const poiNoEvento = paraJogador[0]?.type === 'poi.changed' ? paraJogador[0].poi : null;
+    expect(poiNoEvento).not.toBeNull();
+    expect('destinoMapaId' in (poiNoEvento ?? {})).toBe(false);
+  });
 });

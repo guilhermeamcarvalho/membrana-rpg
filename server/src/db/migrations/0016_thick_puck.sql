@@ -1,0 +1,1 @@
+ALTER TABLE `pois` ADD `destino_map_id` text REFERENCES maps(id);

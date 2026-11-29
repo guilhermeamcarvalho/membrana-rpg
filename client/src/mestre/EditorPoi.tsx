@@ -30,16 +30,19 @@ import '../pages/Escudo/escudo.css';
 function EdicaoDoPoi({
   poi,
   salas,
+  mapas = [],
   atualizar,
 }: {
   poi: PoiNaMesa;
   salas: readonly SalaNaMesa[];
+  mapas?: readonly { id: string; nome: string }[];
   atualizar: (
     campos: Omit<Extract<ComandoDaMesa, { type: 'poi.update' }>, 'type' | 'poiId'>,
   ) => Promise<void>;
 }) {
   const [nome, setNome] = useState(poi.nome);
   const [salaId, setSalaId] = useState(poi.salaId ?? '');
+  const [destinoMapaId, setDestinoMapaId] = useState(poi.destinoMapaId ?? '');
   const [descricao, setDescricao] = useState(poi.descricao);
   const [contextoMestre, setContextoMestre] = useState(poi.contextoMestre);
   const [novaPericia, setNovaPericia] = useState<string>(PERICIAS_OP2[0].id);
@@ -142,6 +145,26 @@ function EdicaoDoPoi({
           onBlur={salvarTexto}
         />
       </Field>
+      {mapas.length > 0 && (
+        <Field label="Atalho para outro mapa (secreto)">
+          <Select
+            aria-label="Atalho para outro mapa"
+            value={destinoMapaId}
+            onChange={(e) => {
+              const v = e.target.value;
+              setDestinoMapaId(v);
+              void atualizar({ destinoMapaId: v || null });
+            }}
+          >
+            <option value="">Sem atalho de mapa</option>
+            {mapas.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nome}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
 
       <div className="escudo-poi-bloco">
         <span className="lab">Perícias para investigar ({poi.pericias.length})</span>
@@ -288,10 +311,12 @@ function EdicaoDoPoi({
 function CartaoDoPoi({
   poi,
   salas,
+  mapas = [],
   aoExecutar,
 }: {
   poi: PoiNaMesa;
   salas: readonly SalaNaMesa[];
+  mapas?: readonly { id: string; nome: string }[];
   aoExecutar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
 }) {
   const avisos = useToast();
@@ -299,6 +324,7 @@ function CartaoDoPoi({
 
   const descobertas = poi.informacoes.filter((i) => i.descoberta).length;
   const tudoDescoberto = poi.informacoes.length > 0 && descobertas === poi.informacoes.length;
+  const mapaDestino = poi.destinoMapaId ? mapas.find((m) => m.id === poi.destinoMapaId) : undefined;
 
   async function atualizar(
     campos: Omit<Extract<ComandoDaMesa, { type: 'poi.update' }>, 'type' | 'poiId'>,
@@ -316,6 +342,7 @@ function CartaoDoPoi({
           <b className="small" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {poi.nome}
           </b>
+          {mapaDestino && <Tag tone="gold">→ {mapaDestino.nome}</Tag>}
         </div>
         <div className="row" style={{ gap: 4 }}>
           {poi.informacoes.length > 0 && (
@@ -351,9 +378,10 @@ function CartaoDoPoi({
 
       {aberto && (
         <EdicaoDoPoi
-          key={`${poi.id}-${poi.nome}-${poi.salaId ?? ''}-${poi.descricao}-${poi.contextoMestre}`}
+          key={`${poi.id}-${poi.nome}-${poi.salaId ?? ''}-${poi.destinoMapaId ?? ''}-${poi.descricao}-${poi.contextoMestre}`}
           poi={poi}
           salas={salas}
+          mapas={mapas}
           atualizar={atualizar}
         />
       )}
@@ -366,6 +394,7 @@ export function EditorPoi({
   pois,
   temMapa,
   mapa = null,
+  mapas = [],
   aoExecutar,
   aoEscolherNoMapa,
   centroPadrao,
@@ -375,6 +404,7 @@ export function EditorPoi({
   pois: readonly PoiNaMesa[];
   temMapa: boolean;
   mapa?: MapaNaMesa | null;
+  mapas?: readonly { id: string; nome: string }[];
   aoExecutar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   aoEscolherNoMapa?: (aoClicar: (ponto: Ponto) => void) => void;
   centroPadrao?: Ponto;
@@ -384,12 +414,14 @@ export function EditorPoi({
   const [modalAberto, setModalAberto] = useState(false);
   const [nomeNovo, setNomeNovo] = useState('');
   const [salaNova, setSalaNova] = useState('');
+  const [destinoNovo, setDestinoNovo] = useState('');
   const [descricaoNova, setDescricaoNova] = useState('');
   const [contextoNovo, setContextoNovo] = useState('');
   const [busca, setBusca] = useState('');
   const [pontoModal, setPontoModal] = useState<Ponto>(
     centroPadrao ?? { x: mapa ? mapa.largura / 2 : 200, y: mapa ? mapa.altura / 2 : 200 },
   );
+  const outrosMapas = mapas.filter((m) => m.id !== mapa?.id);
 
   async function criarEm(ponto: Ponto) {
     const nome = nomeNovo.trim() || `Ponto ${String(pois.length + 1)}`;
@@ -397,6 +429,7 @@ export function EditorPoi({
       type: 'poi.create',
       nome,
       ...(salaNova && { salaId: salaNova }),
+      ...(destinoNovo && { destinoMapaId: destinoNovo }),
       ...(descricaoNova.trim() && { descricao: descricaoNova.trim() }),
       ...(contextoNovo.trim() && { contextoMestre: contextoNovo.trim() }),
       x: ponto.x,
@@ -405,6 +438,7 @@ export function EditorPoi({
     if (r.ok) {
       setNomeNovo('');
       setSalaNova('');
+      setDestinoNovo('');
       setDescricaoNova('');
       setContextoNovo('');
       setModalAberto(false);
@@ -437,6 +471,24 @@ export function EditorPoi({
           }}
         />
       </Field>
+      {outrosMapas.length > 0 && (
+        <Field label="Atalho para outro mapa (opcional)">
+          <Select
+            aria-label="Atalho para outro mapa no novo ponto"
+            value={destinoNovo}
+            onChange={(e) => {
+              setDestinoNovo(e.target.value);
+            }}
+          >
+            <option value="">Sem atalho de mapa</option>
+            {outrosMapas.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nome}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
       {criarEmModal && (
         <>
           <Field label="Sala">
@@ -554,7 +606,13 @@ export function EditorPoi({
       ) : (
         <div className="col" style={{ gap: 8 }}>
           {ordenados.map((poi) => (
-            <CartaoDoPoi key={poi.id} poi={poi} salas={salas} aoExecutar={aoExecutar} />
+            <CartaoDoPoi
+              key={poi.id}
+              poi={poi}
+              salas={salas}
+              mapas={outrosMapas}
+              aoExecutar={aoExecutar}
+            />
           ))}
         </div>
       )}

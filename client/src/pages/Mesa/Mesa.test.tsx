@@ -1527,3 +1527,85 @@ describe('guia de cena e ações de grupo (#95, #96)', () => {
     });
   });
 });
+
+describe('ver como jogador, atalhos entre mapas e controle celular (#97, #167, #98)', () => {
+  it('mestre clica em POI de atalho no palco e dispara map.activate (#167)', async () => {
+    await naMesa(
+      visao({
+        papel: 'mestre',
+        pois: [
+          {
+            id: 'poi_atalho',
+            salaId: null,
+            numero: 1,
+            nome: 'Entrada da casa',
+            descricao: 'Porta de madeira.',
+            x: 100,
+            y: 100,
+            pericias: [],
+            informacoes: [],
+            desafio: null,
+            contextoMestre: 'Leva ao mapa interno',
+            destinoMapaId: 'map_casa',
+          },
+        ],
+      }),
+    );
+
+    act(() => {
+      palco().aoAbrirPoi?.('poi_atalho');
+    });
+
+    await waitFor(() => {
+      expect(socket().comandos).toContainEqual({
+        type: 'map.activate',
+        mapaId: 'map_casa',
+      });
+    });
+  });
+
+  it('mestre alterna para "Ver como" e vê a faixa com a projeção do jogador (#97)', async () => {
+    await naMesa(
+      visao({
+        papel: 'mestre',
+        tokens: [
+          {
+            id: 'tok_oculto',
+            nome: 'Vulto',
+            x: 100,
+            y: 100,
+            tamanho: 1,
+            donoId: null,
+            personagemId: null,
+            oculto: true,
+            imagem: null,
+          },
+        ],
+      }),
+      {
+        'GET /api/campanhas/cmp_1': json(200, {
+          campanha: detalhe({
+            papel: 'mestre',
+            membros: [
+              { id: MARTA.id, nome: MARTA.nome, papel: 'mestre' },
+              { id: 'usr_davi', nome: 'Davi Rocha', papel: 'jogador' },
+            ],
+          }),
+        }),
+      },
+    );
+
+    expect(palco().visao.tokens).toHaveLength(1);
+    fireEvent.change(await screen.findByLabelText('Visão da mesa'), {
+      target: { value: 'usr_davi' },
+    });
+
+    expect(await screen.findByText('Vendo como Davi')).toBeDefined();
+    expect(palco().visao.papel).toBe('jogador');
+    expect(palco().visao.tokens).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar ao mestre' }));
+    expect(screen.queryByText('Vendo como Davi')).toBeNull();
+    expect(palco().visao.papel).toBe('mestre');
+  });
+});

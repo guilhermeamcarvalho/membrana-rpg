@@ -100,6 +100,7 @@
 
 /* No computador, Dados já está na barra de ferramentas; o botão do topo é só do celular. */
 .mesa-botao-esquerda,
+.mesa-botao-controle,
 .mesa-botao-chat,
 .mesa-botao-dados,
 .mesa-link-painel {
@@ -708,6 +709,7 @@
   }
 
   .mesa-botao-esquerda,
+  .mesa-botao-controle,
   .mesa-botao-chat,
   .mesa-botao-dados {
     display: inline-flex;

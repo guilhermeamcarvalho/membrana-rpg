@@ -241,6 +241,7 @@ const poiCreate = comando('poi.create', {
   informacoes: z.array(esquemaInformacaoDoPoi).max(30).optional(),
   desafio: esquemaDesafioDoPoi.optional(),
   contextoMestre: textoLongo.optional(),
+  destinoMapaId: id.nullable().optional(),
 });
 const poiUpdate = comando('poi.update', {
   poiId: id,
@@ -254,6 +255,7 @@ const poiUpdate = comando('poi.update', {
   informacoes: z.array(esquemaInformacaoDoPoi).max(30).optional(),
   desafio: esquemaDesafioDoPoi.optional(),
   contextoMestre: textoLongo.optional(),
+  destinoMapaId: id.nullable().optional(),
 }).refine(algumCampo('poiId'), NADA_PARA_MUDAR);
 const poiDelete = comando('poi.delete', { poiId: id });
 
@@ -575,6 +577,8 @@ export interface PoiNaMesa {
   estadoDesafio?: EstadoDoDesafio | null;
   /** Nunca vai para o jogador. */
   contextoMestre: string;
+  /** Atalho para entrar em outro mapa (#167). Nunca vai para o jogador. */
+  destinoMapaId?: string | null | undefined;
 }
 
 export type InformacaoParaJogador =

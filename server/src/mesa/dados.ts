@@ -130,6 +130,7 @@ export function lerMapa(db: Banco, campanhaId: string, mapaId: string): Conteudo
       informacoes: pois.informacoes,
       desafio: pois.desafio,
       contextoMestre: pois.contextoMestre,
+      destinoMapaId: pois.destinoMapId,
     })
     .from(pois)
     .where(eq(pois.mapId, mapaId))
@@ -362,6 +363,7 @@ function escreverMapa(tx: Transacao, estado: EstadoDaMesa) {
           informacoes: p.informacoes,
           desafio: p.desafio,
           contextoMestre: p.contextoMestre,
+          destinoMapId: p.destinoMapaId ?? null,
         })),
       )
       .run();

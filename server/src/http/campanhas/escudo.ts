@@ -8,7 +8,7 @@ import {
   podeEditarCampanha,
   type NotasDoEscudo,
 } from '@membrana/shared';
-import { gmNotes } from '../../db/schema.ts';
+import { gmNotes, maps } from '../../db/schema.ts';
 import { personagensNaMesa } from '../../mesa/dados.ts';
 import { projetarEstado } from '../../mesa/projecao.ts';
 import { usuarioLogado } from '../auth/sessao.ts';
@@ -42,9 +42,15 @@ export function rotaEscudo(app: FastifyInstance) {
       { id: usuario.id, papel: 'mestre', personagemId: null },
       mesa.estado,
     );
+    const mapasDoCaso = app.db
+      .select({ id: maps.id, nome: maps.nome })
+      .from(maps)
+      .where(eq(maps.campaignId, campanha.id))
+      .all();
     return {
       campanha: { id: campanha.id, nome: campanha.nome },
       mapa: visao.mapa,
+      mapas: mapasDoCaso,
       salas: visao.salas ?? [],
       pois: visao.pois,
       pistas: visao.pistas,

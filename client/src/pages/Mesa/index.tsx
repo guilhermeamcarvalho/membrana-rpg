@@ -44,7 +44,15 @@ import { Resultado } from '../../mesa/Resultado.tsx';
 import { FerramentaDeSalas, type TracoDaSala } from '../../mesa/Salas.tsx';
 import { CartaoReconectando, FaixaSemConexao } from '../../mesa/SemConexao.tsx';
 import { useMesaAoVivo, type SituacaoDaConexao } from '../../mesa/useMesaAoVivo.ts';
+import {
+  alvosParaVerComo,
+  FaixaVerComo,
+  projetarVisaoComoJogador,
+  SeletorVerComo,
+  type AlvoVerComo,
+} from '../../mesa/VerComo.tsx';
 import { EditorPoi } from '../../mestre/EditorPoi.tsx';
+import { ControleCelular } from '../Mestre/ControleCelular.tsx';
 import { linkDaFicha, primeiroNome } from '../../personagens/formatos.ts';
 import {
   Button,
@@ -258,6 +266,9 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const [paineis, setPaineis] = useState<PaineisSalvos>(lerPaineisSalvos);
   const [esquerdaMovel, setEsquerdaMovel] = useState(false);
   const [conversaMovel, setConversaMovel] = useState(false);
+  const [controleMovel, setControleMovel] = useState(false);
+  const [vendoComo, setVendoComo] = useState<AlvoVerComo | null>(null);
+  const [mapasDoCaso, setMapasDoCaso] = useState<{ id: string; nome: string }[]>([]);
   const [seqVistoChat, setSeqVistoChat] = useState<number | null>(null);
   const [seqVistoRegistro, setSeqVistoRegistro] = useState<number | null>(null);
   const [seqResultadoFechado, setSeqResultadoFechado] = useState(0);
@@ -536,6 +547,30 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
       (detalhe?.meuPersonagem?.id != null &&
         participanteDaVez.personagemId === detalhe.meuPersonagem.id));
 
+  const alvosVerComo = useMemo(
+    () => alvosParaVerComo(detalhe?.membros ?? [], personagens),
+    [detalhe?.membros, personagens],
+  );
+  const visaoNoPalco = useMemo(
+    () => (visao && mestre && vendoComo ? projetarVisaoComoJogador(visao, vendoComo) : visao),
+    [visao, mestre, vendoComo],
+  );
+
+  useEffect(() => {
+    if (!mestre || painel !== 'guia') return;
+    let ativo = true;
+    pedir<{ mapas: { id: string; nome: string }[] }>(
+      `/api/campanhas/${encodeURIComponent(campanhaId)}/mapas`,
+    )
+      .then((res) => {
+        if (ativo) setMapasDoCaso(res.mapas);
+      })
+      .catch(() => {});
+    return () => {
+      ativo = false;
+    };
+  }, [campanhaId, mestre, painel]);
+
   if (situacao.estado === 'excluido') {
     return (
       <TelaFechada icone="folder" titulo="Caso excluído">
@@ -553,6 +588,9 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   }
 
   const comMapa = visao?.mapa ? (visao as VisaoDaMesa & { mapa: MapaNaMesa }) : null;
+  const comMapaPalco = visaoNoPalco?.mapa
+    ? (visaoNoPalco as VisaoDaMesa & { mapa: MapaNaMesa })
+    : null;
   const aberta = FERRAMENTAS.find(
     (f) => f.id === painel && (!f.soMestre || mestre) && (!f.comMapa || comMapa),
   );
@@ -667,9 +705,26 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
             onClick={() => {
               setEsquerdaMovel((abertaAgora) => !abertaAgora);
               setConversaMovel(false);
+              setControleMovel(false);
             }}
           >
             {mestre ? 'Grupo' : 'Você'}
+          </Button>
+        )}
+        {visao && mestre && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="mesa-botao-controle"
+            icon={<Icon name="shield" size="sm" />}
+            aria-pressed={controleMovel}
+            onClick={() => {
+              setControleMovel((abertaAgora) => !abertaAgora);
+              setEsquerdaMovel(false);
+              setConversaMovel(false);
+            }}
+          >
+            Controle
           </Button>
         )}
         {visao && (
@@ -696,10 +751,14 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
             onClick={() => {
               setConversaMovel((abertaAgora) => !abertaAgora);
               setEsquerdaMovel(false);
+              setControleMovel(false);
             }}
           >
             Chat
           </Button>
+        )}
+        {visao && mestre && (
+          <SeletorVerComo alvos={alvosVerComo} atual={vendoComo} aoEscolher={setVendoComo} />
         )}
         {mestre && (
           <Link className="btn sm mesa-link-topo" to={linkDaCampanha(campanhaId, 'escudo')}>
@@ -839,11 +898,11 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
             <div className="mesa-vazia">
               <p className="muted">Conectando à mesa…</p>
             </div>
-          ) : comMapa ? (
+          ) : comMapaPalco ? (
             <Palco
-              visao={comMapa}
+              visao={comMapaPalco}
               arrastando={mesa.arrastando}
-              meuId={meuId}
+              meuId={vendoComo ? vendoComo.donoId : meuId}
               nomes={nomes}
               campanhaId={campanhaId}
               enviar={enviar}
@@ -865,7 +924,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                         }
                       : null
               }
-              aoSoltarImagem={(arquivo, ponto) => void aoSoltarImagem(arquivo, ponto, comMapa)}
+              aoSoltarImagem={(arquivo, ponto) => void aoSoltarImagem(arquivo, ponto, comMapaPalco)}
               pincelDoBreu={mestre && aberta?.id === 'breu' ? pincel : null}
               aoDesenharBreu={(forma) => void desenharBreu(forma)}
               tracoDaSala={
@@ -878,6 +937,27 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               ultimoPulso={mesa.ultimoPulso}
               aoMarcarPonto={(ponto) => void marcarPonto(ponto)}
               aoAbrirPoi={(id) => {
+                const poiClicado = visao.pois.find((p) => p.id === id);
+                if (
+                  mestre &&
+                  !vendoComo &&
+                  poiClicado &&
+                  'destinoMapaId' in poiClicado &&
+                  poiClicado.destinoMapaId
+                ) {
+                  void enviar({ type: 'map.activate', mapaId: poiClicado.destinoMapaId }).then(
+                    (r) => {
+                      if (!r.ok) {
+                        avisos.show({
+                          type: 'err',
+                          title: 'Não deu para trocar de mapa',
+                          text: r.motivo,
+                        });
+                      }
+                    },
+                  );
+                  return;
+                }
                 setPistaAbertaId(null);
                 setPoiAbertoId(id);
               }}
@@ -1033,8 +1113,17 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
             />
           )}
 
+          {visao && mestre && vendoComo && (
+            <FaixaVerComo
+              nome={vendoComo.nome}
+              aoSair={() => {
+                setVendoComo(null);
+              }}
+            />
+          )}
+
           {/* Legenda do artboard 11: o mestre vê através, mas o jogador não. */}
-          {mestre && ((comMapa && comMapa.breu.length > 0) || visao.nevoa > 0) && (
+          {mestre && !vendoComo && ((comMapa && comMapa.breu.length > 0) || visao.nevoa > 0) && (
             <div className="mesa-legenda">
               {comMapa && comMapa.breu.length > 0 && (
                 <Chip status="alert">Breu: jogadores veem preto</Chip>
@@ -1246,6 +1335,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                   salas={visao.salas ?? []}
                   pois={visao.pois.filter((p): p is PoiNaMesa => 'contextoMestre' in p)}
                   temMapa={Boolean(comMapa)}
+                  mapa={comMapa?.mapa ?? null}
+                  mapas={mapasDoCaso}
                   aoExecutar={enviar}
                   aoEscolherNoMapa={(aoClicar) => {
                     setEscolhendoPoi(() => aoClicar);
@@ -1476,6 +1567,37 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
             </>
           ))}
       </div>
+
+      {visao && mestre && controleMovel && (
+        <aside className="pnl l mesa-esquerda aberta" aria-label="Controle do mestre">
+          <div className="mesa-lateral-topo">
+            <span className="lab">Controle</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<Icon name="close" size="sm" />}
+              aria-label="Fechar controle"
+              onClick={() => {
+                setControleMovel(false);
+              }}
+            />
+          </div>
+          <ControleCelular
+            campanhaId={campanhaId}
+            rodada={visao.rodada}
+            trilha={visao.trilha}
+            tokens={visao.tokens}
+            pistas={visao.pistas.filter((p) => 'notaMestre' in p)}
+            inventario={visao.inventario}
+            membros={detalhe?.membros ?? []}
+            personagens={personagens}
+            online={mesa.online}
+            versaoPersonagens={mesa.versaoPersonagens}
+            {...(detalhe?.dtPadrao !== undefined && { dtPadrao: detalhe.dtPadrao })}
+            enviar={enviar}
+          />
+        </aside>
+      )}
 
       {visao && mestre && (
         <ModalCombate
