@@ -6,9 +6,10 @@
 import { eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { confirmaExclusao, esquemaExclusaoDeCampanha, podeEditarCampanha } from '@membrana/shared';
-import { campaigns, clues, maps, props, tokens } from '../../db/schema.ts';
+import { campaigns, clues, maps, props, tokens, tracks } from '../../db/schema.ts';
 import { usuarioLogado } from '../auth/sessao.ts';
 import { ErroDaApi, validar } from '../erros.ts';
+import { apagarMusicaSeLivre } from '../uploads/faixas.ts';
 import { apagarSeLivre } from '../uploads/imagens.ts';
 import { campanhaVisivel } from './dados.ts';
 
@@ -70,6 +71,12 @@ export function rotaExcluir(app: FastifyInstance) {
     }
 
     const imagens = imagensDoCaso(app, id);
+    const musicas = app.db
+      .select({ arquivo: tracks.arquivo })
+      .from(tracks)
+      .where(eq(tracks.campaignId, id))
+      .all()
+      .map((t) => t.arquivo);
     app.db.delete(campaigns).where(eq(campaigns.id, id)).run();
     // Quem está na mesa fica sabendo e sai; a mesa sai da memória sem salvar de novo.
     app.mesa.emitir({ type: 'campaign.deleted', campanhaId: id });
@@ -77,6 +84,10 @@ export function rotaExcluir(app: FastifyInstance) {
 
     for (const imagem of imagens) {
       await apagarSeLivre(app.db, app.config.UPLOADS_DIR, imagem, (n) => app.mesas.usaArquivo(n));
+    }
+    // As músicas da trilha saem com o caso (cascata); o arquivo, se nenhum outro caso usar.
+    for (const musica of new Set(musicas)) {
+      await apagarMusicaSeLivre(app.db, app.config.UPLOADS_DIR, musica);
     }
     return reply.status(204).send();
   });

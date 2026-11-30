@@ -42,6 +42,11 @@ export const users = sqliteTable('users', {
   nome: text('nome').notNull(),
   /** Nulo para quem só entra pelo Discord e não informou e-mail. */
   email: text('email').unique(),
+  /**
+   * Quando o e-mail foi confirmado: pelo link enviado no cadastro ou pelo Discord, que já confirma.
+   * Nulo: ninguém provou que o e-mail é desta pessoa (o Discord não se liga sozinho à conta).
+   */
+  emailConfirmadoEm: integer('email_confirmado_em', { mode: 'timestamp_ms' }),
   criadoEm: criadoEm(),
 });
 
@@ -66,6 +71,25 @@ export const identities = sqliteTable(
     index('identities_user').on(t.userId),
     check('identities_provedor', sql`${t.provedor} in ('email', 'discord')`),
   ],
+);
+
+/**
+ * Códigos de confirmação de e-mail. O link leva um código aleatório; aqui fica só o SHA-256 dele,
+ * com o e-mail que ele confirma e a validade.
+ */
+export const emailTokens = sqliteTable(
+  'email_tokens',
+  {
+    /** SHA-256 (hex) do código que está no link. */
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    expiraEm: integer('expira_em', { mode: 'timestamp_ms' }).notNull(),
+    criadoEm: criadoEm(),
+  },
+  (t) => [index('email_tokens_user').on(t.userId)],
 );
 
 /**
@@ -390,7 +414,11 @@ export const poiDiscoveries = sqliteTable(
       .notNull()
       .default(sql`(unixepoch('subsec') * 1000)`),
   },
-  (t) => [primaryKey({ columns: [t.campaignId, t.poiId, t.infoId] })],
+  (t) => [
+    primaryKey({ columns: [t.campaignId, t.poiId, t.infoId] }),
+    // A chave começa pelo caso: sem este índice, apagar um POI (cascade) varre a tabela.
+    index('poi_discoveries_poi').on(t.poiId),
+  ],
 );
 
 /** Estado dos desafios de acesso por campanha (#84): tentativas, progresso e se está travado. */
@@ -408,7 +436,11 @@ export const poiChallenges = sqliteTable(
       .notNull()
       .default(sql`(unixepoch('subsec') * 1000)`),
   },
-  (t) => [primaryKey({ columns: [t.campaignId, t.poiId] })],
+  (t) => [
+    primaryKey({ columns: [t.campaignId, t.poiId] }),
+    // A chave começa pelo caso: sem este índice, apagar um POI (cascade) varre a tabela.
+    index('poi_challenges_poi').on(t.poiId),
+  ],
 );
 
 /** Pistas colocadas no mapa pelo mestre (#87). */
@@ -452,6 +484,26 @@ export const clueHolders = sqliteTable(
     primaryKey({ columns: [t.clueId, t.characterId] }),
     index('clue_holders_character').on(t.characterId),
   ],
+);
+
+/** Músicas que o mestre enviou ao caso para a trilha sonora (RF-71). */
+export const tracks = sqliteTable(
+  'tracks',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => novoId('trk')),
+    campaignId: text('campaign_id')
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    nome: text('nome').notNull(),
+    /** `<hash>.mp3`, `.ogg` ou `.wav`, na pasta de uploads. */
+    arquivo: text('arquivo').notNull(),
+    criadoEm: integer('criado_em', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch('subsec') * 1000)`),
+  },
+  (t) => [index('tracks_campaign').on(t.campaignId), index('tracks_arquivo').on(t.arquivo)],
 );
 
 /** O que a mesa guarda além do mapa ativo e das pistas (estes ficam em tabelas próprias). */

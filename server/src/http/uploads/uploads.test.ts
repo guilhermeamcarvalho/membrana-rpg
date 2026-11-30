@@ -15,6 +15,7 @@ import type { EventoDaMesa } from '../../mesa/index.ts';
 import {
   appDeTeste,
   formulario,
+  mapaDeTeste,
   pessoaLogada,
   type ArquivoDeTeste as Arquivo,
 } from '../../teste/apoio.ts';
@@ -328,6 +329,27 @@ describe('POST /api/personagens/:id/imagem', () => {
       cookies: bia.cookies,
     });
     expect(readdirSync(pasta)).toHaveLength(1);
+  });
+
+  it('excluir o personagem não apaga o token dele que ainda está num token da mesa', async () => {
+    const { a, ana, bia, caso, davi, pasta } = await mesaPronta();
+    const { tokenImg } = (
+      await enviar(a, bia, davi.id, { tipo: 'token' }, await jpegComGps())
+    ).json<Resposta>().personagem;
+    mapaDeTeste(a, caso, { ativo: true });
+    // O mestre usa a mesma imagem num NPC solto (ainda só na mesa em memória).
+    const r = a.mesas
+      .obter(caso)
+      .aplicar(ana, { type: 'token.create', nome: 'Sósia', x: 10, y: 10, imagem: tokenImg });
+    expect(r.ok).toBe(true);
+
+    const apagado = await a.inject({
+      method: 'DELETE',
+      url: `/api/personagens/${davi.id}`,
+      cookies: bia.cookies,
+    });
+    expect(apagado.statusCode).toBe(204);
+    expect(readdirSync(pasta)).toEqual([tokenImg]);
   });
 });
 

@@ -1,29 +1,47 @@
 // Peças comuns às telas Entrar e Criar conta.
 import { useEffect, useState, type ReactNode, type SyntheticEvent } from 'react';
-import { forcaDaSenha, MIN_SENHA } from '@membrana/shared';
+import { caminhoSeguro, forcaDaSenha, MIN_SENHA } from '@membrana/shared';
 import { ErroDaApi, pedir } from '../../auth/api.ts';
 import { useMe } from '../../auth/sessao.tsx';
 import { Banner, Button, cx, Icon, Input, Marca } from '../../ui/index.ts';
 import './acesso.css';
 
-/** Só caminhos deste site, como no servidor: nada de mandar para outro endereço. */
-export function caminhoSeguro(voltar: string | null): string {
-  return voltar && /^\/(?![/\\])/.test(voltar) ? voltar : '/';
+/** Só caminhos deste site: a mesma regra do servidor, no shared. */
+export { caminhoSeguro };
+
+/** O que o servidor oferece: entrar pelo Discord e confirmar o e-mail (há SMTP). */
+export interface OpcoesDeAcesso {
+  discord: boolean;
+  confirmacaoDeEmail: boolean;
+}
+
+/** As opções de acesso do servidor. `null` enquanto pergunta. */
+export function useOpcoesDeAcesso(): OpcoesDeAcesso | null {
+  const [opcoes, setOpcoes] = useState<OpcoesDeAcesso | null>(null);
+  useEffect(() => {
+    pedir<Partial<OpcoesDeAcesso>>('/api/auth/opcoes')
+      .then((r) => {
+        setOpcoes({
+          discord: r.discord === true,
+          confirmacaoDeEmail: r.confirmacaoDeEmail === true,
+        });
+      })
+      .catch(() => {
+        setOpcoes({ discord: false, confirmacaoDeEmail: false });
+      });
+  }, []);
+  return opcoes;
 }
 
 /** Se o servidor tem o Discord configurado. `null` enquanto pergunta. */
 export function useDiscordLigado(): boolean | null {
-  const [ligado, setLigado] = useState<boolean | null>(null);
-  useEffect(() => {
-    pedir<{ discord: boolean }>('/api/auth/opcoes')
-      .then((r) => {
-        setLigado(r.discord);
-      })
-      .catch(() => {
-        setLigado(false);
-      });
-  }, []);
-  return ligado;
+  return useOpcoesDeAcesso()?.discord ?? null;
+}
+
+/** Endereço que liga o Discord à conta de quem está logado (pelo perfil). */
+export function linkParaLigarDiscord(voltar: string): string {
+  const params = new URLSearchParams({ ligar: '1', voltar });
+  return `/api/auth/discord?${params.toString()}`;
 }
 
 /** Endereço que começa o login pelo Discord, levando "manter" e a página de volta. */

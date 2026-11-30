@@ -74,6 +74,8 @@ export function rotaMeuPersonagem(app: FastifyInstance) {
       }
       usarNoCaso(tx, campanha.id, usuario.id, personagemId);
     });
+    // Com a mesa aberta, a conexão dele passa a ver o inventário do personagem novo.
+    app.mesa.emitir({ type: 'membro.mudou', campanhaId: campanha.id, userId: usuario.id });
 
     return { campanha: detalharPara(app.db, campanha.id, usuario, comMembros, app.presenca) };
   });

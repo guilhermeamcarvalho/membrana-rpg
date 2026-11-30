@@ -78,7 +78,8 @@ export interface MesaNoCliente {
     seq: number;
     autorId: string;
     periciaId: PericiaOp2;
-    dt: number;
+    /** Só o mestre recebe a DT do pedido. */
+    dt?: number;
   } | null;
   /** Informações recém-reveladas em um POI, para dar destaque no cartão (#86). */
   ultimasDescobertas: { poiId: string; infoIds: string[] } | null;
@@ -161,7 +162,7 @@ export function aplicarEvento(mesa: MesaNoCliente, evento: EventoDaMesa): MesaNo
         seq: evento.seq,
         autorId: evento.autorId,
         periciaId: evento.periciaId,
-        dt: evento.dt,
+        ...(evento.dt !== undefined && { dt: evento.dt }),
       },
     };
   }
@@ -321,6 +322,15 @@ export function aplicarEvento(mesa: MesaNoCliente, evento: EventoDaMesa): MesaNo
       };
     case 'audio.changed':
       return { ...mesa, seq, eventos, visao: { ...visao, trilha: evento.trilha } };
+    case 'audio.volumeChanged':
+      return visao.trilha
+        ? {
+            ...mesa,
+            seq,
+            eventos,
+            visao: { ...visao, trilha: { ...visao.trilha, volume: evento.volume } },
+          }
+        : { ...mesa, seq, eventos };
     default:
       return { ...mesa, seq, eventos };
   }

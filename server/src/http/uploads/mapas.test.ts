@@ -179,15 +179,52 @@ describe('lista e remoção de mapas', () => {
 });
 
 describe('imagens da mesa', () => {
-  it('o arquivo do mapa: quem é do caso vê; quem é de fora, não', async () => {
+  it('o arquivo do mapa: o mestre vê sempre; o jogador, só depois que ele vai para a mesa', async () => {
     const { a, caso, ana, caio, estranho } = await montar();
     const { mapa } = (await enviarMapa(a, ana, caso, await jpeg(300, 200))).json<{
       mapa: MapaDoCaso;
     }>();
     const ver = (quem: Pessoa) =>
       a.inject({ method: 'GET', url: urlDoArquivo(mapa.imagem), cookies: quem.cookies });
+    expect((await ver(ana)).statusCode).toBe(200);
+    // Mapa preparado e ainda não mostrado: para o jogador, é como se não existisse.
+    expect((await ver(caio)).statusCode).toBe(404);
+
+    expect(a.mesas.obter(caso).aplicar(ana, { type: 'map.activate', mapaId: mapa.id }).ok).toBe(
+      true,
+    );
     expect((await ver(caio)).statusCode).toBe(200);
     expect((await ver(estranho)).statusCode).toBe(404);
+  });
+
+  it('token oculto ou sob o breu: o jogador não baixa a imagem dele', async () => {
+    const { a, caso, ana, caio } = await montar();
+    const { nome } = (
+      await a.inject({
+        method: 'POST',
+        url: `/api/campanhas/${caso}/imagens`,
+        cookies: ana.cookies,
+        ...formulario({ uso: 'token' }, await jpeg(600, 400)),
+      })
+    ).json<{ nome: string }>();
+    mapaDeTeste(a, caso, { ativo: true });
+    const mesa = a.mesas.obter(caso);
+    mesa.aplicar(ana, {
+      type: 'token.create',
+      nome: 'Vulto',
+      x: 5,
+      y: 5,
+      imagem: nome,
+      oculto: true,
+    });
+    const ver = (quem: Pessoa) =>
+      a.inject({ method: 'GET', url: urlDoArquivo(nome), cookies: quem.cookies });
+
+    expect((await ver(ana)).statusCode).toBe(200);
+    expect((await ver(caio)).statusCode).toBe(404);
+    const tokenId = mesa.estado.tokens[0]?.id ?? '';
+    mesa.aplicar(ana, { type: 'token.update', tokenId, oculto: false });
+    expect((await ver(caio)).statusCode).toBe(200);
   });
 
   it('imagem solta sobre o mapa vira token de 256 px; vale assim que está na mesa', async () => {

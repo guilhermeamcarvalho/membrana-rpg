@@ -232,6 +232,21 @@ sudo rm -rf /srv/membrana/restaurado
 2. *New monitor*: tipo **HTTP(s) – Keyword**, URL `https://membrana.seudominio.com/health`, palavra-chave `"ok":true`, intervalo **5 minutos**, alerta por **e-mail**.
 3. Teste: `sudo systemctl stop membrana`, espere o e-mail (em até 5 minutos) e depois `sudo systemctl start membrana`. Chega outro e-mail avisando que voltou.
 
+## 7. E-mail de confirmação (opcional)
+
+Com SMTP configurado, o cadastro por e-mail manda um link para confirmar o endereço, e o Perfil oferece mandar de novo. Com o e-mail confirmado, o Discord com o mesmo e-mail pode se ligar sozinho à conta. Sem SMTP, nada sai, e quem tem conta com senha liga o Discord pelo Perfil.
+
+1. Escolha um serviço com SMTP (Brevo, Resend, Gmail com senha de app etc.) e anote o endereço, o usuário e a senha.
+2. No `/etc/membrana.env`, preencha as duas juntas:
+
+   ```bash
+   SMTP_URL=smtps://usuario:senha@smtp.exemplo.com:465
+   EMAIL_REMETENTE=MEMBRANA <nao-responda@membrana.seudominio.com>
+   ```
+
+   Usuário ou senha com `@`, `:` ou `/` vão codificados (`%40`, `%3A`, `%2F`).
+3. `sudo systemctl restart membrana` e crie uma conta de teste: o link chega em instantes. Se não chegar, `journalctl -u membrana` mostra o erro do SMTP. O cadastro funciona mesmo com o SMTP fora do ar.
+
 ## Servidor montado com o nome antigo (LIMIAR)
 
 O app se chamava LIMIAR. Um servidor preparado antes da troca de nome tem o usuário `limiar`, a pasta `/srv/limiar`, o serviço `limiar` e o comando `limiar-deploy`. Para passar tudo para MEMBRANA de uma vez, depois de a troca de nome estar na `main`:

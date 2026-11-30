@@ -7,6 +7,7 @@ import {
   migrarFicha,
   PERICIAS_OP2,
   podeConduzirMesa,
+  sobBreu,
   testarPericia,
   TIPOS_DE_DESAFIO,
   type EventoDaMesaSemSeq,
@@ -72,6 +73,11 @@ export const tratadoresDeInvestigacao: Tratadores = {
       return consumirAcaoDaRodada(ctx);
     }
 
+    // Sob o breu, o jogador nem recebe o ponto: responde como se não existisse.
+    if (!podeConduzirMesa(ctx.quem, ctx.campanha) && sobBreu(ctx.estado.breu, poi)) {
+      throw new Recusa('Esse ponto de interesse não existe neste mapa.');
+    }
+
     if (modo === 'liberar') {
       if (!podeConduzirMesa(ctx.quem, ctx.campanha)) {
         throw new Recusa('Só o mestre pode liberar um ponto travado.');
@@ -84,6 +90,11 @@ export const tratadoresDeInvestigacao: Tratadores = {
 
     if (poi.estadoDesafio?.travado) {
       throw new Recusa('Este ponto está travado. Aguarde o mestre liberar.');
+    }
+    // Superado, o desafio não muda mais: tentar de novo só gastaria a ação, o teste e (ao arrombar)
+    // 1 PV. Investigar e examinar o ponto continuam valendo.
+    if (modo === 'desafio' && poi.estadoDesafio?.resolvido) {
+      throw new Recusa('Este desafio já foi superado.');
     }
 
     const eventosRodada = consumirAcaoDaRodada(ctx);

@@ -26,12 +26,27 @@ const esquema = z
     SENTRY_DSN: z.url({ error: 'precisa ser a URL do DSN que o Sentry mostra' }).optional(),
     /** DSN do projeto do navegador: entra no build e libera o envio na CSP (connect-src). */
     SENTRY_DSN_CLIENT: z.url({ error: 'precisa ser a URL do DSN que o Sentry mostra' }).optional(),
+    /**
+     * Envio de e-mail (confirmação do cadastro). Qualquer servidor SMTP, como
+     * smtps://usuario:senha@smtp.exemplo.com:465. Sem ela, nenhum e-mail sai e o cadastro não pede
+     * confirmação.
+     */
+    SMTP_URL: z
+      .string()
+      .regex(/^smtps?:\/\//, { error: 'precisa começar com smtp:// ou smtps://' })
+      .optional(),
+    /** Quem assina os e-mails, como "MEMBRANA <nao-responda@exemplo.com>". */
+    EMAIL_REMETENTE: z.string().min(3).optional(),
     /** Escrita pelo deploy (o commit publicado); sem ela, vale a versão do package.json. */
     MEMBRANA_VERSAO: z.string().min(1).optional(),
   })
   .refine((c) => Boolean(c.DISCORD_CLIENT_ID) === Boolean(c.DISCORD_CLIENT_SECRET), {
     error: 'DISCORD_CLIENT_ID e DISCORD_CLIENT_SECRET vão juntas: preencha as duas ou nenhuma',
     path: ['DISCORD_CLIENT_ID'],
+  })
+  .refine((c) => !c.SMTP_URL || Boolean(c.EMAIL_REMETENTE), {
+    error: 'com SMTP_URL, diga também quem assina os e-mails em EMAIL_REMETENTE',
+    path: ['EMAIL_REMETENTE'],
   });
 
 export type Config = z.infer<typeof esquema>;

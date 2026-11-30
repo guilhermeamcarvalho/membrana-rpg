@@ -441,7 +441,7 @@
   top: calc(100% - 14px);
   left: 0;
   right: 0;
-  z-index: 20;
+  z-index: var(--z-res);
   margin: 4px 0 0;
   padding: 4px;
   list-style: none;

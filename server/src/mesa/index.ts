@@ -12,6 +12,11 @@ import type {
 export type EventoDaMesa =
   | EventoPersonagemMudou
   | EventoCasoExcluido
+  /**
+   * Só para o servidor: `userId` trocou o personagem com que joga no caso. As conexões dele passam a
+   * filtrar a mesa pelo personagem novo e recebem o estado de novo (o inventário muda).
+   */
+  | { type: 'membro.mudou'; campanhaId: string; userId: string }
   | {
       type: 'mesa.aplicados';
       campanhaId: string;

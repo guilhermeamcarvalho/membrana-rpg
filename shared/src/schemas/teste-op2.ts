@@ -67,8 +67,43 @@ export const esquemaTesteInformado = esquemaPedidoDeTeste
   .strict();
 export type TesteInformado = z.input<typeof esquemaTesteInformado>;
 
+/**
+ * O registro como o jogador recebe (pela mesa, pelo histórico e pela resposta da rota de testes):
+ * sem DT, veredito e falha crítica. Os `efeitos` dizem o que mudou na ficha, mas também entregam
+ * o veredito ("Falha crítica (Acidente)…", "Ímpeto +1"): vão só para o `dono` do personagem.
+ */
+export function registroParaJogador(
+  registro: RegistroDeTeste,
+  { dono }: { dono: boolean },
+): RegistroDeTeste {
+  const r = registro.resultado;
+  const totalTiradoDaDt = r.soVeredito !== undefined && !r.soVeredito.soma;
+  const resultado: ResultadoParaJogador = {
+    dados: r.dados,
+    ra: r.ra,
+    rb: r.rb,
+    informado: r.informado,
+    ...(r.soVeredito && { soVeredito: r.soVeredito }),
+    ...(!totalTiradoDaDt && r.total !== undefined && { total: r.total }),
+  };
+  return { ...registro, resultado, falhaCritica: null, efeitos: dono ? registro.efeitos : [] };
+}
+
 /** Quem rolou: o app (virtual) ou o jogador, que informou os valores (físico). */
 export type OrigemDoTeste = 'virtual' | 'fisico';
+
+/**
+ * O resultado como o jogador recebe: sem a DT e o veredito, que só o mestre vê. No "só o resultado"
+ * sem a soma, o total é tirado da DT (RF-85) e também não vai.
+ */
+export type ResultadoParaJogador = Omit<ResultadoDeTeste, 'dt' | 'veredito' | 'total'> & {
+  total?: number;
+  dt?: undefined;
+  veredito?: undefined;
+};
+
+/** O resultado de um registro: completo para o mestre, sem DT e veredito para o jogador. */
+export type ResultadoVisto = ResultadoDeTeste | ResultadoParaJogador;
 
 /** Um teste no histórico da ficha ou da mesa. */
 export interface RegistroDeTeste {
@@ -83,7 +118,8 @@ export interface RegistroDeTeste {
   periciaId: PericiaOp2;
   atributo: AtributoOp2;
   origem: OrigemDoTeste;
-  resultado: ResultadoDeTeste;
+  resultado: ResultadoVisto;
+  /** Nula também para o jogador: o efeito da tabela entrega o veredito (está nos `efeitos`). */
   falhaCritica: FalhaCriticaDoTeste | null;
   /** O que mudou na ficha: "Gambiarra usada: −2 PV.", "Ímpeto +1 (2/3)." */
   efeitos: string[];

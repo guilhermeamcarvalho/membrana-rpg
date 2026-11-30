@@ -28,6 +28,7 @@ import {
   TabPanel,
   Tabs,
   Textarea,
+  textoDoTotal,
   textoDoVeredito,
   useCarga,
 } from '../../ui/index.ts';
@@ -276,15 +277,18 @@ function Historico({ personagemId, versao }: { personagemId: string; versao: num
             <li key={t.id} className="ficha-teste">
               <div className="row between">
                 <b>{nomeDaPericia(t.periciaId)}</b>
-                <b className={COR_DO_VEREDITO[t.resultado.veredito]}>
-                  {t.resultado.total} · {textoDoVeredito(t.resultado.veredito)}
+                {/* Só o mestre recebe o veredito e a DT; o jogador vê o total. */}
+                <b className={t.resultado.veredito && COR_DO_VEREDITO[t.resultado.veredito]}>
+                  {textoDoTotal(t.resultado.total)}
+                  {t.resultado.veredito && ` · ${textoDoVeredito(t.resultado.veredito)}`}
                 </b>
               </div>
               <span className="small muted">
                 {t.resultado.dados
                   .map((d) => `${d.tipo}: ${String(d.valor)}${d.descartado ? ' (fora)' : ''}`)
                   .join(', ')}{' '}
-                · DT {t.resultado.dt} · {quandoCurto(t.em)}
+                {t.resultado.dt !== undefined && ` · DT ${String(t.resultado.dt)}`} ·{' '}
+                {quandoCurto(t.em)}
                 {t.autor && ` · ${t.autor.nome}`}
                 {t.origem === 'fisico' && ' · dados físicos'}
               </span>

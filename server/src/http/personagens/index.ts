@@ -149,7 +149,9 @@ export const rotas: FastifyPluginAsync = (app) => {
     // estrangeira). As pistas guardadas (clue_holders, Fase 2) saem junto pela mesma via, com
     // ON DELETE CASCADE.
     app.db.delete(characters).where(eq(characters.id, linha.personagem.id)).run();
-    await apagarArquivos(app.db, app.config.UPLOADS_DIR, linha.personagem);
+    await apagarArquivos(app.db, app.config.UPLOADS_DIR, linha.personagem, (n) =>
+      app.mesas.usaArquivo(n),
+    );
     avisarMesa(app, campanhas, linha.personagem.id, true);
     return reply.status(204).send();
   });

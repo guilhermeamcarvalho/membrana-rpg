@@ -83,7 +83,7 @@ export function ControleCelular({
           }}
         >
           <span className="small muted">
-            Trilha: <b>{trilha ? trilha.faixaId : 'Silêncio'}</b>
+            Trilha: <b>{trilha ? trilha.nome : 'Silêncio'}</b>
           </span>
           {trilha && (
             <Button

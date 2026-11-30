@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { esquemaCadastro, esquemaEntrar } from './conta.ts';
+import { caminhoSeguro, esquemaCadastro, esquemaEntrar } from './conta.ts';
 import { forcaDaSenha, MIN_SENHA, senhaValida } from './senha.ts';
 
 const cadastro = {
@@ -58,5 +58,25 @@ describe('forcaDaSenha', () => {
     expect(forcaDaSenha('Aa1!Aa1!')).toBeLessThanOrEqual(2);
     expect(senhaValida('a'.repeat(MIN_SENHA - 1))).toBe(false);
     expect(senhaValida('a'.repeat(MIN_SENHA))).toBe(true);
+  });
+});
+
+describe('caminhoSeguro', () => {
+  it.each([
+    ['/casos/1', '/casos/1'],
+    ['/', '/'],
+    ['//malicioso.com', '/'],
+    ['/\\malicioso.com', '/'],
+    ['https://malicioso.com', '/'],
+    ['casos', '/'],
+    [undefined, '/'],
+    [null, '/'],
+    // O navegador descarta TAB e quebra de linha da URL: "/\t/x.com" viraria "//x.com".
+    ['/\t/malicioso.com', '/'],
+    ['/\n/malicioso.com', '/'],
+    ['/\r\n/malicioso.com', '/'],
+    ['/casos/1?aba=ficha#topo', '/casos/1?aba=ficha#topo'],
+  ])('%j → %s', (entrada, saida) => {
+    expect(caminhoSeguro(entrada)).toBe(saida);
   });
 });

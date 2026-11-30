@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
+import { caminhoSeguro } from '@membrana/shared';
 import type { Config } from '../../config.ts';
 import type { Banco } from '../../db/index.ts';
 import { identities, users } from '../../db/schema.ts';
@@ -79,44 +80,107 @@ export function clienteDiscordReal(clientId: string, clientSecret: string): Clie
   };
 }
 
+/** A conta que ficou ligada a este Discord, ou por que não deu para ligar. */
+export type ContaDoDiscord =
+  | { userId: string }
+  /** Já existe conta de e-mail e senha com este e-mail: ligar só com a pessoa logada nela. */
+  | { emailComSenha: true };
+
+/** A conta (se houver) ligada a este Discord. */
+function ligadaAoDiscord(db: Pick<Banco, 'select'>, discordId: string): string | null {
+  const [ligada] = db
+    .select({ userId: identities.userId })
+    .from(identities)
+    .where(and(eq(identities.provedor, 'discord'), eq(identities.idExterno, discordId)))
+    .all();
+  return ligada?.userId ?? null;
+}
+
 /**
- * Acha a conta ligada a este Discord. Se não houver, liga a uma conta que já use o mesmo
- * e-mail (só se o Discord confirmou o e-mail) ou cria uma conta nova.
+ * Acha a conta ligada a este Discord. Se não houver, liga a uma conta que já use o mesmo e-mail
+ * (só se o Discord confirmou o e-mail) ou cria uma conta nova.
+ *
+ * Conta com senha nunca é ligada sozinha: o cadastro por e-mail não confirma o e-mail, então
+ * alguém poderia cadastrar o e-mail de outra pessoa e ficar com a conta que o Discord dela abriria
+ * (pré-sequestro). Nesse caso, a pessoa entra com a senha e liga o Discord no perfil.
  */
-export function contaDoDiscord(db: Banco, perfil: PerfilDiscord): string {
+export function contaDoDiscord(db: Banco, perfil: PerfilDiscord): ContaDoDiscord {
   return db.transaction((tx) => {
-    const [ligada] = tx
-      .select({ userId: identities.userId })
-      .from(identities)
-      .where(and(eq(identities.provedor, 'discord'), eq(identities.idExterno, perfil.id)))
-      .all();
-    if (ligada) return ligada.userId;
+    const ligada = ligadaAoDiscord(tx, perfil.id);
+    if (ligada) return { userId: ligada };
 
     const email = perfil.emailVerificado ? perfil.email : null;
     const [mesmoEmail] = email
-      ? tx.select({ id: users.id }).from(users).where(eq(users.email, email)).all()
+      ? tx
+          .select({ id: users.id, emailConfirmadoEm: users.emailConfirmadoEm })
+          .from(users)
+          .where(eq(users.email, email))
+          .all()
       : [];
+    if (mesmoEmail && mesmoEmail.emailConfirmadoEm === null) {
+      // Conta com senha e e-mail que ninguém confirmou: pode ser de quem cadastrou o e-mail alheio.
+      const temSenha = tx
+        .select({ id: identities.userId })
+        .from(identities)
+        .where(and(eq(identities.userId, mesmoEmail.id), eq(identities.provedor, 'email')))
+        .get();
+      if (temSenha) return { emailComSenha: true };
+    }
+    // O Discord confirmou o e-mail: a conta fica com ele confirmado.
+    const confirmadoEm = email ? new Date() : null;
+    if (mesmoEmail && mesmoEmail.emailConfirmadoEm === null) {
+      tx.update(users)
+        .set({ emailConfirmadoEm: confirmadoEm })
+        .where(eq(users.id, mesmoEmail.id))
+        .run();
+    }
     const userId =
       mesmoEmail?.id ??
-      tx.insert(users).values({ nome: perfil.nome, email }).returning({ id: users.id }).get().id;
+      tx
+        .insert(users)
+        .values({ nome: perfil.nome, email, emailConfirmadoEm: confirmadoEm })
+        .returning({ id: users.id })
+        .get().id;
 
     tx.insert(identities).values({ userId, provedor: 'discord', idExterno: perfil.id }).run();
-    return userId;
+    return { userId };
+  });
+}
+
+/**
+ * Liga o Discord à conta de quem está logado (pelo perfil). Devolve se ligou, ou se esse Discord
+ * já é de outra conta (aí nada muda).
+ */
+export function ligarDiscord(db: Banco, userId: string, discordId: string): 'ligado' | 'em-uso' {
+  return db.transaction((tx) => {
+    const ligada = ligadaAoDiscord(tx, discordId);
+    if (ligada) return ligada === userId ? 'ligado' : 'em-uso';
+    tx.insert(identities).values({ userId, provedor: 'discord', idExterno: discordId }).run();
+    return 'ligado';
   });
 }
 
 const COOKIE_DO_OAUTH = 'membrana_oauth';
 const CAMINHO_DO_OAUTH = '/api/auth/discord';
 
-const estadoGuardado = z.object({ state: z.string(), manter: z.boolean(), voltar: z.string() });
+const estadoGuardado = z.object({
+  state: z.string(),
+  manter: z.boolean(),
+  voltar: z.string(),
+  /** Ligar o Discord à conta logada (pelo perfil): o id de quem começou. */
+  ligarA: z.string().optional(),
+});
 
-/** Só caminhos deste site: "/casos/1" sim; "//outro.com" e "https://…" não (redirecionamento aberto). */
-export function caminhoSeguro(voltar: unknown): string {
-  return typeof voltar === 'string' && /^\/(?![/\\])/.test(voltar) ? voltar : '/';
-}
+/** A regra mora no shared (vale também no client); reexportada para quem importa daqui. */
+export { caminhoSeguro };
 
 function voltarParaEntrar(reply: FastifyReply, erro: string) {
   return reply.redirect(`/entrar?erro=${erro}`);
+}
+
+/** O caminho de volta com o aviso do resultado (`?discord=ligado`), mantendo a query que já houver. */
+function comAviso(caminho: string, aviso: string) {
+  return `${caminho}${caminho.includes('?') ? '&' : '?'}discord=${aviso}`;
 }
 
 export function rotasDoDiscord(
@@ -133,16 +197,19 @@ export function rotasDoDiscord(
     signed: true,
   };
 
-  app.get<{ Querystring: { manter?: string; voltar?: string } }>(
+  app.get<{ Querystring: { manter?: string; voltar?: string; ligar?: string } }>(
     '/auth/discord',
     (request, reply) => {
       if (!discord) return voltarParaEntrar(reply, 'discord-indisponivel');
 
       const state = randomBytes(16).toString('base64url');
+      // `ligar=1` com alguém logado: o Discord vai para a conta dessa pessoa, sem abrir sessão.
+      const ligarA = request.query.ligar === '1' ? request.usuario?.id : undefined;
       const guardado = {
         state,
         manter: request.query.manter === '1',
         voltar: caminhoSeguro(request.query.voltar),
+        ...(ligarA && { ligarA }),
       };
       reply.setCookie(COOKIE_DO_OAUTH, JSON.stringify(guardado), { ...cookieDoOauth, maxAge: 600 });
       return reply.redirect(discord.urlDeAutorizacao(state, redirectUri));
@@ -178,7 +245,21 @@ export function rotasDoDiscord(
         return voltarParaEntrar(reply, 'discord-falhou');
       }
 
-      const userId = contaDoDiscord(app.db, perfil);
+      const { ligarA } = guardado.data;
+      if (ligarA !== undefined) {
+        // Quem começou tem que ser quem volta: senão, outra pessoa ligaria o Discord dela.
+        if (request.usuario?.id !== ligarA) {
+          request.log.warn('ligar Discord recusado: a sessão mudou no meio do caminho');
+          return voltarParaEntrar(reply, 'estado-invalido');
+        }
+        return reply.redirect(
+          comAviso(guardado.data.voltar, ligarDiscord(app.db, ligarA, perfil.id)),
+        );
+      }
+
+      const conta = contaDoDiscord(app.db, perfil);
+      if ('emailComSenha' in conta) return voltarParaEntrar(reply, 'discord-email-com-senha');
+      const { userId } = conta;
       const token = criarSessao(app.db, userId, guardado.data.manter);
       gravarCookie(reply, config, token, guardado.data.manter);
       return reply.redirect(guardado.data.voltar);

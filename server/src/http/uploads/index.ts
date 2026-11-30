@@ -7,6 +7,7 @@
 //   POST   /api/campanhas/:id/mapas/prontos      põe um mapa pronto do site no caso
 //   DELETE /api/campanhas/:id/mapas/:mapaId      apaga um mapa que não está na mesa
 //   POST   /api/campanhas/:id/imagens            imagem de token solta sobre o mapa (RF-24)
+//   GET/POST/DELETE /api/campanhas/:id/faixas     músicas da trilha sonora (mestre; faixas.ts)
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import multipart from '@fastify/multipart';
@@ -31,6 +32,7 @@ import {
   PERSONAGEM_NAO_ENCONTRADO,
 } from '../personagens/dados.ts';
 import { rotasDeArquivos } from './arquivos.ts';
+import { rotasDeFaixas } from './faixas.ts';
 import { apagarSeLivre, converterImagem, salvarImagem } from './imagens.ts';
 import { rotasDeMapas } from './mapa.ts';
 import { lerMultipart } from './multipart.ts';
@@ -156,5 +158,6 @@ export const rotas: FastifyPluginAsync = async (app) => {
   );
 
   rotasDeMapas(app);
+  rotasDeFaixas(app);
   rotasDeArquivos(app);
 };

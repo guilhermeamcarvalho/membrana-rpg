@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import {
+  TIPOS_DE_COMANDO,
   fichaDoDavi,
   rngComSemente,
   type EventoDaMesa,
@@ -8,9 +9,10 @@ import {
   type Rng,
   type TokenNaMesa,
 } from '@membrana/shared';
-import { campaigns, characters, memberships, sessionLog, testLog } from '../db/schema.ts';
+import { campaigns, characters, memberships, sessionLog, testLog, tracks } from '../db/schema.ts';
 import { bancoDeTeste, casoDeTeste, mapaDeTeste } from '../teste/apoio.ts';
 import type { ResultadoDoComando } from './Mesa.ts';
+import { temTratador } from './comandos/index.ts';
 import { casasEmVolta } from './comandos/tokens.ts';
 import { Mesas } from './mesas.ts';
 
@@ -96,11 +98,8 @@ describe('Mesa.aplicar', () => {
     );
   });
 
-  it('comando do contrato que ainda não tem tratador é recusado com aviso', () => {
-    const m = montar();
-    expect(motivo(m.mesa.aplicar(m.ana, { type: 'audio.stop' }))).toBe(
-      'Este comando ainda não está disponível na mesa.',
-    );
+  it('todo comando do contrato tem tratador (nenhum fica "ainda não disponível")', () => {
+    expect(TIPOS_DE_COMANDO.filter((tipo) => !temTratador(tipo))).toEqual([]);
   });
 
   it('eventos saem numerados em sequência, comando após comando', () => {
@@ -596,6 +595,38 @@ describe('dados avulsos, testes da ficha e chat', () => {
     ).toEqual(['dice.rolled', 'dice.rolled']);
   });
 
+  it('a DT do jogador vem do pedido do mestre ou do caso, nunca do que o cliente manda', () => {
+    const m = montar({ sorteio: () => 0.5 });
+    const dtDe = (r: ResultadoDoComando) => {
+      const evento = eventos(r).find((e) => e.type === 'test.resolved');
+      return evento?.type === 'test.resolved' ? evento.registro.resultado.dt : undefined;
+    };
+    const testar = (quem: { id: string }, dt?: number) =>
+      m.mesa.aplicar(quem, {
+        type: 'test.resolve',
+        personagemId: m.davi,
+        periciaId: 'percepcao',
+        ...(dt !== undefined && { dt }),
+      });
+
+    // Sem pedido: a DT padrão do caso (casoDeTeste usa a padrão do sistema), mesmo pedindo 1.
+    const padrao = dtDe(testar(m.bia, 1));
+    expect(padrao).not.toBe(1);
+
+    eventos(m.mesa.aplicar(m.ana, { type: 'group.requestTest', periciaId: 'percepcao', dt: 17 }));
+    expect(dtDe(testar(m.bia, 1))).toBe(17);
+    // O mestre escolhe a que quiser.
+    expect(dtDe(testar(m.ana, 3))).toBe(3);
+    // Outra perícia não é o pedido.
+    const outra = m.mesa.aplicar(m.bia, {
+      type: 'test.resolve',
+      personagemId: m.davi,
+      periciaId: 'luta',
+      dt: 1,
+    });
+    expect(dtDe(outra)).toBe(padrao);
+  });
+
   it('test.resolve: aplica consequências na ficha, avisa todos e grava sem repetir no registro', () => {
     const fila: [number, number][] = [
       [5, 6],
@@ -833,6 +864,49 @@ describe('salas e pontos de interesse (#82, #83)', () => {
 
     eventos(m.mesa.aplicar(m.ana, { type: 'poi.delete', poiId }));
     expect(m.mesa.estado.pois).toEqual([]);
+  });
+
+  it('o jogador não investiga um ponto de interesse sob o breu; o mestre pode', () => {
+    const m = montar({ sorteio: () => 0.5 });
+    eventos(m.mesa.aplicar(m.ana, { type: 'poi.create', nome: 'Porão', x: 100, y: 100 }));
+    const poiId = m.mesa.estado.pois[0]?.id ?? '';
+    eventos(
+      m.mesa.aplicar(m.ana, {
+        type: 'darkness.add',
+        forma: { tipo: 'retangulo', x: 0, y: 0, largura: 300, altura: 300 },
+      }),
+    );
+
+    expect(
+      motivo(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId, modo: 'investigar' })),
+    ).toBe('Esse ponto de interesse não existe neste mapa.');
+    expect(m.mesa.estado.rodada.agiram).toEqual([]);
+    expect(m.mesa.aplicar(m.ana, { type: 'poi.investigate', poiId, modo: 'liberar' }).ok).toBe(
+      true,
+    );
+  });
+
+  it('desafio já superado é recusado sem gastar ação, teste nem PV', () => {
+    // Rolagem alta: o primeiro "destrancar" com DT 1 passa.
+    const m = montar({ sorteio: () => 0.99 });
+    eventos(
+      m.mesa.aplicar(m.ana, {
+        type: 'poi.create',
+        nome: 'Gaveta',
+        x: 160,
+        y: 390,
+        desafio: { tipo: 'destrancar', descricao: 'Trinco frouxo', dt: 1 },
+      }),
+    );
+    const poiId = m.mesa.estado.pois[0]?.id ?? '';
+    eventos(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId, modo: 'desafio' }));
+    expect(m.mesa.estado.pois[0]?.estadoDesafio?.resolvido).toBe(true);
+    eventos(m.mesa.aplicar(m.ana, { type: 'round.end' }));
+
+    expect(motivo(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId, modo: 'desafio' }))).toBe(
+      'Este desafio já foi superado.',
+    );
+    expect(m.mesa.estado.rodada.agiram).toEqual([]);
   });
 
   it('investigar, examinar (−1 PD sem novidade), interagir e desafio travado (#84, #85, #86)', () => {
@@ -1125,5 +1199,60 @@ describe('pistas: criar, enviar, pegar no mapa e apresentar (#87, #88, #89)', ()
     const pistaId = m.mesa.estado.pistas[0]?.id ?? '';
     eventos(m.mesa.aplicar(m.bia, { type: 'clue.take', pistaId }));
     expect(m.mesa.estado.pistas[0]).toMatchObject({ visivel: true, descoberta: true });
+  });
+});
+
+describe('trilha sonora (RF-70 a RF-74)', () => {
+  it('o mestre toca um ambiente pronto, muda o volume e para; o jogador não mexe', () => {
+    const m = montar();
+    expect(motivo(m.mesa.aplicar(m.bia, { type: 'audio.play', faixaId: 'amb:chuva' }))).toBe(
+      'Só o mestre mexe na trilha.',
+    );
+
+    const tocou = eventos(m.mesa.aplicar(m.ana, { type: 'audio.play', faixaId: 'amb:chuva' }));
+    expect(tocou).toMatchObject([
+      {
+        type: 'audio.changed',
+        trilha: { faixaId: 'amb:chuva', nome: 'Chuva na janela', arquivo: null, volume: 0.6 },
+      },
+    ]);
+    expect(eventos(m.mesa.aplicar(m.ana, { type: 'audio.volume', volume: 0.3 }))).toMatchObject([
+      { type: 'audio.volumeChanged', volume: 0.3 },
+    ]);
+    expect(m.mesa.estado.trilha?.volume).toBe(0.3);
+    expect(eventos(m.mesa.aplicar(m.ana, { type: 'audio.stop' }))).toMatchObject([
+      { type: 'audio.changed', trilha: null },
+    ]);
+    expect(motivo(m.mesa.aplicar(m.ana, { type: 'audio.volume', volume: 0.5 }))).toBe(
+      'Nenhuma trilha tocando agora.',
+    );
+  });
+
+  it('toca uma música do caso; faixa que não é do caso é recusada; só a troca vai para o registro', () => {
+    const m = montar();
+    const { id: faixaId } = m.db
+      .insert(tracks)
+      .values({ campaignId: m.caso, nome: 'Sirene', arquivo: `${'c'.repeat(64)}.mp3` })
+      .returning({ id: tracks.id })
+      .get();
+
+    expect(
+      eventos(m.mesa.aplicar(m.ana, { type: 'audio.play', faixaId, volume: 0.8 })),
+    ).toMatchObject([
+      {
+        type: 'audio.changed',
+        trilha: { faixaId, nome: 'Sirene', arquivo: `${'c'.repeat(64)}.mp3`, volume: 0.8 },
+      },
+    ]);
+    expect(motivo(m.mesa.aplicar(m.ana, { type: 'audio.play', faixaId: 'trk_de_outro' }))).toBe(
+      'Essa faixa não existe mais.',
+    );
+    eventos(m.mesa.aplicar(m.ana, { type: 'audio.volume', volume: 0.2 }));
+    const tipos = m.db
+      .select({ tipo: sessionLog.tipo })
+      .from(sessionLog)
+      .all()
+      .map((l) => l.tipo);
+    expect(tipos).toEqual(['audio.changed']);
   });
 });

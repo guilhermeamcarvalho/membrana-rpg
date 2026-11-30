@@ -590,8 +590,9 @@
   background: var(--panel);
 }
 
+/* Sobre o painel escuro: o vermelho claro (6,8:1); o --red ficaria em 2,7:1, abaixo dos 4,5:1. */
 .breu-sob {
-  color: var(--red);
+  color: var(--red-soft);
 }
 
 /* Cartão de resultado no canto inferior esquerdo do mapa, nunca no centro (artboard 10). */
@@ -689,7 +690,11 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  outline: none;
+}
+
+/* O painel recebe foco pelo teclado (tabpanel): o contorno vai por dentro, senão a coluna corta. */
+.mesa-aba-corpo:focus-visible {
+  outline-offset: -2px;
 }
 
 .mesa-aba-lista {
@@ -1501,6 +1506,35 @@
 
 .mesa-nevoa-regua {
   width: 100%;
+}
+
+/* Trilha sonora (RF-70 a RF-73): no topo, o nome encolhe antes do resto; no painel, as faixas. */
+.mesa-trilha-topo {
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.mesa-trilha-nome {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mesa-trilha-volume {
+  width: 80px;
+}
+
+.mesa-trilha-faixa {
+  gap: 8px;
+  align-items: center;
+}
+
+@media (width <= 720px) {
+  .mesa-trilha-nome,
+  .mesa-trilha-volume {
+    display: none;
+  }
 }
 
 /* Cartão do ponto de interesse (#85, #86) */

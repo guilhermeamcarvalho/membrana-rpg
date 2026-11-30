@@ -97,9 +97,14 @@ async function historico(a: FastifyInstance, quem: Pessoa, id: string) {
 
 type Resposta = { teste: RegistroDeTeste; personagem: Personagem };
 
+/** O último teste como o mestre vê (com DT, veredito e falha crítica). */
+async function doMestre(a: FastifyInstance, mestre: Pessoa, id: string) {
+  return (await historico(a, mestre, id)).testes[0];
+}
+
 describe('POST /api/personagens/:id/testes', () => {
   it('rola no servidor com a DT do caso, grava e avisa a mesa', async () => {
-    const { a, eventos, bia, caso, davi } = await mesaPronta();
+    const { a, eventos, ana, bia, caso, davi } = await mesaPronta();
     rolar([5, 6], [9, 10]);
 
     const r = await testar(a, bia, davi.id, { periciaId: 'maquinas' });
@@ -113,11 +118,15 @@ describe('POST /api/personagens/:id/testes', () => {
       periciaId: 'maquinas',
       atributo: 'mente',
       origem: 'virtual',
-      resultado: { total: 14, dt: 9, veredito: 'sucesso', informado: false },
+      resultado: { total: 14, informado: false },
       falhaCritica: null,
       efeitos: [],
     });
     expect(teste.id).toMatch(/^tst_/);
+    // A jogadora não recebe DT nem veredito; o mestre vê no histórico.
+    expect(await doMestre(a, ana, davi.id)).toMatchObject({
+      resultado: { total: 14, dt: 9, veredito: 'sucesso' },
+    });
     expect(personagem.ficha).toEqual(davi.ficha);
     expect(eventos).toEqual([
       { type: 'character.changed', campanhaId: caso, personagemId: davi.id, removido: false },
@@ -149,27 +158,30 @@ describe('POST /api/personagens/:id/testes', () => {
   });
 
   it('falha do Executor enche o Ímpeto automaticamente', async () => {
-    const { a, bia, davi } = await mesaPronta();
+    const { a, ana, bia, davi } = await mesaPronta();
     rolar([1, 6], [2, 10]);
 
     const { teste, personagem } = (
       await testar(a, bia, davi.id, { periciaId: 'maquinas' })
     ).json<Resposta>();
 
-    expect(teste.resultado.veredito).toBe('falha');
+    expect((await doMestre(a, ana, davi.id))?.resultado.veredito).toBe('falha');
     expect(personagem.ficha.impeto).toBe(2);
     expect(teste.efeitos).toEqual(['Ímpeto +1 (2/3).']);
   });
 
   it('falha crítica: o servidor rola o d8 e aplica o efeito', async () => {
-    const { a, bia, davi } = await mesaPronta();
+    const { a, ana, bia, davi } = await mesaPronta();
     rolar([1, 6], [1, 10], [5, 8], [3, 4]);
 
     const { teste, personagem } = (
       await testar(a, bia, davi.id, { periciaId: 'maquinas' })
     ).json<Resposta>();
 
-    expect(teste.falhaCritica).toEqual({
+    // A jogadora vê o efeito nos `efeitos`; o detalhe da tabela, só o mestre.
+    expect(teste.falhaCritica).toBeNull();
+    expect(teste.efeitos).toContain('Falha crítica (Acidente): Perde 3 PV.');
+    expect((await doMestre(a, ana, davi.id))?.falhaCritica).toEqual({
       d8: 5,
       d4: 3,
       nome: 'Acidente',
@@ -298,6 +310,9 @@ describe('POST /api/personagens/:id/testes/informado (dados físicos)', () => {
     const { teste } = r.json<Resposta>();
     expect(teste).toMatchObject({
       origem: 'fisico',
+      resultado: { total: 14, informado: true },
+    });
+    expect(await doMestre(a, ana, davi.id)).toMatchObject({
       resultado: { total: 14, dt: 9, veredito: 'sucesso', informado: true },
     });
     expect(eventos).toEqual([
@@ -323,7 +338,7 @@ describe('POST /api/personagens/:id/testes/informado (dados físicos)', () => {
   });
 
   it('só o resultado, com falha crítica: aplica o d8 e o d4 informados e gasta o Ímpeto', async () => {
-    const { a, bia, davi } = await mesaPronta(fisica());
+    const { a, ana, bia, davi } = await mesaPronta(fisica());
 
     const r = await informar(a, bia, davi.id, {
       periciaId: 'maquinas',
@@ -332,8 +347,8 @@ describe('POST /api/personagens/:id/testes/informado (dados físicos)', () => {
       falhaCritica: { d8: 5, d4: 3 },
     });
 
-    const { teste, personagem } = r.json<Resposta>();
-    expect(teste.falhaCritica).toEqual({
+    const { personagem } = r.json<Resposta>();
+    expect((await doMestre(a, ana, davi.id))?.falhaCritica).toEqual({
       d8: 5,
       d4: 3,
       nome: 'Acidente',
@@ -412,5 +427,55 @@ describe('modo de dados e a regra do caso', () => {
 
     expect((await salvar({ ...davi.ficha, pv: 10 })).statusCode).toBe(200);
     expect((await salvar({ ...davi.ficha, modoDados: 'virtual' })).statusCode).toBe(200);
+  });
+});
+
+describe('DT e veredito: só o mestre escolhe e vê', () => {
+  /** O que ficou gravado no histórico do último teste (com DT e veredito). */
+  const ultimoGravado = (a: FastifyInstance) =>
+    a.db.select().from(testLog).all().at(-1)?.registro as { resultado: { dt: number } };
+
+  it('a DT que o jogador mandar é ignorada: vale a do caso; a resposta vem sem DT e veredito', async () => {
+    const { a, bia, davi } = await mesaPronta();
+    rolar([2, 6], [2, 10]);
+
+    const r = await testar(a, bia, davi.id, { periciaId: 'maquinas', dt: 1 });
+
+    expect(r.statusCode).toBe(201);
+    const { teste } = r.json<Resposta>();
+    expect(teste.resultado.total).toBe(4);
+    expect(teste.resultado).not.toHaveProperty('dt');
+    expect(teste.resultado).not.toHaveProperty('veredito');
+    expect(ultimoGravado(a).resultado.dt).toBe(9);
+
+    const { testes } = await historico(a, bia, davi.id);
+    expect(testes[0]?.resultado).not.toHaveProperty('veredito');
+  });
+
+  it('com a mesa aberta, o jogador testa com a DT do último pedido do mestre nessa perícia', async () => {
+    const { a, ana, bia, caso, davi } = await mesaPronta();
+    const pedido = a.mesas
+      .obter(caso)
+      .aplicar(ana, { type: 'group.requestTest', periciaId: 'maquinas', dt: 15 });
+    expect(pedido.ok).toBe(true);
+    rolar([2, 6], [2, 10]);
+    await testar(a, bia, davi.id, { periciaId: 'maquinas' });
+    expect(ultimoGravado(a).resultado.dt).toBe(15);
+
+    // Outra perícia não é o pedido: volta a DT do caso.
+    rolar([2, 6], [2, 10]);
+    await testar(a, bia, davi.id, { periciaId: 'percepcao' });
+    expect(ultimoGravado(a).resultado.dt).toBe(9);
+  });
+
+  it('o mestre escolhe a DT e recebe DT e veredito', async () => {
+    const { a, ana, davi } = await mesaPronta();
+    rolar([2, 6], [2, 10]);
+
+    const r = await testar(a, ana, davi.id, { periciaId: 'maquinas', dt: 2 });
+
+    expect(r.json<Resposta>().teste.resultado).toMatchObject({ dt: 2, veredito: 'sucesso' });
+    const { testes } = await historico(a, ana, davi.id);
+    expect(testes[0]?.resultado).toMatchObject({ dt: 2, veredito: 'sucesso' });
   });
 });

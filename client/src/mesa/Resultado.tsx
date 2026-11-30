@@ -10,7 +10,7 @@ import {
   type RegistroDeTeste,
   type Veredito,
 } from '@membrana/shared';
-import { Button, cx, Die, Icon, Note, textoDoVeredito } from '../ui/index.ts';
+import { Button, cx, Die, Icon, Note, textoDoTotal, textoDoVeredito } from '../ui/index.ts';
 
 const TEMPO_LIMITE_MS = 8000;
 
@@ -53,7 +53,9 @@ export function Resultado({
   }, [pausado, tempoLimiteMs, registro]);
 
   const mestre = papel === 'mestre';
-  const estilo = ESTILO_DO_VEREDITO[registro.resultado.veredito];
+  // O jogador recebe o registro sem DT e veredito (só o mestre vê).
+  const { veredito, dt } = registro.resultado;
+  const estilo = veredito ? ESTILO_DO_VEREDITO[veredito] : null;
   const quem =
     registro.personagemNome ??
     nomesDePersonagens[registro.personagemId] ??
@@ -64,7 +66,7 @@ export function Resultado({
 
   return (
     <section
-      className={cx('result mesa-resultado', mestre && estilo.tom)}
+      className={cx('result mesa-resultado', mestre && estilo?.tom)}
       aria-label="Resultado do teste na mesa"
       onMouseEnter={() => {
         setPausado(true);
@@ -106,10 +108,12 @@ export function Resultado({
           })}
         </div>
         <div className="result-total">
-          <span className={cx('num', mestre && estilo.cor)}>{registro.resultado.total}</span>
-          {mestre && (
-            <span className={cx('verdict', estilo.cor)}>
-              {textoDoVeredito(registro.resultado.veredito)} · DT {registro.resultado.dt}
+          <span className={cx('num', mestre && estilo?.cor)}>
+            {textoDoTotal(registro.resultado.total)}
+          </span>
+          {mestre && veredito && (
+            <span className={cx('verdict', estilo?.cor)}>
+              {textoDoVeredito(veredito)} · DT {dt}
             </span>
           )}
         </div>

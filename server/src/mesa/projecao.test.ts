@@ -7,6 +7,7 @@ import {
   type EstadoDaMesa,
   type EventoDaMesa,
   type PropNaMesa,
+  type RegistroDeTeste,
   type TokenNaMesa,
 } from '@membrana/shared';
 import { projetarEstado, projetarEventos, projetarRegistro, type Espectador } from './projecao.ts';
@@ -31,6 +32,7 @@ const SEGREDOS = {
   contextoPoi: 'SEGREDO-CONTEXTO-POI',
   infoPoi: 'SEGREDO-INFO-POI',
   desafioPoi: 'SEGREDO-DESAFIO-POI',
+  poiNoBreu: 'SEGREDO-POI-NO-BREU',
 } as const;
 
 const ANA: Espectador = { id: 'usr_ana', papel: 'mestre', personagemId: null };
@@ -95,6 +97,19 @@ function mesaCheiaDeSegredos(): EstadoDaMesa {
         informacoes: [{ id: 'inf_1', nivel: 7, texto: SEGREDOS.infoPoi, descoberta: false }],
         desafio: { tipo: 'tranca', descricao: SEGREDOS.desafioPoi, dt: 10 },
         contextoMestre: SEGREDOS.contextoPoi,
+      },
+      {
+        id: 'poi_no_breu',
+        salaId: null,
+        numero: 2,
+        nome: SEGREDOS.poiNoBreu,
+        descricao: SEGREDOS.poiNoBreu,
+        x: 600,
+        y: 600,
+        pericias: [],
+        informacoes: [],
+        desafio: null,
+        contextoMestre: '',
       },
     ],
     pistas: [
@@ -240,6 +255,7 @@ function eventosComSegredos(estado: EstadoDaMesa): EventoDaMesa[] {
       seq: 12,
     },
     { type: 'poi.changed', poiId: 'poi_1', poi: estado.pois[0] ?? null, seq: 13 },
+    { type: 'poi.changed', poiId: 'poi_no_breu', poi: estado.pois[1] ?? null, seq: 14 },
   ];
 }
 
@@ -643,5 +659,165 @@ describe('projetarRegistro (session_log)', () => {
     const poiNoEvento = paraJogador[0]?.type === 'poi.changed' ? paraJogador[0].poi : null;
     expect(poiNoEvento).not.toBeNull();
     expect('destinoMapaId' in (poiNoEvento ?? {})).toBe(false);
+  });
+});
+
+describe('pontos de interesse sob o breu', () => {
+  const comPoi = (breu: EstadoDaMesa['breu']): EstadoDaMesa => ({
+    ...mesaCheiaDeSegredos(),
+    breu,
+  });
+
+  it('o jogador não recebe o POI sob o breu; o mestre recebe', () => {
+    const estado = comPoi([BREU]);
+    expect(projetarEstado(BIA, estado).pois.map((p) => p.id)).toEqual(['poi_1']);
+    expect(projetarEstado(ANA, estado).pois.map((p) => p.id)).toEqual(['poi_1', 'poi_no_breu']);
+  });
+
+  it('revelar o breu faz o POI chegar inteiro; cobrir de novo, sumir', () => {
+    const coberto = comPoi([BREU]);
+    const revelado = comPoi([]);
+    const revelar = projetarEventos(
+      BIA,
+      [{ type: 'darkness.changed', breu: [], seq: 30 }],
+      coberto,
+      revelado,
+    );
+    expect(revelar).toContainEqual(
+      expect.objectContaining({
+        type: 'poi.changed',
+        poiId: 'poi_no_breu',
+        poi: expect.objectContaining({ nome: SEGREDOS.poiNoBreu }) as unknown,
+        seq: 30,
+      }),
+    );
+    const cobrir = projetarEventos(
+      BIA,
+      [{ type: 'darkness.changed', breu: [BREU], seq: 31 }],
+      revelado,
+      coberto,
+    );
+    expect(cobrir).toContainEqual({
+      type: 'poi.changed',
+      poiId: 'poi_no_breu',
+      poi: null,
+      seq: 31,
+    });
+  });
+
+  it('POI que o mestre arrasta para dentro do breu some da vista do jogador', () => {
+    const antes = comPoi([BREU]);
+    const fora = {
+      ...antes,
+      pois: antes.pois.map((p) => (p.id === 'poi_1' ? p : { ...p, x: 50, y: 50 })),
+    };
+    expect(
+      projetarEventos(
+        BIA,
+        [{ type: 'poi.changed', poiId: 'poi_no_breu', poi: null, seq: 40 }],
+        fora,
+        antes,
+      ),
+    ).toEqual([{ type: 'poi.changed', poiId: 'poi_no_breu', poi: null, seq: 40 }]);
+    // Que nunca esteve à vista, nem chega.
+    expect(
+      projetarEventos(
+        BIA,
+        [{ type: 'poi.changed', poiId: 'poi_no_breu', poi: antes.pois[1] ?? null, seq: 41 }],
+        antes,
+        antes,
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe('DT e veredito só para o mestre', () => {
+  const registro: RegistroDeTeste = {
+    id: 'tst_1',
+    personagemId: 'chr_davi',
+    campanhaId: 'cmp_1',
+    autor: { id: BIA.id, nome: 'Bia' },
+    periciaId: 'percepcao',
+    atributo: 'mente',
+    origem: 'virtual',
+    resultado: {
+      dados: [],
+      total: 9,
+      dt: 13,
+      ra: 6,
+      rb: 3,
+      veredito: 'falhaCritica',
+      informado: false,
+    },
+    falhaCritica: { d8: 2, nome: 'Acidente', descricao: 'Perde d4 PV.' },
+    efeitos: ['Ímpeto +1 (1/3).'],
+    em: 'x',
+  };
+
+  it('o test.resolved chega ao jogador sem DT, veredito e falha crítica; ao mestre, inteiro', () => {
+    const estado = mesaCheiaDeSegredos();
+    const evento: EventoDaMesa = { type: 'test.resolved', registro, seq: 50 };
+    const [doJogador] = projetarEventos(BIA, [evento], estado, estado);
+    expect(doJogador).toMatchObject({
+      registro: { resultado: { total: 9 }, efeitos: registro.efeitos },
+    });
+    expect(doJogador).not.toHaveProperty('registro.resultado.dt');
+    expect(doJogador).not.toHaveProperty('registro.resultado.veredito');
+    expect(doJogador).toHaveProperty('registro.falhaCritica', null);
+    expect(projetarEventos(ANA, [evento], estado, estado)).toEqual([evento]);
+    expect(projetarRegistro(BIA, [evento])[0]).not.toHaveProperty('registro.resultado.dt');
+  });
+
+  it('os efeitos (que entregam o veredito) vão só ao dono do personagem', () => {
+    const estado = mesaCheiaDeSegredos();
+    const evento: EventoDaMesa = { type: 'test.resolved', registro, seq: 53 };
+    const [doCaio] = projetarEventos(CAIO, [evento], estado, estado);
+    expect(doCaio).toHaveProperty('registro.efeitos', []);
+    expect(doCaio).toHaveProperty('registro.resultado.total', 9);
+    expect(projetarRegistro(CAIO, [evento])[0]).toHaveProperty('registro.efeitos', []);
+    expect(projetarRegistro(BIA, [evento])[0]).toHaveProperty('registro.efeitos', registro.efeitos);
+  });
+
+  it('no "só o resultado" sem a soma, o total (tirado da DT) também não vai', () => {
+    const soVeredito: RegistroDeTeste = {
+      ...registro,
+      origem: 'fisico',
+      resultado: {
+        ...registro.resultado,
+        total: 13,
+        informado: true,
+        soVeredito: { soma: false, maior: false, menor: false },
+      },
+    };
+    const [doJogador] = projetarEventos(
+      BIA,
+      [{ type: 'test.resolved', registro: soVeredito, seq: 51 }],
+      mesaCheiaDeSegredos(),
+      mesaCheiaDeSegredos(),
+    );
+    expect(doJogador).not.toHaveProperty('registro.resultado.total');
+  });
+
+  it('o pedido de teste em grupo chega ao jogador sem a DT', () => {
+    const estado = mesaCheiaDeSegredos();
+    const pedido: EventoDaMesa = {
+      type: 'group.testRequested',
+      autorId: ANA.id,
+      periciaId: 'percepcao',
+      dt: 15,
+      seq: 52,
+    };
+    expect(projetarEventos(BIA, [pedido], estado, estado)).toEqual([
+      { type: 'group.testRequested', autorId: ANA.id, periciaId: 'percepcao', seq: 52 },
+    ]);
+    expect(projetarEventos(ANA, [pedido], estado, estado)).toEqual([pedido]);
+  });
+
+  it('o pedido guardado no estado nunca vai para o jogador', () => {
+    const estado = {
+      ...mesaCheiaDeSegredos(),
+      pedidoDeTeste: { periciaId: 'percepcao' as const, dt: 15 },
+    };
+    expect(projetarEstado(BIA, estado)).not.toHaveProperty('pedidoDeTeste');
   });
 });

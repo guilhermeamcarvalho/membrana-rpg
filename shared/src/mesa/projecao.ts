@@ -4,6 +4,7 @@
 // Campo secreto novo? Trate aqui e acrescente o segredo em projecao.test.ts.
 import { sobBreu } from './breu.ts';
 import type { Papel } from '../permissoes.ts';
+import { registroParaJogador, type RegistroDeTeste } from '../schemas/teste-op2.ts';
 import type {
   EstadoDaMesa,
   EstadoDoCombate,
@@ -59,6 +60,17 @@ export function pistaParaJogador(
     texto: pista.texto,
     imagem: pista.imagem ?? null,
   };
+}
+
+/** O teste como o jogador recebe: sem DT e veredito; os efeitos, só se o personagem for o dele. */
+function registroDoTeste(quem: Espectador, registro: RegistroDeTeste): RegistroDeTeste {
+  const dono = quem.personagemId !== null && quem.personagemId === registro.personagemId;
+  return registroParaJogador(registro, { dono });
+}
+
+/** O jogador vê o ponto de interesse que não está sob o breu (como as pistas, RF-41). */
+export function poiVisivel(quem: Espectador, poi: PoiNaMesa, estado: Pick<EstadoDaMesa, 'breu'>) {
+  return quem.papel === 'mestre' || !sobBreu(estado.breu, poi);
 }
 
 /** Ponto de interesse para o jogador: sem contextoMestre e com informações ocultas como tarjas. */
@@ -164,7 +176,7 @@ export function projetarEstado(quem: Espectador, estado: EstadoDaMesa): VisaoDaM
     combate: combatParaJogador(quem, estado.combate, estado),
     tokens: estado.tokens.filter((t) => tokenVisivel(quem, t, estado)),
     props: estado.props.filter((p) => propVisivel(quem, p, estado)),
-    pois: estado.pois.map(poiParaJogador),
+    pois: estado.pois.filter((p) => poiVisivel(quem, p, estado)).map(poiParaJogador),
     pistas: estado.pistas.map((p) => pistaParaJogador(p, estado)).filter((p) => p !== null),
     inventario: inventario(estado).filter((i) => itemVisivel(quem, i)),
   };
@@ -262,8 +274,8 @@ function projetarParaJogador(
     case 'campaign.deleted':
     case 'map.activated':
     case 'map.changed':
-    case 'test.resolved':
     case 'audio.changed':
+    case 'audio.volumeChanged':
     case 'round.started':
     case 'round.acted':
     case 'combat.started':
@@ -271,8 +283,21 @@ function projetarParaJogador(
     case 'combat.ended':
     case 'mist.changed':
     case 'board.pinged':
-    case 'group.testRequested':
       return [evento];
+
+    // DT e veredito são do mestre: o jogador vê o total e os dados (decisão A da revisão).
+    case 'test.resolved':
+      return [{ ...evento, registro: registroDoTeste(quem, evento.registro) }];
+
+    case 'group.testRequested':
+      return [
+        {
+          type: evento.type,
+          autorId: evento.autorId,
+          periciaId: evento.periciaId,
+          seq: evento.seq,
+        },
+      ];
 
     case 'combat.updated':
       return [{ ...evento, combate: combatParaJogador(quem, evento.combate, depois) }];
@@ -351,15 +376,33 @@ function projetarParaJogador(
         pista: item ? pistaParaJogador(item, depois) : null,
         seq: evento.seq,
       }));
-      return [evento, ...tokens, ...props, ...pistas];
+      const pois = quemMudouDeVista(
+        antes.pois,
+        depois.pois,
+        (p) => poiVisivel(quem, p, antes),
+        (p) => poiVisivel(quem, p, depois),
+      ).map(({ id, item }) => ({
+        type: 'poi.changed' as const,
+        poiId: id,
+        poi: item ? poiParaJogador(item) : null,
+        seq: evento.seq,
+      }));
+      return [evento, ...tokens, ...props, ...pistas, ...pois];
     }
 
     case 'room.updated':
       return [];
 
     case 'poi.changed': {
+      // Como a pista: à vista, chega sem os segredos; acabou de entrar no breu (ou foi apagado),
+      // vira null; nunca esteve à vista, nem chega.
       const agora = depois.pois.find((p) => p.id === evento.poiId);
-      return [{ ...evento, poi: agora ? poiParaJogador(agora) : null }];
+      if (agora && poiVisivel(quem, agora, depois)) {
+        return [{ ...evento, poi: poiParaJogador(agora) }];
+      }
+      const via = antes.pois.find((p) => p.id === evento.poiId);
+      if (via && poiVisivel(quem, via, antes)) return [{ ...evento, poi: null }];
+      return [];
     }
 
     case 'clue.changed': {
@@ -416,7 +459,7 @@ export function projetarRegistro(
   eventos: readonly EventoDaMesa[],
 ): EventoDaMesa[] {
   if (quem.papel === 'mestre') return [...eventos];
-  return eventos.filter((evento) => {
+  const visiveis = eventos.filter((evento) => {
     switch (evento.type) {
       case 'chat.message':
         return evento.para === null || evento.para === quem.id || evento.autorId === quem.id;
@@ -435,4 +478,9 @@ export function projetarRegistro(
         return false;
     }
   });
+  return visiveis.map((evento) =>
+    evento.type === 'test.resolved'
+      ? { ...evento, registro: registroDoTeste(quem, evento.registro) }
+      : evento,
+  );
 }

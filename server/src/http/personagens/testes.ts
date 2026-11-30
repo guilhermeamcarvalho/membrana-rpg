@@ -6,7 +6,7 @@
 //                                      servidor aplica as mesmas regras (origem "fisico")
 //   GET  /api/personagens/:id/testes   o histórico, do mais novo para o mais antigo
 // O histórico fica em `test_log` até a Fase 2, quando os testes passam a ir para `session_log`.
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
   atributoDaPericia,
@@ -16,13 +16,14 @@ import {
   esquemaTesteInformado,
   migrarFicha,
   registrarTesteInformado,
+  registroParaJogador,
   testarPericia,
   type OrigemDoTeste,
   type PericiaOp2,
   type RegistroDeTeste,
   type TesteDaFicha,
 } from '@membrana/shared';
-import { campaigns, characters, testLog, users } from '../../db/schema.ts';
+import { campaigns, characters, memberships, testLog, users } from '../../db/schema.ts';
 import { usuarioLogado } from '../auth/sessao.ts';
 import { ErroDaApi, validar } from '../erros.ts';
 import {
@@ -57,6 +58,34 @@ function dtPadraoDo(app: FastifyInstance, { personagem }: LinhaDePersonagem): nu
   return caso?.dtPadrao ?? DT_PADRAO;
 }
 
+/** Se quem pediu é o mestre do caso do personagem: só ele escolhe a DT e vê DT e veredito. */
+function ehMestreDoCaso(app: FastifyInstance, { personagem }: LinhaDePersonagem, userId: string) {
+  if (!personagem.campaignId) return false;
+  const vinculo = app.db
+    .select({ papel: memberships.papel })
+    .from(memberships)
+    .where(and(eq(memberships.campaignId, personagem.campaignId), eq(memberships.userId, userId)))
+    .get();
+  return vinculo?.papel === 'mestre';
+}
+
+/**
+ * A DT do teste. O mestre escolhe; o jogador não (nem a conhece): vale a do último "pedir teste ao
+ * grupo" nessa perícia, se a mesa do caso estiver aberta, ou a DT padrão do caso. É a mesma regra
+ * do teste pela mesa (mesa/comandos/testes.ts).
+ */
+function dtDoTeste(
+  app: FastifyInstance,
+  { linha, mestre }: { linha: LinhaDePersonagem; mestre: boolean },
+  periciaId: PericiaOp2,
+  pedida: number | undefined,
+): number {
+  if (mestre) return pedida ?? dtPadraoDo(app, linha);
+  const caso = linha.personagem.campaignId;
+  const pedido = caso ? app.mesas.existente(caso)?.estado.pedidoDeTeste : undefined;
+  return pedido?.periciaId === periciaId ? pedido.dt : dtPadraoDo(app, linha);
+}
+
 /** O personagem e a ficha atual, se quem pediu pode testar por ele (o dono ou o mestre). */
 function paraTestar(app: FastifyInstance, request: FastifyRequest<{ Params: { id: string } }>) {
   const usuario = usuarioLogado(request);
@@ -73,7 +102,12 @@ function paraTestar(app: FastifyInstance, request: FastifyRequest<{ Params: { id
   if (linha.tipo !== 'op2') {
     throw new ErroDaApi(422, 'SISTEMA_SEM_FICHA', 'Este sistema ainda não tem testes pela ficha.');
   }
-  return { usuario, linha, ficha: migrarFicha(linha.personagem.ficha) };
+  return {
+    usuario,
+    linha,
+    mestre: ehMestreDoCaso(app, linha, usuario.id),
+    ficha: migrarFicha(linha.personagem.ficha),
+  };
 }
 
 /** Roda a regra; o que ela recusar vira 422 no campo, para a tela marcar o lugar certo. */
@@ -95,7 +129,7 @@ function aplicarRegra(regra: () => TesteDaFicha): TesteDaFicha {
 function gravarTeste(
   app: FastifyInstance,
   reply: FastifyReply,
-  { usuario, linha }: Omit<ReturnType<typeof paraTestar>, 'ficha'>,
+  { usuario, linha, mestre }: Omit<ReturnType<typeof paraTestar>, 'ficha'>,
   periciaId: PericiaOp2,
   teste: TesteDaFicha,
   origem: OrigemDoTeste,
@@ -139,9 +173,12 @@ function gravarTeste(
     ...registro,
     em: gravado.criadoEm.toISOString(),
   };
-  return reply
-    .status(201)
-    .send({ teste: resposta, personagem: paraApi(carregar(app.db, linha.personagem.id)) });
+  return reply.status(201).send({
+    // DT e veredito só para o mestre, como na mesa (shared/mesa/projecao.ts).
+    // Quem testa sem ser o mestre é o dono (paraTestar só deixa os dois): recebe os efeitos.
+    teste: mestre ? resposta : registroParaJogador(resposta, { dono: true }),
+    personagem: paraApi(carregar(app.db, linha.personagem.id)),
+  });
 }
 
 export function rotasDeTestes(app: FastifyInstance) {
@@ -155,7 +192,7 @@ export function rotasDeTestes(app: FastifyInstance) {
         'Esta ficha está no modo de dados físicos: role na mão e informe o resultado.',
       );
     }
-    const dt = pedido.dt ?? dtPadraoDo(app, quem.linha);
+    const dt = dtDoTeste(app, quem, pedido.periciaId, pedido.dt);
     const teste = aplicarRegra(() => testarPericia(ficha, { ...pedido, dt }, app.sorteio));
     return gravarTeste(app, reply, quem, pedido.periciaId, teste, 'virtual');
   });
@@ -179,7 +216,7 @@ export function rotasDeTestes(app: FastifyInstance) {
         'O mestre deste caso não permite dados físicos. Troque a ficha para dados virtuais.',
       );
     }
-    const dt = pedido.dt ?? dtPadraoDo(app, quem.linha);
+    const dt = dtDoTeste(app, quem, pedido.periciaId, pedido.dt);
     const teste = aplicarRegra(() =>
       registrarTesteInformado(
         ficha,
@@ -192,7 +229,9 @@ export function rotasDeTestes(app: FastifyInstance) {
 
   app.get<{ Params: { id: string } }>('/personagens/:id/testes', (request) => {
     const linha = carregar(app.db, request.params.id);
-    const acesso = acessoAo(app.db, usuarioLogado(request), linha);
+    const usuario = usuarioLogado(request);
+    const acesso = acessoAo(app.db, usuario, linha);
+    const mestre = ehMestreDoCaso(app, linha, usuario.id);
     if (!acesso.conhece) throw PERSONAGEM_NAO_ENCONTRADO;
     if (!acesso.podeVer) {
       throw new ErroDaApi(
@@ -227,6 +266,8 @@ export function rotasDeTestes(app: FastifyInstance) {
         ...(t.registro as Registro),
         em: t.criadoEm.toISOString(),
       }));
-    return { testes };
+    return {
+      testes: mestre ? testes : testes.map((t) => registroParaJogador(t, { dono: acesso.ehDono })),
+    };
   });
 }

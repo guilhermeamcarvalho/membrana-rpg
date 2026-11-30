@@ -1,12 +1,12 @@
 /// <reference types="node" />
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
-import { CONFIG_OP2, esquemaConfigOp2, ID_OP2 } from '@membrana/shared';
+import { CONFIG_OP2, esquemaConfigOp2, fichaDoDavi, ID_OP2, migrarFicha } from '@membrana/shared';
 import { bancoDeTeste } from '../teste/apoio.ts';
-import { abrirBanco, migrar, schema } from './index.ts';
+import { abrirBanco, migrar, PASTA_DAS_MIGRACOES, schema } from './index.ts';
 import { semear } from './seed.ts';
 
 const { users, campaigns, memberships, gameSystems } = schema;
@@ -149,5 +149,44 @@ describe('seed', () => {
 
     expect(esquemaConfigOp2.safeParse(op2?.config).success).toBe(true);
     expect(op2?.config).toEqual(CONFIG_OP2);
+  });
+});
+
+describe('reparo 0018: PV e PD acima do máximo', () => {
+  it('limita ao máximo as fichas gravadas com erro; as certas ficam como estão', () => {
+    const banco = bancoDeTeste();
+    abertos.push(banco.sqlite);
+    const { id: dono } = banco.db
+      .insert(users)
+      .values({ nome: 'Bia' })
+      .returning({ id: users.id })
+      .get();
+    const certa = fichaDoDavi();
+    const quebrada = { ...fichaDoDavi(), pd: certa.pdMax + 2, pv: certa.pvMax + 1 };
+    const [idCerta, idQuebrada] = [certa, quebrada].map(
+      (ficha) =>
+        banco.db
+          .insert(schema.characters)
+          .values({ ownerId: dono, systemId: ID_OP2, ficha })
+          .returning({ id: schema.characters.id })
+          .get().id,
+    );
+
+    const sql = readFileSync(
+      join(PASTA_DAS_MIGRACOES, '0018_reparar_pd_acima_do_maximo.sql'),
+      'utf8',
+    );
+    for (const comando of sql.split('--> statement-breakpoint')) banco.sqlite.exec(comando);
+
+    const ler = (id: string | undefined) =>
+      migrarFicha(
+        banco.db
+          .select({ ficha: schema.characters.ficha })
+          .from(schema.characters)
+          .where(eq(schema.characters.id, id ?? ''))
+          .get()?.ficha,
+      );
+    expect(ler(idQuebrada)).toMatchObject({ pd: certa.pdMax, pv: certa.pvMax });
+    expect(ler(idCerta)).toEqual(certa);
   });
 });

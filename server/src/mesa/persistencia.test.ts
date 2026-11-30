@@ -243,6 +243,34 @@ describe('o mapa ativo nas tabelas dele', () => {
     m.sqlite.close();
   });
 
+  it('trocar de mapa e voltar não perde o desafio nem as descobertas dos pontos de interesse', () => {
+    const m = montar();
+    const segundo = mapaDeTeste(m, m.caso, { nome: 'Porão' });
+    m.mesa.aplicar(m.ana, {
+      type: 'poi.create',
+      nome: 'Porta do arquivo',
+      x: 100,
+      y: 100,
+      informacoes: [{ id: 'inf_1', nivel: 1, texto: 'Marcas de unha na madeira' }],
+      desafio: { tipo: 'destrancar', descricao: 'Cadeado velho', dt: 30 },
+    });
+    const poiId = m.mesa.estado.pois[0]?.id ?? '';
+    const r = m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId, modo: 'desafio' });
+    expect(r.ok).toBe(true);
+    m.mesas.salvarTudo();
+    const desafio = m.mesa.estado.pois[0]?.estadoDesafio;
+    expect(desafio?.tentativasUsadas).toBe(1);
+
+    // A troca de mapa grava o mapa que sai; a volta relê do banco.
+    m.mesa.aplicar(m.ana, { type: 'map.activate', mapaId: segundo.id });
+    m.mesa.aplicar(m.ana, { type: 'map.activate', mapaId: m.mapa.id });
+    expect(m.mesa.estado.pois[0]?.estadoDesafio).toEqual(desafio);
+
+    m.mesas.salvarTudo();
+    expect(new Mesas(m.db).obter(m.caso).estado.pois[0]?.estadoDesafio).toEqual(desafio);
+    m.sqlite.close();
+  });
+
   it('um salvamento antigo, com tokens soltos no estado, não traz esses tokens de volta', () => {
     const m = montar();
     m.mesas.salvarTudo();

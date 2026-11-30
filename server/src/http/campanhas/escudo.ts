@@ -13,6 +13,7 @@ import { personagensNaMesa } from '../../mesa/dados.ts';
 import { projetarEstado } from '../../mesa/projecao.ts';
 import { usuarioLogado } from '../auth/sessao.ts';
 import { ErroDaApi } from '../erros.ts';
+import { registrarErro } from '../../observabilidade.ts';
 import { limparImagensDePistasOrfas } from '../uploads/imagens.ts';
 import { campanhaVisivel } from './dados.ts';
 
@@ -98,9 +99,16 @@ export function rotaEscudo(app: FastifyInstance) {
       antes: r.antes,
       depois: r.depois,
     });
-    await limparImagensDePistasOrfas(app.db, app.config.UPLOADS_DIR, r.antes, r.depois, (n) =>
-      app.mesas.usaArquivo(n),
-    );
+    // O comando já valeu e foi para a mesa: uma falha na limpeza vai para o log, não vira 500
+    // (que faria o mestre repetir uma edição que já aconteceu).
+    try {
+      await limparImagensDePistasOrfas(app.db, app.config.UPLOADS_DIR, r.antes, r.depois, (n) =>
+        app.mesas.usaArquivo(n),
+      );
+    } catch (erro) {
+      request.log.error({ err: erro, campanhaId: id }, 'não deu para limpar imagens de pistas');
+      registrarErro(erro, { metodo: request.method, url: request.url });
+    }
     const visao = projetarEstado(
       { id: usuario.id, papel: 'mestre', personagemId: null },
       mesa.estado,

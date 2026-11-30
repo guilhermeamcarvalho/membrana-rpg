@@ -69,6 +69,7 @@ describe('POST /api/auth/cadastro', () => {
         id: expect.stringMatching(/^usr_/) as string,
         nome: MARTA.nome,
         email: MARTA.email,
+        emailConfirmado: false,
       },
     });
     expect(resposta.body).not.toContain(MARTA.senha);
@@ -190,6 +191,27 @@ describe('limite de tentativas (#14)', () => {
     for (let i = 0; i < LIMITE_DE_TENTATIVAS; i++) await entrar(a, `p${String(i)}@x.com`, 'x');
 
     expect((await entrar(a, 'outro@x.com', 'x')).statusCode).toBe(429);
+  });
+
+  it('o cadastro também tem limite por IP (cada um calcula um Argon2 de 64 MiB)', async () => {
+    const a = await montar();
+    const cadastroDe = (i: number) =>
+      a.inject({
+        method: 'POST',
+        url: '/api/auth/cadastro',
+        payload: { ...MARTA, email: `pessoa${String(i)}@exemplo.com` },
+        remoteAddress: '10.0.0.7',
+      });
+
+    for (let i = 0; i < LIMITE_DE_TENTATIVAS; i++) {
+      expect((await cadastroDe(i)).statusCode).toBe(201);
+    }
+    const sexto = await cadastroDe(99);
+
+    expect(sexto.statusCode).toBe(429);
+    expect(sexto.json()).toMatchObject({ erro: { codigo: 'MUITAS_TENTATIVAS' } });
+    // Outro IP segue livre, e o limite do cadastro não gasta as tentativas de entrar.
+    expect((await entrar(a, 'pessoa0@exemplo.com', MARTA.senha, '10.0.0.7')).statusCode).toBe(200);
   });
 
   it('volta ao normal depois de 1 minuto', async () => {
