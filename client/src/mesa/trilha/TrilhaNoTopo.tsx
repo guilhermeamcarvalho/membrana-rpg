@@ -17,12 +17,8 @@ export function TrilhaNoTopo({ trilha }: { trilha: TrilhaTocando | null }) {
         {trilha.nome}
       </span>
       {bloqueada ? (
-        <Button
-          size="sm"
-          variant="primary"
-          icon={<Icon name="volume" size="sm" />}
-          onClick={liberar}
-        >
+        // Secundário: é um aviso do navegador, não a ação principal da mesa.
+        <Button size="sm" icon={<Icon name="volume" size="sm" />} onClick={liberar}>
           Ativar som
         </Button>
       ) : (

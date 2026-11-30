@@ -90,6 +90,7 @@ export function SeletorVerComo({
   return (
     <div className="row" style={{ gap: 4, alignItems: 'center' }}>
       <Select
+        className="sm"
         aria-label="Visão da mesa"
         value={atual ? atual.donoId : ''}
         onChange={(e) => {

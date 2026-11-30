@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { abrir, json, personagem, servidor } from '../../teste/apoio.tsx';
-import { personagensEmUso } from './TesteAvulso.tsx';
 
 afterEach(() => {
   cleanup();
@@ -24,8 +23,6 @@ function montar(lista = [DAVI, RUI]) {
 const secoes = () => screen.getByRole('navigation', { name: 'Seções do Arquivo' });
 const lista = () => screen.getByRole('list', { name: /^Entradas de/ });
 const busca = () => screen.getByRole('searchbox', { name: 'Buscar no Arquivo' });
-/** O cartão do teste avulso, a partir de algo dentro dele. */
-const avulso = (dentro: HTMLElement) => dentro.closest('.arq-cartao') as HTMLElement;
 
 describe('Arquivo (#55)', () => {
   it('abre em Testes e dados, com as sete seções e o detalhe da primeira entrada', async () => {
@@ -108,43 +105,6 @@ describe('Arquivo (#55)', () => {
     expect(within(secoes()).getByRole('button', { name: /As 20 perícias/ }).textContent).toMatch(
       /1$/,
     );
-  });
-});
-
-describe('teste avulso', () => {
-  it('rola uma perícia do personagem em uso, sem mexer na ficha', async () => {
-    montar();
-    const cartao = avulso(await screen.findByText('Teste avulso'));
-    expect(await within(cartao).findByText(/Com a ficha de Davi/)).toBeDefined();
-
-    fireEvent.change(within(cartao).getByRole('combobox', { name: 'Perícia' }), {
-      target: { value: 'crime' },
-    });
-    fireEvent.click(within(cartao).getByRole('button', { name: 'Rolar' }));
-
-    const resultado = within(cartao).getByRole('region', { name: 'Resultado do teste' });
-    expect(within(resultado).getByText(/Crime · Físico · avulso/)).toBeDefined();
-    expect(within(resultado).getByText(/a ficha não muda|A ficha não muda/)).toBeDefined();
-  });
-
-  it('sem personagem em uso, manda escolher um', async () => {
-    montar([RUI]);
-    const aviso = await screen.findByText(/Nenhum personagem em uso num caso/);
-    expect(within(avulso(aviso)).getByRole('link', { name: 'Personagens' })).toBeDefined();
-  });
-
-  it('só conta Ordem Paranormal II em uso num caso em curso', () => {
-    const encerrado = personagem({
-      id: 'chr_lia',
-      campanha: { id: 'cmp_3', nome: 'Ala 13', encerrado: true },
-    });
-    const inventado = personagem({
-      id: 'chr_kael',
-      sistema: { id: 'sys_x', nome: 'Cinzas d20', tipo: 'inventado' },
-    });
-    expect(personagensEmUso([DAVI, RUI, encerrado, inventado]).map((p) => p.id)).toEqual([
-      'chr_davi',
-    ]);
   });
 });
 

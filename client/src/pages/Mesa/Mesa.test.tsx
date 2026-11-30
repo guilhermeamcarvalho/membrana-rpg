@@ -158,7 +158,7 @@ describe('conexão', () => {
     expect((socket().opcoes as { auth: unknown }).auth).toEqual({ campanhaId: 'cmp_1' });
     expect(await screen.findByTestId('palco')).toHaveProperty('textContent', 'Rádio, 2º andar');
     expect(screen.getByRole('heading', { name: 'O Sinal de Santa Ermida' })).toBeDefined();
-    expect(screen.getByText(/sua vez/)).toBeDefined();
+    expect(screen.getByText('Sua vez').getAttribute('role')).toBe('status');
     expect(screen.getByText('Ao vivo')).toBeDefined();
   });
 
@@ -1693,5 +1693,42 @@ describe('trilha sonora (RF-70 a RF-73)', () => {
     });
     // Nada vai para a mesa: o volume de cada um é só dele.
     expect(socket().comandos).toEqual([]);
+  });
+});
+
+describe('atalhos de teclado', () => {
+  it('"/" põe o cursor no chat', async () => {
+    await naMesa(visao());
+    await screen.findByTestId('palco');
+    fireEvent.keyDown(window, { key: '/' });
+    expect(document.activeElement?.getAttribute('data-atalho')).toBe('chat');
+  });
+
+  it('"]" passa o turno do combate, só para o mestre', async () => {
+    const combate = {
+      ativo: true,
+      rodada: 1,
+      turnoIndex: 0,
+      participantes: [
+        {
+          id: 'p1',
+          tipo: 'npc' as const,
+          nome: 'Vulto',
+          tokenId: null,
+          donoId: null,
+          personagemId: null,
+          iniciativa: 10,
+          oculto: false,
+          incapacitado: false,
+          condicoes: [],
+        },
+      ],
+    };
+    await naMesa({ ...visao({ papel: 'mestre' }), combate });
+    await screen.findByTestId('palco');
+    fireEvent.keyDown(window, { key: ']' });
+    await waitFor(() => {
+      expect(socket().comandos).toContainEqual({ type: 'combat.nextTurn' });
+    });
   });
 });

@@ -61,7 +61,13 @@ export function CombateNoTopo({
           {mestre && (
             <>
               <span className="mesa-rodada-divisor" aria-hidden="true" />
-              <button type="button" className="mesa-rodada-btn" onClick={() => void proximoTurno()}>
+              <button
+                type="button"
+                className="mesa-rodada-btn"
+                title="Próximo turno (tecla ])"
+                aria-keyshortcuts="]"
+                onClick={() => void proximoTurno()}
+              >
                 <Icon name="next" size="sm" />
                 Próximo turno
               </button>
@@ -85,6 +91,7 @@ export function CombateNoTopo({
         <Button
           size="sm"
           variant="secondary"
+          className="mesa-botao-combate"
           icon={<Icon name="sword" size="sm" />}
           onClick={() => {
             setModalCombate(true);

@@ -1,6 +1,6 @@
 /* MEMBRANA · utilitários de tipografia e layout.
  * Regra de leitura: texto em caixa normal (frase), nunca CAIXA ALTA espaçada. A fonte de título
- * (Oranienbaum) só aparece em títulos de página e de seção; todo o resto é Mulish. */
+ * (IM Fell English) só aparece em títulos de página e de seção; todo o resto é IBM Plex Sans. */
 
 /* Tipografia */
 .disp {
@@ -11,7 +11,7 @@
 }
 .h1 {
   font-family: var(--f-disp);
-  font-size: 44px;
+  font-size: var(--t-display);
   line-height: 1.05;
   letter-spacing: -0.01em;
 }
@@ -147,9 +147,9 @@
     padding: 0 var(--s4);
   }
   .h1 {
-    font-size: 34px;
+    font-size: var(--t-h1);
   }
   .h2 {
-    font-size: 26px;
+    font-size: var(--t-h2);
   }
 }

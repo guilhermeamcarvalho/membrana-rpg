@@ -310,7 +310,7 @@ a.card:hover {
   color: inherit;
 }
 .step small {
-  font-size: 12px;
+  font-size: var(--t-xs);
 }
 .step .n {
   display: grid;

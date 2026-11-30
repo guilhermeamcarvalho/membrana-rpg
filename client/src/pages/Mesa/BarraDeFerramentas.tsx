@@ -50,12 +50,14 @@ export function BarraDeFerramentas({
         aria-pressed={modoEfetivo === 'mover'}
         aria-label={mestre ? 'Mover' : 'Mover meu token'}
         title="Mover peças e o mapa (tecla V)"
+        aria-keyshortcuts="v"
         disabled={!temMapa}
         onClick={() => {
           trocarModo(() => 'mover');
         }}
       >
         <Icon name="hand" />
+        <span className="tbtn-rotulo">Mover</span>
       </button>
       <button
         type="button"
@@ -63,12 +65,14 @@ export function BarraDeFerramentas({
         aria-pressed={modoEfetivo === 'medir'}
         aria-label="Medir distância"
         title="Medir distância: 1 quadrado = 1,5 m (tecla M)"
+        aria-keyshortcuts="m"
         disabled={!temMapa}
         onClick={() => {
           trocarModo((agora) => (agora === 'medir' ? 'mover' : 'medir'));
         }}
       >
         <Icon name="ruler" />
+        <span className="tbtn-rotulo">Medir</span>
       </button>
       <button
         type="button"
@@ -76,12 +80,14 @@ export function BarraDeFerramentas({
         aria-pressed={modoEfetivo === 'marcar'}
         aria-label="Marcar um ponto para todos"
         title="Marcar um ponto: todos veem um pulso (tecla P)"
+        aria-keyshortcuts="p"
         disabled={!temMapa}
         onClick={() => {
           trocarModo((agora) => (agora === 'marcar' ? 'mover' : 'marcar'));
         }}
       >
         <Icon name="target" />
+        <span className="tbtn-rotulo">Marcar</span>
       </button>
       {ferramentasComuns.map((f) => (
         <button
@@ -90,6 +96,7 @@ export function BarraDeFerramentas({
           className={cx('tbtn', painel === f.id && 'on')}
           aria-pressed={painel === f.id}
           aria-label={f.rotulo}
+          aria-keyshortcuts={f.tecla}
           title={`${f.titulo} (tecla ${f.tecla.toUpperCase()})`}
           disabled={f.comMapa && !temMapa}
           onClick={() => {
@@ -97,6 +104,7 @@ export function BarraDeFerramentas({
           }}
         >
           <Icon name={f.icone} />
+          <span className="tbtn-rotulo">{f.curto}</span>
         </button>
       ))}
       {ferramentasDoMestre.length > 0 && (
@@ -123,6 +131,7 @@ export function BarraDeFerramentas({
             className={cx('tbtn gm', painel === f.id && 'on')}
             aria-pressed={painel === f.id}
             aria-label={f.rotulo}
+            aria-keyshortcuts={f.tecla}
             title={
               f.comMapa && !temMapa
                 ? `${f.titulo}: ponha um mapa na mesa primeiro`
@@ -134,6 +143,7 @@ export function BarraDeFerramentas({
             }}
           >
             <Icon name={f.icone} />
+            <span className="tbtn-rotulo">{f.curto}</span>
           </button>
         ))}
     </div>

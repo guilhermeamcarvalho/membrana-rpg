@@ -37,7 +37,7 @@
   pointer-events: none;
 }
 
-/* Três colunas: seções (e o teste avulso) à esquerda, a lista no meio e o texto da entrada à
+/* Três colunas: seções à esquerda, a lista no meio e o texto da entrada à
    direita, fixo enquanto a lista rola. Assim o clique mostra o texto ali do lado. */
 .arq-split {
   display: grid;
@@ -78,7 +78,7 @@
   border-left: 0;
   background: none;
   color: var(--text);
-  font: 700 13.5px var(--f-ui);
+  font: 700 var(--t-sm) var(--f-ui);
   text-align: left;
   cursor: pointer;
 }
@@ -197,22 +197,6 @@
   margin-top: var(--s1);
 }
 
-/* Teste avulso */
-.arq-lado {
-  flex: 1 1 300px;
-  min-width: 0;
-  gap: var(--s3);
-}
-.arq-cartao {
-  gap: 10px;
-}
-.arq-avulso {
-  gap: 10px;
-}
-.arq-rolar .fld {
-  min-width: 0;
-}
-
 /* Celular: as seções viram uma faixa que rola de lado, e cada item mostra a seta. */
 @media (max-width: 720px) {
   .arq {
@@ -237,12 +221,9 @@
     width: 100%;
     min-width: 0;
   }
-  /* Seções em cima, depois a lista; o teste avulso vai para o fim. */
+  /* Seções em cima, depois a lista. */
   .arq-esquerda {
     display: contents;
-  }
-  .arq-lado {
-    order: 3;
   }
   .arq-secoes {
     flex-direction: row;
@@ -259,7 +240,7 @@
     padding: 0 var(--s3);
     border: 1px solid var(--line-2);
     border-radius: 22px;
-    font-size: 12px;
+    font-size: var(--t-xs);
     white-space: nowrap;
   }
   .arq-secoes .li.on {
@@ -289,7 +270,7 @@
     padding: var(--s4);
   }
   .arq-detalhe .h2 {
-    font-size: 26px;
+    font-size: var(--t-h2);
   }
 }
 

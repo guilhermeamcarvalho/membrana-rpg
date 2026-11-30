@@ -287,6 +287,30 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // "/": escrever no chat. No celular o chat é uma gaveta: abre e foca quando aparecer.
+      if (e.key === '/') {
+        e.preventDefault();
+        setAba('chat');
+        const focar = () => {
+          const campo = document.querySelector<HTMLInputElement>('[data-atalho="chat"]');
+          campo?.focus();
+          return Boolean(campo);
+        };
+        if (!focar()) {
+          setConversaMovel(true);
+          requestAnimationFrame(() => requestAnimationFrame(focar));
+        }
+        return;
+      }
+      // "]": o mestre passa o turno do combate.
+      if (e.key === ']' && mestre && visao.combate?.ativo) {
+        void enviar({ type: 'combat.nextTurn' }).then((r) => {
+          if (!r.ok) {
+            avisos.show({ type: 'err', title: 'Não deu para avançar o turno', text: r.motivo });
+          }
+        });
+        return;
+      }
       const tecla = e.key.toLowerCase();
       if (temMapa && (tecla === 'v' || tecla === 'm' || tecla === 'p')) {
         setPainel((aberto) => (aberto === 'breu' || aberto === 'salas' ? null : aberto));
@@ -317,6 +341,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     poiAbertoId,
     pistaAbertaId,
     modo,
+    enviar,
+    avisos,
   ]);
 
   /** RF-24: imagem solta sobre o mapa vira token ali (mestre) ou a imagem do próprio token. */
@@ -567,108 +593,114 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           title="Voltar para a Central"
         >
           <Icon name="back" size="sm" />
-          <span>Central</span>
+          <span className="mesa-voltar-rotulo">Central</span>
         </Link>
         <div className="row mesa-titulo-linha">
           <h1 className="mesa-titulo">{nomeDoCaso ?? 'Mesa'}</h1>
           {mestre && <span className="mesa-selo-mestre">Mestre</span>}
+          {/* De quem é a vez fica visível sem procurar, e o leitor de tela anuncia a mudança. */}
           {!mestre && visao && rodadasAtivo && (
-            <span className="small muted">· {jaAgiuNaRodada ? 'ação usada' : 'sua vez'}</span>
+            <span role="status" className={cx('tag', jaAgiuNaRodada ? 'ink' : 'green')}>
+              {jaAgiuNaRodada ? 'Ação usada' : 'Sua vez'}
+            </span>
           )}
         </div>
 
-        {visao && (
-          <CombateNoTopo
-            visao={visao}
-            combate={combate}
-            mestre={mestre}
-            meuId={meuId}
-            membros={detalhe?.membros ?? []}
-            personagens={personagens}
-            enviar={enviar}
-          />
-        )}
+        {/* No computador, `display: contents` (nada muda); no celular, uma linha só que rola. */}
+        <div className="mesa-topo-acoes">
+          {visao && (
+            <CombateNoTopo
+              visao={visao}
+              combate={combate}
+              mestre={mestre}
+              meuId={meuId}
+              membros={detalhe?.membros ?? []}
+              personagens={personagens}
+              enviar={enviar}
+            />
+          )}
 
-        <span className="grow" />
+          <span className="grow" />
 
-        {visao && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="mesa-botao-esquerda"
-            icon={<Icon name="user" size="sm" />}
-            aria-pressed={esquerdaMovel}
-            onClick={() => {
-              setEsquerdaMovel((abertaAgora) => !abertaAgora);
-              setConversaMovel(false);
-              setControleMovel(false);
-            }}
-          >
-            {mestre ? 'Grupo' : 'Você'}
-          </Button>
-        )}
-        {visao && mestre && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="mesa-botao-controle"
-            icon={<Icon name="shield" size="sm" />}
-            aria-pressed={controleMovel}
-            onClick={() => {
-              setControleMovel((abertaAgora) => !abertaAgora);
-              setEsquerdaMovel(false);
-              setConversaMovel(false);
-            }}
-          >
-            Controle
-          </Button>
-        )}
-        {visao && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="mesa-botao-dados"
-            icon={<Icon name="dice" size="sm" />}
-            aria-pressed={painel === 'dados'}
-            onClick={() => {
-              setPainel((agora) => (agora === 'dados' ? null : 'dados'));
-            }}
-          >
-            Dados
-          </Button>
-        )}
-        {visao && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="mesa-botao-chat"
-            icon={<Icon name="chat" size="sm" />}
-            aria-pressed={conversaMovel}
-            onClick={() => {
-              setConversaMovel((abertaAgora) => !abertaAgora);
-              setEsquerdaMovel(false);
-              setControleMovel(false);
-            }}
-          >
-            Chat
-          </Button>
-        )}
-        {visao && mestre && (
-          <SeletorVerComo alvos={alvosVerComo} atual={vendoComo} aoEscolher={setVendoComo} />
-        )}
-        {mestre && (
-          <Link className="btn sm mesa-link-topo" to={linkDaCampanha(campanhaId, 'escudo')}>
-            <Icon name="shield" size="sm" />
-            Escudo
-          </Link>
-        )}
-        {!mestre && detalhe?.meuPersonagem && (
-          <Link className="btn sm mesa-link-topo" to={linkDaFicha(detalhe.meuPersonagem.id)}>
-            <Icon name="user" size="sm" />
-            Ficha de {primeiroNome(detalhe.meuPersonagem.nome) || detalhe.meuPersonagem.nome}
-          </Link>
-        )}
-        {visao && <TrilhaNoTopo trilha={visao.trilha} />}
+          {visao && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mesa-botao-esquerda"
+              icon={<Icon name="user" size="sm" />}
+              aria-pressed={esquerdaMovel}
+              onClick={() => {
+                setEsquerdaMovel((abertaAgora) => !abertaAgora);
+                setConversaMovel(false);
+                setControleMovel(false);
+              }}
+            >
+              {mestre ? 'Grupo' : 'Você'}
+            </Button>
+          )}
+          {visao && mestre && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mesa-botao-controle"
+              icon={<Icon name="shield" size="sm" />}
+              aria-pressed={controleMovel}
+              onClick={() => {
+                setControleMovel((abertaAgora) => !abertaAgora);
+                setEsquerdaMovel(false);
+                setConversaMovel(false);
+              }}
+            >
+              Controle
+            </Button>
+          )}
+          {visao && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mesa-botao-dados"
+              icon={<Icon name="dice" size="sm" />}
+              aria-pressed={painel === 'dados'}
+              onClick={() => {
+                setPainel((agora) => (agora === 'dados' ? null : 'dados'));
+              }}
+            >
+              Dados
+            </Button>
+          )}
+          {visao && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mesa-botao-chat"
+              icon={<Icon name="chat" size="sm" />}
+              aria-pressed={conversaMovel}
+              onClick={() => {
+                setConversaMovel((abertaAgora) => !abertaAgora);
+                setEsquerdaMovel(false);
+                setControleMovel(false);
+              }}
+            >
+              Chat
+            </Button>
+          )}
+          {visao && mestre && (
+            <SeletorVerComo alvos={alvosVerComo} atual={vendoComo} aoEscolher={setVendoComo} />
+          )}
+          {mestre && (
+            <Link className="btn sm mesa-link-topo" to={linkDaCampanha(campanhaId, 'escudo')}>
+              <Icon name="shield" size="sm" />
+              Escudo
+            </Link>
+          )}
+          {!mestre && detalhe?.meuPersonagem && (
+            <Link className="btn sm mesa-link-topo" to={linkDaFicha(detalhe.meuPersonagem.id)}>
+              <Icon name="user" size="sm" />
+              Ficha de {primeiroNome(detalhe.meuPersonagem.nome) || detalhe.meuPersonagem.nome}
+            </Link>
+          )}
+          {visao && <TrilhaNoTopo trilha={visao.trilha} />}
+        </div>
         {mesa.online.length > 0 && (
           <span
             className="small muted mesa-online"

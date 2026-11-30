@@ -574,6 +574,9 @@ export function Chat({
             value={texto}
             maxLength={2000}
             placeholder={quemFala}
+            // A tecla / da mesa foca este campo (Mesa/index.tsx).
+            data-atalho="chat"
+            aria-keyshortcuts="/"
             onChange={(e) => {
               setTexto(e.target.value);
               if (erro) setErro(null);

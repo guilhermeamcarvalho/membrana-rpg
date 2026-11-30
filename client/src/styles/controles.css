@@ -138,7 +138,7 @@ input[type='checkbox']::before {
   background: var(--white);
   clip-path: polygon(14% 52%, 0 66%, 38% 100%, 100% 22%, 86% 8%, 38% 72%);
   transform: scale(0);
-  transition: transform 0.1s;
+  transition: transform var(--dur-micro) var(--ease-out);
 }
 input[type='checkbox']:checked::before {
   transform: scale(1);
