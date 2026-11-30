@@ -446,4 +446,51 @@ describe('escudo do mestre (#92, #93)', () => {
     });
     expect(proibidoPut.statusCode).toBe(403);
   });
+
+  it('nada de gm_notes chega ao jogador, e ele não manda comandos pelo escudo (#99)', async () => {
+    const a = await montar();
+    const ana = pessoaLogada(a, 'Ana');
+    const bia = pessoaLogada(a, 'Bia');
+    const { campanha } = await criar(a, ana, { nome: 'Caso do Escudo' });
+    await entrarComoJogador(a, ana, bia, campanha.id);
+
+    const SEGREDO = 'SEGREDO-DAS-NOTAS-DO-MESTRE';
+    const { notas } = (
+      await a.inject({
+        method: 'GET',
+        url: `/api/campanhas/${campanha.id}/escudo`,
+        cookies: ana.cookies,
+      })
+    ).json<{ notas: { segredos: unknown[] } & Record<string, unknown> }>();
+    const salvo = await a.inject({
+      method: 'PUT',
+      url: `/api/campanhas/${campanha.id}/escudo/notas`,
+      cookies: ana.cookies,
+      payload: {
+        ...notas,
+        segredos: [{ id: 'seg_1', titulo: SEGREDO, texto: SEGREDO, reveladoNaSessao: null }],
+      },
+    });
+    expect(salvo.statusCode).toBe(200);
+
+    // O escudo também recebe comandos da mesa: o jogador não pode usar esse caminho.
+    const comando = await a.inject({
+      method: 'POST',
+      url: `/api/campanhas/${campanha.id}/escudo/comandos`,
+      cookies: bia.cookies,
+      payload: { type: 'mist.set', nivel: 50 },
+    });
+    expect(comando.statusCode).toBe(403);
+
+    // Tudo o que o jogador lê do caso pelas rotas HTTP: nenhuma resposta traz as notas.
+    for (const url of [
+      `/api/campanhas/${campanha.id}`,
+      `/api/campanhas/${campanha.id}/registro`,
+      '/api/campanhas',
+    ]) {
+      const r = await a.inject({ method: 'GET', url, cookies: bia.cookies });
+      expect(r.statusCode).toBe(200);
+      expect(r.body).not.toContain(SEGREDO);
+    }
+  });
 });
