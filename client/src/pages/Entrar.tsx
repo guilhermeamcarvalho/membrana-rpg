@@ -26,6 +26,8 @@ const ERROS_DO_DISCORD: Record<string, string> = {
   'discord-cancelado': 'Você cancelou no Discord. Tudo bem, é só tentar de novo.',
   'discord-falhou': 'O Discord não respondeu como esperado. Tente de novo em instantes.',
   'discord-indisponivel': 'O login com Discord não está configurado neste servidor.',
+  'discord-email-com-senha':
+    'Já existe uma conta com o e-mail do seu Discord. Entre com o e-mail e a senha; depois, ligue o Discord no seu perfil.',
 };
 
 export function Entrar() {

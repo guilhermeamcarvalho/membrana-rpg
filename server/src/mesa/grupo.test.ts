@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
+import { migrarFicha } from '@membrana/shared';
 import { characters } from '../db/schema.ts';
 import { bancoDeTeste, casoDeTeste } from '../teste/apoio.ts';
 import { Mesas } from './mesas.ts';
@@ -73,5 +74,22 @@ describe('ações de grupo do mestre (#96)', () => {
     const descanso = mesa.aplicar({ id: ana.id }, { type: 'group.adjustPd', modo: 'descanso' });
     expect(descanso.ok).toBe(true);
     expect(lerPd().pd).toBe(Math.min(pdMax, aposDano + 2));
+  });
+
+  it('descanso com o PD cheio não passa do máximo: a ficha continua válida', () => {
+    const { db, mesa, ana, davi } = montar();
+    const ficha = () =>
+      db.select({ ficha: characters.ficha }).from(characters).where(eq(characters.id, davi)).get()
+        ?.ficha;
+    const { pdMax } = migrarFicha(ficha());
+    db.update(characters)
+      .set({ ficha: { ...migrarFicha(ficha()), pd: pdMax } })
+      .where(eq(characters.id, davi))
+      .run();
+
+    const descanso = mesa.aplicar({ id: ana.id }, { type: 'group.adjustPd', modo: 'descanso' });
+
+    expect(descanso.ok).toBe(true);
+    expect(migrarFicha(ficha()).pd).toBe(pdMax);
   });
 });

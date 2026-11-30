@@ -89,7 +89,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s2);
-  font: 700 12px var(--f-ui);
+  font: 700 var(--t-xs) var(--f-ui);
   color: var(--muted);
 }
 .crumb a {
@@ -118,7 +118,7 @@
 .ficha-foto .av.xl {
   width: 120px;
   height: 120px;
-  font-size: 34px;
+  font-size: var(--t-h1);
 }
 .ficha-trocar-foto {
   position: absolute;
@@ -248,7 +248,7 @@
   background: none;
   color: var(--text);
   text-align: left;
-  font: 700 13.5px var(--f-ui);
+  font: 700 var(--t-sm) var(--f-ui);
   cursor: pointer;
 }
 .sk:hover:not(:disabled) {
@@ -261,7 +261,7 @@
   outline-offset: -2px;
 }
 .sk .src {
-  font: 700 11px var(--f-ui);
+  font: 700 var(--t-2xs) var(--f-ui);
   color: var(--muted);
 }
 .ficha-legenda {
@@ -302,7 +302,7 @@
   gap: var(--s3);
   padding: var(--s1) 0;
   border-bottom: 1px dashed var(--line-2);
-  font-size: 13.5px;
+  font-size: var(--t-sm);
 }
 .ficha-novo-item {
   align-items: flex-end;
@@ -422,7 +422,7 @@
   width: 28px;
   height: 28px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--muted);
   cursor: pointer;
@@ -441,13 +441,13 @@
   top: calc(100% - 14px);
   left: 0;
   right: 0;
-  z-index: 20;
+  z-index: var(--z-res);
   margin: 4px 0 0;
   padding: 4px;
   list-style: none;
   max-height: 240px;
   overflow-y: auto;
-  border-radius: 8px;
+  border-radius: var(--r);
   border: 1px solid var(--border);
   background: var(--panel-2);
   box-shadow: var(--shadow-menu);
@@ -461,7 +461,7 @@
 
 .ocupacao-menu::-webkit-scrollbar-thumb {
   background: var(--white-a16);
-  border-radius: 999px;
+  border-radius: var(--r-full);
 }
 
 .ocupacao-opcao {
@@ -470,10 +470,10 @@
   justify-content: space-between;
   gap: 8px;
   padding: 7px 10px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   cursor: pointer;
-  font-size: 13px;
-  transition: background-color 120ms ease;
+  font-size: var(--t-sm);
+  transition: background-color var(--dur-micro) var(--ease-out);
 }
 
 .ocupacao-opcao:hover,
@@ -492,7 +492,7 @@
 
 .ocupacao-opcao-hab {
   color: var(--gold);
-  font-size: 11.5px;
+  font-size: var(--t-2xs);
   white-space: nowrap;
 }
 

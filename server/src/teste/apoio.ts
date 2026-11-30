@@ -7,6 +7,27 @@ import { campaigns, characters, maps, memberships, users } from '../db/schema.ts
 import { criarSessao } from '../http/auth/sessao.ts';
 import { semear } from '../db/seed.ts';
 import type { ClienteDiscord } from '../http/auth/discord.ts';
+import type { Correio, Mensagem } from '../correio.ts';
+
+/** Correio falso: guarda as mensagens em vez de mandar; `falhar` simula o SMTP fora do ar. */
+export function correioDeTeste() {
+  const enviadas: Mensagem[] = [];
+  let falhar = false;
+  const correio: Correio = {
+    enviar: (mensagem) => {
+      if (falhar) return Promise.reject(new Error('SMTP fora do ar'));
+      enviadas.push(mensagem);
+      return Promise.resolve();
+    },
+  };
+  return {
+    correio,
+    enviadas,
+    falharDaquiPraFrente: () => {
+      falhar = true;
+    },
+  };
+}
 
 export const ENV_DE_TESTE = {
   NODE_ENV: 'test',
@@ -22,7 +43,12 @@ export function bancoDeTeste() {
 }
 
 export async function appDeTeste(
-  opcoes: { discord?: ClienteDiscord | null; env?: NodeJS.ProcessEnv; sorteio?: Rng } = {},
+  opcoes: {
+    discord?: ClienteDiscord | null;
+    env?: NodeJS.ProcessEnv;
+    sorteio?: Rng;
+    correio?: Correio | null;
+  } = {},
 ) {
   const { db, sqlite } = bancoDeTeste();
   const app = await criarApp({
@@ -31,6 +57,7 @@ export async function appDeTeste(
     logger: false,
     ...(opcoes.discord !== undefined && { discord: opcoes.discord }),
     ...(opcoes.sorteio && { sorteio: opcoes.sorteio }),
+    ...(opcoes.correio !== undefined && { correio: opcoes.correio }),
   });
   app.addHook('onClose', () => {
     sqlite.close();

@@ -14,6 +14,8 @@ export interface Usuario {
   id: string;
   nome: string;
   email: string | null;
+  /** Se o e-mail foi confirmado (pelo link do cadastro ou pelo Discord). */
+  emailConfirmado?: boolean;
 }
 
 export type EstadoDaSessao =

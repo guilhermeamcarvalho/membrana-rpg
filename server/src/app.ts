@@ -8,6 +8,7 @@ import estaticos from '@fastify/static';
 import pacote from '../package.json' with { type: 'json' };
 import { rngCripto, type Rng } from '@membrana/shared';
 import type { Config } from './config.ts';
+import { correioSmtp, type Correio } from './correio.ts';
 import type { Banco } from './db/index.ts';
 import { NAO_ENCONTRADO, registrarTratadorDeErros } from './http/erros.ts';
 import { rotas as rotasDeAuth } from './http/auth/index.ts';
@@ -35,6 +36,8 @@ declare module 'fastify' {
     presenca: Presenca;
     /** O sorteio dos testes: criptográfico; os testes do servidor passam um com semente. */
     sorteio: Rng;
+    /** Envio de e-mail (SMTP), ou nulo quando o servidor não manda e-mail. */
+    correio: Correio | null;
   }
 }
 
@@ -79,6 +82,8 @@ export interface DependenciasDoApp {
   logger?: FastifyServerOptions['logger'];
   /** Troca o sorteio dos dados (os testes passam um previsível). */
   sorteio?: Rng;
+  /** Troca o envio de e-mail (os testes passam um falso; `null` desliga). */
+  correio?: Correio | null;
 }
 
 /** A origem (https://host) do DSN do Sentry do navegador, se houver. */
@@ -92,7 +97,14 @@ export function versaoDoApp(config: Pick<Config, 'MEMBRANA_VERSAO'>): string {
 }
 
 /** Monta o app sem abrir porta, para os testes usarem `app.inject`. */
-export async function criarApp({ config, db, logger, discord, sorteio }: DependenciasDoApp) {
+export async function criarApp({
+  config,
+  db,
+  logger,
+  discord,
+  sorteio,
+  correio,
+}: DependenciasDoApp) {
   const opcoes: FastifyServerOptions = {
     logger: logger ?? opcoesDoLogger(config),
     // Atrás do Caddy: o IP real vem no X-Forwarded-For.
@@ -104,6 +116,14 @@ export async function criarApp({ config, db, logger, discord, sorteio }: Depende
   app.decorate('db', db);
   app.decorate('mesa', criarAvisosDaMesa());
   app.decorate('sorteio', sorteio ?? rngCripto());
+  app.decorate(
+    'correio',
+    correio !== undefined
+      ? correio
+      : config.SMTP_URL && config.EMAIL_REMETENTE
+        ? correioSmtp(config.SMTP_URL, config.EMAIL_REMETENTE)
+        : null,
+  );
   app.decorate(
     'mesas',
     new Mesas(db, {
@@ -119,8 +139,13 @@ export async function criarApp({ config, db, logger, discord, sorteio }: Depende
 
   await app.register(helmet, {
     contentSecurityPolicy: {
-      // O navegador só manda erros ao Sentry se a CSP deixar falar com o servidor dele.
-      directives: { connectSrc: ["'self'", ...origemDoSentryDoClient(config)] },
+      directives: {
+        // O navegador só manda erros ao Sentry se a CSP deixar falar com o servidor dele.
+        connectSrc: ["'self'", ...origemDoSentryDoClient(config)],
+        // `blob:`: a prévia de uma imagem escolhida no computador (o recorte do token) é um
+        // endereço local. Sem ele, a prévia fica em branco em produção.
+        imgSrc: ["'self'", 'data:', 'blob:'],
+      },
     },
   });
   await app.register(cookie, { secret: config.SESSION_SECRET });

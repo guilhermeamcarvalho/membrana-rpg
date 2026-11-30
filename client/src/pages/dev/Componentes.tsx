@@ -93,14 +93,14 @@ function Tipografia() {
     <Secao titulo="Tipografia">
       <div className="g3">
         <Card pad className="col">
-          <span className="lab">Oranienbaum · títulos</span>
+          <span className="lab">IM Fell English · títulos</span>
           <span className="h1">O sinal</span>
           <span className="h2">Santa Ermida</span>
           <span className="h3">Estúdio B</span>
           <span className="small muted">Sempre em caixa alta. 56 / 34 / 24 px.</span>
         </Card>
         <Card pad className="col">
-          <span className="lab">Mulish · interface</span>
+          <span className="lab">IBM Plex Sans · interface</span>
           <p style={{ fontSize: 15, fontWeight: 600 }}>
             Texto de interface, rótulos e botões. 14–15 px no corpo.
           </p>

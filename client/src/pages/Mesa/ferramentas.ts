@@ -1,0 +1,125 @@
+// As ferramentas da barra da mesa: quem pode usar, a tecla e se precisam de um mapa na mesa.
+import type { NomeDoIcone } from '../../ui/index.ts';
+
+export type Ferramenta =
+  'dados' | 'tokens' | 'props' | 'breu' | 'salas' | 'guia' | 'pistas' | 'nevoa' | 'trilha' | 'mapa';
+
+export interface DefinicaoDeFerramenta {
+  id: Ferramenta;
+  titulo: string;
+  tecla: string;
+  icone: NomeDoIcone;
+  /** Nome curto, escrito embaixo do ícone na barra: ninguém precisa adivinhar o desenho. */
+  curto: string;
+  rotulo: string;
+  soMestre: boolean;
+  /** Precisa de um mapa na mesa. */
+  comMapa: boolean;
+}
+
+// Na barra, as do mestre seguem a ordem de preparar uma sessão: mapa, breu, salas, peças,
+// pontos de interesse e, por fim, o clima (névoa).
+export const FERRAMENTAS: DefinicaoDeFerramenta[] = [
+  {
+    id: 'dados',
+    curto: 'Dados',
+    titulo: 'Dados e testes',
+    tecla: 'd',
+    icone: 'dice',
+    rotulo: 'Rolar dados',
+    soMestre: false,
+    comMapa: false,
+  },
+  {
+    id: 'mapa',
+    curto: 'Mapa',
+    titulo: 'Mapa e grade',
+    tecla: 'g',
+    icone: 'grid',
+    rotulo: 'Mapa e grade, ferramenta do mestre',
+    soMestre: true,
+    comMapa: false,
+  },
+  {
+    id: 'breu',
+    curto: 'Breu',
+    titulo: 'Breu',
+    tecla: 'b',
+    icone: 'darkness',
+    rotulo: 'Breu, ferramenta do mestre',
+    soMestre: true,
+    comMapa: true,
+  },
+  {
+    id: 'salas',
+    curto: 'Salas',
+    titulo: 'Salas',
+    tecla: 's',
+    icone: 'door',
+    rotulo: 'Salas, ferramenta do mestre',
+    soMestre: true,
+    comMapa: true,
+  },
+  {
+    id: 'tokens',
+    curto: 'Tokens',
+    titulo: 'Tokens e NPCs',
+    tecla: 't',
+    icone: 'token',
+    rotulo: 'Tokens e NPCs, ferramenta do mestre',
+    soMestre: true,
+    comMapa: true,
+  },
+  {
+    id: 'props',
+    curto: 'Props',
+    titulo: 'Props',
+    tecla: 'o',
+    icone: 'image',
+    rotulo: 'Props, ferramenta do mestre',
+    soMestre: true,
+    comMapa: true,
+  },
+  {
+    id: 'guia',
+    curto: 'Pontos',
+    titulo: 'Pontos de interesse',
+    tecla: 'i',
+    icone: 'pin',
+    rotulo: 'Pontos de interesse, ferramenta do mestre',
+    soMestre: true,
+    comMapa: true,
+  },
+  {
+    id: 'pistas',
+    curto: 'Pistas',
+    titulo: 'Pistas',
+    tecla: 'c',
+    icone: 'clue',
+    rotulo: 'Pistas, ferramenta do mestre',
+    soMestre: true,
+    comMapa: true,
+  },
+  {
+    id: 'nevoa',
+    curto: 'Névoa',
+    titulo: 'Névoa',
+    tecla: 'n',
+    icone: 'mist',
+    rotulo: 'Névoa, ferramenta do mestre',
+    soMestre: true,
+    // É clima da cena: vale antes mesmo de haver mapa.
+    comMapa: false,
+  },
+  {
+    id: 'trilha',
+    curto: 'Trilha',
+    titulo: 'Trilha sonora',
+    tecla: 'a',
+    icone: 'music',
+    rotulo: 'Trilha sonora, ferramenta do mestre',
+    soMestre: true,
+    // Também é clima: toca mesmo sem mapa.
+    comMapa: false,
+  },
+];

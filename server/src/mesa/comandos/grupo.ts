@@ -13,6 +13,8 @@ function exigirMestre(ctx: Contexto) {
 export const tratadoresDeGrupo: Tratadores = {
   'group.requestTest'(ctx, cmd) {
     exigirMestre(ctx);
+    // Guardado no estado (só o mestre recebe): o teste do jogador nessa perícia usa esta DT.
+    ctx.estado.pedidoDeTeste = { periciaId: cmd.periciaId, dt: cmd.dt };
     return [
       {
         type: 'group.testRequested',

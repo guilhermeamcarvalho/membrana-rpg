@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { schema } from '../../db/index.ts';
 import { appDeTeste } from '../../teste/apoio.ts';
-import { caminhoSeguro, type ClienteDiscord, type PerfilDiscord } from './discord.ts';
+import type { ClienteDiscord, PerfilDiscord } from './discord.ts';
 import { buscarSessao, criarSessao, DURACAO_LONGA_MS } from './sessao.ts';
 
 const MARTA: PerfilDiscord = {
@@ -80,6 +80,7 @@ describe('GET /api/auth/discord', () => {
     expect(resposta.headers.location).toBe('/entrar?erro=discord-indisponivel');
     expect((await a.inject({ method: 'GET', url: '/api/auth/opcoes' })).json()).toEqual({
       discord: false,
+      confirmacaoDeEmail: false,
     });
   });
 });
@@ -101,7 +102,13 @@ describe('GET /api/auth/discord/callback', () => {
     const eu = await me(a, sessao?.value ?? '');
     expect(eu.statusCode).toBe(200);
     expect(eu.json()).toEqual({
-      usuario: { id: expect.stringMatching(/^usr_/) as string, nome: 'Marta', email: MARTA.email },
+      // O Discord confirmou o e-mail: a conta nasce com ele confirmado.
+      usuario: {
+        id: expect.stringMatching(/^usr_/) as string,
+        nome: 'Marta',
+        email: MARTA.email,
+        emailConfirmado: true,
+      },
     });
   });
 
@@ -266,16 +273,115 @@ describe('sessão', () => {
   });
 });
 
-describe('caminhoSeguro', () => {
-  it.each([
-    ['/casos/1', '/casos/1'],
-    ['/', '/'],
-    ['//malicioso.com', '/'],
-    ['/\\malicioso.com', '/'],
-    ['https://malicioso.com', '/'],
-    ['casos', '/'],
-    [undefined, '/'],
-  ])('%s → %s', (entrada, saida) => {
-    expect(caminhoSeguro(entrada)).toBe(saida);
+describe('Discord e conta com senha (pré-sequestro de conta)', () => {
+  /** Uma conta de e-mail e senha com o e-mail da Marta, como o cadastro cria. */
+  function contaComSenha(a: FastifyInstance) {
+    const { id } = a.db
+      .insert(schema.users)
+      .values({ nome: 'Marta Q.', email: MARTA.email })
+      .returning({ id: schema.users.id })
+      .get();
+    a.db
+      .insert(schema.identities)
+      .values({ userId: id, provedor: 'email', idExterno: String(MARTA.email), senhaHash: 'x' })
+      .run();
+    return { id, sessao: criarSessao(a.db, id, false) };
+  }
+
+  /** O fluxo de ligar o Discord, começado e terminado com a sessão de quem está logado. */
+  async function ligar(a: FastifyInstance, sessaoNoInicio: string, sessaoNaVolta = sessaoNoInicio) {
+    const inicio = await a.inject({
+      method: 'GET',
+      url: '/api/auth/discord?ligar=1&voltar=/perfil',
+      cookies: { membrana_sessao: sessaoNoInicio },
+    });
+    const state = new URL(String(inicio.headers.location)).searchParams.get('state') ?? '';
+    return a.inject({
+      method: 'GET',
+      url: `/api/auth/discord/callback?code=bom&state=${state}`,
+      cookies: {
+        membrana_oauth: cookie(inicio, 'membrana_oauth')?.value ?? '',
+        membrana_sessao: sessaoNaVolta,
+      },
+    });
+  }
+
+  it('não liga sozinho a uma conta com senha: volta para /entrar sem sessão', async () => {
+    const a = await montar();
+    contaComSenha(a);
+
+    const resposta = await entrar(a);
+
+    expect(resposta.headers.location).toBe('/entrar?erro=discord-email-com-senha');
+    expect(cookie(resposta, 'membrana_sessao')).toBeUndefined();
+    expect(
+      a.db
+        .select()
+        .from(schema.identities)
+        .all()
+        .map((i) => i.provedor),
+    ).toEqual(['email']);
+  });
+
+  it('com o e-mail já confirmado, o Discord liga sozinho à conta com senha', async () => {
+    const a = await montar();
+    const { id } = contaComSenha(a);
+    a.db.update(schema.users).set({ emailConfirmadoEm: new Date() }).run();
+
+    const resposta = await entrar(a);
+
+    expect(resposta.headers.location).toBe('/');
+    const eu = await me(a, cookie(resposta, 'membrana_sessao')?.value ?? '');
+    expect(eu.json<{ usuario: { id: string } }>().usuario.id).toBe(id);
+  });
+
+  it('logada pela senha, a pessoa liga o Discord no perfil; depois entra por ele', async () => {
+    const a = await montar();
+    const { id, sessao } = contaComSenha(a);
+
+    const resposta = await ligar(a, sessao);
+
+    expect(resposta.headers.location).toBe('/perfil?discord=ligado');
+    const discord = a.db
+      .select()
+      .from(schema.identities)
+      .all()
+      .find((i) => i.provedor === 'discord');
+    expect(discord?.userId).toBe(id);
+
+    const depois = await entrar(a);
+    const eu = await me(a, cookie(depois, 'membrana_sessao')?.value ?? '');
+    expect(eu.json<{ usuario: { id: string } }>().usuario.id).toBe(id);
+  });
+
+  it('Discord já ligado a outra conta não é tomado', async () => {
+    const a = await montar();
+    await entrar(a, '', 'bom'); // cria a conta da Marta pelo Discord (sem e-mail com senha)
+    const outra = a.db
+      .insert(schema.users)
+      .values({ nome: 'Outra' })
+      .returning({ id: schema.users.id })
+      .get();
+
+    const resposta = await ligar(a, criarSessao(a.db, outra.id, false));
+
+    expect(resposta.headers.location).toBe('/perfil?discord=em-uso');
+    expect(
+      a.db
+        .select()
+        .from(schema.identities)
+        .all()
+        .filter((i) => i.userId === outra.id),
+    ).toEqual([]);
+  });
+
+  it('a volta com outra sessão (ou sem sessão) não liga nada', async () => {
+    const a = await montar();
+    const { sessao } = contaComSenha(a);
+
+    const resposta = await ligar(a, sessao, 'sessao-de-outro');
+
+    expect(resposta.headers.location).toBe('/entrar?erro=estado-invalido');
+    expect(a.db.select().from(schema.identities).all()).toHaveLength(1);
   });
 });

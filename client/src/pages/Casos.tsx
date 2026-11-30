@@ -19,6 +19,7 @@ import {
   PAPEL,
   agendaEmTexto,
   linkDaCampanha,
+  linkDoConvite,
   linkDoDossie,
   numeroDoCaso,
   paraBusca,
@@ -210,8 +211,6 @@ function Lista({
 }
 
 /* ---------- Dossiê ---------- */
-
-const linkDoConvite = (codigo: string) => `${window.location.origin}/c/${codigo}`;
 
 function ConvitesDoCaso({
   uso,

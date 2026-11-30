@@ -20,6 +20,7 @@ import { campaigns, memberships } from '../db/schema.ts';
 import { buscarSessao, COOKIE_DA_SESSAO, type Usuario } from '../http/auth/sessao.ts';
 import { limparImagensDePistasOrfas } from '../http/uploads/imagens.ts';
 import { registrarErro } from '../observabilidade.ts';
+import { criarBalde } from './limite.ts';
 import { type Mesa } from './Mesa.ts';
 import { projetarEstado, projetarEventos, type Espectador } from './projecao.ts';
 
@@ -153,11 +154,16 @@ export function ligarMesaAoVivo(app: FastifyInstance): ServidorDaMesa {
     });
     avisarPresenca(mesa);
 
+    const balde = criarBalde();
     conexao.on('cmd', (comando: unknown, responder: unknown) => {
       const responda =
         typeof responder === 'function'
           ? (responder as (resposta: RespostaDoComando) => void)
           : () => undefined;
+      if (!balde.tirar()) {
+        responda({ ok: false, motivo: 'Muitas ações seguidas. Espere um instante.' });
+        return;
+      }
       let resultado;
       try {
         resultado = mesa.aplicar(usuario, comando);
@@ -173,13 +179,18 @@ export function ligarMesaAoVivo(app: FastifyInstance): ServidorDaMesa {
       }
       responda({ ok: true });
       transmitir(campanhaId, resultado.eventos, resultado.antes, resultado.depois, conexao.id);
-      void limparImagensDePistasOrfas(
+      // Limpeza em segundo plano: uma falha (disco, permissão) vai para o log e o Sentry. Sem o
+      // `catch`, a rejeição sem tratamento derrubaria o processo e a mesa de todos os casos.
+      limparImagensDePistasOrfas(
         app.db,
         app.config.UPLOADS_DIR,
         resultado.antes,
         resultado.depois,
         (n) => app.mesas.usaArquivo(n),
-      );
+      ).catch((erro: unknown) => {
+        app.log.error({ err: erro, campanhaId }, 'não deu para limpar imagens de pistas');
+        registrarErro(erro, { metodo: 'WS', url: '/mesa/limpeza' });
+      });
     });
 
     conexao.on('disconnect', () => {
@@ -191,11 +202,44 @@ export function ligarMesaAoVivo(app: FastifyInstance): ServidorDaMesa {
   // Mudanças que nascem nas rotas HTTP (uma ficha editada) vão para a sala, se houver alguém.
   // Caso excluído: avisa a sala e fecha as conexões ("o servidor desconectou você": o cliente não
   // tenta voltar, porque não há mais mesa).
+  /** Relê o papel e o personagem de `userId` no caso e manda o estado de novo às conexões dele. */
+  function atualizarMembro(campanhaId: string, userId: string) {
+    const mesa = app.mesas.existente(campanhaId);
+    const ids = io.sockets.adapter.rooms.get(salaDa(campanhaId));
+    if (!mesa || !ids) return;
+    const participacao = app.db
+      .select({ papel: memberships.papel, personagemId: memberships.characterId })
+      .from(memberships)
+      .where(and(eq(memberships.campaignId, campanhaId), eq(memberships.userId, userId)))
+      .get();
+    if (!participacao) return;
+    for (const id of ids) {
+      const conexao = io.sockets.sockets.get(id);
+      if (conexao?.data.usuario.id !== userId) continue;
+      conexao.data = { ...conexao.data, ...participacao };
+      app.presenca.entrar(campanhaId, id, {
+        id: userId,
+        nome: conexao.data.usuario.nome,
+        ...participacao,
+      });
+      conexao.emit('evt', {
+        type: 'mesa.estado',
+        estado: projetarEstado(espectador(conexao.data), mesa.estado),
+        seq: mesa.seq,
+      });
+    }
+    avisarPresenca(mesa);
+  }
+
   const pararDeOuvir = app.mesa.ouvir((evento) => {
     const sala = salaDa(evento.campanhaId);
     if (!io.sockets.adapter.rooms.has(sala)) return;
     if (evento.type === 'mesa.aplicados') {
       transmitir(evento.campanhaId, evento.eventos, evento.antes, evento.depois);
+      return;
+    }
+    if (evento.type === 'membro.mudou') {
+      atualizarMembro(evento.campanhaId, evento.userId);
       return;
     }
     // Com alguém na sala, a mesa já está em memória (a conexão a abriu).

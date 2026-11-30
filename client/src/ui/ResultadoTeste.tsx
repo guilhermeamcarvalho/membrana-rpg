@@ -20,9 +20,11 @@ export interface ResultadoTesteProps {
   titulo: ReactNode;
   origem: 'virtual' | 'fisico';
   dados: DadoDoResultado[];
-  total: number;
-  dt: number;
-  veredito: Veredito;
+  /** Sem total: teste do jogador em que o total foi tirado da DT ("só o resultado"). */
+  total: number | undefined;
+  /** O jogador recebe o teste sem DT e veredito: sem eles, mostra só o total. */
+  dt: number | undefined;
+  veredito: Veredito | undefined;
   /** Quando verdadeiro (jogador), mostra só o total sem revelar DT nem sucesso/falha. */
   ocultarVeredito?: boolean;
   /** O que mudou na ficha: "Gambiarra usada: −2 PV." */
@@ -40,6 +42,13 @@ const VEREDITOS = {
 
 export const textoDoVeredito = (veredito: Veredito) => VEREDITOS[veredito].texto;
 
+/**
+ * O total de um teste para mostrar. O jogador não recebe o total quando ele foi tirado da DT
+ * ("só o resultado" sem a soma): aí aparece um travessão.
+ */
+export const textoDoTotal = (total: number | undefined) =>
+  total === undefined ? '—' : String(total);
+
 export function ResultadoTeste({
   titulo,
   origem,
@@ -51,12 +60,9 @@ export function ResultadoTeste({
   nota,
   apagado,
 }: ResultadoTesteProps) {
-  const v = VEREDITOS[veredito];
+  const v = veredito === undefined || ocultarVeredito ? null : VEREDITOS[veredito];
   return (
-    <section
-      className={cx('result', !ocultarVeredito && v.tom, apagado && 'apagado')}
-      aria-label="Resultado do teste"
-    >
+    <section className={cx('result', v?.tom, apagado && 'apagado')} aria-label="Resultado do teste">
       <div className="result-h">
         <span>{titulo}</span>
         <span>{origem === 'virtual' ? 'Dados virtuais' : 'Dados físicos'}</span>
@@ -77,8 +83,8 @@ export function ResultadoTeste({
           ))}
         </div>
         <div className="result-total">
-          <span className={cx('num', !ocultarVeredito && v.cor)}>{total}</span>
-          {!ocultarVeredito && (
+          <span className={cx('num', v?.cor)}>{textoDoTotal(total)}</span>
+          {v && (
             <span className={cx('verdict', v.cor)}>
               {v.texto} · DT {dt}
             </span>

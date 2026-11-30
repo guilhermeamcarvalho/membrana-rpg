@@ -399,13 +399,12 @@ describe('DELETE /api/personagens/:id', () => {
 
   it('apaga foto e token do disco, solta o caso e avisa a mesa', async () => {
     const { a, bia, caso, davi, eventos, pasta } = await mesaPronta();
-    writeFileSync(join(pasta, 'foto.webp'), 'x');
-    writeFileSync(join(pasta, 'token.webp'), 'x');
-    a.db
-      .update(characters)
-      .set({ foto: 'foto.webp', tokenImg: 'token.webp' })
-      .where(eq(characters.id, davi.id))
-      .run();
+    // Os arquivos enviados têm o hash do conteúdo no nome.
+    const foto = `${'f'.repeat(64)}.webp`;
+    const token = `${'e'.repeat(64)}.webp`;
+    writeFileSync(join(pasta, foto), 'x');
+    writeFileSync(join(pasta, token), 'x');
+    a.db.update(characters).set({ foto, tokenImg: token }).where(eq(characters.id, davi.id)).run();
     await a.inject({
       method: 'PUT',
       url: `/api/campanhas/${caso}/meu-personagem`,
@@ -416,12 +415,13 @@ describe('DELETE /api/personagens/:id', () => {
     const r = await remover(a, bia, davi.id);
 
     expect(r.statusCode).toBe(204);
-    expect(existsSync(join(pasta, 'foto.webp'))).toBe(false);
-    expect(existsSync(join(pasta, 'token.webp'))).toBe(false);
+    expect(existsSync(join(pasta, foto))).toBe(false);
+    expect(existsSync(join(pasta, token))).toBe(false);
     expect(a.db.select().from(characters).all()).toEqual([]);
     const vaga = a.db.select().from(memberships).where(eq(memberships.userId, bia.id)).get();
     expect(vaga?.characterId).toBeNull();
     expect(eventos).toEqual([
+      { type: 'membro.mudou', campanhaId: caso, userId: bia.id },
       { type: 'character.changed', campanhaId: caso, personagemId: davi.id, removido: true },
     ]);
   });

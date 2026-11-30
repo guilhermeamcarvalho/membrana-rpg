@@ -5,12 +5,10 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import {
-  nomeDaPericia,
   tituloDaPagina,
   type CampanhaDetalhe,
   type FormaDoBreu,
   type MapaNaMesa,
-  type PoiNaMesa,
   type RespostaDoRegistro,
   type VisaoDaMesa,
 } from '@membrana/shared';
@@ -18,30 +16,21 @@ import { pedir } from '../../auth/api.ts';
 import { useMe } from '../../auth/sessao.tsx';
 import { linkDaCampanha } from '../../casos/formatos.ts';
 import type { Ponto } from '../../mesa/camera.ts';
-import { Chat, filtrarEventosDoChat } from '../../mesa/Chat.tsx';
+import { filtrarEventosDoChat } from '../../mesa/Chat.tsx';
 import { mesclarEventosRegistrados } from '../../mesa/estado.ts';
 import { enviarImagemDaMesa, nomeDoArquivoSemExtensao } from '../../mesa/imagens.ts';
 import { dentroDoMapa } from '../../mesa/interacao.ts';
-import { AbaPistasNaMesa, CartaoPista } from '../../mesa/CartaoPista.tsx';
+import { CartaoPista } from '../../mesa/CartaoPista.tsx';
 import { CartaoPoi } from '../../mesa/CartaoPoi.tsx';
-import { AbaItens } from '../../mesa/Inventario.tsx';
-import { MapaUpload } from '../../mesa/MapaUpload.tsx';
 import type { ModoDoPalco } from '../../mesa/medicao.ts';
 import { descreverNevoa, NevoaDaMembrana } from '../../mesa/NevoaDaMembrana.tsx';
 import type { PincelDoBreu } from '../../mesa/Breu.tsx';
-import { FerramentaDoBreu } from '../../mesa/painel/Breu.tsx';
 import { DadosETestes } from '../../mesa/painel/DadosETestes.tsx';
-import { Guia } from '../../mesa/painel/Guia.tsx';
 import { Jogador } from '../../mesa/painel/Jogador.tsx';
-import { ModalCombate } from '../../mesa/painel/ModalCombate.tsx';
-import { FerramentaDaNevoa } from '../../mesa/painel/Nevoa.tsx';
-import { NovoProp } from '../../mesa/painel/NovoProp.tsx';
-import { Npcs } from '../../mesa/painel/Npcs.tsx';
-import { FerramentaDePistas } from '../../mesa/painel/Pistas.tsx';
 import { Palco } from '../../mesa/Palco.tsx';
-import { filtrarAcontecimentos, Registro } from '../../mesa/Registro.tsx';
+import { filtrarAcontecimentos } from '../../mesa/Registro.tsx';
 import { Resultado } from '../../mesa/Resultado.tsx';
-import { FerramentaDeSalas, type TracoDaSala } from '../../mesa/Salas.tsx';
+import { type TracoDaSala } from '../../mesa/Salas.tsx';
 import { CartaoReconectando, FaixaSemConexao } from '../../mesa/SemConexao.tsx';
 import { useMesaAoVivo, type SituacaoDaConexao } from '../../mesa/useMesaAoVivo.ts';
 import {
@@ -51,7 +40,6 @@ import {
   SeletorVerComo,
   type AlvoVerComo,
 } from '../../mesa/VerComo.tsx';
-import { EditorPoi } from '../../mestre/EditorPoi.tsx';
 import { ControleCelular } from '../Mestre/ControleCelular.tsx';
 import { linkDaFicha, primeiroNome } from '../../personagens/formatos.ts';
 import {
@@ -60,9 +48,6 @@ import {
   cx,
   EmptyState,
   Icon,
-  Modal,
-  TabPanel,
-  Tabs,
   RevelacaoDoDado,
   revelacaoDaRolagem,
   revelacaoDoTeste,
@@ -71,11 +56,13 @@ import {
   type NomeDoIcone,
 } from '../../ui/index.ts';
 import './mesa.css';
-
-type Ferramenta =
-  'dados' | 'tokens' | 'props' | 'breu' | 'salas' | 'guia' | 'pistas' | 'nevoa' | 'mapa';
-type AbaLateral = 'chat' | 'registro' | 'pistas' | 'itens' | 'guia';
-
+import { BarraDeFerramentas } from './BarraDeFerramentas.tsx';
+import { CombateNoTopo } from './CombateNoTopo.tsx';
+import { FERRAMENTAS, type Ferramenta } from './ferramentas.ts';
+import { PedidoDeTesteDoGrupo } from './jogador/PedidoDeTesteDoGrupo.tsx';
+import { FerramentaDoMestre, type EdicaoDeSalas } from './mestre/FerramentaDoMestre.tsx';
+import { PainelLateral, type AbaLateral } from './PainelLateral.tsx';
+import { TrilhaNoTopo } from '../../mesa/trilha/TrilhaNoTopo.tsx';
 interface PaineisSalvos {
   esquerdo: boolean;
   direito: boolean;
@@ -104,115 +91,6 @@ function salvarPaineis(paineis: PaineisSalvos) {
     // Armazenamento indisponível não impede de usar a mesa.
   }
 }
-
-interface DefinicaoDeFerramenta {
-  id: Ferramenta;
-  titulo: string;
-  tecla: string;
-  icone: NomeDoIcone;
-  /** Nome curto, escrito embaixo do ícone na barra: ninguém precisa adivinhar o desenho. */
-  curto: string;
-  rotulo: string;
-  soMestre: boolean;
-  /** Precisa de um mapa na mesa. */
-  comMapa: boolean;
-}
-
-// Na barra, as do mestre seguem a ordem de preparar uma sessão: mapa, breu, salas, peças,
-// pontos de interesse e, por fim, o clima (névoa).
-const FERRAMENTAS: DefinicaoDeFerramenta[] = [
-  {
-    id: 'dados',
-    curto: 'Dados',
-    titulo: 'Dados e testes',
-    tecla: 'd',
-    icone: 'dice',
-    rotulo: 'Rolar dados',
-    soMestre: false,
-    comMapa: false,
-  },
-  {
-    id: 'mapa',
-    curto: 'Mapa',
-    titulo: 'Mapa e grade',
-    tecla: 'g',
-    icone: 'grid',
-    rotulo: 'Mapa e grade, ferramenta do mestre',
-    soMestre: true,
-    comMapa: false,
-  },
-  {
-    id: 'breu',
-    curto: 'Breu',
-    titulo: 'Breu',
-    tecla: 'b',
-    icone: 'darkness',
-    rotulo: 'Breu, ferramenta do mestre',
-    soMestre: true,
-    comMapa: true,
-  },
-  {
-    id: 'salas',
-    curto: 'Salas',
-    titulo: 'Salas',
-    tecla: 's',
-    icone: 'door',
-    rotulo: 'Salas, ferramenta do mestre',
-    soMestre: true,
-    comMapa: true,
-  },
-  {
-    id: 'tokens',
-    curto: 'Tokens',
-    titulo: 'Tokens e NPCs',
-    tecla: 't',
-    icone: 'token',
-    rotulo: 'Tokens e NPCs, ferramenta do mestre',
-    soMestre: true,
-    comMapa: true,
-  },
-  {
-    id: 'props',
-    curto: 'Props',
-    titulo: 'Props',
-    tecla: 'o',
-    icone: 'image',
-    rotulo: 'Props, ferramenta do mestre',
-    soMestre: true,
-    comMapa: true,
-  },
-  {
-    id: 'guia',
-    curto: 'Pontos',
-    titulo: 'Pontos de interesse',
-    tecla: 'i',
-    icone: 'pin',
-    rotulo: 'Pontos de interesse, ferramenta do mestre',
-    soMestre: true,
-    comMapa: true,
-  },
-  {
-    id: 'pistas',
-    curto: 'Pistas',
-    titulo: 'Pistas',
-    tecla: 'c',
-    icone: 'clue',
-    rotulo: 'Pistas, ferramenta do mestre',
-    soMestre: true,
-    comMapa: true,
-  },
-  {
-    id: 'nevoa',
-    curto: 'Névoa',
-    titulo: 'Névoa',
-    tecla: 'n',
-    icone: 'mist',
-    rotulo: 'Névoa, ferramenta do mestre',
-    soMestre: true,
-    // É clima da cena: vale antes mesmo de haver mapa.
-    comMapa: false,
-  },
-];
 
 const REGISTRO_VAZIO: RespostaDoRegistro = { eventos: [], personagens: [] };
 
@@ -274,8 +152,6 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const [seqResultadoFechado, setSeqResultadoFechado] = useState(0);
   // O pop-up do resultado: só para quem rolou, e some depois de visto.
   const [seqRevelacaoFechada, setSeqRevelacaoFechada] = useState(0);
-  const [seqPedidoTesteFechado, setSeqPedidoTesteFechado] = useState(0);
-  const [enviandoPedidoTeste, setEnviandoPedidoTeste] = useState(false);
   const [escolhendoGrupo, setEscolhendoGrupo] = useState(false);
   const [prepararAberto, setPrepararAberto] = useState(true);
   const [escolhendoPoi, setEscolhendoPoi] = useState<((ponto: Ponto) => void) | null>(null);
@@ -289,8 +165,6 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const [adicionandoSala, setAdicionandoSala] = useState(false);
   const [salaEmReajusteId, setSalaEmReajusteId] = useState<string | null>(null);
   const [salaHoverId, setSalaHoverId] = useState<string | null>(null);
-  const [modalCombate, setModalCombate] = useState(false);
-  const [confirmarFimCombate, setConfirmarFimCombate] = useState(false);
   const [searchParams] = useSearchParams();
   const salaDaUrl = searchParams.get('sala');
   const [salaFocada, setSalaFocada] = useState<{ salaId: string; seq: number } | null>(null);
@@ -413,6 +287,30 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // "/": escrever no chat. No celular o chat é uma gaveta: abre e foca quando aparecer.
+      if (e.key === '/') {
+        e.preventDefault();
+        setAba('chat');
+        const focar = () => {
+          const campo = document.querySelector<HTMLInputElement>('[data-atalho="chat"]');
+          campo?.focus();
+          return Boolean(campo);
+        };
+        if (!focar()) {
+          setConversaMovel(true);
+          requestAnimationFrame(() => requestAnimationFrame(focar));
+        }
+        return;
+      }
+      // "]": o mestre passa o turno do combate.
+      if (e.key === ']' && mestre && visao.combate?.ativo) {
+        void enviar({ type: 'combat.nextTurn' }).then((r) => {
+          if (!r.ok) {
+            avisos.show({ type: 'err', title: 'Não deu para avançar o turno', text: r.motivo });
+          }
+        });
+        return;
+      }
       const tecla = e.key.toLowerCase();
       if (temMapa && (tecla === 'v' || tecla === 'm' || tecla === 'p')) {
         setPainel((aberto) => (aberto === 'breu' || aberto === 'salas' ? null : aberto));
@@ -443,6 +341,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     poiAbertoId,
     pistaAbertaId,
     modo,
+    enviar,
+    avisos,
   ]);
 
   /** RF-24: imagem solta sobre o mapa vira token ali (mestre) ou a imagem do próprio token. */
@@ -523,20 +423,6 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     if (!r.ok) avisos.show({ type: 'err', title: 'Não deu para marcar o ponto', text: r.motivo });
   }
 
-  async function proximoTurnoCombate() {
-    const r = await enviar({ type: 'combat.nextTurn' });
-    if (!r.ok) avisos.show({ type: 'err', title: 'Não deu para avançar o turno', text: r.motivo });
-  }
-
-  async function encerrarCombate() {
-    const r = await enviar({ type: 'combat.end' });
-    if (!r.ok) {
-      avisos.show({ type: 'err', title: 'Não deu para encerrar o combate', text: r.motivo });
-      return;
-    }
-    setConfirmarFimCombate(false);
-  }
-
   const combate = visao?.combate?.ativo ? visao.combate : null;
   const participanteDaVez = combate ? (combate.participantes[combate.turnoIndex] ?? null) : null;
   const turnoTokenId = participanteDaVez?.tokenId ?? null;
@@ -603,8 +489,6 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     (aberta?.id === 'salas' && (adicionandoSala || salaEmReajusteId !== null))
       ? null
       : modo;
-  const ferramentasComuns = FERRAMENTAS.filter((f) => !f.soMestre);
-  const ferramentasDoMestre = mestre ? FERRAMENTAS.filter((f) => f.soMestre) : [];
   const mostrarBarra = Boolean(visao && (mestre || comMapa));
   const minhaRevelacao = (() => {
     const teste = mesa.ultimoTeste?.registro.autor?.id === meuId ? mesa.ultimoTeste : null;
@@ -625,6 +509,80 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
       ? mesa.ultimoTeste.registro
       : null;
 
+  // O painel esquerdo e o direito aparecem fixos ou flutuando (painel recolhido, tela estreita):
+  // um conteúdo só para os dois jeitos, para nunca mais divergirem.
+  const painelEsquerdo = visao ? (
+    <Jogador
+      campanhaId={campanhaId}
+      caso={detalhe}
+      papel={visao.papel}
+      meuPersonagemId={detalhe?.meuPersonagem?.id ?? null}
+      versaoPersonagens={mesa.versaoPersonagens}
+      dtPadrao={detalhe?.dtPadrao}
+      rodadas={rodadasAtivo}
+      rodada={visao.rodada}
+      combate={combate}
+      meuId={meuId}
+      membros={detalhe?.membros ?? []}
+      personagens={personagens}
+      online={mesa.online}
+      enviar={enviar}
+      aoAbrirDadosAvulsos={() => {
+        setPainel('dados');
+        setEsquerdaMovel(false);
+      }}
+    />
+  ) : null;
+  const painelLateral = (flutuante: boolean, acao: ReactNode) =>
+    visao && (
+      <PainelLateral
+        flutuante={flutuante}
+        acao={acao}
+        idAbas={idAbas}
+        aba={aba}
+        aoTrocarAba={trocarAba}
+        novosNoChat={novosNoChat}
+        novosNoRegistro={novosNoRegistro}
+        campanhaId={campanhaId}
+        visao={visao}
+        detalhe={detalhe}
+        meuId={meuId}
+        eventos={eventosRegistrados}
+        personagens={personagens}
+        nomesDePersonagens={nomesDePersonagens}
+        versaoPersonagens={mesa.versaoPersonagens}
+        enviar={enviar}
+        aoFocarSala={(salaId) => {
+          setSalaFocada((prev) => ({ salaId, seq: (prev?.seq ?? 0) + 1 }));
+        }}
+        aoAbrirPoi={setPoiAbertoId}
+      />
+    );
+  const edicaoDeSalas: EdicaoDeSalas = {
+    traco: tracoSala,
+    setTraco: setTracoSala,
+    nomeNova: nomeNovaSala,
+    setNomeNova: setNomeNovaSala,
+    adicionando: adicionandoSala,
+    alternarAdicionando: () => {
+      setAdicionandoSala((atual) => {
+        const proximo = !atual;
+        if (proximo) setSalaEmReajusteId(null);
+        return proximo;
+      });
+    },
+    emReajusteId: salaEmReajusteId,
+    reajustar: (salaId) => {
+      setSalaEmReajusteId(salaId);
+      if (salaId) {
+        setAdicionandoSala(false);
+        mostrarSalaNoMapa(salaId);
+      }
+    },
+    mostrarNoMapa: mostrarSalaNoMapa,
+    setHoverId: setSalaHoverId,
+  };
+
   return (
     <div className="mesa">
       <header className="mesa-topo">
@@ -635,143 +593,114 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           title="Voltar para a Central"
         >
           <Icon name="back" size="sm" />
-          <span>Central</span>
+          <span className="mesa-voltar-rotulo">Central</span>
         </Link>
         <div className="row mesa-titulo-linha">
           <h1 className="mesa-titulo">{nomeDoCaso ?? 'Mesa'}</h1>
           {mestre && <span className="mesa-selo-mestre">Mestre</span>}
+          {/* De quem é a vez fica visível sem procurar, e o leitor de tela anuncia a mudança. */}
           {!mestre && visao && rodadasAtivo && (
-            <span className="small muted">· {jaAgiuNaRodada ? 'ação usada' : 'sua vez'}</span>
+            <span role="status" className={cx('tag', jaAgiuNaRodada ? 'ink' : 'green')}>
+              {jaAgiuNaRodada ? 'Ação usada' : 'Sua vez'}
+            </span>
           )}
         </div>
 
-        {visao && combate && (
-          <div className="row mesa-rodada-pilula mesa-combate-pilula">
-            <span className="small">
-              <b className="red">Combate · Rodada {combate.rodada}</b>
-              {participanteDaVez && (
-                <span className="muted"> · Turno: {participanteDaVez.nome}</span>
-              )}
-            </span>
-            {mestre && (
-              <>
-                <span className="mesa-rodada-divisor" aria-hidden="true" />
-                <button
-                  type="button"
-                  className="mesa-rodada-btn"
-                  onClick={() => void proximoTurnoCombate()}
-                >
-                  <Icon name="next" size="sm" />
-                  Próximo turno
-                </button>
-                <span className="mesa-rodada-divisor" aria-hidden="true" />
-                <button
-                  type="button"
-                  className="mesa-rodada-btn"
-                  onClick={() => {
-                    setConfirmarFimCombate(true);
-                  }}
-                >
-                  <Icon name="flag" size="sm" />
-                  Encerrar combate
-                </button>
-              </>
-            )}
-          </div>
-        )}
+        {/* No computador, `display: contents` (nada muda); no celular, uma linha só que rola. */}
+        <div className="mesa-topo-acoes">
+          {visao && (
+            <CombateNoTopo
+              visao={visao}
+              combate={combate}
+              mestre={mestre}
+              meuId={meuId}
+              membros={detalhe?.membros ?? []}
+              personagens={personagens}
+              enviar={enviar}
+            />
+          )}
 
-        {visao && !combate && mestre && (
-          <Button
-            size="sm"
-            variant="secondary"
-            icon={<Icon name="sword" size="sm" />}
-            onClick={() => {
-              setModalCombate(true);
-            }}
-          >
-            Iniciar combate
-          </Button>
-        )}
+          <span className="grow" />
 
-        <span className="grow" />
-
-        {visao && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="mesa-botao-esquerda"
-            icon={<Icon name="user" size="sm" />}
-            aria-pressed={esquerdaMovel}
-            onClick={() => {
-              setEsquerdaMovel((abertaAgora) => !abertaAgora);
-              setConversaMovel(false);
-              setControleMovel(false);
-            }}
-          >
-            {mestre ? 'Grupo' : 'Você'}
-          </Button>
-        )}
-        {visao && mestre && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="mesa-botao-controle"
-            icon={<Icon name="shield" size="sm" />}
-            aria-pressed={controleMovel}
-            onClick={() => {
-              setControleMovel((abertaAgora) => !abertaAgora);
-              setEsquerdaMovel(false);
-              setConversaMovel(false);
-            }}
-          >
-            Controle
-          </Button>
-        )}
-        {visao && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="mesa-botao-dados"
-            icon={<Icon name="dice" size="sm" />}
-            aria-pressed={painel === 'dados'}
-            onClick={() => {
-              setPainel((agora) => (agora === 'dados' ? null : 'dados'));
-            }}
-          >
-            Dados
-          </Button>
-        )}
-        {visao && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="mesa-botao-chat"
-            icon={<Icon name="chat" size="sm" />}
-            aria-pressed={conversaMovel}
-            onClick={() => {
-              setConversaMovel((abertaAgora) => !abertaAgora);
-              setEsquerdaMovel(false);
-              setControleMovel(false);
-            }}
-          >
-            Chat
-          </Button>
-        )}
-        {visao && mestre && (
-          <SeletorVerComo alvos={alvosVerComo} atual={vendoComo} aoEscolher={setVendoComo} />
-        )}
-        {mestre && (
-          <Link className="btn sm mesa-link-topo" to={linkDaCampanha(campanhaId, 'escudo')}>
-            <Icon name="shield" size="sm" />
-            Escudo
-          </Link>
-        )}
-        {!mestre && detalhe?.meuPersonagem && (
-          <Link className="btn sm mesa-link-topo" to={linkDaFicha(detalhe.meuPersonagem.id)}>
-            <Icon name="user" size="sm" />
-            Ficha de {primeiroNome(detalhe.meuPersonagem.nome) || detalhe.meuPersonagem.nome}
-          </Link>
-        )}
+          {visao && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mesa-botao-esquerda"
+              icon={<Icon name="user" size="sm" />}
+              aria-pressed={esquerdaMovel}
+              onClick={() => {
+                setEsquerdaMovel((abertaAgora) => !abertaAgora);
+                setConversaMovel(false);
+                setControleMovel(false);
+              }}
+            >
+              {mestre ? 'Grupo' : 'Você'}
+            </Button>
+          )}
+          {visao && mestre && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mesa-botao-controle"
+              icon={<Icon name="shield" size="sm" />}
+              aria-pressed={controleMovel}
+              onClick={() => {
+                setControleMovel((abertaAgora) => !abertaAgora);
+                setEsquerdaMovel(false);
+                setConversaMovel(false);
+              }}
+            >
+              Controle
+            </Button>
+          )}
+          {visao && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mesa-botao-dados"
+              icon={<Icon name="dice" size="sm" />}
+              aria-pressed={painel === 'dados'}
+              onClick={() => {
+                setPainel((agora) => (agora === 'dados' ? null : 'dados'));
+              }}
+            >
+              Dados
+            </Button>
+          )}
+          {visao && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mesa-botao-chat"
+              icon={<Icon name="chat" size="sm" />}
+              aria-pressed={conversaMovel}
+              onClick={() => {
+                setConversaMovel((abertaAgora) => !abertaAgora);
+                setEsquerdaMovel(false);
+                setControleMovel(false);
+              }}
+            >
+              Chat
+            </Button>
+          )}
+          {visao && mestre && (
+            <SeletorVerComo alvos={alvosVerComo} atual={vendoComo} aoEscolher={setVendoComo} />
+          )}
+          {mestre && (
+            <Link className="btn sm mesa-link-topo" to={linkDaCampanha(campanhaId, 'escudo')}>
+              <Icon name="shield" size="sm" />
+              Escudo
+            </Link>
+          )}
+          {!mestre && detalhe?.meuPersonagem && (
+            <Link className="btn sm mesa-link-topo" to={linkDaFicha(detalhe.meuPersonagem.id)}>
+              <Icon name="user" size="sm" />
+              Ficha de {primeiroNome(detalhe.meuPersonagem.nome) || detalhe.meuPersonagem.nome}
+            </Link>
+          )}
+          {visao && <TrilhaNoTopo trilha={visao.trilha} />}
+        </div>
         {mesa.online.length > 0 && (
           <span
             className="small muted mesa-online"
@@ -811,28 +740,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                   }}
                 />
               </div>
-              <div className="pnl-b">
-                <Jogador
-                  campanhaId={campanhaId}
-                  caso={detalhe}
-                  papel={visao.papel}
-                  meuPersonagemId={detalhe?.meuPersonagem?.id ?? null}
-                  versaoPersonagens={mesa.versaoPersonagens}
-                  dtPadrao={detalhe?.dtPadrao}
-                  rodadas={rodadasAtivo}
-                  rodada={visao.rodada}
-                  combate={combate}
-                  meuId={meuId}
-                  membros={detalhe?.membros ?? []}
-                  personagens={personagens}
-                  online={mesa.online}
-                  enviar={enviar}
-                  aoAbrirDadosAvulsos={() => {
-                    setPainel('dados');
-                    setEsquerdaMovel(false);
-                  }}
-                />
-              </div>
+              <div className="pnl-b">{painelEsquerdo}</div>
             </aside>
           ) : (
             <>
@@ -865,25 +773,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                       }}
                     />
                   </div>
-                  <div className="pnl-b">
-                    <Jogador
-                      campanhaId={campanhaId}
-                      papel={visao.papel}
-                      meuPersonagemId={detalhe?.meuPersonagem?.id ?? null}
-                      versaoPersonagens={mesa.versaoPersonagens}
-                      dtPadrao={detalhe?.dtPadrao}
-                      rodadas={rodadasAtivo}
-                      rodada={visao.rodada}
-                      membros={detalhe?.membros ?? []}
-                      personagens={personagens}
-                      online={mesa.online}
-                      enviar={enviar}
-                      aoAbrirDadosAvulsos={() => {
-                        setPainel('dados');
-                        setEsquerdaMovel(false);
-                      }}
-                    />
-                  </div>
+                  <div className="pnl-b">{painelEsquerdo}</div>
                 </aside>
               )}
             </>
@@ -1135,113 +1025,18 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           )}
 
           {mostrarBarra && (
-            <div
-              className="tool"
-              role="toolbar"
-              aria-label={mestre ? 'Ferramentas' : 'Ferramentas do jogador'}
-              aria-orientation="vertical"
-            >
-              <span className="tool-grupo" aria-hidden="true">
-                Jogar
-              </span>
-              <button
-                type="button"
-                className={cx('tbtn', modoEfetivo === 'mover' && 'on')}
-                aria-pressed={modoEfetivo === 'mover'}
-                aria-label={mestre ? 'Mover' : 'Mover meu token'}
-                title="Mover peças e o mapa (tecla V)"
-                disabled={!comMapa}
-                onClick={() => {
-                  setPainel((agora) => (agora === 'breu' ? null : agora));
-                  setModo('mover');
-                }}
-              >
-                <Icon name="hand" />
-              </button>
-              <button
-                type="button"
-                className={cx('tbtn', modoEfetivo === 'medir' && 'on')}
-                aria-pressed={modoEfetivo === 'medir'}
-                aria-label="Medir distância"
-                title="Medir distância: 1 quadrado = 1,5 m (tecla M)"
-                disabled={!comMapa}
-                onClick={() => {
-                  setPainel((agora) => (agora === 'breu' ? null : agora));
-                  setModo((agora) => (agora === 'medir' ? 'mover' : 'medir'));
-                }}
-              >
-                <Icon name="ruler" />
-              </button>
-              <button
-                type="button"
-                className={cx('tbtn', modoEfetivo === 'marcar' && 'on')}
-                aria-pressed={modoEfetivo === 'marcar'}
-                aria-label="Marcar um ponto para todos"
-                title="Marcar um ponto: todos veem um pulso (tecla P)"
-                disabled={!comMapa}
-                onClick={() => {
-                  setPainel((agora) => (agora === 'breu' ? null : agora));
-                  setModo((agora) => (agora === 'marcar' ? 'mover' : 'marcar'));
-                }}
-              >
-                <Icon name="target" />
-              </button>
-              {ferramentasComuns.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  className={cx('tbtn', painel === f.id && 'on')}
-                  aria-pressed={painel === f.id}
-                  aria-label={f.rotulo}
-                  title={`${f.titulo} (tecla ${f.tecla.toUpperCase()})`}
-                  disabled={f.comMapa && !comMapa}
-                  onClick={() => {
-                    setPainel((agora) => (agora === f.id ? null : f.id));
-                  }}
-                >
-                  <Icon name={f.icone} />
-                </button>
-              ))}
-              {ferramentasDoMestre.length > 0 && (
-                <button
-                  type="button"
-                  className="tool-grupo tool-grupo-btn"
-                  aria-expanded={prepararAberto}
-                  title={
-                    prepararAberto
-                      ? 'Recolher ferramentas de preparação'
-                      : 'Mostrar ferramentas de preparação'
-                  }
-                  onClick={() => {
-                    setPrepararAberto((v) => !v);
-                  }}
-                >
-                  <span>Preparar</span>
-                  <Icon name={prepararAberto ? 'down' : 'next'} size="sm" />
-                </button>
-              )}
-              {prepararAberto &&
-                ferramentasDoMestre.map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    className={cx('tbtn gm', painel === f.id && 'on')}
-                    aria-pressed={painel === f.id}
-                    aria-label={f.rotulo}
-                    title={
-                      f.comMapa && !comMapa
-                        ? `${f.titulo}: ponha um mapa na mesa primeiro`
-                        : `${f.titulo} (tecla ${f.tecla.toUpperCase()})`
-                    }
-                    disabled={f.comMapa && !comMapa}
-                    onClick={() => {
-                      setPainel((agora) => (agora === f.id ? null : f.id));
-                    }}
-                  >
-                    <Icon name={f.icone} />
-                  </button>
-                ))}
-            </div>
+            <BarraDeFerramentas
+              mestre={mestre}
+              temMapa={Boolean(comMapa)}
+              modoEfetivo={modoEfetivo}
+              painel={painel}
+              setPainel={setPainel}
+              setModo={setModo}
+              prepararAberto={prepararAberto}
+              aoAlternarPreparar={() => {
+                setPrepararAberto((v) => !v);
+              }}
+            />
           )}
 
           {visao && aberta && (
@@ -1279,93 +1074,29 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                   enviar={enviar}
                 />
               )}
-              {mestre && aberta.id === 'mapa' && (
-                <MapaUpload campanhaId={campanhaId} mapaNaMesa={visao.mapa} enviar={enviar} />
-              )}
-              {mestre && aberta.id === 'tokens' && (
-                <Npcs
+              {mestre && aberta.id !== 'dados' && (
+                <FerramentaDoMestre
+                  ferramenta={aberta.id}
                   campanhaId={campanhaId}
                   visao={visao}
+                  comMapa={comMapa}
                   enviar={enviar}
                   centroRef={centroRef}
                   nomes={nomes}
+                  personagens={personagens}
+                  mapasDoCaso={mapasDoCaso}
+                  pincel={pincel}
+                  setPincel={setPincel}
+                  salas={edicaoDeSalas}
                   aoTrazerGrupo={() => {
                     setEscolhendoGrupo(true);
                   }}
-                />
-              )}
-              {mestre && aberta.id === 'breu' && comMapa && (
-                <FerramentaDoBreu
-                  visao={comMapa}
-                  pincel={pincel}
-                  aoMudarPincel={setPincel}
-                  enviar={enviar}
-                />
-              )}
-              {mestre && aberta.id === 'salas' && comMapa && (
-                <FerramentaDeSalas
-                  salas={visao.salas ?? []}
-                  traco={tracoSala}
-                  nomeNovaSala={nomeNovaSala}
-                  aoMudarTraco={setTracoSala}
-                  aoMudarNomeNovaSala={setNomeNovaSala}
-                  enviar={enviar}
-                  aoMostrarNoMapa={mostrarSalaNoMapa}
-                  adicionandoSala={adicionandoSala}
-                  aoAlternarAdicionando={() => {
-                    setAdicionandoSala((atual) => {
-                      const proximo = !atual;
-                      if (proximo) setSalaEmReajusteId(null);
-                      return proximo;
-                    });
-                  }}
-                  salaEmReajusteId={salaEmReajusteId}
-                  aoReajustarTamanho={(salaId) => {
-                    setSalaEmReajusteId(salaId);
-                    if (salaId) {
-                      setAdicionandoSala(false);
-                      mostrarSalaNoMapa(salaId);
-                    }
-                  }}
-                  aoHoverSala={setSalaHoverId}
-                />
-              )}
-              {mestre && aberta.id === 'guia' && (
-                <EditorPoi
-                  salas={visao.salas ?? []}
-                  pois={visao.pois.filter((p): p is PoiNaMesa => 'contextoMestre' in p)}
-                  temMapa={Boolean(comMapa)}
-                  mapa={comMapa?.mapa ?? null}
-                  mapas={mapasDoCaso}
-                  aoExecutar={enviar}
-                  aoEscolherNoMapa={(aoClicar) => {
+                  aoEscolherPoi={(aoClicar) => {
                     setEscolhendoPoi(() => aoClicar);
                   }}
-                />
-              )}
-              {mestre && aberta.id === 'pistas' && (
-                <FerramentaDePistas
-                  campanhaId={campanhaId}
-                  pistas={visao.pistas.filter((p) => 'notaMestre' in p)}
-                  inventario={visao.inventario}
-                  personagens={personagens}
-                  temMapa={Boolean(comMapa)}
-                  enviar={enviar}
-                  centroRef={centroRef}
-                  aoEscolherNoMapa={(aoClicar) => {
+                  aoEscolherPista={(aoClicar) => {
                     setEscolhendoPista(() => aoClicar);
                   }}
-                />
-              )}
-              {mestre && aberta.id === 'nevoa' && (
-                <FerramentaDaNevoa nivel={visao.nevoa} enviar={enviar} />
-              )}
-              {mestre && aberta.id === 'props' && (
-                <NovoProp
-                  campanhaId={campanhaId}
-                  enviar={enviar}
-                  centroRef={centroRef}
-                  visao={visao}
                 />
               )}
             </aside>
@@ -1374,102 +1105,20 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
 
         {visao &&
           (paineis.direito ? (
-            <aside
-              className={cx('pnl r mesa-lateral', conversaMovel && 'aberta')}
-              aria-label="Chat e registros"
-            >
-              <div className="mesa-lateral-topo">
-                <Tabs
-                  idBase={idAbas}
-                  label="Conversa e registro da sessão"
-                  dense
-                  value={aba}
-                  onChange={trocarAba}
-                  items={[
-                    {
-                      id: 'chat',
-                      label: 'Chat',
-                      ...(novosNoChat > 0 && { count: novosNoChat, isNew: true }),
-                    },
-                    {
-                      id: 'registro',
-                      label: 'Registro',
-                      ...(novosNoRegistro > 0 && { count: novosNoRegistro, isNew: true }),
-                    },
-                    {
-                      id: 'pistas',
-                      label: 'Pistas',
-                      ...(visao.inventario.length > 0 && { count: visao.inventario.length }),
-                    },
-                    { id: 'itens', label: 'Itens' },
-                    ...(mestre ? [{ id: 'guia' as const, label: 'Guia' }] : []),
-                  ]}
-                />
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  icon={<Icon name="next" size="sm" />}
-                  aria-label="Recolher painel direito"
-                  title="Recolher painel"
-                  onClick={() => {
-                    alternarPainel('direito');
-                    setConversaMovel(false);
-                  }}
-                />
-              </div>
-              <TabPanel idBase={idAbas} id={aba} className="mesa-aba-corpo">
-                {aba === 'chat' && (
-                  <Chat
-                    eventos={eventosRegistrados}
-                    meuId={meuId}
-                    papel={visao.papel}
-                    membros={detalhe?.membros ?? []}
-                    personagens={personagens}
-                    meuPersonagemNome={detalhe?.meuPersonagem?.nome ?? null}
-                    enviar={enviar}
-                  />
-                )}
-                {aba === 'registro' && (
-                  <Registro
-                    eventos={eventosRegistrados}
-                    papel={visao.papel}
-                    membros={detalhe?.membros ?? []}
-                    personagens={personagens}
-                  />
-                )}
-                {aba === 'pistas' && (
-                  <AbaPistasNaMesa
-                    inventario={visao.inventario}
-                    papel={visao.papel}
-                    meuPersonagemId={detalhe?.meuPersonagem?.id ?? null}
-                    nomesDePersonagens={nomesDePersonagens}
-                    enviar={enviar}
-                  />
-                )}
-                {aba === 'itens' && (
-                  <AbaItens
-                    personagemId={detalhe?.meuPersonagem?.id ?? null}
-                    versao={
-                      detalhe?.meuPersonagem
-                        ? (mesa.versaoPersonagens[detalhe.meuPersonagem.id] ?? 0)
-                        : 0
-                    }
-                  />
-                )}
-                {mestre && aba === 'guia' && (
-                  <Guia
-                    campanhaId={campanhaId}
-                    salas={visao.salas ?? []}
-                    pois={visao.pois.filter((p): p is PoiNaMesa => 'contextoMestre' in p)}
-                    enviar={enviar}
-                    aoFocarSala={(salaId) => {
-                      setSalaFocada((prev) => ({ salaId, seq: (prev?.seq ?? 0) + 1 }));
-                    }}
-                    aoAbrirPoi={setPoiAbertoId}
-                  />
-                )}
-              </TabPanel>
-            </aside>
+            painelLateral(
+              conversaMovel,
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<Icon name="next" size="sm" />}
+                aria-label="Recolher painel direito"
+                title="Recolher painel"
+                onClick={() => {
+                  alternarPainel('direito');
+                  setConversaMovel(false);
+                }}
+              />,
+            )
           ) : (
             <>
               <div className="pnl-tg r">
@@ -1484,86 +1133,19 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                   }}
                 />
               </div>
-              {conversaMovel && (
-                <aside className="pnl r mesa-lateral aberta" aria-label="Chat e registros">
-                  <div className="mesa-lateral-topo">
-                    <Tabs
-                      idBase={idAbas}
-                      label="Conversa e registro da sessão"
-                      dense
-                      value={aba}
-                      onChange={trocarAba}
-                      items={[
-                        {
-                          id: 'chat',
-                          label: 'Chat',
-                          ...(novosNoChat > 0 && { count: novosNoChat, isNew: true }),
-                        },
-                        {
-                          id: 'registro',
-                          label: 'Registro',
-                          ...(novosNoRegistro > 0 && { count: novosNoRegistro, isNew: true }),
-                        },
-                        {
-                          id: 'pistas',
-                          label: 'Pistas',
-                          ...(visao.inventario.length > 0 && { count: visao.inventario.length }),
-                        },
-                        { id: 'itens', label: 'Itens' },
-                      ]}
-                    />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      icon={<Icon name="close" size="sm" />}
-                      aria-label="Fechar painel direito"
-                      onClick={() => {
-                        setConversaMovel(false);
-                      }}
-                    />
-                  </div>
-                  <TabPanel idBase={idAbas} id={aba} className="mesa-aba-corpo">
-                    {aba === 'chat' && (
-                      <Chat
-                        eventos={eventosRegistrados}
-                        meuId={meuId}
-                        papel={visao.papel}
-                        membros={detalhe?.membros ?? []}
-                        personagens={personagens}
-                        meuPersonagemNome={detalhe?.meuPersonagem?.nome ?? null}
-                        enviar={enviar}
-                      />
-                    )}
-                    {aba === 'registro' && (
-                      <Registro
-                        eventos={eventosRegistrados}
-                        papel={visao.papel}
-                        membros={detalhe?.membros ?? []}
-                        personagens={personagens}
-                      />
-                    )}
-                    {aba === 'pistas' && (
-                      <AbaPistasNaMesa
-                        inventario={visao.inventario}
-                        papel={visao.papel}
-                        meuPersonagemId={detalhe?.meuPersonagem?.id ?? null}
-                        nomesDePersonagens={nomesDePersonagens}
-                        enviar={enviar}
-                      />
-                    )}
-                    {aba === 'itens' && (
-                      <AbaItens
-                        personagemId={detalhe?.meuPersonagem?.id ?? null}
-                        versao={
-                          detalhe?.meuPersonagem
-                            ? (mesa.versaoPersonagens[detalhe.meuPersonagem.id] ?? 0)
-                            : 0
-                        }
-                      />
-                    )}
-                  </TabPanel>
-                </aside>
-              )}
+              {conversaMovel &&
+                painelLateral(
+                  true,
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={<Icon name="close" size="sm" />}
+                    aria-label="Fechar painel direito"
+                    onClick={() => {
+                      setConversaMovel(false);
+                    }}
+                  />,
+                )}
             </>
           ))}
       </div>
@@ -1599,115 +1181,13 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
         </aside>
       )}
 
-      {visao && mestre && (
-        <ModalCombate
-          open={modalCombate}
-          onClose={() => {
-            setModalCombate(false);
-          }}
-          tokens={visao.tokens}
-          membros={detalhe?.membros ?? []}
-          personagens={personagens}
-          escudo={visao.escudo ?? null}
-          meuId={meuId}
+      {!mestre && (
+        <PedidoDeTesteDoGrupo
+          pedido={mesa.ultimoPedidoDeTeste}
+          meuPersonagemId={detalhe?.meuPersonagem?.id ?? null}
           enviar={enviar}
-          aoFalhar={(motivo) =>
-            avisos.show({ type: 'err', title: 'Não deu para iniciar o combate', text: motivo })
-          }
         />
       )}
-
-      <Modal
-        open={confirmarFimCombate}
-        onClose={() => {
-          setConfirmarFimCombate(false);
-        }}
-        title="Encerrar combate"
-      >
-        <div className="col" style={{ gap: 14 }}>
-          <p className="small muted">
-            Deseja encerrar o combate na Rodada {combate?.rodada ?? 1} e voltar ao modo exploração?
-          </p>
-          <div className="row end" style={{ gap: 8 }}>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setConfirmarFimCombate(false);
-              }}
-            >
-              Cancelar
-            </Button>
-            <Button variant="primary" onClick={() => void encerrarCombate()}>
-              Encerrar combate
-            </Button>
-          </div>
-        </div>
-      </Modal>
-
-      {(() => {
-        const pedido =
-          !mestre &&
-          detalhe?.meuPersonagem &&
-          mesa.ultimoPedidoDeTeste &&
-          mesa.ultimoPedidoDeTeste.seq > seqPedidoTesteFechado
-            ? mesa.ultimoPedidoDeTeste
-            : null;
-        return (
-          <Modal
-            open={Boolean(pedido)}
-            onClose={() => {
-              if (pedido) setSeqPedidoTesteFechado(pedido.seq);
-            }}
-            title="Teste pedido pelo mestre"
-          >
-            {pedido && detalhe?.meuPersonagem && (
-              <div className="col" style={{ gap: 14 }}>
-                <p className="small">
-                  O mestre pediu um teste de <b>{nomeDaPericia(pedido.periciaId)}</b> para o grupo.
-                </p>
-                <div className="row end" style={{ gap: 8 }}>
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      setSeqPedidoTesteFechado(pedido.seq);
-                    }}
-                  >
-                    Dispensar
-                  </Button>
-                  <Button
-                    variant="primary"
-                    loading={enviandoPedidoTeste}
-                    icon={<Icon name="dice" size="sm" />}
-                    onClick={() => {
-                      const meuPersonagemId = detalhe.meuPersonagem?.id;
-                      if (!meuPersonagemId) return;
-                      setEnviandoPedidoTeste(true);
-                      void enviar({
-                        type: 'test.resolve',
-                        personagemId: meuPersonagemId,
-                        periciaId: pedido.periciaId,
-                        dt: pedido.dt,
-                      }).then((r) => {
-                        setEnviandoPedidoTeste(false);
-                        setSeqPedidoTesteFechado(pedido.seq);
-                        if (!r.ok) {
-                          avisos.show({
-                            type: 'err',
-                            title: 'Não deu para rolar o teste',
-                            text: r.motivo,
-                          });
-                        }
-                      });
-                    }}
-                  >
-                    Rolar {nomeDaPericia(pedido.periciaId)}
-                  </Button>
-                </div>
-              </div>
-            )}
-          </Modal>
-        );
-      })()}
     </div>
   );
 }

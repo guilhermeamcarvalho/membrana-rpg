@@ -1,6 +1,5 @@
-// Todos os tratadores, por tipo de comando. Comando do contrato sem tratador ainda (pistas, salas,
-// pontos de interesse e trilha: chegam na Fase 3) é recusado com aviso.
-import type { ComandoValidado, EventoDaMesaSemSeq } from '@membrana/shared';
+// Todos os tratadores, por tipo de comando. Comando do contrato sem tratador é recusado com aviso.
+import type { ComandoValidado, EventoDaMesaSemSeq, TipoDeComando } from '@membrana/shared';
 import { tratadoresDoChat } from './chat.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
 import { tratadoresDeDados } from './dados.ts';
@@ -16,6 +15,7 @@ import { tratadoresDeGrupo } from './grupo.ts';
 import { tratadoresDeSalas } from './salas.ts';
 import { tratadoresDeTestes } from './testes.ts';
 import { tratadoresDeTokens } from './tokens.ts';
+import { tratadoresDaTrilha } from './trilha.ts';
 
 const TRATADORES: Tratadores = {
   ...tratadoresDeTokens,
@@ -32,7 +32,11 @@ const TRATADORES: Tratadores = {
   ...tratadoresDeDados,
   ...tratadoresDeTestes,
   ...tratadoresDoChat,
+  ...tratadoresDaTrilha,
 };
+
+/** Se o comando já tem tratador (os testes conferem que todos do contrato têm). */
+export const temTratador = (tipo: TipoDeComando) => TRATADORES[tipo] !== undefined;
 
 export function tratar(ctx: Contexto, comando: ComandoValidado): EventoDaMesaSemSeq[] {
   const tratador = TRATADORES[comando.type];

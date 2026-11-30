@@ -5,6 +5,7 @@ import { esquemaCadastro, esquemaEntrar } from '@membrana/shared';
 import type { Banco } from '../../db/index.ts';
 import { identities, users } from '../../db/schema.ts';
 import { ErroDaApi, validar } from '../erros.ts';
+import { enviarConfirmacao } from './confirmacao.ts';
 import { conferirSenha, gerarHash, hashParaComparar } from './senha.ts';
 import { criarSessao, gravarCookie } from './sessao.ts';
 
@@ -27,7 +28,13 @@ function emailDoCorpo(request: FastifyRequest): string {
 
 function contaPorEmail(db: Banco, email: string) {
   return db
-    .select({ id: users.id, nome: users.nome, email: users.email, hash: identities.senhaHash })
+    .select({
+      id: users.id,
+      nome: users.nome,
+      email: users.email,
+      emailConfirmadoEm: users.emailConfirmadoEm,
+      hash: identities.senhaHash,
+    })
     .from(identities)
     .innerJoin(users, eq(users.id, identities.userId))
     .where(and(eq(identities.provedor, 'email'), eq(identities.idExterno, email)))
@@ -51,6 +58,14 @@ export function rotasDeEmail(app: FastifyInstance) {
     keyGenerator: (request) => `entrar:email:${emailDoCorpo(request)}`,
   });
 
+  // O cadastro conta à parte (não gasta as tentativas de entrar): cada pedido calcula um Argon2 de
+  // 64 MiB, e sem limite próprio dava para esgotar a memória ou criar contas em massa.
+  const cadastrosPorIp = app.createRateLimit({
+    max: LIMITE_DE_TENTATIVAS,
+    timeWindow: JANELA_DAS_TENTATIVAS_MS,
+    keyGenerator: (request) => `cadastro:ip:${request.ip}`,
+  });
+
   /** Conta a tentativa nos dois limites; passou de 5 em qualquer um, 429. */
   async function limitarTentativas(request: FastifyRequest) {
     // `isExceeded` diz se estourou; `isAllowed` é só a lista de liberados do plugin.
@@ -58,7 +73,12 @@ export function rotasDeEmail(app: FastifyInstance) {
     if (resultados.some((r) => !r.isAllowed && r.isExceeded)) throw MUITAS_TENTATIVAS;
   }
 
-  app.post('/auth/cadastro', async (request, reply) => {
+  async function limitarCadastros(request: FastifyRequest) {
+    const r = await cadastrosPorIp(request);
+    if (!r.isAllowed && r.isExceeded) throw MUITAS_TENTATIVAS;
+  }
+
+  app.post('/auth/cadastro', { preHandler: limitarCadastros }, async (request, reply) => {
     const dados = validar(esquemaCadastro, request.body);
     if (emailEmUso(app.db, dados.email)) {
       throw new ErroDaApi(409, 'EMAIL_EM_USO', 'Este e-mail já tem conta.', {
@@ -80,7 +100,9 @@ export function rotasDeEmail(app: FastifyInstance) {
     });
 
     gravarCookie(reply, app.config, criarSessao(app.db, usuario.id, dados.manter), dados.manter);
-    return reply.status(201).send({ usuario });
+    // Com SMTP, o link de confirmação vai agora; sem ele, nada muda.
+    await enviarConfirmacao(app, request, usuario);
+    return reply.status(201).send({ usuario: { ...usuario, emailConfirmado: false } });
   });
 
   app.post('/auth/entrar', { preHandler: limitarTentativas }, async (request, reply) => {
@@ -92,7 +114,12 @@ export function rotasDeEmail(app: FastifyInstance) {
     const confere = await conferirSenha(dados.senha, conta?.hash ?? (await hashParaComparar()));
     if (!conta || !confere) throw CREDENCIAIS;
 
-    const usuario = { id: conta.id, nome: conta.nome, email: conta.email };
+    const usuario = {
+      id: conta.id,
+      nome: conta.nome,
+      email: conta.email,
+      emailConfirmado: conta.emailConfirmadoEm !== null,
+    };
     gravarCookie(reply, app.config, criarSessao(app.db, conta.id, dados.manter), dados.manter);
     return { usuario };
   });

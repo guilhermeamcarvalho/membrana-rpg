@@ -6,6 +6,7 @@ import {
   atributoDaPericia,
   esquemaFichaOp2,
   estadoVazioDaMesa,
+  migrarFicha,
   PERFIS_OP2,
   type AreaDoBreu,
   type EstadoDaMesa,
@@ -43,6 +44,7 @@ import {
   tableStates,
   testLog,
   tokens,
+  tracks,
   users,
   type RestoDaMesa,
 } from '../db/schema.ts';
@@ -167,9 +169,49 @@ export function lerMapa(db: Banco, campanhaId: string, mapaId: string): Conteudo
     props: propsDoMapa,
     breu: linha.breu,
     salas: salasDoMapa,
-    pois: poisDoMapa,
+    pois: comProgressoDosPois(db, campanhaId, poisDoMapa),
     pistas: pistasDoMapa,
   };
+}
+
+/**
+ * Junta aos pontos de interesse o que o grupo já fez neles no caso: as informações descobertas
+ * (`poi_discoveries`) e o estado do desafio de acesso (`poi_challenges`). Vale ao carregar a mesa
+ * e ao voltar para um mapa (`map.activate`), para o progresso não se perder na troca.
+ */
+function comProgressoDosPois(db: Banco, campanhaId: string, lista: PoiNaMesa[]): PoiNaMesa[] {
+  if (lista.length === 0) return lista;
+  const ids = lista.map((p) => p.id);
+  const descobertas = db
+    .select({ poiId: poiDiscoveries.poiId, infoId: poiDiscoveries.infoId })
+    .from(poiDiscoveries)
+    .where(and(eq(poiDiscoveries.campaignId, campanhaId), inArray(poiDiscoveries.poiId, ids)))
+    .all();
+  const desafiosSalvos = db
+    .select({ poiId: poiChallenges.poiId, estado: poiChallenges.estado })
+    .from(poiChallenges)
+    .where(and(eq(poiChallenges.campaignId, campanhaId), inArray(poiChallenges.poiId, ids)))
+    .all();
+  const infosPorPoi = new Map<string, Set<string>>();
+  for (const d of descobertas) {
+    const conjunto = infosPorPoi.get(d.poiId) ?? new Set<string>();
+    conjunto.add(d.infoId);
+    infosPorPoi.set(d.poiId, conjunto);
+  }
+  const desafioPorPoi = new Map(desafiosSalvos.map((d) => [d.poiId, d.estado]));
+  return lista.map((p) => {
+    const reveladas = infosPorPoi.get(p.id);
+    const estadoDesafio = desafioPorPoi.get(p.id);
+    return {
+      ...p,
+      ...(reveladas && {
+        informacoes: p.informacoes.map((info) =>
+          reveladas.has(info.id) ? { ...info, descoberta: true } : info,
+        ),
+      }),
+      ...(estadoDesafio !== undefined && { estadoDesafio }),
+    };
+  });
 }
 
 /** Tira do estado salvo o que é do mapa (um salvamento antigo podia trazer tokens soltos). */
@@ -188,8 +230,8 @@ function semOMapa(salvo: Partial<EstadoDaMesa>): Partial<RestoDaMesa> {
 
 /** O que vai para `table_states`: campo a campo, para um campo novo no estado não ficar de fora. */
 function restoDe(estado: EstadoDaMesa): RestoDaMesa {
-  const { nevoa, rodada, combate = null, trilha, guia, escudo } = estado;
-  return { nevoa, rodada, combate, trilha, guia, escudo };
+  const { nevoa, rodada, combate = null, trilha, guia, escudo, pedidoDeTeste = null } = estado;
+  return { nevoa, rodada, combate, trilha, guia, escudo, pedidoDeTeste };
 }
 
 /** Quem guarda cada pista no caso (`clue_holders`), já com título, texto e imagem para sobreviver à troca de mapa. */
@@ -221,36 +263,6 @@ export function lerEstadoSalvo(db: Banco, campanhaId: string): EstadoSalvo | nul
     .get();
   if (!resto && !ativo) return null;
   const conteudo = ativo ? lerMapa(db, campanhaId, ativo.id) : null;
-  const descobertas = db
-    .select({ poiId: poiDiscoveries.poiId, infoId: poiDiscoveries.infoId })
-    .from(poiDiscoveries)
-    .where(eq(poiDiscoveries.campaignId, campanhaId))
-    .all();
-  const desafiosSalvos = db
-    .select({ poiId: poiChallenges.poiId, estado: poiChallenges.estado })
-    .from(poiChallenges)
-    .where(eq(poiChallenges.campaignId, campanhaId))
-    .all();
-  const infosPorPoi = new Map<string, Set<string>>();
-  for (const d of descobertas) {
-    const conjunto = infosPorPoi.get(d.poiId) ?? new Set<string>();
-    conjunto.add(d.infoId);
-    infosPorPoi.set(d.poiId, conjunto);
-  }
-  const desafioPorPoi = new Map(desafiosSalvos.map((d) => [d.poiId, d.estado]));
-  const poisComEstado = (conteudo?.pois ?? []).map((p) => {
-    const reveladas = infosPorPoi.get(p.id);
-    const estadoDesafio = desafioPorPoi.get(p.id);
-    return {
-      ...p,
-      ...(reveladas && {
-        informacoes: p.informacoes.map((info) =>
-          reveladas.has(info.id) ? { ...info, descoberta: true } : info,
-        ),
-      }),
-      ...(estadoDesafio !== undefined && { estadoDesafio }),
-    };
-  });
   return {
     campanhaId,
     estado: {
@@ -261,7 +273,7 @@ export function lerEstadoSalvo(db: Banco, campanhaId: string): EstadoSalvo | nul
       props: conteudo?.props ?? [],
       breu: conteudo?.breu ?? [],
       salas: conteudo?.salas ?? [],
-      pois: poisComEstado,
+      pois: conteudo?.pois ?? [],
       pistas: conteudo?.pistas ?? [],
       comAlguem: lerPosseDasPistas(db, campanhaId),
     },
@@ -331,41 +343,42 @@ function escreverMapa(tx: Transacao, estado: EstadoDaMesa) {
       .run();
   }
 
-  tx.delete(pois).where(eq(pois.mapId, mapa.id)).run();
-  tx.delete(rooms).where(eq(rooms.mapId, mapa.id)).run();
-  if (estado.salas.length > 0) {
+  // Salas e pontos de interesse são atualizados no lugar, como as pistas: apagar e inserir de novo
+  // levaria junto, pelo `ON DELETE CASCADE`, as descobertas e o estado dos desafios de cada ponto.
+  const idsDePois = estado.pois.map((p) => p.id);
+  tx.delete(pois)
+    .where(and(eq(pois.mapId, mapa.id), notInArray(pois.id, idsDePois)))
+    .run();
+  const idsDeSalas = estado.salas.map((s) => s.id);
+  tx.delete(rooms)
+    .where(and(eq(rooms.mapId, mapa.id), notInArray(rooms.id, idsDeSalas)))
+    .run();
+  for (const s of estado.salas) {
+    const sala = { mapId: mapa.id, nome: s.nome, area: s.area, notasMestre: s.notasMestre };
     tx.insert(rooms)
-      .values(
-        estado.salas.map((s) => ({
-          id: s.id,
-          mapId: mapa.id,
-          nome: s.nome,
-          area: s.area,
-          notasMestre: s.notasMestre,
-        })),
-      )
+      .values({ id: s.id, ...sala })
+      .onConflictDoUpdate({ target: rooms.id, set: sala })
       .run();
   }
-  if (estado.pois.length > 0) {
-    const idsDeSalas = new Set(estado.salas.map((s) => s.id));
+  const salasDoMapa = new Set(idsDeSalas);
+  for (const p of estado.pois) {
+    const poi = {
+      mapId: mapa.id,
+      roomId: p.salaId && salasDoMapa.has(p.salaId) ? p.salaId : null,
+      numero: p.numero,
+      nome: p.nome,
+      descricao: p.descricao,
+      x: p.x,
+      y: p.y,
+      pericias: p.pericias,
+      informacoes: p.informacoes,
+      desafio: p.desafio,
+      contextoMestre: p.contextoMestre,
+      destinoMapId: p.destinoMapaId ?? null,
+    };
     tx.insert(pois)
-      .values(
-        estado.pois.map((p) => ({
-          id: p.id,
-          mapId: mapa.id,
-          roomId: p.salaId && idsDeSalas.has(p.salaId) ? p.salaId : null,
-          numero: p.numero,
-          nome: p.nome,
-          descricao: p.descricao,
-          x: p.x,
-          y: p.y,
-          pericias: p.pericias,
-          informacoes: p.informacoes,
-          desafio: p.desafio,
-          contextoMestre: p.contextoMestre,
-          destinoMapId: p.destinoMapaId ?? null,
-        })),
-      )
+      .values({ id: p.id, ...poi })
+      .onConflictDoUpdate({ target: pois.id, set: poi })
       .run();
   }
 
@@ -459,8 +472,40 @@ function escreverPosseDasPistas(
   }
 }
 
+/** O que o grupo já descobriu e o estado dos desafios de cada ponto de interesse do mapa. */
+function escreverProgressoDosPois(
+  tx: Transacao,
+  campanhaId: string,
+  lista: readonly PoiNaMesa[],
+  agora: Date,
+) {
+  for (const p of lista) {
+    for (const info of p.informacoes) {
+      if (!info.descoberta) continue;
+      tx.insert(poiDiscoveries)
+        .values({ campaignId: campanhaId, poiId: p.id, infoId: info.id, em: agora })
+        .onConflictDoNothing()
+        .run();
+    }
+    if (p.estadoDesafio) {
+      tx.insert(poiChallenges)
+        .values({
+          campaignId: campanhaId,
+          poiId: p.id,
+          estado: p.estadoDesafio,
+          atualizadoEm: agora,
+        })
+        .onConflictDoUpdate({
+          target: [poiChallenges.campaignId, poiChallenges.poiId],
+          set: { estado: p.estadoDesafio, atualizadoEm: agora },
+        })
+        .run();
+    }
+  }
+}
+
 /** Grava o mapa de saída antes de uma troca de mapa: o novo vai ser lido do banco. */
-export function gravarMapa(db: Banco, estado: EstadoDaMesa) {
+export function gravarMapa(db: Banco, estado: EstadoDaMesa, agora = new Date()) {
   db.transaction((tx) => {
     escreverMapa(tx, estado);
     if (estado.mapa) {
@@ -469,7 +514,10 @@ export function gravarMapa(db: Banco, estado: EstadoDaMesa) {
         .from(maps)
         .where(eq(maps.id, estado.mapa.id))
         .get();
-      if (linha) escreverPosseDasPistas(tx, linha.campaignId, estado.comAlguem);
+      if (linha) {
+        escreverPosseDasPistas(tx, linha.campaignId, estado.comAlguem);
+        escreverProgressoDosPois(tx, linha.campaignId, estado.pois, agora);
+      }
     }
   });
 }
@@ -501,29 +549,7 @@ export function gravarEstado(
       })
       .run();
 
-    for (const p of estado.pois) {
-      for (const info of p.informacoes) {
-        if (!info.descoberta) continue;
-        tx.insert(poiDiscoveries)
-          .values({ campaignId: campanhaId, poiId: p.id, infoId: info.id, em: agora })
-          .onConflictDoNothing()
-          .run();
-      }
-      if (p.estadoDesafio) {
-        tx.insert(poiChallenges)
-          .values({
-            campaignId: campanhaId,
-            poiId: p.id,
-            estado: p.estadoDesafio,
-            atualizadoEm: agora,
-          })
-          .onConflictDoUpdate({
-            target: [poiChallenges.campaignId, poiChallenges.poiId],
-            set: { estado: p.estadoDesafio, atualizadoEm: agora },
-          })
-          .run();
-      }
-    }
+    escreverProgressoDosPois(tx, campanhaId, estado.pois, agora);
   });
 }
 
@@ -545,6 +571,21 @@ export function ultimoSeqRegistrado(db: Banco, campanhaId: string): number {
     .where(eq(sessionLog.campaignId, campanhaId))
     .get();
   return linha?.seq ?? 0;
+}
+
+/** Uma música enviada a este caso (RF-71): o nome e o arquivo; nula se não for dele. */
+export function lerFaixa(
+  db: Pick<Banco, 'select'>,
+  campanhaId: string,
+  faixaId: string,
+): { nome: string; arquivo: string } | null {
+  return (
+    db
+      .select({ nome: tracks.nome, arquivo: tracks.arquivo })
+      .from(tracks)
+      .where(and(eq(tracks.id, faixaId), eq(tracks.campaignId, campanhaId)))
+      .get() ?? null
+  );
 }
 
 /** Se o caso limita a uma ação importante por rodada (`campaigns.rodadas`). */
@@ -753,7 +794,11 @@ export function gravarTesteDaMesa(
   };
 }
 
-/** Desconta ou soma PV/PD direto na ficha do personagem (ex.: Examinar −1 PD ou Arrombar −1 PV). */
+/**
+ * Desconta ou soma PV/PD direto na ficha do personagem (ex.: Examinar −1 PD, Arrombar −1 PV,
+ * descanso +2 PD). Fica entre 0 e o máximo da ficha: acima dele, a ficha gravada deixaria de passar
+ * no schema e não abriria mais.
+ */
 export function ajustarRecursoDaFicha(
   db: Banco,
   personagemId: string,
@@ -766,9 +811,10 @@ export function ajustarRecursoDaFicha(
     .where(eq(characters.id, personagemId))
     .get();
   if (!linha) return;
-  const ficha = esquemaFichaOp2.parse(linha.ficha);
+  const ficha = migrarFicha(linha.ficha);
   const atual = ficha[campo];
-  const proximo = Math.max(0, atual + delta);
+  const maximo = campo === 'pv' ? ficha.pvMax : ficha.pdMax;
+  const proximo = Math.min(maximo, Math.max(0, atual + delta));
   if (proximo === atual) return;
   const fichaNova: FichaOp2 = { ...ficha, [campo]: proximo };
   db.update(characters)

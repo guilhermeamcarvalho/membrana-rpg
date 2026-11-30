@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { io as conectarCliente, type Socket } from 'socket.io-client';
 import {
+  fichaDoDavi,
+  ID_OP2,
   rngComSemente,
   type CampanhaNaLista,
   type ComandoDaMesa,
@@ -15,6 +17,7 @@ import {
   type RespostaDoComando,
   type RespostaDoRegistro,
 } from '@membrana/shared';
+import { characters } from '../db/schema.ts';
 import { appDeTeste, casoDeTeste, mapaDeTeste, pessoaLogada } from '../teste/apoio.ts';
 
 type Cliente = Socket<EventosDoServidor, EventosDoCliente>;
@@ -480,13 +483,20 @@ describe('dados, testes, chat e registro da sessão', () => {
       }),
     ).toEqual({ ok: true });
 
+    // A Bia é a dona: recebe pela mesa o mesmo que a rota HTTP devolveu a ela.
+    const evtBia = await jBia.esperar(ehDo('test.resolved'));
     const evtCaio = await jCaio.esperar(ehDo('test.resolved'));
     await jCaio.esperar(ehDo('character.changed'));
-    if (evtCaio.type !== 'test.resolved') throw new Error('esperava test.resolved');
+    if (evtBia.type !== 'test.resolved' || evtCaio.type !== 'test.resolved') {
+      throw new Error('esperava test.resolved');
+    }
 
+    expect(evtBia.registro.resultado).toEqual(testeHttp.resultado);
+    expect(evtBia.registro.efeitos).toEqual(testeHttp.efeitos);
+    expect(evtBia.registro.falhaCritica).toEqual(testeHttp.falhaCritica);
+    // O Caio vê o mesmo total, sem os efeitos do personagem alheio.
     expect(evtCaio.registro.resultado).toEqual(testeHttp.resultado);
-    expect(evtCaio.registro.efeitos).toEqual(testeHttp.efeitos);
-    expect(evtCaio.registro.falhaCritica).toEqual(testeHttp.falhaCritica);
+    expect(evtCaio.registro.efeitos).toEqual([]);
   });
 });
 
@@ -725,5 +735,70 @@ describe('dois clientes e latência (#78, #80)', () => {
     expect(
       await jogadora.esperar((e) => e.type === 'poi.changed' && e.poi?.nome === 'Gravador de rolo'),
     ).toBeDefined();
+  });
+});
+
+describe('troca de personagem com a mesa aberta', () => {
+  it('o jogador passa a ver o inventário do personagem novo sem precisar reconectar', async () => {
+    const { a, url, caso, ana, caio } = await servidor();
+    const { id: sombra } = a.db
+      .insert(characters)
+      .values({ ownerId: caio.id, campaignId: caso, systemId: ID_OP2, ficha: fichaDoDavi() })
+      .returning({ id: characters.id })
+      .get();
+    const mestre = abrir(url, ana, caso);
+    const jogador = abrir(url, caio, caso);
+    await Promise.all([conectado(mestre), conectado(jogador)]);
+    await jogador.esperar(ehDo('mesa.estado'));
+
+    await mestre.emitir({ type: 'clue.create', titulo: 'Fita', texto: 'Chiado', x: 10, y: 10 });
+    const pistaId = a.mesas.obter(caso).estado.pistas[0]?.id ?? '';
+    await mestre.emitir({ type: 'clue.send', pistaId, personagemId: sombra });
+
+    const desde = jogador.eventos.length;
+    const r = await a.inject({
+      method: 'PUT',
+      url: `/api/campanhas/${caso}/meu-personagem`,
+      cookies: caio.cookies,
+      payload: { personagemId: sombra },
+    });
+    expect(r.statusCode).toBe(200);
+
+    const novo = await jogador.esperar(ehDo('mesa.estado'), desde);
+    expect(novo).toMatchObject({ estado: { inventario: [{ pistaId, titulo: 'Fita' }] } });
+    // Daqui em diante, os eventos do personagem novo chegam a ele.
+    await mestre.emitir({ type: 'clue.update', pistaId, texto: 'Chiado e uma voz' });
+    expect(
+      await jogador.esperar(
+        (e) => e.type === 'clue.received' && e.item.texto === 'Chiado e uma voz',
+      ),
+    ).toBeDefined();
+  });
+});
+
+describe('limite de comandos por conexão', () => {
+  it('spam de chat é cortado com aviso; a sala não recebe o excesso', async () => {
+    const { url, caso, bia, caio } = await servidor();
+    const spam = abrir(url, bia, caso);
+    const outro = abrir(url, caio, caso);
+    await Promise.all([conectado(spam), conectado(outro)]);
+
+    const respostas = await Promise.all(
+      Array.from({ length: 80 }, (_, i) =>
+        spam.emitir({ type: 'chat.send', texto: `oi ${String(i)}` }),
+      ),
+    );
+
+    const recusadas = respostas.filter((r) => !r.ok);
+    expect(recusadas.length).toBeGreaterThan(0);
+    expect(recusadas[0]).toEqual({
+      ok: false,
+      motivo: 'Muitas ações seguidas. Espere um instante.',
+    });
+    const aceitas = respostas.length - recusadas.length;
+    await outro.esperar((e) => e.type === 'chat.message' && e.texto === 'oi 0');
+    expect(outro.eventos.filter((e) => e.type === 'chat.message').length).toBeLessThanOrEqual(
+      aceitas,
+    );
   });
 });

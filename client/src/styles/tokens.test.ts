@@ -67,7 +67,7 @@ describe('fontes', () => {
   it('declara as quatro famílias, todas com font-display: swap', () => {
     const familias = faces.map((corpo) => /font-family:\s*'([^']+)'/.exec(corpo)?.[1]);
     expect(new Set(familias)).toEqual(
-      new Set(['Oranienbaum', 'Mulish', 'Special Elite', 'Courier Prime']),
+      new Set(['IM Fell English', 'IBM Plex Sans', 'Special Elite', 'Courier Prime']),
     );
     for (const corpo of faces) expect(corpo).toContain('font-display: swap');
   });

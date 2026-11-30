@@ -26,6 +26,7 @@ import {
   Icon,
   Input,
   Select,
+  textoDoTotal,
   textoDoVeredito,
   type TipoDeDado,
 } from '../ui/index.ts';
@@ -138,7 +139,9 @@ function CartaoDeTesteNoChat({
   nomesDePersonagens: Readonly<Record<string, string>>;
 }) {
   const mestre = papel === 'mestre';
-  const v = COR_DO_VEREDITO[registro.resultado.veredito];
+  // O jogador recebe o registro sem DT e veredito (só o mestre vê).
+  const { veredito, dt } = registro.resultado;
+  const v = veredito ? COR_DO_VEREDITO[veredito] : null;
   const quem =
     registro.personagemNome ??
     nomesDePersonagens[registro.personagemId] ??
@@ -149,7 +152,7 @@ function CartaoDeTesteNoChat({
     registro.origem === 'fisico' ? 'dados físicos' : mestre ? 'dados virtuais' : null;
 
   return (
-    <div className={cx('rmsg', mestre && v.classe)}>
+    <div className={cx('rmsg', mestre && v?.classe)}>
       <div className="row between" style={{ gap: 8, alignItems: 'center' }}>
         <div className="row wrapx" style={{ gap: 6, alignItems: 'baseline', minWidth: 0 }}>
           <b className="small">
@@ -157,7 +160,7 @@ function CartaoDeTesteNoChat({
           </b>
           {hora && <span className="rmsg-hora">{hora}</span>}
         </div>
-        <span className="rmsg-total">{registro.resultado.total}</span>
+        <span className="rmsg-total">{textoDoTotal(registro.resultado.total)}</span>
       </div>
       <div className="row between wrapx rmsg-dados" style={{ alignItems: 'center' }}>
         <div className="row wrapx" style={{ gap: 4, alignItems: 'center' }}>
@@ -166,9 +169,9 @@ function CartaoDeTesteNoChat({
           ))}
         </div>
         <div className="row wrapx" style={{ gap: 6, alignItems: 'center' }}>
-          {mestre && (
-            <span className={cx('verdict', v.cor)}>
-              {textoDoVeredito(registro.resultado.veredito)} · DT {registro.resultado.dt}
+          {mestre && veredito && (
+            <span className={cx('verdict', v?.cor)}>
+              {textoDoVeredito(veredito)} · DT {dt}
             </span>
           )}
           {origemRotulo && <span className="rmsg-microtag">{origemRotulo}</span>}
@@ -571,6 +574,9 @@ export function Chat({
             value={texto}
             maxLength={2000}
             placeholder={quemFala}
+            // A tecla / da mesa foca este campo (Mesa/index.tsx).
+            data-atalho="chat"
+            aria-keyshortcuts="/"
             onChange={(e) => {
               setTexto(e.target.value);
               if (erro) setErro(null);

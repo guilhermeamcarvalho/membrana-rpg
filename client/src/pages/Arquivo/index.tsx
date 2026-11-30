@@ -7,7 +7,6 @@ import { SECOES, TEXTO_DE_BUSCA, type Bloco, type Entrada } from '../../conteudo
 import { combina, tomDoSelo } from '../../conteudo/markdown.ts';
 import { cx, EmptyState, Icon, Input, Tag } from '../../ui/index.ts';
 import { LevarItem } from './LevarItem.tsx';
-import { TesteAvulso } from './TesteAvulso.tsx';
 import './arquivo.css';
 
 const TODAS = '';
@@ -272,9 +271,6 @@ export function Arquivo() {
               );
             })}
           </nav>
-          <aside className="col arq-lado">
-            <TesteAvulso />
-          </aside>
         </div>
 
         <section className="col arq-meio" aria-label={secao?.titulo ?? 'Arquivo'}>

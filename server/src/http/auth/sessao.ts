@@ -20,6 +20,8 @@ export interface Usuario {
   id: string;
   nome: string;
   email: string | null;
+  /** Se o e-mail foi confirmado (pelo link do cadastro ou pelo Discord). */
+  emailConfirmado: boolean;
 }
 
 declare module 'fastify' {
@@ -54,7 +56,12 @@ export function buscarSessao(db: Banco, token: string, agora = Date.now()): Usua
   const id = hash(token);
   const [achada] = db
     .select({
-      usuario: { id: users.id, nome: users.nome, email: users.email },
+      usuario: {
+        id: users.id,
+        nome: users.nome,
+        email: users.email,
+        emailConfirmadoEm: users.emailConfirmadoEm,
+      },
       expiraEm: sessions.expiraEm,
       manter: sessions.manter,
     })
@@ -70,7 +77,8 @@ export function buscarSessao(db: Banco, token: string, agora = Date.now()): Usua
       .where(eq(sessions.id, id))
       .run();
   }
-  return achada.usuario;
+  const { emailConfirmadoEm, ...usuario } = achada.usuario;
+  return { ...usuario, emailConfirmado: emailConfirmadoEm !== null };
 }
 
 export function apagarSessao(db: Banco, token: string) {

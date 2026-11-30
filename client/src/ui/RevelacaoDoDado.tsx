@@ -13,7 +13,7 @@ import {
 } from '@membrana/shared';
 import { cx } from './cx.ts';
 import { Die, type TipoDeDado } from './Display.tsx';
-import { textoDoVeredito } from './ResultadoTeste.tsx';
+import { textoDoTotal, textoDoVeredito } from './ResultadoTeste.tsx';
 
 export interface DadoRevelado {
   /** Sem tipo conhecido (um d3, um d100), o dado aparece só como número. */
@@ -30,7 +30,8 @@ export interface Revelacao {
   /** "Luta · Físico", "2d6+1". */
   titulo: string;
   dados: DadoRevelado[];
-  total: number;
+  /** Sem total: teste do jogador em que o total foi tirado da DT ("só o resultado"). */
+  total: number | undefined;
   /** Só nos testes: rolagem livre não tem DT nem veredito. */
   veredito?: Veredito;
   dt?: number;
@@ -63,10 +64,12 @@ export function revelacaoDoTeste(
       descartado: d.descartado,
     })),
     total: registro.resultado.total,
-    ...(!ocultar && {
-      veredito: registro.resultado.veredito,
-      dt: registro.resultado.dt,
-    }),
+    // O jogador já recebe o registro sem DT e veredito; `ocultarVeredito` cobre o resto.
+    ...(!ocultar &&
+      registro.resultado.veredito !== undefined && {
+        veredito: registro.resultado.veredito,
+        dt: registro.resultado.dt,
+      }),
     girar: registro.origem === 'virtual',
   };
 }
@@ -120,7 +123,7 @@ export function RevelacaoDoDado({
 }) {
   const girar = revelacao.girar && !querMenosMovimento();
   const [girando, setGirando] = useState(girar);
-  const [sorteado, setSorteado] = useState(revelacao.total);
+  const [sorteado, setSorteado] = useState<number | undefined>(revelacao.total);
   const fechar = useRef(aoFechar);
   useEffect(() => {
     fechar.current = aoFechar;
@@ -129,7 +132,7 @@ export function RevelacaoDoDado({
   // O giro: números ao acaso até parar no total.
   useEffect(() => {
     if (!girar) return;
-    const teto = Math.max(revelacao.total, 6);
+    const teto = Math.max(revelacao.total ?? 0, 6);
     const troca = window.setInterval(() => {
       setSorteado(1 + Math.floor(Math.random() * teto));
     }, 55);
@@ -171,8 +174,8 @@ export function RevelacaoDoDado({
   const { veredito, dt } = revelacao;
   const cor = veredito ? COR_DO_VEREDITO[veredito] : null;
   const anuncio = veredito
-    ? `${revelacao.titulo}: ${String(revelacao.total)}, ${textoDoVeredito(veredito)} contra DT ${String(dt)}`
-    : `${revelacao.titulo}: ${String(revelacao.total)}`;
+    ? `${revelacao.titulo}: ${textoDoTotal(revelacao.total)}, ${textoDoVeredito(veredito)} contra DT ${String(dt)}`
+    : `${revelacao.titulo}: ${textoDoTotal(revelacao.total)}`;
 
   return createPortal(
     <div
@@ -192,7 +195,7 @@ export function RevelacaoDoDado({
           {revelacao.titulo}
         </span>
         <span className={cx('revelacao-total', !girando && cor)} aria-hidden="true">
-          {sorteado}
+          {textoDoTotal(sorteado)}
         </span>
         {veredito && (
           <span className={cx('revelacao-veredito', cor)} aria-hidden="true">

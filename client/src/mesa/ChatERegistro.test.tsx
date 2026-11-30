@@ -322,7 +322,9 @@ describe('Registro (Acontecimentos)', () => {
     {
       type: 'audio.changed',
       trilha: {
-        faixaId: 'Estática da madrugada',
+        faixaId: 'amb:estatica',
+        nome: 'Estática da madrugada',
+        arquivo: null,
         volume: 0.7,
         iniciadaEm: '2026-11-26T21:06:00.000Z',
       },

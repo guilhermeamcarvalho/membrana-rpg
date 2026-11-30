@@ -7,28 +7,14 @@
   gap: var(--s5);
 }
 
+/* Os 6 painéis quebram em linhas, na mesma ordem, quantos couberem lado a lado. Antes era uma faixa
+   de 6 colunas com rolagem lateral (~2.470 px): numa tela de 1440 px, metade do escudo ficava
+   escondida à direita, cortada no meio, sem nada dizendo que havia mais. */
 .escudo-grade {
   display: grid;
-  grid-template-columns:
-    minmax(360px, 1fr)
-    minmax(440px, 1.2fr)
-    minmax(480px, 1.35fr)
-    minmax(440px, 1.25fr)
-    minmax(430px, 1.2fr)
-    minmax(360px, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
   gap: var(--s4);
   align-items: start;
-  overflow-x: auto;
-  padding-bottom: var(--s3);
-  scrollbar-gutter: stable;
-}
-
-@media (max-width: 680px) {
-  .escudo-grade {
-    grid-template-columns: minmax(0, 1fr);
-    overflow-x: visible;
-    padding-bottom: 0;
-  }
 }
 
 .escudo-coluna {

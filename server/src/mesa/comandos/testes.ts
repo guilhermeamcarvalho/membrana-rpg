@@ -5,6 +5,7 @@
 import {
   ErroDeRegra,
   migrarFicha,
+  podeConduzirMesa,
   podeEditarFicha,
   podeInformarTeste,
   registrarTesteInformado,
@@ -24,6 +25,22 @@ function carregarAlvo(ctx: Contexto, personagemId: string) {
     ficha: migrarFicha(alvo.ficha),
     minimo: { donoId: alvo.donoId, campanhaId: ctx.campanha.id },
   };
+}
+
+/**
+ * A DT do teste. O mestre escolhe a que quiser. O jogador não: vale a do último "pedir teste ao
+ * grupo" nessa perícia ou, sem pedido, a DT padrão do caso. A que o cliente do jogador mandar é
+ * ignorada: ele nem conhece a DT.
+ */
+export function dtDoTeste(
+  ctx: Contexto,
+  periciaId: string,
+  pedida: number | undefined,
+  dtPadrao: number,
+): number {
+  if (podeConduzirMesa(ctx.quem, ctx.campanha)) return pedida ?? dtPadrao;
+  const pedido = ctx.estado.pedidoDeTeste;
+  return pedido?.periciaId === periciaId ? pedido.dt : dtPadrao;
 }
 
 function rodarRegra(regra: () => TesteDaFicha): TesteDaFicha {
@@ -54,7 +71,7 @@ export const tratadoresDeTestes: Tratadores = {
         'Esta ficha está no modo de dados físicos: role na mão e informe o resultado.',
       );
     }
-    const dt = pedido.dt ?? alvo.dtPadrao;
+    const dt = dtDoTeste(ctx, periciaId, pedido.dt, alvo.dtPadrao);
     const teste = rodarRegra(() => testarPericia(alvo.ficha, { ...pedido, dt }, ctx.sorteio));
     const registro = ctx.gravarTeste({
       personagemId,
@@ -99,7 +116,7 @@ export const tratadoresDeTestes: Tratadores = {
         'O mestre deste caso não permite dados físicos. Troque a ficha para dados virtuais.',
       );
     }
-    const dt = pedido.dt ?? alvo.dtPadrao;
+    const dt = dtDoTeste(ctx, periciaId, pedido.dt, alvo.dtPadrao);
     const teste = rodarRegra(() =>
       registrarTesteInformado(
         alvo.ficha,

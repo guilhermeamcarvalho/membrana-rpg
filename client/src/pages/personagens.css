@@ -35,7 +35,7 @@
   gap: var(--s4);
 }
 .pers-atributos .disp {
-  font-size: 17px;
+  font-size: var(--t-lg);
 }
 .pers-acoes {
   padding-top: var(--s3);
@@ -74,7 +74,7 @@
   border: 0;
   background: none;
   color: var(--text);
-  font: 700 13.5px var(--f-ui);
+  font: 700 var(--t-sm) var(--f-ui);
   text-align: left;
   cursor: pointer;
 }

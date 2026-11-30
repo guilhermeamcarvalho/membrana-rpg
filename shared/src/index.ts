@@ -28,3 +28,4 @@ export * from './mesa/breu.ts';
 export * from './mesa/pistas.ts';
 export * from './mesa/projecao.ts';
 export * from './mesa/prontos.ts';
+export * from './mesa/trilha.ts';

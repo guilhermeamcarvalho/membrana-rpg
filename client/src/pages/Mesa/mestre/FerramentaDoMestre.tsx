@@ -1,0 +1,150 @@
+// O conteúdo das ferramentas de preparação do mestre na mesa: mapa, tokens e NPCs, breu, salas,
+// pontos de interesse, pistas, névoa e props. Só o mestre chega aqui (Mesa/index.tsx confere).
+import type { Dispatch, RefObject, SetStateAction } from 'react';
+import type {
+  ComandoDaMesa,
+  MapaNaMesa,
+  PersonagemNaMesa,
+  PoiNaMesa,
+  RespostaDoComando,
+  VisaoDaMesa,
+} from '@membrana/shared';
+import type { PincelDoBreu } from '../../../mesa/Breu.tsx';
+import type { Ponto } from '../../../mesa/camera.ts';
+import { MapaUpload } from '../../../mesa/MapaUpload.tsx';
+import { FerramentaDoBreu } from '../../../mesa/painel/Breu.tsx';
+import { FerramentaDaNevoa } from '../../../mesa/painel/Nevoa.tsx';
+import { NovoProp } from '../../../mesa/painel/NovoProp.tsx';
+import { Npcs } from '../../../mesa/painel/Npcs.tsx';
+import { FerramentaDePistas } from '../../../mesa/painel/Pistas.tsx';
+import { FerramentaDaTrilha } from '../../../mesa/painel/Trilha.tsx';
+import { FerramentaDeSalas, type TracoDaSala } from '../../../mesa/Salas.tsx';
+import { EditorPoi } from '../../../mestre/EditorPoi.tsx';
+import type { Ferramenta } from '../ferramentas.ts';
+
+/** O estado da ferramenta de salas: o traço, a sala nova e a sala sendo reajustada. */
+export interface EdicaoDeSalas {
+  traco: TracoDaSala;
+  setTraco: (traco: TracoDaSala) => void;
+  nomeNova: string;
+  setNomeNova: (nome: string) => void;
+  adicionando: boolean;
+  alternarAdicionando: () => void;
+  emReajusteId: string | null;
+  reajustar: (salaId: string | null) => void;
+  mostrarNoMapa: (salaId: string) => void;
+  setHoverId: (salaId: string | null) => void;
+}
+
+export interface FerramentaDoMestreProps {
+  ferramenta: Exclude<Ferramenta, 'dados'>;
+  campanhaId: string;
+  visao: VisaoDaMesa;
+  /** A visão, se houver mapa na mesa. */
+  comMapa: (VisaoDaMesa & { mapa: MapaNaMesa }) | null;
+  enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
+  centroRef: RefObject<Ponto | null>;
+  nomes: Readonly<Record<string, string>>;
+  personagens: readonly PersonagemNaMesa[];
+  mapasDoCaso: { id: string; nome: string }[];
+  pincel: PincelDoBreu;
+  setPincel: Dispatch<SetStateAction<PincelDoBreu>>;
+  salas: EdicaoDeSalas;
+  aoTrazerGrupo: () => void;
+  /** Escolher no mapa onde fica o ponto de interesse ou a pista. */
+  aoEscolherPoi: (aoClicar: (ponto: Ponto) => void) => void;
+  aoEscolherPista: (aoClicar: (ponto: Ponto) => void) => void;
+}
+
+export function FerramentaDoMestre({
+  ferramenta,
+  campanhaId,
+  visao,
+  comMapa,
+  enviar,
+  centroRef,
+  nomes,
+  personagens,
+  mapasDoCaso,
+  pincel,
+  setPincel,
+  salas,
+  aoTrazerGrupo,
+  aoEscolherPoi,
+  aoEscolherPista,
+}: FerramentaDoMestreProps) {
+  switch (ferramenta) {
+    case 'mapa':
+      return <MapaUpload campanhaId={campanhaId} mapaNaMesa={visao.mapa} enviar={enviar} />;
+    case 'tokens':
+      return (
+        <Npcs
+          campanhaId={campanhaId}
+          visao={visao}
+          enviar={enviar}
+          centroRef={centroRef}
+          nomes={nomes}
+          aoTrazerGrupo={aoTrazerGrupo}
+        />
+      );
+    case 'breu':
+      return comMapa ? (
+        <FerramentaDoBreu
+          visao={comMapa}
+          pincel={pincel}
+          aoMudarPincel={setPincel}
+          enviar={enviar}
+        />
+      ) : null;
+    case 'salas':
+      return comMapa ? (
+        <FerramentaDeSalas
+          salas={visao.salas ?? []}
+          traco={salas.traco}
+          nomeNovaSala={salas.nomeNova}
+          aoMudarTraco={salas.setTraco}
+          aoMudarNomeNovaSala={salas.setNomeNova}
+          enviar={enviar}
+          aoMostrarNoMapa={salas.mostrarNoMapa}
+          adicionandoSala={salas.adicionando}
+          aoAlternarAdicionando={salas.alternarAdicionando}
+          salaEmReajusteId={salas.emReajusteId}
+          aoReajustarTamanho={salas.reajustar}
+          aoHoverSala={salas.setHoverId}
+        />
+      ) : null;
+    case 'guia':
+      return (
+        <EditorPoi
+          salas={visao.salas ?? []}
+          pois={visao.pois.filter((p): p is PoiNaMesa => 'contextoMestre' in p)}
+          temMapa={Boolean(comMapa)}
+          mapa={comMapa?.mapa ?? null}
+          mapas={mapasDoCaso}
+          aoExecutar={enviar}
+          aoEscolherNoMapa={aoEscolherPoi}
+        />
+      );
+    case 'pistas':
+      return (
+        <FerramentaDePistas
+          campanhaId={campanhaId}
+          pistas={visao.pistas.filter((p) => 'notaMestre' in p)}
+          inventario={visao.inventario}
+          personagens={personagens}
+          temMapa={Boolean(comMapa)}
+          enviar={enviar}
+          centroRef={centroRef}
+          aoEscolherNoMapa={aoEscolherPista}
+        />
+      );
+    case 'nevoa':
+      return <FerramentaDaNevoa nivel={visao.nevoa} enviar={enviar} />;
+    case 'trilha':
+      return <FerramentaDaTrilha campanhaId={campanhaId} trilha={visao.trilha} enviar={enviar} />;
+    case 'props':
+      return (
+        <NovoProp campanhaId={campanhaId} enviar={enviar} centroRef={centroRef} visao={visao} />
+      );
+  }
+}

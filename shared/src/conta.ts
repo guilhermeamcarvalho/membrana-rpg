@@ -32,3 +32,18 @@ export const esquemaEntrar = z.object({
 
 export type DadosDeCadastro = z.input<typeof esquemaCadastro>;
 export type DadosDeEntrada = z.input<typeof esquemaEntrar>;
+
+/**
+ * Para onde voltar depois de entrar: só caminhos deste site. "/casos/1" sim; "//outro.com",
+ * "/\outro.com" e "https://…" não (redirecionamento aberto). Caractere de controle também não: o
+ * navegador descarta TAB e quebra de linha da URL, e "/\t/outro.com" viraria "//outro.com".
+ * Vale no servidor (retorno do Discord) e no client (depois do login por e-mail).
+ */
+export function caminhoSeguro(voltar: unknown): string {
+  return typeof voltar === 'string' &&
+    /^\/(?![/\\])/.test(voltar) &&
+    // eslint-disable-next-line no-control-regex -- é justamente o que se quer recusar
+    !/[\u0000-\u001f\u007f]/.test(voltar)
+    ? voltar
+    : '/';
+}

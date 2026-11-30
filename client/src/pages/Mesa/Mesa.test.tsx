@@ -158,7 +158,7 @@ describe('conexão', () => {
     expect((socket().opcoes as { auth: unknown }).auth).toEqual({ campanhaId: 'cmp_1' });
     expect(await screen.findByTestId('palco')).toHaveProperty('textContent', 'Rádio, 2º andar');
     expect(screen.getByRole('heading', { name: 'O Sinal de Santa Ermida' })).toBeDefined();
-    expect(screen.getByText(/sua vez/)).toBeDefined();
+    expect(screen.getByText('Sua vez').getAttribute('role')).toBe('status');
     expect(screen.getByText('Ao vivo')).toBeDefined();
   });
 
@@ -1509,8 +1509,8 @@ describe('guia de cena e ações de grupo (#95, #96)', () => {
         type: 'group.testRequested',
         seq: 12,
         autorId: 'usr_mestre',
+        // O jogador recebe o pedido sem a DT (só o mestre a conhece).
         periciaId: 'percepcao',
-        dt: 10,
       });
     });
 
@@ -1518,11 +1518,11 @@ describe('guia de cena e ações de grupo (#95, #96)', () => {
     fireEvent.click(within(modal).getByRole('button', { name: 'Rolar Percepção' }));
 
     await waitFor(() => {
+      // Sem DT: o servidor usa a do pedido do mestre.
       expect(socket().comandos).toContainEqual({
         type: 'test.resolve',
         personagemId: 'chr_davi',
         periciaId: 'percepcao',
-        dt: 10,
       });
     });
   });
@@ -1607,5 +1607,128 @@ describe('ver como jogador, atalhos entre mapas e controle celular (3.16, 3.20, 
     fireEvent.click(screen.getByRole('button', { name: 'Voltar ao mestre' }));
     expect(screen.queryByText('Vendo como Davi')).toBeNull();
     expect(palco().visao.papel).toBe('mestre');
+  });
+});
+
+describe('convite pela mesa', () => {
+  it('sem jogadores, o mestre copia o link da página do convite (/c/:codigo)', async () => {
+    const copiar = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: copiar },
+      configurable: true,
+    });
+    await naMesa(visao({ papel: 'mestre' }), {
+      'GET /api/campanhas/cmp_1': json(200, {
+        campanha: detalhe({
+          papel: 'mestre',
+          membros: [{ id: 'usr_1', nome: 'Marta', papel: 'mestre' }],
+        }),
+      }),
+      'POST /api/campanhas/cmp_1/convites': json(201, { convite: { codigo: 'ERMIDA-7K2P' } }),
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Copiar link de convite' }));
+
+    await waitFor(() => {
+      expect(copiar).toHaveBeenCalledWith(`${window.location.origin}/c/ERMIDA-7K2P`);
+    });
+  });
+});
+
+describe('painéis recolhidos', () => {
+  it('com o painel direito recolhido, o painel que abre por cima tem as mesmas abas (o Guia do mestre)', async () => {
+    localStorage.setItem(
+      'membrana:mesa-paineis',
+      JSON.stringify({ esquerdo: true, direito: false }),
+    );
+    await naMesa(visao({ papel: 'mestre' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Chat' }));
+
+    const lateral = await screen.findByRole('complementary', { name: 'Chat e registros' });
+    expect(within(lateral).getByRole('tab', { name: 'Guia' })).toBeDefined();
+  });
+});
+
+describe('trilha sonora (RF-70 a RF-73)', () => {
+  it('o mestre abre a Trilha e toca um ambiente pronto para a mesa', async () => {
+    await naMesa(visao({ papel: 'mestre' }), {
+      'GET /api/campanhas/cmp_1/faixas': json(200, { faixas: [] }),
+    });
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Trilha sonora, ferramenta do mestre' }),
+    );
+    const painel = await screen.findByRole('complementary', { name: 'Trilha sonora' });
+    fireEvent.click(within(painel).getByRole('button', { name: 'Tocar Chuva na janela' }));
+
+    await waitFor(() => {
+      expect(socket().comandos).toContainEqual({
+        type: 'audio.play',
+        faixaId: 'amb:chuva',
+        volume: 0.6,
+      });
+    });
+  });
+
+  it('o jogador vê no topo o que toca e controla só o próprio volume', async () => {
+    await naMesa({
+      ...visao({ papel: 'jogador' }),
+      trilha: {
+        faixaId: 'amb:drone',
+        nome: 'Drone do Outro Lado',
+        arquivo: null,
+        volume: 0.6,
+        iniciadaEm: '2026-11-30T20:00:00.000Z',
+      },
+    });
+
+    const trilha = await screen.findByRole('group', { name: 'Trilha sonora' });
+    expect(within(trilha).getByText('Drone do Outro Lado')).toBeDefined();
+    fireEvent.click(within(trilha).getByRole('button', { name: 'Silenciar' }));
+    expect(within(trilha).getByRole('button', { name: 'Ouvir' })).toBeDefined();
+    expect(JSON.parse(localStorage.getItem('membrana:volume-da-trilha') ?? '{}')).toEqual({
+      volume: 1,
+      mudo: true,
+    });
+    // Nada vai para a mesa: o volume de cada um é só dele.
+    expect(socket().comandos).toEqual([]);
+  });
+});
+
+describe('atalhos de teclado', () => {
+  it('"/" põe o cursor no chat', async () => {
+    await naMesa(visao());
+    await screen.findByTestId('palco');
+    fireEvent.keyDown(window, { key: '/' });
+    expect(document.activeElement?.getAttribute('data-atalho')).toBe('chat');
+  });
+
+  it('"]" passa o turno do combate, só para o mestre', async () => {
+    const combate = {
+      ativo: true,
+      rodada: 1,
+      turnoIndex: 0,
+      participantes: [
+        {
+          id: 'p1',
+          tipo: 'npc' as const,
+          nome: 'Vulto',
+          tokenId: null,
+          donoId: null,
+          personagemId: null,
+          iniciativa: 10,
+          oculto: false,
+          incapacitado: false,
+          condicoes: [],
+        },
+      ],
+    };
+    await naMesa({ ...visao({ papel: 'mestre' }), combate });
+    await screen.findByTestId('palco');
+    fireEvent.keyDown(window, { key: ']' });
+    await waitFor(() => {
+      expect(socket().comandos).toContainEqual({ type: 'combat.nextTurn' });
+    });
   });
 });

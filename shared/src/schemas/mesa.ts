@@ -647,7 +647,13 @@ export interface PistaDoPersonagem {
 }
 
 export interface TrilhaTocando {
+  /** Um ambiente pronto (`amb:chuva`) ou uma música do caso (`trk_…`). */
   faixaId: string;
+  /** O nome que aparece no topo da mesa e no registro. */
+  nome: string;
+  /** A música enviada (`<hash>.mp3`); nulo nos ambientes prontos, gerados no navegador. */
+  arquivo: string | null;
+  /** O volume da mesa, de 0 a 1 (RF-73); cada um ainda ajusta o próprio. */
   volume: number;
   /** ISO, no relógio do servidor: quem entra no meio começa do ponto certo. */
   iniciadaEm: string;
@@ -697,6 +703,11 @@ export interface EstadoDaMesa {
   /** Guia de cena e notas do escudo (Fase 3): nunca vão para o jogador. */
   guia: string;
   escudo: string;
+  /**
+   * O último "pedir teste ao grupo" do mestre (#96). O teste do jogador nessa perícia usa esta DT,
+   * e não a que o cliente mandar. Nunca vai para o jogador.
+   */
+  pedidoDeTeste?: { periciaId: PericiaOp2; dt: number } | null;
 }
 
 export function estadoVazioDaMesa(): EstadoDaMesa {
@@ -715,6 +726,7 @@ export function estadoVazioDaMesa(): EstadoDaMesa {
     trilha: null,
     guia: '',
     escudo: '',
+    pedidoDeTeste: null,
   };
 }
 
@@ -816,7 +828,10 @@ export type EventoDaMesaSemSeq =
       infoIds?: string[];
       autorId?: string;
     }
+  /** Tocou outra faixa ou parou: vai para o registro (RF-74). */
   | { type: 'audio.changed'; trilha: TrilhaTocando | null }
+  /** O mestre mudou o volume da mesa: não vai para o registro. */
+  | { type: 'audio.volumeChanged'; volume: number }
   | {
       type: 'chat.message';
       id: string;
@@ -839,7 +854,8 @@ export type EventoDaMesaSemSeq =
       type: 'group.testRequested';
       autorId: string;
       periciaId: PericiaOp2;
-      dt: number;
+      /** Só o mestre recebe: para o jogador, a DT é segredo. */
+      dt?: number;
     };
 
 /** Todo evento leva o número de sequência da mesa: chegam e se aplicam nessa ordem. */

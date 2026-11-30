@@ -111,6 +111,13 @@
   padding: 0 12px;
   font-size: var(--t-sm);
 }
+/* Campo compacto, da altura do botão `sm`: para ficar na mesma linha que ele (barras do topo). */
+.fld.sm {
+  min-height: 36px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  font-size: var(--t-sm);
+}
 .btn.icon {
   width: 44px;
   padding: 0;
@@ -179,7 +186,7 @@
   color: var(--text);
   font: 500 var(--t-md) / 1.4 var(--f-ui);
   color-scheme: dark;
-  transition: border-color 0.12s;
+  transition: border-color var(--dur-micro) var(--ease-out);
 }
 .fld:hover:not(:disabled, :focus) {
   border-color: var(--line-3);
@@ -260,7 +267,7 @@ textarea.fld {
   display: inline-block;
   width: 44px;
   height: 24px;
-  border-radius: 12px;
+  border-radius: var(--r-lg);
   background: var(--line-2);
   flex: none;
 }
@@ -273,14 +280,15 @@ textarea.fld {
   height: 18px;
   border-radius: 50%;
   background: var(--muted);
-  transition: left 0.15s;
+  /* Só transform: mover `left` refaz o layout a cada quadro. */
+  transition: transform var(--dur-micro) var(--ease-out);
 }
 .switch.on {
   background: var(--red);
 }
 .switch.on::after {
-  left: 23px;
   background: var(--white);
+  transform: translateX(20px);
 }
 .switch-row:disabled {
   opacity: 0.38;
@@ -357,7 +365,7 @@ textarea.fld {
   height: 16px;
   padding: 0 4px;
   margin-left: 2px;
-  border-radius: 8px;
+  border-radius: var(--r);
   font-size: 10px;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -434,7 +442,7 @@ textarea.fld {
   background: var(--paper-2);
   color: var(--ink);
   padding: 12px 14px;
-  font: 400 13.5px/1.45 var(--f-doc);
+  font: 400 var(--t-sm)/1.45 var(--f-doc);
 }
 
 /* Etiquetas (translúcidas no tema escuro, sem competir com CTAs) */
@@ -518,7 +526,7 @@ textarea.fld {
   border-radius: 50%;
   background: var(--av-red);
   color: var(--white);
-  font: 900 13px var(--f-ui);
+  font: 900 var(--t-sm) var(--f-ui);
   box-shadow:
     0 0 0 2px var(--bg),
     0 0 0 3px var(--pc, var(--red));
@@ -526,12 +534,12 @@ textarea.fld {
 .av.sm {
   width: 30px;
   height: 30px;
-  font-size: 11px;
+  font-size: var(--t-2xs);
 }
 .av.lg {
   width: 64px;
   height: 64px;
-  font-size: 20px;
+  font-size: var(--t-h3);
 }
 .av.xl {
   width: 96px;
@@ -574,7 +582,7 @@ textarea.fld {
   height: 28px;
   background: var(--red);
   color: var(--white);
-  font: 900 11px/1 var(--f-ui);
+  font: 900 var(--t-2xs)/1 var(--f-ui);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
   flex: none;
@@ -1081,7 +1089,7 @@ textarea.fld {
 .fisico-valor {
   width: 64px;
   text-align: center;
-  font: 900 20px var(--f-ui);
+  font: 900 var(--t-h3) var(--f-ui);
 }
 .fisico-soma {
   display: flex;
@@ -1152,7 +1160,7 @@ textarea.fld {
 .fisico-numero {
   width: 20px;
   height: 20px;
-  font-size: 11px;
+  font-size: var(--t-2xs);
 }
 .fisico-d4 {
   gap: 6px;
@@ -1410,7 +1418,7 @@ textarea.fld {
 }
 .revelacao-veredito {
   min-height: 1.2em;
-  font: 800 26px/1.2 var(--f-ui);
+  font: 800 var(--t-h2)/1.2 var(--f-ui);
 }
 .revelacao.pronta .revelacao-veredito {
   animation: revelacao-surge 0.3s ease-out;
@@ -1425,7 +1433,7 @@ textarea.fld {
   justify-content: center;
   gap: var(--s3);
   margin-top: var(--s2);
-  transition: filter 0.2s;
+  transition: filter var(--dur-micro) var(--ease-out);
 }
 .revelacao-dados.girando {
   filter: blur(4px);

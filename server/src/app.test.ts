@@ -33,6 +33,16 @@ describe('GET /health', () => {
     expect(resposta.headers['x-content-type-options']).toBe('nosniff');
     expect(resposta.headers['content-security-policy']).toBeDefined();
   });
+
+  it('a CSP deixa a página mostrar imagens locais (blob:), como a prévia do recorte do token', async () => {
+    const resposta = await (await montar()).inject({ method: 'GET', url: '/health' });
+    const csp = String(resposta.headers['content-security-policy']);
+
+    expect(csp).toMatch(/img-src 'self' data: blob:/);
+    // O resto do padrão do helmet continua: nada de script de fora nem de objeto embutido.
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("object-src 'none'");
+  });
 });
 
 describe('log', () => {

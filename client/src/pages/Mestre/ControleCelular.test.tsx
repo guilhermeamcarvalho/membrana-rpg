@@ -21,6 +21,8 @@ describe('Mestre no celular — Controle (#98)', () => {
             rodada={{ numero: 2, agiram: [] }}
             trilha={{
               faixaId: 'chuva-na-antena',
+              nome: 'chuva-na-antena',
+              arquivo: null,
               volume: 0.7,
               iniciadaEm: '2026-11-28T00:00:00.000Z',
             }}

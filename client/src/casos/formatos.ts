@@ -66,6 +66,11 @@ export type PaginaDaCampanha = 'mesa' | 'escudo' | 'ficha';
  * Link para dentro de um caso: /campanhas/cmp_1/mesa. O caso vai na URL e o personagem vem dele
  * (`meuPersonagem`, escolhido por caso no servidor), nunca de algo guardado no navegador.
  */
+/** O endereço completo do convite, para copiar e mandar: a página /c/:codigo. */
+export function linkDoConvite(codigo: string, origem = window.location.origin) {
+  return `${origem}/c/${codigo}`;
+}
+
 export function linkDaCampanha(id: string, pagina: PaginaDaCampanha) {
   return `/campanhas/${encodeURIComponent(id)}/${pagina}`;
 }

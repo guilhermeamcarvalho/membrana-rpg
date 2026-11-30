@@ -10,7 +10,15 @@ import {
   type PersonagemNaMesa,
   type Veredito,
 } from '@membrana/shared';
-import { cx, EmptyState, Icon, Note, textoDoVeredito, type NomeDoIcone } from '../ui/index.ts';
+import {
+  cx,
+  EmptyState,
+  Icon,
+  Note,
+  textoDoTotal,
+  textoDoVeredito,
+  type NomeDoIcone,
+} from '../ui/index.ts';
 import { CampoBusca } from './CampoBusca.tsx';
 import { ImagemDaPista } from './ImagemDaPista.tsx';
 
@@ -206,7 +214,7 @@ export function Registro({ eventos, papel, membros, personagens }: RegistroProps
           case 'round.started':
             return `rodada ${String(item.numero)}`.includes(termo);
           case 'audio.changed':
-            return (item.trilha?.faixaId ?? 'trilha parada').toLowerCase().includes(termo);
+            return (item.trilha?.nome ?? 'trilha parada').toLowerCase().includes(termo);
         }
       })
     : porTipo;
@@ -291,13 +299,13 @@ export function Registro({ eventos, papel, membros, personagens }: RegistroProps
                               : undefined
                           }
                         >
-                          {item.registro.resultado.total}
-                          {papel === 'mestre'
+                          {textoDoTotal(item.registro.resultado.total)}
+                          {papel === 'mestre' && item.registro.resultado.dt !== undefined
                             ? ` contra DT ${String(item.registro.resultado.dt)}`
                             : ''}
                           {item.registro.origem === 'fisico' && ' · dados físicos'}
                         </span>
-                        {papel === 'mestre' && (
+                        {papel === 'mestre' && item.registro.resultado.veredito && (
                           <span
                             className={cx(
                               'reg-selo',
@@ -427,7 +435,7 @@ export function Registro({ eventos, papel, membros, personagens }: RegistroProps
                       <span className="small">
                         {item.trilha ? (
                           <>
-                            Trilha tocando: <b>{item.trilha.faixaId}</b>
+                            Trilha tocando: <b>{item.trilha.nome}</b>
                           </>
                         ) : (
                           'Trilha sonora parada'

@@ -1,6 +1,7 @@
 // Login (Discord e e-mail), sessão e conta. Registrado com o prefixo /api.
 import type { FastifyPluginAsync } from 'fastify';
 import { clienteDiscordReal, rotasDoDiscord, type ClienteDiscord } from './discord.ts';
+import { rotasDeConfirmacao } from './confirmacao.ts';
 import { rotasDeEmail } from './email.ts';
 import { apagarSessao, COOKIE_DA_SESSAO, exigirLogin, limparCookie } from './sessao.ts';
 
@@ -19,10 +20,15 @@ export const rotas: FastifyPluginAsync<OpcoesDeAuth> = (app, opcoes) => {
         : null;
 
   /** O que a tela de entrar deve mostrar. */
-  app.get('/auth/opcoes', () => ({ discord: discord !== null }));
+  app.get('/auth/opcoes', () => ({
+    discord: discord !== null,
+    /** Se o servidor manda e-mail: o perfil oferece confirmar o e-mail. */
+    confirmacaoDeEmail: app.correio !== null,
+  }));
 
   rotasDoDiscord(app, config, discord);
   rotasDeEmail(app);
+  rotasDeConfirmacao(app);
 
   app.get('/me', { preHandler: exigirLogin }, (request) => ({ usuario: request.usuario }));
 

@@ -1,8 +1,6 @@
 // Consultas de personagem. As rotas decidem permissão com shared/permissoes.ts; aqui se lê, grava,
 // valida a ficha e limpa os arquivos.
-import { rm } from 'node:fs/promises';
-import { basename, join } from 'node:path';
-import { and, eq, inArray, ne, or } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   esquemaDaFicha,
@@ -19,6 +17,7 @@ import type { Banco } from '../../db/index.ts';
 import { campaigns, characters, gameSystems, memberships } from '../../db/schema.ts';
 import { membrosDe } from '../campanhas/dados.ts';
 import { ErroDaApi, type ErrosPorCampo } from '../erros.ts';
+import { apagarSeLivre } from '../uploads/imagens.ts';
 
 /** 404, e não 403, para quem não tem nada com o personagem: nem fica sabendo que ele existe. */
 export const PERSONAGEM_NAO_ENCONTRADO = new ErroDaApi(
@@ -199,28 +198,17 @@ export function campanhasDo(
 }
 
 /**
- * Apaga do disco a foto e o token de um personagem removido. O nome é o hash do conteúdo, então a
- * mesma imagem pode servir a outro personagem: essa fica. Só o nome do arquivo é usado (nada de
- * `../`), e arquivo que já não existe não é erro.
+ * Apaga do disco a foto e o token de um personagem já removido do banco. O nome é o hash do
+ * conteúdo, então a mesma imagem pode servir a outro personagem, a um token, prop, mapa ou pista,
+ * ou estar na mesa em memória (`naMesa`): essa fica. A conferência é a mesma de `apagarSeLivre`.
  */
 export async function apagarArquivos(
   db: Banco,
   pasta: string,
-  removido: Pick<LinhaDePersonagem['personagem'], 'id' | 'foto' | 'tokenImg'>,
+  removido: Pick<LinhaDePersonagem['personagem'], 'foto' | 'tokenImg'>,
+  naMesa: (nome: string) => boolean,
 ) {
-  const nomes = [removido.foto, removido.tokenImg].filter((n): n is string => Boolean(n));
-  if (nomes.length === 0) return;
-  const emUso = db
-    .select({ foto: characters.foto, tokenImg: characters.tokenImg })
-    .from(characters)
-    .where(
-      and(
-        ne(characters.id, removido.id),
-        or(inArray(characters.foto, nomes), inArray(characters.tokenImg, nomes)),
-      ),
-    )
-    .all()
-    .flatMap((c) => [c.foto, c.tokenImg]);
-  const livres = [...new Set(nomes)].filter((n) => !emUso.includes(n));
-  await Promise.all(livres.map((n) => rm(join(pasta, basename(n)), { force: true })));
+  for (const nome of new Set([removido.foto, removido.tokenImg])) {
+    await apagarSeLivre(db, pasta, nome, naMesa);
+  }
 }

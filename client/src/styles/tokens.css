@@ -39,7 +39,8 @@
   --text: #ebe3d8;
   --muted: #a69c91;
   --muted-2: #7f766e;
-  --placeholder: #786f68;
+  /* ~5:1 sobre o campo (--field): legível (WCAG 1.4.3) e ainda mais apagado que o texto digitado. */
+  --placeholder: #8a8178;
   --white: #fff;
   --black: #000;
 
@@ -152,8 +153,8 @@
   --shadow-up: 0 -20px 40px rgba(0, 0, 0, 0.7); /* folha que sobe do rodapé no celular */
 
   /* Fontes */
-  --f-disp: 'Oranienbaum', Georgia, serif; /* títulos */
-  --f-ui: 'Mulish', system-ui, sans-serif; /* interface */
+  --f-disp: 'IM Fell English', Georgia, serif; /* títulos: impressão antiga */
+  --f-ui: 'IBM Plex Sans', system-ui, sans-serif; /* interface */
   --f-type: 'Special Elite', 'Courier New', monospace; /* mundo do jogo: máquina de escrever */
   --f-doc: 'Courier Prime', 'Courier New', monospace; /* mundo do jogo: documentos */
 
@@ -171,11 +172,16 @@
   --r-lg: 12px; /* janelas e painéis grandes */
   --r-full: 999px; /* pílulas e avatares */
 
-  /* Tamanhos de texto */
+  /* Tamanhos de texto: legenda, corpo e títulos (os de título são da fonte de exibição). */
+  --t-2xs: 11px; /* rótulos sob ícones e contadores dentro de badges */
   --t-xs: 12px;
   --t-sm: 13px;
   --t-md: 15px;
   --t-lg: 17px;
+  --t-h3: 20px; /* título de painel e de modal */
+  --t-h2: 26px; /* título de seção */
+  --t-h1: 34px; /* título da página */
+  --t-display: 44px; /* telas de acesso e capa */
 
   /* Camadas, de baixo para cima */
   --z-panel: 10; /* cabeçalho fixo, painéis e controles sobre o mapa */
