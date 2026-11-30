@@ -64,6 +64,7 @@ const COR_VEREDITO = {
   critico: 'gold',
   falha: 'red',
   falhaCritica: 'red',
+  pendente: 'muted',
 } as const;
 
 export function RoladorDeAmeaca({ nome, ficha }: { nome: string; ficha: FichaDeAmeaca }) {

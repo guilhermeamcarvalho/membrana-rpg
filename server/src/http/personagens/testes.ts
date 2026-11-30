@@ -10,7 +10,6 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
   atributoDaPericia,
-  DT_PADRAO,
   ErroDeRegra,
   esquemaPedidoDeTeste,
   esquemaTesteInformado,
@@ -23,7 +22,9 @@ import {
   type RegistroDeTeste,
   type TesteDaFicha,
 } from '@membrana/shared';
-import { campaigns, characters, memberships, testLog, users } from '../../db/schema.ts';
+import { characters, memberships, testLog, users } from '../../db/schema.ts';
+import { z } from 'zod';
+import { julgarTeste } from '../../mesa/dados.ts';
 import { usuarioLogado } from '../auth/sessao.ts';
 import { ErroDaApi, validar } from '../erros.ts';
 import {
@@ -38,6 +39,15 @@ import {
   type LinhaDePersonagem,
 } from './dados.ts';
 
+const esquemaDtDoTeste = z
+  .object({
+    dt: z
+      .int({ error: 'A DT precisa ser um número inteiro.' })
+      .min(1, { error: 'A DT vai de 1 a 99.' })
+      .max(99, { error: 'A DT vai de 1 a 99.' }),
+  })
+  .strict();
+
 /** Quantos testes o histórico devolve. */
 export const LIMITE_DO_HISTORICO = 50;
 
@@ -46,17 +56,6 @@ type Registro = Pick<
   RegistroDeTeste,
   'periciaId' | 'atributo' | 'resultado' | 'falhaCritica' | 'efeitos'
 >;
-
-/** A DT padrão do caso do personagem; sem caso, a do sistema. */
-function dtPadraoDo(app: FastifyInstance, { personagem }: LinhaDePersonagem): number {
-  if (!personagem.campaignId) return DT_PADRAO;
-  const caso = app.db
-    .select({ dtPadrao: campaigns.dtPadrao })
-    .from(campaigns)
-    .where(eq(campaigns.id, personagem.campaignId))
-    .get();
-  return caso?.dtPadrao ?? DT_PADRAO;
-}
 
 /** Se quem pediu é o mestre do caso do personagem: só ele escolhe a DT e vê DT e veredito. */
 function ehMestreDoCaso(app: FastifyInstance, { personagem }: LinhaDePersonagem, userId: string) {
@@ -70,20 +69,21 @@ function ehMestreDoCaso(app: FastifyInstance, { personagem }: LinhaDePersonagem,
 }
 
 /**
- * A DT do teste. O mestre escolhe; o jogador não (nem a conhece): vale a do último "pedir teste ao
- * grupo" nessa perícia, se a mesa do caso estiver aberta, ou a DT padrão do caso. É a mesma regra
- * do teste pela mesa (mesa/comandos/testes.ts).
+ * A DT do teste: nunca automática, sempre do mestre. O mestre manda a dele (ou nenhuma); o jogador
+ * não escolhe (nem conhece): vale a do último "pedir teste ao grupo" nessa perícia, se a mesa do
+ * caso estiver aberta. Sem ela, o teste sai sem DT e o mestre a define depois. É a mesma regra do
+ * teste pela mesa (mesa/comandos/testes.ts).
  */
 function dtDoTeste(
   app: FastifyInstance,
   { linha, mestre }: { linha: LinhaDePersonagem; mestre: boolean },
   periciaId: PericiaOp2,
   pedida: number | undefined,
-): number {
-  if (mestre) return pedida ?? dtPadraoDo(app, linha);
+): number | null {
+  if (mestre) return pedida ?? null;
   const caso = linha.personagem.campaignId;
   const pedido = caso ? app.mesas.existente(caso)?.estado.pedidoDeTeste : undefined;
-  return pedido?.periciaId === periciaId ? pedido.dt : dtPadraoDo(app, linha);
+  return pedido?.periciaId === periciaId ? pedido.dt : null;
 }
 
 /** O personagem e a ficha atual, se quem pediu pode testar por ele (o dono ou o mestre). */
@@ -226,6 +226,32 @@ export function rotasDeTestes(app: FastifyInstance) {
     );
     return gravarTeste(app, reply, quem, pedido.periciaId, teste, 'fisico');
   });
+
+  // A DT nunca é automática: o mestre define a de um teste rolado sem ela (como `test.judge`
+  // na mesa), também pelo histórico da ficha.
+  app.post<{ Params: { id: string; testeId: string } }>(
+    '/personagens/:id/testes/:testeId/dt',
+    (request) => {
+      const linha = carregar(app.db, request.params.id);
+      const usuario = usuarioLogado(request);
+      const acesso = acessoAo(app.db, usuario, linha);
+      if (!acesso.conhece) throw PERSONAGEM_NAO_ENCONTRADO;
+      const caso = linha.personagem.campaignId;
+      if (!caso || !ehMestreDoCaso(app, linha, usuario.id)) {
+        throw new ErroDaApi(403, 'SO_O_MESTRE', 'Só o mestre do caso define a DT de um teste.');
+      }
+      const { dt } = validar(esquemaDtDoTeste, request.body);
+      const r = julgarTeste(app.db, caso, request.params.testeId, dt);
+      if (r === 'nao-encontrado') {
+        throw new ErroDaApi(404, 'TESTE_NAO_ENCONTRADO', 'Não encontramos este teste.');
+      }
+      if (r === 'ja-julgado') {
+        throw new ErroDaApi(409, 'TESTE_JULGADO', 'Este teste já tem veredito.');
+      }
+      avisarMesa(app, campanhasDo(app.db, linha.personagem), linha.personagem.id);
+      return { teste: r };
+    },
+  );
 
   app.get<{ Params: { id: string } }>('/personagens/:id/testes', (request) => {
     const linha = carregar(app.db, request.params.id);

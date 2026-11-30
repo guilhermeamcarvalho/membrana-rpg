@@ -123,12 +123,12 @@ describe('a mesma estrutura serve para outras habilidades', () => {
 });
 
 describe('montarTeste e recursos (exemplos das regras)', () => {
-  it('Máquinas do Davi: Mente d6 + Máquinas d10, DT 7', () => {
+  it('Máquinas do Davi: Mente d6 + Máquinas d10, sem DT até o mestre definir', () => {
     expect(maquinas()).toEqual({
       atributo: 'd6',
       pericia: 'd10',
       extras: [],
-      dt: 7,
+      dt: null,
       periciaId: 'maquinas',
     });
   });

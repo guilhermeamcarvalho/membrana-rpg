@@ -10,7 +10,6 @@ import {
   podeInformarTeste,
   registrarTesteInformado,
   testarPericia,
-  type TesteDaFicha,
 } from '@membrana/shared';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
 
@@ -28,22 +27,21 @@ function carregarAlvo(ctx: Contexto, personagemId: string) {
 }
 
 /**
- * A DT do teste. O mestre escolhe a que quiser. O jogador não: vale a do último "pedir teste ao
- * grupo" nessa perícia ou, sem pedido, a DT padrão do caso. A que o cliente do jogador mandar é
- * ignorada: ele nem conhece a DT.
+ * A DT do teste: nunca automática, sempre do mestre. O mestre manda a dele (ou nenhuma). O jogador
+ * não escolhe (nem conhece): vale a do último "pedir teste ao grupo" nessa perícia; sem pedido, o
+ * teste sai sem DT (`null`, veredito pendente) e o mestre a define depois (`test.judge`).
  */
 export function dtDoTeste(
   ctx: Contexto,
   periciaId: string,
   pedida: number | undefined,
-  dtPadrao: number,
-): number {
-  if (podeConduzirMesa(ctx.quem, ctx.campanha)) return pedida ?? dtPadrao;
+): number | null {
+  if (podeConduzirMesa(ctx.quem, ctx.campanha)) return pedida ?? null;
   const pedido = ctx.estado.pedidoDeTeste;
-  return pedido?.periciaId === periciaId ? pedido.dt : dtPadrao;
+  return pedido?.periciaId === periciaId ? pedido.dt : null;
 }
 
-function rodarRegra(regra: () => TesteDaFicha): TesteDaFicha {
+function rodarRegra<T>(regra: () => T): T {
   try {
     return regra();
   } catch (erro) {
@@ -71,7 +69,7 @@ export const tratadoresDeTestes: Tratadores = {
         'Esta ficha está no modo de dados físicos: role na mão e informe o resultado.',
       );
     }
-    const dt = dtDoTeste(ctx, periciaId, pedido.dt, alvo.dtPadrao);
+    const dt = dtDoTeste(ctx, periciaId, pedido.dt);
     const teste = rodarRegra(() => testarPericia(alvo.ficha, { ...pedido, dt }, ctx.sorteio));
     const registro = ctx.gravarTeste({
       personagemId,
@@ -83,6 +81,28 @@ export const tratadoresDeTestes: Tratadores = {
     return [
       { type: 'test.resolved', registro },
       { type: 'character.changed', campanhaId: ctx.campanha.id, personagemId, removido: false },
+    ];
+  },
+
+  // A DT nunca é automática: num teste rolado sem ela, o mestre a define depois de ver o total.
+  'test.judge'(ctx, { testeId, dt }) {
+    if (!podeConduzirMesa(ctx.quem, ctx.campanha)) {
+      throw new Recusa('Só o mestre define a DT de um teste.');
+    }
+    const registro = rodarRegra(() => {
+      const r = ctx.julgarTeste(testeId, dt);
+      if (r === 'nao-encontrado') throw new Recusa('Esse teste não é deste caso.');
+      if (r === 'ja-julgado') throw new Recusa('Este teste já tem veredito.');
+      return r;
+    });
+    return [
+      { type: 'test.judged', registro },
+      {
+        type: 'character.changed',
+        campanhaId: ctx.campanha.id,
+        personagemId: registro.personagemId,
+        removido: false,
+      },
     ];
   },
 
@@ -116,7 +136,7 @@ export const tratadoresDeTestes: Tratadores = {
         'O mestre deste caso não permite dados físicos. Troque a ficha para dados virtuais.',
       );
     }
-    const dt = dtDoTeste(ctx, periciaId, pedido.dt, alvo.dtPadrao);
+    const dt = dtDoTeste(ctx, periciaId, pedido.dt);
     const teste = rodarRegra(() =>
       registrarTesteInformado(
         alvo.ficha,

@@ -430,6 +430,7 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
               })}
               apresentandoPistaId={apresentandoPistaId}
               versaoDoHistorico={versaoDoHistorico}
+              mestre={caso?.papel === 'mestre'}
               aba={aba}
               aoMudarAba={setAba}
             />

@@ -1816,3 +1816,14 @@
     transition: none;
   }
 }
+
+/* Definir a DT de um teste rolado sem ela (só o mestre). */
+.definir-dt {
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: center;
+  margin-top: var(--s2);
+}
+.definir-dt-campo {
+  width: 72px;
+}

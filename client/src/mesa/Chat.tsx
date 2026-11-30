@@ -1,35 +1,21 @@
-// Conversa da sessão (artboard 10, #71 e #69): quatro formatos próprios — mensagem comum,
-// narração do mestre em Special Elite, sussurro tracejado em dourado e cartão compacto de
-// resultado (teste de perícia ou rolagem avulsa/secreta). Suporta `/r 2d6+1` e `/rs 2d6` e rola a
-// lista até o fim apenas se a pessoa não estiver lendo mensagens antigas acima.
+// Conversa da sessão (artboard 10, #71): só mensagens — comum, narração do mestre em Special Elite e
+// sussurro tracejado em dourado. Testes e rolagens ficam no Registro, não aqui. O campo ainda aceita
+// `/r 2d6+1` e `/rs 2d6` para rolar (o resultado vai para o Registro). Rola a lista até o fim
+// apenas se a pessoa não estiver lendo mensagens antigas acima.
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import {
   lerExpressaoDeDados,
-  nomeDaPericia,
   ErroDeRegra,
   type ComandoDaMesa,
   type EventoDaMesa,
   type Membro,
   type Papel,
   type PersonagemNaMesa,
-  type RegistroDeTeste,
   type RespostaDoComando,
-  type Veredito,
 } from '@membrana/shared';
 import { iniciais } from '../casos/formatos.ts';
 import { primeiroNome, TOM_DO_PERFIL } from '../personagens/formatos.ts';
-import {
-  Avatar,
-  Button,
-  cx,
-  Die,
-  Icon,
-  Input,
-  Select,
-  textoDoTotal,
-  textoDoVeredito,
-  type TipoDeDado,
-} from '../ui/index.ts';
+import { Avatar, Button, cx, Icon, Input, Select } from '../ui/index.ts';
 import { CampoBusca } from './CampoBusca.tsx';
 
 /** Distância máxima do rodapé (em px) em que a lista ainda acompanha novas mensagens sozinha. */
@@ -37,12 +23,11 @@ export const FOLGA_DO_FIM_PX = 48;
 /** Quantas mensagens/rolagens são exibidas inicialmente no chat; o restante carrega sob demanda. */
 export const LOTE_DO_CHAT = 50;
 
-export type FiltroDoChat = 'tudo' | 'falas' | 'dados' | 'sussurros';
+export type FiltroDoChat = 'tudo' | 'falas' | 'sussurros';
 
 const FILTROS_CHAT: { id: FiltroDoChat; rotulo: string }[] = [
   { id: 'tudo', rotulo: 'Tudo' },
   { id: 'falas', rotulo: 'Falas' },
-  { id: 'dados', rotulo: 'Dados' },
   { id: 'sussurros', rotulo: 'Sussurros' },
 ];
 
@@ -94,16 +79,11 @@ export function interpretarEntradaDoChat(
   };
 }
 
-export type ItemDoChat = Extract<
-  EventoDaMesa,
-  { type: 'chat.message' | 'dice.rolled' | 'test.resolved' }
->;
+/** O chat é só conversa: testes e rolagens ficam no Registro. */
+export type ItemDoChat = Extract<EventoDaMesa, { type: 'chat.message' }>;
 
 export function filtrarEventosDoChat(eventos: readonly EventoDaMesa[]): ItemDoChat[] {
-  return eventos.filter(
-    (e): e is ItemDoChat =>
-      e.type === 'chat.message' || e.type === 'dice.rolled' || e.type === 'test.resolved',
-  );
+  return eventos.filter((e): e is ItemDoChat => e.type === 'chat.message');
 }
 
 function horarioCurto(iso: string): string {
@@ -112,120 +92,8 @@ function horarioCurto(iso: string): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-const COR_DO_VEREDITO: Record<Veredito, { classe: string; cor: string }> = {
-  sucesso: { classe: 'ok', cor: 'green' },
-  critico: { classe: 'crit', cor: 'gold' },
-  falha: { classe: 'ko', cor: 'red' },
-  falhaCritica: { classe: 'ko', cor: 'red' },
-};
-
-const DADOS_COM_FORMA: ReadonlySet<number> = new Set([4, 6, 8, 10, 12, 20]);
-
-function tipoDeDadoVisual(expressao: string): TipoDeDado {
-  const achado = /d(\d+)/i.exec(expressao);
-  const faces = Number(achado?.[1] ?? 6);
-  return DADOS_COM_FORMA.has(faces) ? (`d${String(faces)}` as TipoDeDado) : 'd6';
-}
-
-function CartaoDeTesteNoChat({
-  registro,
-  em,
-  papel,
-  nomesDePersonagens,
-}: {
-  registro: RegistroDeTeste;
-  em: string;
-  papel: Papel;
-  nomesDePersonagens: Readonly<Record<string, string>>;
-}) {
-  const mestre = papel === 'mestre';
-  // O jogador recebe o registro sem DT e veredito (só o mestre vê).
-  const { veredito, dt } = registro.resultado;
-  const v = veredito ? COR_DO_VEREDITO[veredito] : null;
-  const quem =
-    registro.personagemNome ??
-    nomesDePersonagens[registro.personagemId] ??
-    registro.autor?.nome ??
-    'Personagem';
-  const hora = horarioCurto(em);
-  const origemRotulo =
-    registro.origem === 'fisico' ? 'dados físicos' : mestre ? 'dados virtuais' : null;
-
-  return (
-    <div className={cx('rmsg', mestre && v?.classe)}>
-      <div className="row between" style={{ gap: 8, alignItems: 'center' }}>
-        <div className="row wrapx" style={{ gap: 6, alignItems: 'baseline', minWidth: 0 }}>
-          <b className="small">
-            {quem} · {nomeDaPericia(registro.periciaId)}
-          </b>
-          {hora && <span className="rmsg-hora">{hora}</span>}
-        </div>
-        <span className="rmsg-total">{textoDoTotal(registro.resultado.total)}</span>
-      </div>
-      <div className="row between wrapx rmsg-dados" style={{ alignItems: 'center' }}>
-        <div className="row wrapx" style={{ gap: 4, alignItems: 'center' }}>
-          {registro.resultado.dados.map((d, i) => (
-            <Die key={i} type={d.tipo} value={d.valor} role={d.papel} discarded={d.descartado} />
-          ))}
-        </div>
-        <div className="row wrapx" style={{ gap: 6, alignItems: 'center' }}>
-          {mestre && veredito && (
-            <span className={cx('verdict', v?.cor)}>
-              {textoDoVeredito(veredito)} · DT {dt}
-            </span>
-          )}
-          {origemRotulo && <span className="rmsg-microtag">{origemRotulo}</span>}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function CartaoDeRolagemLivre({
-  item,
-  autorNome,
-}: {
-  item: Extract<EventoDaMesa, { type: 'dice.rolled' }>;
-  autorNome: string;
-}) {
-  const forma = tipoDeDadoVisual(item.expressao);
-  const simples = item.dados.length === 1 && !/[+-]/.test(item.expressao);
-  const em = 'em' in item && typeof item.em === 'string' ? item.em : '';
-  const hora = em ? horarioCurto(em) : '';
-
-  return (
-    <div className={cx('rmsg', item.secreta ? 'secreta' : 'neutro')}>
-      <div className="row between" style={{ gap: 8, alignItems: 'center' }}>
-        <div className="row wrapx" style={{ gap: 6, alignItems: 'baseline', minWidth: 0 }}>
-          <b className="small">
-            {autorNome} · {item.expressao}
-          </b>
-          {hora && <span className="rmsg-hora">{hora}</span>}
-        </div>
-        <span className={cx('rmsg-total', item.secreta && 'gold')}>{item.total}</span>
-      </div>
-      {(!simples || item.secreta) && (
-        <div className="row between wrapx rmsg-dados" style={{ alignItems: 'center' }}>
-          {!simples ? (
-            <div className="row wrapx" style={{ gap: 4, alignItems: 'center' }}>
-              {item.dados.map((valor, i) => (
-                <Die key={i} type={forma} value={valor} role={item.secreta ? 'bonus' : 'pericia'} />
-              ))}
-            </div>
-          ) : (
-            <span />
-          )}
-          {item.secreta && <span className="rmsg-microtag gold">secreta · só o mestre vê</span>}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function autorEh(item: ItemDoChat | undefined, meuId: string): boolean {
-  if (!item) return false;
-  if (item.type === 'test.resolved') return item.registro.autor?.id === meuId;
-  return item.autorId === meuId;
+  return item?.autorId === meuId;
 }
 
 export interface ChatProps {
@@ -270,41 +138,14 @@ export function Chat({
   const nomesDeUsuarios = Object.fromEntries(membros.map((m) => [m.id, m.nome]));
   const papeisDeUsuarios = Object.fromEntries(membros.map((m) => [m.id, m.papel]));
   const personagemDoUsuario = Object.fromEntries(personagens.map((p) => [p.donoId, p]));
-  const nomesDePersonagens = Object.fromEntries(personagens.map((p) => [p.id, p.nome]));
 
   const termo = busca.trim().toLowerCase();
   const filtrados = itens.filter((item) => {
-    if (filtro === 'falas' && (item.type !== 'chat.message' || item.para !== null)) return false;
-    if (filtro === 'dados' && item.type !== 'dice.rolled' && item.type !== 'test.resolved') {
-      return false;
-    }
-    if (filtro === 'sussurros' && (item.type !== 'chat.message' || item.para === null)) {
-      return false;
-    }
+    if (filtro === 'falas' && item.para !== null) return false;
+    if (filtro === 'sussurros' && item.para === null) return false;
     if (!termo) return true;
-    if (item.type === 'chat.message') {
-      const autorNome = autorDe(item.autorId).nome.toLowerCase();
-      return item.texto.toLowerCase().includes(termo) || autorNome.includes(termo);
-    }
-    if (item.type === 'dice.rolled') {
-      const autorNome = autorDe(item.autorId).nome.toLowerCase();
-      return (
-        item.expressao.toLowerCase().includes(termo) ||
-        String(item.total).includes(termo) ||
-        autorNome.includes(termo)
-      );
-    }
-    const quem = (
-      item.registro.personagemNome ??
-      nomesDePersonagens[item.registro.personagemId] ??
-      item.registro.autor?.nome ??
-      ''
-    ).toLowerCase();
-    return (
-      quem.includes(termo) ||
-      nomeDaPericia(item.registro.periciaId).toLowerCase().includes(termo) ||
-      item.registro.efeitos.join(' ').toLowerCase().includes(termo)
-    );
+    const autorNome = autorDe(item.autorId).nome.toLowerCase();
+    return item.texto.toLowerCase().includes(termo) || autorNome.includes(termo);
   });
 
   const filtrando = termo !== '' || filtro !== 'tudo';
@@ -446,32 +287,13 @@ export function Chat({
 
         {itens.length === 0 ? (
           <p className="small muted chat-vazio">
-            Nenhuma mensagem ainda. Escreva abaixo ou use <code>/r 2d6</code> para rolar dados.
+            Nenhuma mensagem ainda. Escreva abaixo; <code>/r 2d6</code> rola dados, e o resultado
+            aparece no Registro.
           </p>
         ) : visiveis.length === 0 ? (
           <p className="small muted chat-vazio">Nenhuma mensagem encontrada com esse filtro.</p>
         ) : (
           visiveis.map((item) => {
-            if (item.type === 'test.resolved') {
-              return (
-                <CartaoDeTesteNoChat
-                  key={item.seq}
-                  registro={item.registro}
-                  em={item.registro.em}
-                  papel={papel}
-                  nomesDePersonagens={nomesDePersonagens}
-                />
-              );
-            }
-            if (item.type === 'dice.rolled') {
-              return (
-                <CartaoDeRolagemLivre
-                  key={item.seq}
-                  item={item}
-                  autorNome={autorDe(item.autorId).nome}
-                />
-              );
-            }
             if (item.narracao) {
               return (
                 <div key={item.seq} className="narr">

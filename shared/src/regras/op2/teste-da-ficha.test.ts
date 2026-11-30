@@ -3,6 +3,7 @@ import { ErroDeRegra, rngComSemente, type Rng } from '../dados.ts';
 import { fichaDoDavi } from './exemplos.ts';
 import { espacosDeItens } from './ficha.ts';
 import {
+  julgarTesteLivre,
   pedeD4,
   registrarTesteInformado,
   testarPericia,
@@ -43,7 +44,7 @@ const tudoEm1 = (): [number, number][] => [
 describe('testarPericia', () => {
   it('sucesso simples: rola atributo e perícia e não mexe na ficha', () => {
     const davi = fichaDoDavi();
-    const r = testarPericia(davi, { periciaId: 'maquinas' }, rolagens([5, 6], [9, 10]));
+    const r = testarPericia(davi, { periciaId: 'maquinas', dt: 7 }, rolagens([5, 6], [9, 10]));
 
     expect(r.teste).toMatchObject({ atributo: 'd6', pericia: 'd10', dt: 7, extras: [] });
     expect(r.resultado).toMatchObject({ total: 14, veredito: 'sucesso', informado: false });
@@ -90,7 +91,11 @@ describe('testarPericia', () => {
   });
 
   it('falha do Executor enche um espaço de Ímpeto e conta no efeito', () => {
-    const r = testarPericia(fichaDoDavi(), { periciaId: 'maquinas' }, rolagens([1, 6], [2, 10]));
+    const r = testarPericia(
+      fichaDoDavi(),
+      { periciaId: 'maquinas', dt: 7 },
+      rolagens([1, 6], [2, 10]),
+    );
     expect(r.resultado.veredito).toBe('falha');
     expect(r.ficha.impeto).toBe(2);
     expect(r.efeitos).toEqual(['Ímpeto +1 (2/3).']);
@@ -216,7 +221,7 @@ describe('registrarTesteInformado (dados físicos)', () => {
 
   it('os valores informados decidem o teste, igual ao sorteio', () => {
     const davi = fichaDoDavi();
-    const r = registrarTesteInformado(davi, maquinas, dados(5, 9));
+    const r = registrarTesteInformado(davi, { ...maquinas, dt: 7 }, dados(5, 9));
     expect(r.resultado).toMatchObject({ total: 14, veredito: 'sucesso', informado: true });
     expect(r.ficha).toEqual(davi);
     expect(r.falhaCritica).toBeNull();
@@ -243,9 +248,13 @@ describe('registrarTesteInformado (dados físicos)', () => {
   });
 
   it('só o resultado: o veredito e os números opcionais', () => {
-    const r = registrarTesteInformado(fichaDoDavi(), maquinas, {
-      resultado: { modo: 'veredito', veredito: 'sucesso', soma: 12 },
-    });
+    const r = registrarTesteInformado(
+      fichaDoDavi(),
+      { ...maquinas, dt: 7 },
+      {
+        resultado: { modo: 'veredito', veredito: 'sucesso', soma: 12 },
+      },
+    );
     expect(r.resultado).toMatchObject({ total: 12, dados: [], veredito: 'sucesso' });
   });
 
@@ -322,5 +331,55 @@ describe('registrarTesteInformado (dados físicos)', () => {
 describe('pedeD4', () => {
   it('só Acidente (5) e Frustração (6)', () => {
     expect([1, 2, 3, 4, 5, 6, 7, 8].filter(pedeD4)).toEqual([5, 6]);
+  });
+});
+
+describe('o mestre define a DT de um teste rolado sem ela', () => {
+  const pendente = (total: number) =>
+    testarPericia(
+      { ...fichaDoDavi(), impeto: 1 },
+      { periciaId: 'maquinas', dt: null },
+      rolagens([3, 6], [total - 3, 10]),
+    ).resultado;
+
+  it('o teste sem DT sai pendente e não mexe no Ímpeto', () => {
+    const r = testarPericia(
+      { ...fichaDoDavi(), impeto: 1 },
+      { periciaId: 'maquinas', dt: null },
+      rolagens([3, 6], [4, 10]),
+    );
+    expect(r.resultado).toMatchObject({ dt: null, veredito: 'pendente', total: 7 });
+    expect(r.ficha.impeto).toBe(1);
+  });
+
+  it('total abaixo da DT é falha: o Executor enche o Ímpeto', () => {
+    const ficha = { ...fichaDoDavi(), impeto: 1 };
+    const j = julgarTesteLivre(ficha, pendente(7), 12);
+    expect(j.resultado).toMatchObject({ dt: 12, veredito: 'falha' });
+    expect(j.ficha.impeto).toBe(2);
+    expect(j.efeitos).toEqual(['Ímpeto +1 (2/3).']);
+  });
+
+  it('total igual ou acima da DT é sucesso, sem mudar a ficha', () => {
+    const ficha = { ...fichaDoDavi(), impeto: 1 };
+    const j = julgarTesteLivre(ficha, pendente(9), 9);
+    expect(j).toEqual({
+      ficha,
+      resultado: { ...pendente(9), dt: 9, veredito: 'sucesso' },
+      efeitos: [],
+    });
+  });
+
+  it('teste que já tem veredito ou DT fora da faixa é recusado', () => {
+    const ficha = fichaDoDavi();
+    const comDt = testarPericia(
+      ficha,
+      { periciaId: 'maquinas', dt: 5 },
+      rolagens([3, 6], [4, 10]),
+    ).resultado;
+    expect(erroDe(() => julgarTesteLivre(ficha, comDt, 9)).message).toBe(
+      'Este teste já tem veredito.',
+    );
+    expect(erroDe(() => julgarTesteLivre(ficha, pendente(7), 0)).campo).toBe('dt');
   });
 });

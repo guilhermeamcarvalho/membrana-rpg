@@ -997,6 +997,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               registro={resultadoVisivel}
               papel={visao.papel}
               nomesDePersonagens={nomesDePersonagens}
+              enviar={enviar}
               aoFechar={() => {
                 setSeqResultadoFechado(mesa.ultimoTeste?.seq ?? 0);
               }}

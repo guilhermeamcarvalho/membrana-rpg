@@ -143,6 +143,23 @@ export function aplicarEvento(mesa: MesaNoCliente, evento: EventoDaMesa): MesaNo
     };
   }
 
+  // O mestre definiu a DT de um teste rolado sem ela: o mesmo teste, agora com o veredito, no
+  // registro desta sessão e no cartão do resultado (o servidor já gravou no histórico).
+  if (evento.type === 'test.judged') {
+    const { registro } = evento;
+    return {
+      ...mesa,
+      seq: Math.max(mesa.seq, evento.seq),
+      eventos: mesa.eventos.map((e) =>
+        e.type === 'test.resolved' && e.registro.id === registro.id ? { ...e, registro } : e,
+      ),
+      ultimoTeste:
+        mesa.ultimoTeste?.registro.id === registro.id
+          ? { ...mesa.ultimoTeste, registro }
+          : mesa.ultimoTeste,
+    };
+  }
+
   if (evento.type === 'dice.rolled') {
     const { autorId, expressao, dados, total } = evento;
     return {

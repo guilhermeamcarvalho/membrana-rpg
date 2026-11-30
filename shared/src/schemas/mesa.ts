@@ -308,6 +308,15 @@ const testReport = esquemaTesteInformado.extend({
   personagemId: id,
 });
 
+/** A DT nunca é automática: num teste rolado sem ela, o mestre a define depois de ver o total. */
+const testJudge = comando('test.judge', {
+  testeId: id,
+  dt: z
+    .int({ error: 'A DT precisa ser um número inteiro.' })
+    .min(1, { error: 'A DT vai de 1 a 99.' })
+    .max(99, { error: 'A DT vai de 1 a 99.' }),
+});
+
 const poiInvestigate = comando('poi.investigate', {
   poiId: id,
   modo: z.enum(['investigar', 'examinar', 'interagir', 'desafio', 'liberar']).optional(),
@@ -376,7 +385,8 @@ const boardPing = comando('board.ping', { x: coordenada, y: coordenada });
 
 const groupRequestTest = comando('group.requestTest', {
   periciaId: z.enum(IDS_DAS_PERICIAS_OP2),
-  dt: z.int().min(1).max(30).default(7),
+  // A DT é sempre do mestre: sem padrão.
+  dt: z.int({ error: 'Diga a DT do teste.' }).min(1).max(30),
 });
 const groupAdjustPd = comando('group.adjustPd', {
   modo: z.enum(['d4', 'd6', 'descanso']),
@@ -417,6 +427,7 @@ export const esquemaComando = z.discriminatedUnion(
     diceRoll,
     testResolve,
     testReport,
+    testJudge,
     poiInvestigate,
     audioPlay,
     audioStop,
@@ -820,6 +831,8 @@ export type EventoDaMesaSemSeq =
       secreta: boolean;
     }
   | { type: 'test.resolved'; registro: RegistroDeTeste }
+  /** O mestre definiu a DT de um teste rolado sem ela: o registro com o veredito. Só o mestre recebe. */
+  | { type: 'test.judged'; registro: RegistroDeTeste }
   | {
       type: 'poi.infoRevealed';
       poiId: string;

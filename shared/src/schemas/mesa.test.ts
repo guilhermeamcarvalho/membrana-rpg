@@ -143,6 +143,7 @@ describe('validarComando', () => {
         'dice.roll',
         'test.resolve',
         'test.report',
+        'test.judge',
         'poi.investigate',
         'audio.play',
         'audio.stop',

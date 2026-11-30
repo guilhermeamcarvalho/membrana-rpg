@@ -3,14 +3,26 @@
 // todo teste físico) vê também a origem dos dados. Some sozinho após alguns segundos (pausando ao
 // passar o mouse).
 import { useEffect, useRef, useState } from 'react';
+import { DefinirDt } from './DefinirDt.tsx';
 import {
   nomeDaPericia,
+  type ComandoDaMesa,
+  type RespostaDoComando,
   nomeDoAtributo,
   type Papel,
   type RegistroDeTeste,
   type Veredito,
 } from '@membrana/shared';
-import { Button, cx, Die, Icon, Note, textoDoTotal, textoDoVeredito } from '../ui/index.ts';
+import {
+  Button,
+  cx,
+  Die,
+  Icon,
+  Note,
+  textoDaDt,
+  textoDoTotal,
+  textoDoVeredito,
+} from '../ui/index.ts';
 
 const TEMPO_LIMITE_MS = 8000;
 
@@ -19,6 +31,7 @@ const ESTILO_DO_VEREDITO = {
   critico: { tom: 'crit', cor: 'gold' },
   falha: { tom: 'ko', cor: 'red' },
   falhaCritica: { tom: 'ko', cor: 'red' },
+  pendente: { tom: '', cor: 'muted' },
 } as const satisfies Record<Veredito, { tom: string; cor: string }>;
 
 export interface ResultadoNaMesaProps {
@@ -27,6 +40,8 @@ export interface ResultadoNaMesaProps {
   nomesDePersonagens: Readonly<Record<string, string>>;
   aoFechar: () => void;
   tempoLimiteMs?: number;
+  /** Para o mestre definir a DT de um teste rolado sem ela (`test.judge`). */
+  enviar?: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
 }
 
 export function Resultado({
@@ -35,7 +50,11 @@ export function Resultado({
   nomesDePersonagens,
   aoFechar,
   tempoLimiteMs = TEMPO_LIMITE_MS,
+  enviar,
 }: ResultadoNaMesaProps) {
+  // Teste sem DT: o cartão espera o mestre definir a DT, em vez de sumir sozinho.
+  const esperandoDt =
+    papel === 'mestre' && enviar !== undefined && registro.resultado.veredito === 'pendente';
   const [pausado, setPausado] = useState(false);
   const fecharRef = useRef(aoFechar);
   useEffect(() => {
@@ -43,14 +62,14 @@ export function Resultado({
   }, [aoFechar]);
 
   useEffect(() => {
-    if (pausado || tempoLimiteMs <= 0) return;
+    if (pausado || tempoLimiteMs <= 0 || esperandoDt) return;
     const t = window.setTimeout(() => {
       fecharRef.current();
     }, tempoLimiteMs);
     return () => {
       window.clearTimeout(t);
     };
-  }, [pausado, tempoLimiteMs, registro]);
+  }, [pausado, tempoLimiteMs, registro, esperandoDt]);
 
   const mestre = papel === 'mestre';
   // O jogador recebe o registro sem DT e veredito (só o mestre vê).
@@ -113,13 +132,18 @@ export function Resultado({
           </span>
           {mestre && veredito && (
             <span className={cx('verdict', estilo?.cor)}>
-              {textoDoVeredito(veredito)} · DT {dt}
+              {textoDoVeredito(veredito)} · {textoDaDt(dt ?? null)}
             </span>
           )}
         </div>
       </div>
       {registro.efeitos.length > 0 && (
         <Note className="result-nota">{registro.efeitos.join(' ')}</Note>
+      )}
+      {esperandoDt && (
+        <div className="result-nota">
+          <DefinirDt aoDefinir={(dt) => enviar({ type: 'test.judge', testeId: registro.id, dt })} />
+        </div>
       )}
     </section>
   );

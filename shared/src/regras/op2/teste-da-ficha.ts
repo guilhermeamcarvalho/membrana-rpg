@@ -17,6 +17,7 @@ import {
   resolverTeste,
   resolverTesteInformado,
   resolverTesteSoVeredito,
+  definirDtDoTeste,
   type ResultadoDeTeste,
   type TesteOp2,
   type VereditoInformado,
@@ -24,8 +25,8 @@ import {
 
 export interface PedidoDeTesteOp2 {
   periciaId: PericiaOp2;
-  /** Sem ela, a DT padrão. */
-  dt?: number | undefined;
+  /** Sem ela, a DT padrão; `null` é o teste livre, que o mestre julga depois. */
+  dt?: number | null | undefined;
   /** Um aliado ajuda: a perícia sobe um passo. */
   ajuda?: boolean | undefined;
   /** Gasta 1 de Ímpeto para somar um d4. */
@@ -187,4 +188,22 @@ export function registrarTesteInformado(
     }
   }
   return concluirTeste(preparado, resultado, () => falha as NonNullable<typeof falha>);
+}
+
+/**
+ * O mestre define a DT de um teste rolado sem ela: decide o veredito (`definirDtDoTeste`) e aplica
+ * na ficha o que esse veredito aplicaria: hoje, o Executor enche o Ímpeto na falha.
+ */
+export function julgarTesteLivre(
+  ficha: FichaOp2,
+  resultado: ResultadoDeTeste,
+  dt: number,
+): { ficha: FichaOp2; resultado: ResultadoDeTeste; efeitos: string[] } {
+  const julgado = definirDtDoTeste(resultado, dt);
+  const atual = registrarResultadoNoImpeto(ficha, julgado.veredito);
+  const efeitos =
+    atual.impeto > ficha.impeto
+      ? [`Ímpeto +1 (${String(atual.impeto)}/${String(IMPETO_MAXIMO)}).`]
+      : [];
+  return { ficha: atual, resultado: julgado, efeitos };
 }

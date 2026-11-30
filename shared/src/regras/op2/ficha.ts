@@ -1,5 +1,4 @@
 // A ponte entre a ficha e as regras: monta o teste de uma perícia e calcula PV e PD máximos.
-import { DT_PADRAO } from '../../schemas/campanha.ts';
 import type { FichaOp2, ItemDaFicha } from '../../schemas/ficha-op2.ts';
 import { faces } from '../dados.ts';
 import { idDoTexto } from './modificadores.ts';
@@ -62,8 +61,8 @@ export function imobilizadoPorCarga(ficha: Pick<FichaOp2, 'atributos' | 'itens'>
 }
 
 export interface OpcoesDoTeste {
-  /** DT pedida pelo mestre; sem ela, a padrão (7). */
-  dt?: number;
+  /** A DT que o mestre definiu; sem ela, o teste sai sem veredito e o mestre a define depois. */
+  dt?: number | null;
   /** Um aliado ajuda: +1 passo em perícia d4..d8, ou +2 passos em d10..d12 (Ordem 2, p. 26). */
   ajuda?: boolean;
 }
@@ -72,7 +71,7 @@ export interface OpcoesDoTeste {
 export function montarTeste(
   ficha: FichaOp2,
   periciaId: PericiaOp2,
-  { dt = DT_PADRAO, ajuda = false }: OpcoesDoTeste = {},
+  { dt = null, ajuda = false }: OpcoesDoTeste = {},
 ): TesteOp2 {
   const pericia = dadoEfetivo(ficha, periciaId);
   const passoAjuda = pericia === 'd10' || pericia === 'd12' ? 2 : 1;

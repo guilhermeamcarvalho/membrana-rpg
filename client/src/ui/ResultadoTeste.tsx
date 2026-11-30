@@ -23,7 +23,7 @@ export interface ResultadoTesteProps {
   /** Sem total: teste do jogador em que o total foi tirado da DT ("só o resultado"). */
   total: number | undefined;
   /** O jogador recebe o teste sem DT e veredito: sem eles, mostra só o total. */
-  dt: number | undefined;
+  dt: number | null | undefined;
   veredito: Veredito | undefined;
   /** Quando verdadeiro (jogador), mostra só o total sem revelar DT nem sucesso/falha. */
   ocultarVeredito?: boolean;
@@ -38,6 +38,8 @@ const VEREDITOS = {
   critico: { texto: 'Sucesso crítico', tom: 'crit', cor: 'gold' },
   falha: { texto: 'Falha', tom: 'ko', cor: 'red' },
   falhaCritica: { texto: 'Falha crítica', tom: 'ko', cor: 'red' },
+  // Teste livre: sem DT, quem decide é o mestre.
+  pendente: { texto: 'Aguardando o mestre', tom: '', cor: 'muted' },
 } as const satisfies Record<Veredito, { texto: string; tom: string; cor: string }>;
 
 export const textoDoVeredito = (veredito: Veredito) => VEREDITOS[veredito].texto;
@@ -46,6 +48,9 @@ export const textoDoVeredito = (veredito: Veredito) => VEREDITOS[veredito].texto
  * O total de um teste para mostrar. O jogador não recebe o total quando ele foi tirado da DT
  * ("só o resultado" sem a soma): aí aparece um travessão.
  */
+/** A DT de um teste para mostrar: "DT 12", ou "teste livre" quando não há DT (o mestre decide). */
+export const textoDaDt = (dt: number | null) => (dt === null ? 'teste livre' : `DT ${String(dt)}`);
+
 export const textoDoTotal = (total: number | undefined) =>
   total === undefined ? '—' : String(total);
 
@@ -86,7 +91,8 @@ export function ResultadoTeste({
           <span className={cx('num', v?.cor)}>{textoDoTotal(total)}</span>
           {v && (
             <span className={cx('verdict', v.cor)}>
-              {v.texto} · DT {dt}
+              {v.texto}
+              {dt !== undefined && ` · ${textoDaDt(dt)}`}
             </span>
           )}
         </div>

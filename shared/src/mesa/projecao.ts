@@ -289,6 +289,10 @@ function projetarParaJogador(
     case 'test.resolved':
       return [{ ...evento, registro: registroDoTeste(quem, evento.registro) }];
 
+    // O veredito é do mestre; o jogador vê a ficha mudar (character.changed), não o julgamento.
+    case 'test.judged':
+      return [];
+
     case 'group.testRequested':
       return [
         {

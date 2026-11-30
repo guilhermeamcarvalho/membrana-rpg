@@ -661,15 +661,40 @@ describe('dados avulsos, testes da ficha e chat', () => {
           origem: 'virtual',
           periciaId: 'maquinas',
           atributo: 'mente',
-          resultado: { total: 17, dt: 7, veredito: 'sucesso' },
+          // Sem pedido do mestre, a jogadora rola sem DT: o veredito espera o mestre.
+          resultado: { total: 17, dt: null, veredito: 'pendente' },
           efeitos: ['Ímpeto gasto: +d4.', 'Gambiarra usada: −2 PV.'],
         },
       },
       { type: 'character.changed', campanhaId: m.caso, personagemId: m.davi, removido: false },
     ]);
 
+    // O mestre define a DT depois de ver o total; a jogadora não pode.
+    const testeId = gerados[0]?.type === 'test.resolved' ? gerados[0].registro.id : '';
+    expect(motivo(m.mesa.aplicar(m.bia, { type: 'test.judge', testeId, dt: 12 }))).toBe(
+      'Só o mestre define a DT de um teste.',
+    );
+    expect(eventos(m.mesa.aplicar(m.ana, { type: 'test.judge', testeId, dt: 18 }))).toMatchObject([
+      {
+        type: 'test.judged',
+        registro: { id: testeId, resultado: { total: 17, dt: 18, veredito: 'falha' } },
+      },
+      { type: 'character.changed', personagemId: m.davi },
+    ]);
+    expect(motivo(m.mesa.aplicar(m.ana, { type: 'test.judge', testeId, dt: 5 }))).toBe(
+      'Este teste já tem veredito.',
+    );
+    // O histórico e o registro da sessão guardam o veredito: quem recarregar vê o julgado.
+    expect(m.db.select().from(testLog).get()?.registro).toMatchObject({
+      resultado: { dt: 18, veredito: 'falha' },
+    });
+    expect(m.db.select().from(sessionLog).get()?.dados).toMatchObject({
+      registro: { resultado: { dt: 18, veredito: 'falha' } },
+    });
+
     const salvo = m.db.select().from(characters).where(eq(characters.id, m.davi)).get();
-    expect(salvo?.ficha).toMatchObject({ impeto: 0, pv: 10, usadasNaCena: ['gambiarra'] });
+    // O julgamento como falha devolveu 1 de Ímpeto ao Executor (gastou 1 no teste).
+    expect(salvo?.ficha).toMatchObject({ impeto: 1, pv: 10, usadasNaCena: ['gambiarra'] });
     expect(m.db.select().from(testLog).all()).toHaveLength(1);
     // Só test.resolved entra em session_log (character.changed não repete lá).
     expect(

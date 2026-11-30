@@ -6,6 +6,7 @@ import {
   atributoDaPericia,
   esquemaFichaOp2,
   estadoVazioDaMesa,
+  julgarTesteLivre,
   migrarFicha,
   PERFIS_OP2,
   type AreaDoBreu,
@@ -821,4 +822,94 @@ export function ajustarRecursoDaFicha(
     .set({ ficha: fichaNova, atualizadoEm: new Date() })
     .where(eq(characters.id, personagemId))
     .run();
+}
+
+/** Por que a DT não foi definida: o teste não existe (ou é de outro caso), ou já tem veredito. */
+export type FalhaDoJulgamento = 'nao-encontrado' | 'ja-julgado';
+
+/**
+ * O mestre define a DT de um teste rolado sem ela (veredito `pendente`): grava a DT e o veredito no
+ * histórico (`test_log`) e no registro da sessão, e aplica a consequência na ficha
+ * (`julgarTesteLivre`). Devolve o registro julgado. `campanhaId` limita ao caso de quem julga.
+ */
+export function julgarTeste(
+  db: Banco,
+  campanhaId: string,
+  testeId: string,
+  dt: number,
+): RegistroDeTeste | FalhaDoJulgamento {
+  return db.transaction((tx) => {
+    const linha = tx
+      .select({
+        id: testLog.id,
+        characterId: testLog.characterId,
+        campaignId: testLog.campaignId,
+        origem: testLog.origem,
+        registro: testLog.registro,
+        criadoEm: testLog.criadoEm,
+        autorId: users.id,
+        autorNome: users.nome,
+        ficha: characters.ficha,
+      })
+      .from(testLog)
+      .innerJoin(characters, eq(characters.id, testLog.characterId))
+      .leftJoin(users, eq(users.id, testLog.userId))
+      .where(and(eq(testLog.id, testeId), eq(testLog.campaignId, campanhaId)))
+      .get();
+    if (!linha) return 'nao-encontrado';
+    const gravado = linha.registro as Pick<
+      RegistroDeTeste,
+      'periciaId' | 'atributo' | 'resultado' | 'falhaCritica' | 'efeitos'
+    >;
+    if (gravado.resultado.veredito !== 'pendente') return 'ja-julgado';
+
+    const julgado = julgarTesteLivre(migrarFicha(linha.ficha), gravado.resultado, dt);
+    const { ficha, efeitos } = julgado;
+    const registro = {
+      ...gravado,
+      resultado: julgado.resultado,
+      efeitos: [...gravado.efeitos, ...efeitos],
+    };
+    tx.update(testLog).set({ registro }).where(eq(testLog.id, testeId)).run();
+    if (efeitos.length > 0) {
+      tx.update(characters)
+        .set({ ficha, atualizadoEm: new Date() })
+        .where(eq(characters.id, linha.characterId))
+        .run();
+    }
+
+    const completo: RegistroDeTeste = {
+      id: linha.id,
+      personagemId: linha.characterId,
+      personagemNome: ficha.nome,
+      campanhaId: linha.campaignId,
+      autor:
+        linha.autorId && linha.autorNome !== null
+          ? { id: linha.autorId, nome: linha.autorNome }
+          : null,
+      origem: linha.origem,
+      ...registro,
+      em: linha.criadoEm.toISOString(),
+    };
+    // O teste feito pela mesa também está no registro da sessão: quem recarregar vê o veredito.
+    const eventos = tx
+      .select({ seq: sessionLog.seq, dados: sessionLog.dados })
+      .from(sessionLog)
+      .where(
+        and(
+          eq(sessionLog.campaignId, campanhaId),
+          eq(sessionLog.tipo, 'test.resolved'),
+          sql`json_extract(${sessionLog.dados}, '$.registro.id') = ${testeId}`,
+        ),
+      )
+      .all();
+    for (const { seq, dados } of eventos) {
+      if (dados.type !== 'test.resolved') continue;
+      tx.update(sessionLog)
+        .set({ dados: { ...dados, registro: { ...dados.registro, ...completo } } })
+        .where(and(eq(sessionLog.campaignId, campanhaId), eq(sessionLog.seq, seq)))
+        .run();
+    }
+    return completo;
+  });
 }

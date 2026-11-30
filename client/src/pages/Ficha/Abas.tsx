@@ -11,7 +11,7 @@ import {
   type ItemDaFicha,
   type RegistroDeTeste,
 } from '@membrana/shared';
-import { pedir } from '../../auth/api.ts';
+import { ErroDaApi, pedir } from '../../auth/api.ts';
 import { quandoCurto } from '../../casos/formatos.ts';
 import { ImagemDaPista } from '../../mesa/ImagemDaPista.tsx';
 import {
@@ -28,10 +28,12 @@ import {
   TabPanel,
   Tabs,
   Textarea,
+  textoDaDt,
   textoDoTotal,
   textoDoVeredito,
   useCarga,
 } from '../../ui/index.ts';
+import { DefinirDt } from '../../mesa/DefinirDt.tsx';
 
 /** Uma pista no inventário do personagem. Chega da mesa (clue_holders) na Fase 2. */
 export interface PistaDaFicha {
@@ -247,9 +249,19 @@ const COR_DO_VEREDITO = {
   critico: 'gold',
   falha: 'red',
   falhaCritica: 'red',
+  pendente: 'muted',
 } as const;
 
-function Historico({ personagemId, versao }: { personagemId: string; versao: number }) {
+function Historico({
+  personagemId,
+  versao,
+  mestre,
+}: {
+  personagemId: string;
+  versao: number;
+  /** O mestre do caso define a DT dos testes rolados sem ela. */
+  mestre: boolean;
+}) {
   const url = `/api/personagens/${encodeURIComponent(personagemId)}/testes`;
   const uso = useCarga(`${url}#${String(versao)}`, (signal) =>
     pedir<{ testes: RegistroDeTeste[] }>(url, { signal }).then((r) => r.testes),
@@ -287,12 +299,36 @@ function Historico({ personagemId, versao }: { personagemId: string; versao: num
                 {t.resultado.dados
                   .map((d) => `${d.tipo}: ${String(d.valor)}${d.descartado ? ' (fora)' : ''}`)
                   .join(', ')}{' '}
-                {t.resultado.dt !== undefined && ` · DT ${String(t.resultado.dt)}`} ·{' '}
+                {t.resultado.dt !== undefined && ` · ${textoDaDt(t.resultado.dt)}`} ·{' '}
                 {quandoCurto(t.em)}
                 {t.autor && ` · ${t.autor.nome}`}
                 {t.origem === 'fisico' && ' · dados físicos'}
               </span>
               {t.efeitos.length > 0 && <span className="small">{t.efeitos.join(' ')}</span>}
+              {mestre && t.resultado.veredito === 'pendente' && (
+                <DefinirDt
+                  aoDefinir={async (dt) => {
+                    try {
+                      const r = await pedir<{ teste: RegistroDeTeste }>(
+                        `${url}/${encodeURIComponent(t.id)}/dt`,
+                        {
+                          method: 'POST',
+                          headers: { 'content-type': 'application/json' },
+                          body: JSON.stringify({ dt }),
+                        },
+                      );
+                      uso.mudar((lista) => lista.map((x) => (x.id === r.teste.id ? r.teste : x)));
+                      return { ok: true };
+                    } catch (erro) {
+                      return {
+                        ok: false,
+                        motivo:
+                          erro instanceof ErroDaApi ? erro.message : 'Sem conexão. Tente de novo.',
+                      };
+                    }
+                  }}
+                />
+              )}
             </li>
           ))}
         </ol>
@@ -313,6 +349,8 @@ export interface AbasProps {
   apresentandoPistaId?: string | null;
   /** Muda a cada teste feito na tela, para o histórico buscar de novo. */
   versaoDoHistorico: number;
+  /** Quem vê é o mestre do caso: define a DT dos testes rolados sem ela. */
+  mestre?: boolean;
   /** A aba aberta, quando quem usa quer escolher (a barra da Ficha no celular). */
   aba?: Aba;
   aoMudarAba?: (aba: Aba) => void;
@@ -329,6 +367,7 @@ export function AbasDaFicha({
   aoApresentarPista,
   apresentandoPistaId = null,
   versaoDoHistorico,
+  mestre = false,
   aba: abaDeFora,
   aoMudarAba,
 }: AbasProps) {
@@ -370,7 +409,7 @@ export function AbasDaFicha({
         )}
         {aba === 'anotacoes' && <Anotacoes ficha={ficha} podeEditar={podeEditar} mudar={mudar} />}
         {aba === 'historico' && (
-          <Historico personagemId={personagemId} versao={versaoDoHistorico} />
+          <Historico personagemId={personagemId} versao={versaoDoHistorico} mestre={mestre} />
         )}
       </TabPanel>
     </Card>

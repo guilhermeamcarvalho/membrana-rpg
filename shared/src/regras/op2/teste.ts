@@ -13,7 +13,11 @@ export const MAX_DADOS_NO_TESTE = 4;
 const CONTAM = 3;
 
 export type PapelDoDado = 'atributo' | 'pericia' | 'bonus';
-export type Veredito = 'sucesso' | 'falha' | 'critico' | 'falhaCritica';
+/**
+ * `pendente`: o teste foi rolado sem DT e não foi crítico nem falha crítica. A DT nunca é
+ * automática: o mestre a define depois de ver o total (`definirDtDoTeste`).
+ */
+export type Veredito = 'sucesso' | 'falha' | 'critico' | 'falhaCritica' | 'pendente';
 
 /** Dado a mais no teste, como o d4 do Ímpeto ou da Gambiarra. */
 export interface ExtraDeTeste {
@@ -26,7 +30,8 @@ export interface TesteOp2 {
   atributo: Dado;
   pericia: Dado;
   extras: ExtraDeTeste[];
-  dt: number;
+  /** Nula: teste livre, sem DT (escalar, arremessar…): o mestre decide se passou. */
+  dt: number | null;
   /** A perícia testada: as habilidades conferem se valem para ela. */
   periciaId?: PericiaOp2;
 }
@@ -44,7 +49,8 @@ export interface DadoRolado {
 export interface ResultadoDeTeste {
   dados: DadoRolado[];
   total: number;
-  dt: number;
+  /** Nula no teste livre. */
+  dt: number | null;
   /** Rolagem alta: o maior dado que contou. Usada por desafios e dano. */
   ra: number;
   /** Rolagem baixa: o menor dado que contou. */
@@ -70,7 +76,7 @@ export function dadosDoTeste(teste: TesteOp2): DadoDoTeste[] {
       `No máximo ${String(MAX_DADOS_NO_TESTE)} dados num teste: atributo, perícia e dois bônus.`,
     );
   }
-  if (!Number.isInteger(teste.dt) || teste.dt < 1 || teste.dt > 99) {
+  if (teste.dt !== null && (!Number.isInteger(teste.dt) || teste.dt < 1 || teste.dt > 99)) {
     throw new ErroDeRegra('dt', 'A DT precisa ser um número inteiro de 1 a 99.');
   }
   return [
@@ -80,10 +86,13 @@ export function dadosDoTeste(teste: TesteOp2): DadoDoTeste[] {
   ];
 }
 
-/** Soma os 3 maiores, marca o descartado e decide o veredito. */
+/**
+ * Soma os 3 maiores, marca o descartado e decide o veredito. Crítico e falha crítica só dependem
+ * dos dados, então valem também no teste livre; o resto, sem DT, fica `pendente`.
+ */
 function avaliar(
   dados: (DadoDoTeste & { valor: number })[],
-  dt: number,
+  dt: number | null,
   informado: boolean,
 ): ResultadoDeTeste {
   // Com 4 dados, sai o menor; no empate, o que veio por último (um bônus antes do atributo).
@@ -104,9 +113,11 @@ function avaliar(
     ? 'critico'
     : falhaCritica
       ? 'falhaCritica'
-      : total >= dt
-        ? 'sucesso'
-        : 'falha';
+      : dt === null
+        ? 'pendente'
+        : total >= dt
+          ? 'sucesso'
+          : 'falha';
 
   return {
     dados: rolados,
@@ -152,7 +163,8 @@ export function resolverTesteInformado(teste: TesteOp2, valores: number[]): Resu
 
 /** O que o jogador diz no "Só o resultado": o veredito e, se o teste pedir, os números. */
 export interface VereditoInformado {
-  veredito: Veredito;
+  /** O jogador diz como foi; `pendente` não existe aqui (é só do teste livre, que pede os dados). */
+  veredito: Exclude<Veredito, 'pendente'>;
   /** A soma dos três maiores. */
   soma?: number | undefined;
   /** O maior dado que contou (RA). */
@@ -189,6 +201,11 @@ export function resolverTesteSoVeredito(
     };
   }
 
+  // Sem DT, o veredito comum é do mestre: o jogador informa os dados. A falha crítica (acima) não
+  // depende de DT, por isso passa.
+  if (dt === null) {
+    throw new ErroDeRegra('veredito', 'Teste sem DT: informe os dados; o mestre define a DT.');
+  }
   const { soma, maior, menor } = informado;
   if (soma !== undefined) {
     const maximo = dados
@@ -234,6 +251,20 @@ export function resolverTesteSoVeredito(
       menor: menor !== undefined,
     },
   };
+}
+
+/**
+ * O mestre define a DT de um teste rolado sem ela: o veredito sai do total contra a DT. Só vale
+ * para o teste `pendente` (crítico e falha crítica já se decidiram pelos dados).
+ */
+export function definirDtDoTeste(resultado: ResultadoDeTeste, dt: number): ResultadoDeTeste {
+  if (resultado.veredito !== 'pendente') {
+    throw new ErroDeRegra('dt', 'Este teste já tem veredito.');
+  }
+  if (!Number.isInteger(dt) || dt < 1 || dt > 99) {
+    throw new ErroDeRegra('dt', 'A DT precisa ser um número inteiro de 1 a 99.');
+  }
+  return { ...resultado, dt, veredito: resultado.total >= dt ? 'sucesso' : 'falha' };
 }
 
 /** Um teste que veio mal (falha ou falha crítica). O Ímpeto enche com isso. */

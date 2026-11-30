@@ -4,6 +4,8 @@
 import { useState } from 'react';
 import {
   nomeDaPericia,
+  type ComandoDaMesa,
+  type RespostaDoComando,
   type EventoDaMesa,
   type Membro,
   type Papel,
@@ -15,10 +17,12 @@ import {
   EmptyState,
   Icon,
   Note,
+  textoDaDt,
   textoDoTotal,
   textoDoVeredito,
   type NomeDoIcone,
 } from '../ui/index.ts';
+import { DefinirDt } from './DefinirDt.tsx';
 import { CampoBusca } from './CampoBusca.tsx';
 import { ImagemDaPista } from './ImagemDaPista.tsx';
 
@@ -166,9 +170,11 @@ export interface RegistroProps {
   papel: Papel;
   membros: readonly Membro[];
   personagens: readonly PersonagemNaMesa[];
+  /** Para o mestre definir a DT de um teste rolado sem ela (`test.judge`). */
+  enviar?: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
 }
 
-export function Registro({ eventos, papel, membros, personagens }: RegistroProps) {
+export function Registro({ eventos, papel, membros, personagens, enviar }: RegistroProps) {
   const [filtro, setFiltro] = useState<FiltroDoRegistro>('todos');
   const [busca, setBusca] = useState('');
   const [limite, setLimite] = useState(LOTE_DO_REGISTRO);
@@ -301,7 +307,7 @@ export function Registro({ eventos, papel, membros, personagens }: RegistroProps
                         >
                           {textoDoTotal(item.registro.resultado.total)}
                           {papel === 'mestre' && item.registro.resultado.dt !== undefined
-                            ? ` contra DT ${String(item.registro.resultado.dt)}`
+                            ? ` · ${textoDaDt(item.registro.resultado.dt)}`
                             : ''}
                           {item.registro.origem === 'fisico' && ' · dados físicos'}
                         </span>
@@ -319,6 +325,15 @@ export function Registro({ eventos, papel, membros, personagens }: RegistroProps
                       {item.registro.efeitos.length > 0 && (
                         <span className="small">{item.registro.efeitos.join(' ')}</span>
                       )}
+                      {papel === 'mestre' &&
+                        enviar &&
+                        item.registro.resultado.veredito === 'pendente' && (
+                          <DefinirDt
+                            aoDefinir={(dt) =>
+                              enviar({ type: 'test.judge', testeId: item.registro.id, dt })
+                            }
+                          />
+                        )}
                     </>
                   )}
 

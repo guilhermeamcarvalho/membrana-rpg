@@ -67,6 +67,8 @@ export interface DependenciasDaMesa {
   gravarTeste: Contexto['gravarTeste'];
   /** Uma música do caso, para tocar na trilha. */
   faixa?: Contexto['faixa'];
+  /** O mestre define a DT de um teste rolado sem ela. */
+  julgarTeste?: Contexto['julgarTeste'];
   /** Ajusta PV ou PD da ficha em ações de investigação/desafio. */
   ajustarRecurso?: Contexto['ajustarRecurso'];
   /** O sorteio dos dados; sem ele, usa o criptográfico. */
@@ -144,6 +146,7 @@ export class Mesa {
           fichaNoCaso: this.#deps.fichaNoCaso,
           gravarTeste: this.#deps.gravarTeste,
           faixa: this.#deps.faixa ?? (() => null),
+          julgarTeste: this.#deps.julgarTeste ?? (() => 'nao-encontrado'),
           ...(this.#deps.ajustarRecurso && { ajustarRecurso: this.#deps.ajustarRecurso }),
         },
         validacao.comando,

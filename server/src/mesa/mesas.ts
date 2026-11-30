@@ -12,6 +12,7 @@ import {
   gravarTesteDaMesa,
   lerEstadoSalvo,
   lerEstadosSalvos,
+  julgarTeste,
   lerFaixa,
   lerFichaNoCaso,
   lerMapa,
@@ -133,6 +134,7 @@ export class Mesas {
         fichaNoCaso: (personagemId) => lerFichaNoCaso(db, campanhaId, personagemId),
         gravarTeste: (entrada) => gravarTesteDaMesa(db, campanhaId, entrada),
         faixa: (faixaId) => lerFaixa(db, campanhaId, faixaId),
+        julgarTeste: (testeId, dt) => julgarTeste(db, campanhaId, testeId, dt),
         ajustarRecurso: (personagemId, campo, delta) => {
           ajustarRecursoDaFicha(db, personagemId, campo, delta);
         },

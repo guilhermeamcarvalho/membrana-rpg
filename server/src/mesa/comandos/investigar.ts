@@ -45,10 +45,15 @@ function tipoDeDesafio(bruto: string | undefined): TipoDeDesafio {
     : 'destrancar';
 }
 
-function menorDtPendente(poi: PoiNaMesa): number {
+/**
+ * A DT da investigação: a menor das informações que ainda faltam (cada uma tem a DT que o mestre
+ * deu). Sem informação pendente, a perícia do ponto; sem nenhuma das duas, o teste sai sem DT e o
+ * mestre a define depois. Nunca uma DT inventada pelo app.
+ */
+function menorDtPendente(poi: PoiNaMesa): number | null {
   const pendentes = poi.informacoes.filter((i) => !i.descoberta).map((i) => i.nivel);
   if (pendentes.length > 0) return Math.min(...pendentes);
-  return poi.pericias[0]?.dt ?? 7;
+  return poi.pericias[0]?.dt ?? null;
 }
 
 function revelarPorTotal(poi: PoiNaMesa, total: number) {
@@ -128,7 +133,11 @@ export const tratadoresDeInvestigacao: Tratadores = {
     if (modo === 'desafio') {
       const desafioAtual =
         poi.estadoDesafio ?? criarEstadoDoDesafio(tipoDeDesafio(poi.desafio?.tipo));
-      const dt = poi.desafio?.dt ?? alvo.dtPadrao;
+      // A DT do desafio é do mestre: sem ela, não há como saber se a tentativa passou.
+      const dt = poi.desafio?.dt;
+      if (dt === undefined) {
+        throw new Recusa('O mestre ainda não definiu a DT deste desafio.');
+      }
       const teste = testarPericia(ficha, { periciaId, dt }, ctx.sorteio);
       const registro = ctx.gravarTeste({
         personagemId,
