@@ -6,7 +6,6 @@ import { tituloDaPagina } from '@membrana/shared';
 import { SECOES, TEXTO_DE_BUSCA, type Bloco, type Entrada } from '../../conteudo/index.ts';
 import { combina, tomDoSelo } from '../../conteudo/markdown.ts';
 import { cx, EmptyState, Icon, Input, Tag } from '../../ui/index.ts';
-import { LevarItem } from './LevarItem.tsx';
 import './arquivo.css';
 
 const TODAS = '';
@@ -66,15 +65,7 @@ function Blocos({ blocos }: { blocos: Bloco[] }) {
   );
 }
 
-function Detalhe({
-  entrada,
-  secao,
-  secaoId,
-}: {
-  entrada: Entrada;
-  secao: string;
-  secaoId: string;
-}) {
+function Detalhe({ entrada, secao }: { entrada: Entrada; secao: string }) {
   return (
     <article className="paper arq-detalhe" aria-labelledby="arq-detalhe-titulo">
       <span className="lab">
@@ -96,7 +87,6 @@ function Detalhe({
           ))}
         </div>
       )}
-      {secaoId === 'itens' && <LevarItem key={entrada.id} entrada={entrada} />}
     </article>
   );
 }
@@ -206,7 +196,7 @@ export function Arquivo() {
             ))}
           </ul>
           <div ref={detalhe} className="arq-detalhe-lado">
-            {aberta && <Detalhe entrada={aberta} secao={secao.titulo} secaoId={secao.id} />}
+            {aberta && <Detalhe entrada={aberta} secao={secao.titulo} />}
           </div>
         </div>
       </>
@@ -218,9 +208,7 @@ export function Arquivo() {
       <section className="row between wrapx arq-cabeca">
         <div className="col arq-titulo">
           <h1 className="h1">Arquivo</h1>
-          <span className="muted">
-            Regras, perícias, itens e ameaças para consultar a qualquer hora.
-          </span>
+          <span className="muted">Regras, perícias e ameaças para consultar a qualquer hora.</span>
         </div>
         <div className="arq-busca">
           <label htmlFor="arq-busca" className="sr-only">

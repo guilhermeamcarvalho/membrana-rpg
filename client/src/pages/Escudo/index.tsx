@@ -44,6 +44,7 @@ import {
 import { useSalvar } from '../Ficha/comum.tsx';
 import { EdicaoDaFicha } from '../Ficha/Edicao.tsx';
 import { BlocosEditaveis } from './BlocosEditaveis.tsx';
+import { ItensDoEscudo } from './Itens.tsx';
 import { PainelRelogiosESegredos } from './Relogio.tsx';
 import './escudo.css';
 
@@ -587,15 +588,13 @@ function PainelDeSalas({
 function SecaoEscudo({
   id,
   titulo,
-  abertaPorPadrao = true,
   children,
 }: {
   id: string;
   titulo: string;
-  abertaPorPadrao?: boolean;
   children: ReactNode;
 }) {
-  const [aberta, setAberta] = useState(abertaPorPadrao);
+  const [aberta, setAberta] = useState(true);
   return (
     <section className="col escudo-coluna" aria-labelledby={id}>
       <button
@@ -972,6 +971,10 @@ export function Escudo() {
                         }}
                       />
                     </div>
+                  </SecaoEscudo>
+
+                  <SecaoEscudo id="escudo-itens" titulo="Itens">
+                    <ItensDoEscudo personagens={escudo.personagens ?? []} />
                   </SecaoEscudo>
 
                   <SecaoEscudo id="escudo-segredos" titulo="Segredos e relógios">

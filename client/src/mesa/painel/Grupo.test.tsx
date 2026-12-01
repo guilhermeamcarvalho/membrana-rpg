@@ -99,4 +99,33 @@ describe('Ações de grupo do mestre (#96)', () => {
       expect(enviar).toHaveBeenCalledWith({ type: 'group.adjustPd', modo: 'descanso' });
     });
   });
+
+  it('sussurro só para jogador de verdade: o NPC do mestre não tem a opção', async () => {
+    const davi = personagem({ id: 'chr_davi' }, { nome: 'Davi Rocha' });
+    const vigia = personagem({ id: 'chr_vigia', donoId: 'usr_9' }, { nome: 'Vigia Noturno' });
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, { personagem: davi }),
+      'GET /api/personagens/chr_vigia': json(200, { personagem: vigia }),
+    });
+    render(
+      <ToastProvider>
+        <Grupo
+          membros={[
+            { id: 'usr_9', nome: 'Helena Duarte', papel: 'mestre' },
+            { id: MARTA.id, nome: MARTA.nome, papel: 'jogador' },
+          ]}
+          personagens={[
+            { id: 'chr_davi', donoId: MARTA.id, nome: 'Davi Rocha', perfil: 'executor' },
+            { id: 'chr_vigia', donoId: 'usr_9', nome: 'Vigia Noturno', perfil: null },
+          ]}
+          online={[MARTA.id, 'usr_9']}
+          versaoPersonagens={{}}
+          enviar={vi.fn().mockResolvedValue({ ok: true })}
+        />
+      </ToastProvider>,
+    );
+    expect(await screen.findByRole('button', { name: 'Sussurrar para Davi Rocha' })).toBeDefined();
+    expect(screen.getByText('Vigia')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Sussurrar para Vigia Noturno' })).toBeNull();
+  });
 });

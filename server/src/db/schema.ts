@@ -16,6 +16,7 @@ import {
   type Agenda,
   type AreaDoBreu,
   type AreaDeNevoa,
+  type DadoDoItem,
   type ConfigDeSistema,
   type DesafioDoPoi,
   type EstadoDaMesa,
@@ -48,6 +49,13 @@ export const users = sqliteTable('users', {
    * Nulo: ninguém provou que o e-mail é desta pessoa (o Discord não se liga sozinho à conta).
    */
   emailConfirmadoEm: integer('email_confirmado_em', { mode: 'timestamp_ms' }),
+  /**
+   * Se a pessoa já recebeu o catálogo pronto de itens na lista "Meus itens" (uma vez só: o que ela
+   * excluir depois não volta).
+   */
+  itensProntosRecebidos: integer('itens_prontos_recebidos', { mode: 'boolean' })
+    .notNull()
+    .default(false),
   criadoEm: criadoEm(),
 });
 
@@ -491,6 +499,35 @@ export const clueHolders = sqliteTable(
 );
 
 /** Músicas que o mestre enviou ao caso para a trilha sonora (RF-71). */
+/**
+ * Itens que o mestre cadastrou: são dele, e aparecem no Escudo de todos os casos que ele mestra,
+ * ao lado do catálogo pronto. Entregar à ficha copia o item para o inventário dela.
+ */
+export const gmItems = sqliteTable(
+  'gm_items',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => novoId('itm')),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    nome: text('nome').notNull(),
+    categoria: text('categoria').notNull().default(''),
+    espacos: integer('espacos').notNull().default(1),
+    descricao: text('descricao').notNull().default(''),
+    /** Os dados ligados ao item (numa arma, o do teste e o do dano). */
+    dados: text('dados', { mode: 'json' })
+      .$type<DadoDoItem[]>()
+      .notNull()
+      .default(sql`'[]'`),
+    criadoEm: integer('criado_em', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch('subsec') * 1000)`),
+  },
+  (t) => [index('gm_items_owner').on(t.ownerId)],
+);
+
 export const tracks = sqliteTable(
   'tracks',
   {

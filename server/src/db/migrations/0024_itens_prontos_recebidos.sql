@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `itens_prontos_recebidos` integer DEFAULT false NOT NULL;

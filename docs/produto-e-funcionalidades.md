@@ -56,7 +56,7 @@ São 10 telas. A Mesa é onde o jogo acontece; as outras preparam ou registram o
 | Mesa | Mapa, tokens, props, breu, pistas, dados, chat, trilha e guia do mestre | Todos | `OPMesa` |
 | Mesa no celular | A mesa adaptada para telas de 390 px | Jogador | `OPMesaMobile` |
 | Mestre | Escudo do mestre, editor de pontos de interesse, grupo, caso | Mestre | `OPMestre` |
-| Arquivo | Biblioteca de regras, itens, ameaças e inventário de itens | Todos | `OPArquivo` |
+| Arquivo | Biblioteca de regras, perícias e ameaças | Todos | `OPArquivo` |
 | Perfil | Conta, aparência, som, notificações e privacidade | Todos | `OPPerfil` |
 
 ## Casos, campanhas e sistemas de jogo
@@ -197,7 +197,7 @@ O mestre escolhe o que toca, e toca para a mesa inteira. Cada jogador controla s
 
 | Código | Requisito |
 | --- | --- |
-| RF-80 | O Arquivo reúne as 20 perícias, os perfis, as ocupações, itens, ameaças, desafios de acesso e a tabela de falha crítica, com busca |
+| RF-80 | O Arquivo reúne as 20 perícias, os perfis, as ocupações, ameaças, desafios de acesso e a tabela de falha crítica, com busca. Os itens ficam no Escudo do mestre, em "Meus itens", consultados por categoria (uma lista suspensa escolhe qual; o cadastro abre num modal): valem em todos os casos dele, começam com o catálogo pronto (que ele pode editar ou excluir) e podem ter dados ligados (teste, dano). O mestre os entrega às fichas do caso |
 | RF-81 | Itens vão para o inventário de um personagem, limitado por espaços conforme o Físico |
 | RF-82 | O Perfil tem nome, cor, conquistas, histórico de rolagens e configurações: tema escuro ou papel, estilo dos dados, som, notificações, privacidade, avisos de conteúdo e conta |
 
