@@ -41,7 +41,6 @@ interface Formulario {
   formato: Formato;
   nivelInicial: string;
   dtPadrao: string;
-  rodadas: boolean;
   dadosFisicos: boolean;
   fichasVisiveis: boolean;
   temAgenda: boolean;
@@ -58,7 +57,6 @@ function doCaso(caso: CampanhaDetalhe): Formulario {
     formato: caso.formato,
     nivelInicial: String(caso.nivelInicial),
     dtPadrao: String(caso.dtPadrao),
-    rodadas: caso.rodadas,
     dadosFisicos: caso.dadosFisicos,
     fichasVisiveis: caso.fichasVisiveis,
     temAgenda: caso.agenda !== null,
@@ -86,7 +84,6 @@ export function montarEdicao(f: Formulario, caso: CampanhaDetalhe, agora: Date) 
     formato: f.formato,
     nivelInicial: inteiro(f.nivelInicial),
     dtPadrao: inteiro(f.dtPadrao),
-    rodadas: f.rodadas,
     dadosFisicos: f.dadosFisicos,
     fichasVisiveis: f.fichasVisiveis,
     ...(agendaMudou && {
@@ -294,13 +291,6 @@ export function EditarCaso({
 
           <fieldset className="col editar-caso-grupo">
             <legend className="h3">Regras da mesa</legend>
-            <Switch
-              checked={f.rodadas}
-              onChange={(rodadas) => {
-                mudar({ rodadas });
-              }}
-              label="Uma ação por rodada"
-            />
             <Switch
               checked={f.dadosFisicos}
               onChange={(dadosFisicos) => {

@@ -98,7 +98,7 @@ describe('excluir o caso', () => {
     db.insert(testLog)
       .values({ characterId: m.davi, campaignId: m.caso, origem: 'virtual', registro: {} })
       .run();
-    m.a.mesas.obter(m.caso).aplicar(m.ana, { type: 'round.end' });
+    m.a.mesas.obter(m.caso).aplicar(m.ana, { type: 'dice.roll', expressao: '1d6' });
     m.a.mesas.salvarTudo();
     expect(db.select().from(sessionLog).all()).toHaveLength(1);
 

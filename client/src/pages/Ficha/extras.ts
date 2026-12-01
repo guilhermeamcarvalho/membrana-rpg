@@ -68,7 +68,8 @@ function emLista(partes: string[]): string {
 }
 
 export interface OpcoesDaPrevia {
-  dt: number;
+  /** A DT que o mestre escolheu; sem ela, o teste sai sem veredito e o mestre a define depois. */
+  dt?: number | null;
   ajuda: boolean;
   armados: Armados;
 }
@@ -85,7 +86,7 @@ export function previaDoTeste(ficha: FichaOp2, periciaId: PericiaOp2, opcoes: Op
   ])}`;
   const pedido: PedidoDeTeste = {
     periciaId,
-    dt: opcoes.dt,
+    ...(typeof opcoes.dt === 'number' && { dt: opcoes.dt }),
     ...(opcoes.ajuda && { ajuda: true }),
     ...(armados.some((b) => !b.habilidade) && { impeto: true }),
     ...(armados.some((b) => b.habilidade) && {

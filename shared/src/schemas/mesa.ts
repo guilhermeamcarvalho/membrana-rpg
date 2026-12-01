@@ -165,11 +165,24 @@ const darknessRemove = comando('darkness.remove', {
 // Névoa da Membrana: só visual, sobre o palco de todos. Não esconde nada nem barra movimento.
 /** O nível vai de 0 (sem névoa) a 100 (a Membrana quase rasgando). */
 export const NIVEL_MAXIMO_DA_NEVOA = 100;
-const mistSet = comando('mist.set', {
-  nivel: z
-    .int({ error: 'O nível da névoa é um número inteiro.' })
-    .min(0, { error: 'O nível da névoa vai de 0 a 100.' })
-    .max(NIVEL_MAXIMO_DA_NEVOA, { error: 'O nível da névoa vai de 0 a 100.' }),
+const nivelDaNevoa = z
+  .int({ error: 'O nível da névoa é um número inteiro.' })
+  .min(0, { error: 'O nível da névoa vai de 0 a 100.' })
+  .max(NIVEL_MAXIMO_DA_NEVOA, { error: 'O nível da névoa vai de 0 a 100.' });
+/** A névoa da cena inteira. */
+const mistSet = comando('mist.set', { nivel: nivelDaNevoa });
+/** Névoa por área: o mestre desenha onde ela está (retângulo ou polígono, como o breu). */
+const nivelDaArea = nivelDaNevoa.refine((n) => n > 0, {
+  error: 'Uma área de névoa precisa de algum nível: para tirar, apague a área.',
+});
+const mistAddArea = comando('mist.addArea', { forma: esquemaFormaDoBreu, nivel: nivelDaArea });
+const mistUpdateArea = comando('mist.updateArea', { areaId: id, nivel: nivelDaArea });
+const mistRemoveArea = comando('mist.removeArea', {
+  /** Uma área só, ou `tudo` para limpar todas as áreas do mapa. */
+  areaId: id.optional(),
+  tudo: z.literal(true).optional(),
+}).refine((c) => (c.areaId === undefined) !== (c.tudo === undefined), {
+  error: 'Diga qual área da névoa apagar, ou apague todas.',
 });
 
 const mapActivate = comando('map.activate', { mapaId: id });
@@ -308,6 +321,15 @@ const testReport = esquemaTesteInformado.extend({
   personagemId: id,
 });
 
+/** A DT nunca é automática: num teste rolado sem ela, o mestre a define depois de ver o total. */
+const testJudge = comando('test.judge', {
+  testeId: id,
+  dt: z
+    .int({ error: 'A DT precisa ser um número inteiro.' })
+    .min(1, { error: 'A DT vai de 1 a 99.' })
+    .max(99, { error: 'A DT vai de 1 a 99.' }),
+});
+
 const poiInvestigate = comando('poi.investigate', {
   poiId: id,
   modo: z.enum(['investigar', 'examinar', 'interagir', 'desafio', 'liberar']).optional(),
@@ -332,8 +354,6 @@ const chatSend = comando('chat.send', {
   /** Narração do mestre, na caixa própria. */
   narracao: z.boolean().optional(),
 });
-
-const roundEnd = comando('round.end', {});
 
 const esquemaParticipanteCombate = z
   .object({
@@ -376,7 +396,8 @@ const boardPing = comando('board.ping', { x: coordenada, y: coordenada });
 
 const groupRequestTest = comando('group.requestTest', {
   periciaId: z.enum(IDS_DAS_PERICIAS_OP2),
-  dt: z.int().min(1).max(30).default(7),
+  // A DT é sempre do mestre: sem padrão.
+  dt: z.int({ error: 'Diga a DT do teste.' }).min(1).max(30),
 });
 const groupAdjustPd = comando('group.adjustPd', {
   modo: z.enum(['d4', 'd6', 'descanso']),
@@ -399,6 +420,9 @@ export const esquemaComando = z.discriminatedUnion(
     darknessReveal,
     darknessRemove,
     mistSet,
+    mistAddArea,
+    mistUpdateArea,
+    mistRemoveArea,
     mapActivate,
     mapGrid,
     roomCreate,
@@ -417,12 +441,12 @@ export const esquemaComando = z.discriminatedUnion(
     diceRoll,
     testResolve,
     testReport,
+    testJudge,
     poiInvestigate,
     audioPlay,
     audioStop,
     audioVolume,
     chatSend,
-    roundEnd,
     combatStart,
     combatEnd,
     combatNextTurn,
@@ -550,6 +574,16 @@ export interface AreaDoBreu {
   forma: FormaDoBreu;
 }
 
+/**
+ * Uma área de névoa no mapa, com a densidade dela (1 a 100). Só visual, como a névoa da cena:
+ * não esconde nada nem barra ninguém. É do mapa, como o breu, e todos a veem igual.
+ */
+export interface AreaDeNevoa {
+  id: string;
+  forma: FormaDoBreu;
+  nivel: number;
+}
+
 /** Sala do mapa (Fase 3). Nada dela vai para o jogador. */
 export interface SalaNaMesa {
   id: string;
@@ -581,11 +615,14 @@ export interface PoiNaMesa {
   destinoMapaId?: string | null | undefined;
 }
 
+/** A DT (o `nivel`) de cada informação é só do mestre. */
 export type InformacaoParaJogador =
-  | { id: string; nivel: number; descoberta: true; texto: string }
-  | { id: string; nivel: number; descoberta: false };
+  { id: string; descoberta: true; texto: string } | { id: string; descoberta: false };
 
-/** O que o jogador vê de um ponto de interesse no mapa (sem contextoMestre nem segredos). */
+/**
+ * O que o jogador vê de um ponto de interesse no mapa: sem contextoMestre, sem segredos e sem
+ * nenhuma DT (das perícias, das informações e do desafio), que só o mestre conhece.
+ */
 export interface PoiParaJogador {
   id: string;
   numero: number;
@@ -593,9 +630,9 @@ export interface PoiParaJogador {
   descricao: string;
   x: number;
   y: number;
-  pericias: PericiaDoPoi[];
+  pericias: Pick<PericiaDoPoi, 'periciaId'>[];
   informacoes: InformacaoParaJogador[];
-  desafio: { tipo: string; dt?: number } | null;
+  desafio: { tipo: string } | null;
   estadoDesafio?: EstadoDoDesafio | null;
   tudoDescoberto: boolean;
 }
@@ -659,12 +696,6 @@ export interface TrilhaTocando {
   iniciadaEm: string;
 }
 
-export interface EstadoDaRodada {
-  numero: number;
-  /** Ids dos usuários que já gastaram sua ação nesta rodada (quando `campaigns.rodadas` está ativo). */
-  agiram: string[];
-}
-
 export interface ParticipanteDoCombate {
   id: string;
   tipo: 'jogador' | 'npc';
@@ -683,7 +714,26 @@ export interface EstadoDoCombate {
   rodada: number;
   turnoIndex: number;
   participantes: ParticipanteDoCombate[];
+  /**
+   * O que o participante da vez já gastou neste turno (Cap. 4, "Ações"): a ação importante e o
+   * ponto de onde o token saiu, para limitar o movimento. Zera a cada troca de turno; ausente em
+   * combates salvos antes do limite, que contam como turno novo.
+   */
+  turno?: TurnoNoCombate;
 }
+
+export interface TurnoNoCombate {
+  /** A ação importante (atacar, investigar, testar...) já foi usada. */
+  acaoImportante: boolean;
+  /** Onde o token estava ao se mover pela primeira vez no turno; `null` se ainda não se moveu. */
+  inicio: Ponto | null;
+}
+
+/** Um turno que acabou de começar: nada gasto. */
+export const TURNO_NOVO: TurnoNoCombate = { acaoImportante: false, inicio: null };
+
+/** Quanto o token anda num turno de combate, em quadrados da grade (Cap. 4, "Movimento"). */
+export const MOVIMENTO_POR_TURNO = 6;
 
 /** O estado completo de uma mesa, como o servidor guarda. O mestre recebe tudo. */
 export interface EstadoDaMesa {
@@ -691,13 +741,14 @@ export interface EstadoDaMesa {
   tokens: TokenNaMesa[];
   props: PropNaMesa[];
   breu: AreaDoBreu[];
-  /** Névoa da Membrana, de 0 a 100: só visual, todos veem igual. */
+  /** Névoa da Membrana na cena inteira, de 0 a 100: só visual, todos veem igual. */
   nevoa: number;
+  /** Névoa por área, do mapa ativo (gravada no mapa, como o breu). */
+  nevoaAreas: AreaDeNevoa[];
   salas: SalaNaMesa[];
   pois: PoiNaMesa[];
   pistas: PistaNaMesa[];
   comAlguem: PistaComAlguem[];
-  rodada: EstadoDaRodada;
   combate?: EstadoDoCombate | null;
   trilha: TrilhaTocando | null;
   /** Guia de cena e notas do escudo (Fase 3): nunca vão para o jogador. */
@@ -717,11 +768,11 @@ export function estadoVazioDaMesa(): EstadoDaMesa {
     props: [],
     breu: [],
     nevoa: 0,
+    nevoaAreas: [],
     salas: [],
     pois: [],
     pistas: [],
     comAlguem: [],
-    rodada: { numero: 1, agiram: [] },
     combate: null,
     trilha: null,
     guia: '',
@@ -762,10 +813,10 @@ export interface VisaoDaMesa {
   props: PropNaMesa[];
   breu: AreaDoBreu[];
   nevoa: number;
+  nevoaAreas: AreaDeNevoa[];
   pois: (PoiNaMesa | PoiParaJogador)[];
   pistas: (PistaNaMesa | PistaParaJogador)[];
   inventario: ItemDoInventario[];
-  rodada: EstadoDaRodada;
   combate?: EstadoDoCombate | null;
   trilha: TrilhaTocando | null;
   /** Só o mestre. */
@@ -801,6 +852,8 @@ export type EventoDaMesaSemSeq =
   | { type: 'darkness.changed'; breu: AreaDoBreu[] }
   /** O mestre mudou o nível da névoa da Membrana. */
   | { type: 'mist.changed'; nivel: number }
+  /** O mestre desenhou, ajustou ou apagou uma área de névoa (a lista inteira, que é curta). */
+  | { type: 'mist.areasChanged'; areas: AreaDeNevoa[] }
   /** Troca de mapa: logo depois, cada um recebe um `mesa.estado` com o mapa novo inteiro. */
   | { type: 'map.activated'; mapa: MapaNaMesa | null }
   /** A grade do mapa ativo mudou. */
@@ -820,6 +873,8 @@ export type EventoDaMesaSemSeq =
       secreta: boolean;
     }
   | { type: 'test.resolved'; registro: RegistroDeTeste }
+  /** O mestre definiu a DT de um teste rolado sem ela: o registro com o veredito. Só o mestre recebe. */
+  | { type: 'test.judged'; registro: RegistroDeTeste }
   | {
       type: 'poi.infoRevealed';
       poiId: string;
@@ -843,6 +898,7 @@ export type EventoDaMesaSemSeq =
       /** ISO. */
       em: string;
     }
+  // Legado: as rodadas fora do combate saíram, mas o registro de sessões antigas ainda as tem.
   | { type: 'round.started'; numero: number }
   | { type: 'round.acted'; userId: string }
   | { type: 'combat.updated'; combate: EstadoDoCombate | null }

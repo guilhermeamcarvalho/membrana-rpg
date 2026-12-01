@@ -105,9 +105,9 @@ describe('ficha', () => {
     expect(podeVerFicha(bia, fichaDaBia, sinal)).toBe(true);
   });
 
-  it('informar dados físicos (test.report) é só para quem joga com o próprio personagem', () => {
+  it('informar dados físicos (test.report): quem joga com o personagem ou o mestre do caso', () => {
     expect(podeInformarTeste(bia, fichaDaBia, sinal)).toBe(true);
-    expect(podeInformarTeste(ana, fichaDaBia, sinal)).toBe(false);
+    expect(podeInformarTeste(ana, fichaDaBia, sinal)).toBe(true);
     expect(podeInformarTeste(caio, fichaDaBia, sinal)).toBe(false);
     expect(podeInformarTeste(bia, fichaDaAnaNaMare, sinal)).toBe(false);
     expect(podeInformarTeste(null, fichaDaBia, sinal)).toBe(false);

@@ -1,6 +1,6 @@
 // Mapa: o mestre troca o mapa da mesa (para todos ao mesmo tempo) e ajusta a grade do ativo.
 // Na troca, o mapa que sai é gravado antes (Mesa.ts) e o que entra vem do banco, com os tokens,
-// os props e o breu dele.
+// os props, o breu e a névoa por área dele.
 import { podeConduzirMesa } from '@membrana/shared';
 import { exigirMapa, Recusa, type Contexto, type Tratadores } from './contexto.ts';
 
@@ -19,6 +19,7 @@ export const tratadoresDoMapa: Tratadores = {
     ctx.estado.tokens = conteudo.tokens;
     ctx.estado.props = conteudo.props;
     ctx.estado.breu = conteudo.breu;
+    ctx.estado.nevoaAreas = conteudo.nevoaAreas;
     ctx.estado.salas = conteudo.salas;
     ctx.estado.pois = conteudo.pois;
     ctx.estado.pistas = conteudo.pistas;

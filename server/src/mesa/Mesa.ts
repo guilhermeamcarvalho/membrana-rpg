@@ -31,7 +31,6 @@ const REGISTRADOS: ReadonlySet<TipoDeEvento> = new Set([
   'clue.presented',
   'map.activated',
   'audio.changed',
-  'round.started',
   'combat.started',
   'combat.roundChanged',
   'combat.ended',
@@ -53,8 +52,6 @@ export type ResultadoDoComando =
 export interface DependenciasDaMesa {
   /** Os membros do caso agora, lidos a cada comando: quem saiu perde o acesso na hora. */
   membros: () => CampanhaComMembros['membros'];
-  /** Se o caso limita a uma ação importante por rodada (`campaigns.rodadas`). */
-  rodadas?: () => boolean;
   /** O dono do personagem, se ele for deste caso. */
   personagem: (personagemId: string) => { donoId: string } | null;
   /** Um mapa deste caso, como está salvo. */
@@ -67,6 +64,8 @@ export interface DependenciasDaMesa {
   gravarTeste: Contexto['gravarTeste'];
   /** Uma música do caso, para tocar na trilha. */
   faixa?: Contexto['faixa'];
+  /** O mestre define a DT de um teste rolado sem ela. */
+  julgarTeste?: Contexto['julgarTeste'];
   /** Ajusta PV ou PD da ficha em ações de investigação/desafio. */
   ajustarRecurso?: Contexto['ajustarRecurso'];
   /** O sorteio dos dados; sem ele, usa o criptográfico. */
@@ -99,11 +98,7 @@ export class Mesa {
     this.#sorteio = deps.sorteio ?? rngCripto();
     // Campos que vieram depois do último salvamento (uma versão nova do app) nascem vazios.
     const vazio = estadoVazioDaMesa();
-    this.#estado = {
-      ...vazio,
-      ...salvo?.estado,
-      rodada: { ...vazio.rodada, ...salvo?.estado?.rodada },
-    };
+    this.#estado = { ...vazio, ...salvo?.estado };
     this.#seq = salvo?.seq ?? 0;
   }
 
@@ -125,7 +120,6 @@ export class Mesa {
     const campanha: CampanhaComMembros = {
       id: this.campanhaId,
       membros: this.#deps.membros(),
-      rodadas: this.#deps.rodadas?.() ?? true,
     };
     if (!podeVerCampanha(quem, campanha)) return { ok: false, motivo: 'Você não está neste caso.' };
 
@@ -144,6 +138,7 @@ export class Mesa {
           fichaNoCaso: this.#deps.fichaNoCaso,
           gravarTeste: this.#deps.gravarTeste,
           faixa: this.#deps.faixa ?? (() => null),
+          julgarTeste: this.#deps.julgarTeste ?? (() => 'nao-encontrado'),
           ...(this.#deps.ajustarRecurso && { ajustarRecurso: this.#deps.ajustarRecurso }),
         },
         validacao.comando,

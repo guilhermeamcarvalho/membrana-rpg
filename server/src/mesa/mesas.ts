@@ -5,13 +5,13 @@ import type { Banco } from '../db/index.ts';
 import { membrosDe } from '../http/campanhas/dados.ts';
 import {
   ajustarRecursoDaFicha,
-  casoUsaRodadas,
   donoDoPersonagemNoCaso,
   gravarEstado,
   gravarMapa,
   gravarTesteDaMesa,
   lerEstadoSalvo,
   lerEstadosSalvos,
+  julgarTeste,
   lerFaixa,
   lerFichaNoCaso,
   lerMapa,
@@ -126,13 +126,13 @@ export class Mesas {
       campanhaId,
       {
         membros: () => membrosDe(db, campanhaId),
-        rodadas: () => casoUsaRodadas(db, campanhaId),
         personagem: (personagemId) => donoDoPersonagemNoCaso(db, campanhaId, personagemId),
         grupo: () => personagensDoGrupo(db, campanhaId),
         mapa: (mapaId) => lerMapa(db, campanhaId, mapaId),
         fichaNoCaso: (personagemId) => lerFichaNoCaso(db, campanhaId, personagemId),
         gravarTeste: (entrada) => gravarTesteDaMesa(db, campanhaId, entrada),
         faixa: (faixaId) => lerFaixa(db, campanhaId, faixaId),
+        julgarTeste: (testeId, dt) => julgarTeste(db, campanhaId, testeId, dt),
         ajustarRecurso: (personagemId, campo, delta) => {
           ajustarRecursoDaFicha(db, personagemId, campo, delta);
         },

@@ -13,7 +13,7 @@ import type { PincelDoBreu } from '../../../mesa/Breu.tsx';
 import type { Ponto } from '../../../mesa/camera.ts';
 import { MapaUpload } from '../../../mesa/MapaUpload.tsx';
 import { FerramentaDoBreu } from '../../../mesa/painel/Breu.tsx';
-import { FerramentaDaNevoa } from '../../../mesa/painel/Nevoa.tsx';
+import { FerramentaDaNevoa, type PincelDaNevoa } from '../../../mesa/painel/Nevoa.tsx';
 import { NovoProp } from '../../../mesa/painel/NovoProp.tsx';
 import { Npcs } from '../../../mesa/painel/Npcs.tsx';
 import { FerramentaDePistas } from '../../../mesa/painel/Pistas.tsx';
@@ -49,6 +49,8 @@ export interface FerramentaDoMestreProps {
   mapasDoCaso: { id: string; nome: string }[];
   pincel: PincelDoBreu;
   setPincel: Dispatch<SetStateAction<PincelDoBreu>>;
+  pincelDaNevoa: PincelDaNevoa;
+  setPincelDaNevoa: (pincel: PincelDaNevoa) => void;
   salas: EdicaoDeSalas;
   aoTrazerGrupo: () => void;
   /** Escolher no mapa onde fica o ponto de interesse ou a pista. */
@@ -68,6 +70,8 @@ export function FerramentaDoMestre({
   mapasDoCaso,
   pincel,
   setPincel,
+  pincelDaNevoa,
+  setPincelDaNevoa,
   salas,
   aoTrazerGrupo,
   aoEscolherPoi,
@@ -139,7 +143,16 @@ export function FerramentaDoMestre({
         />
       );
     case 'nevoa':
-      return <FerramentaDaNevoa nivel={visao.nevoa} enviar={enviar} />;
+      return (
+        <FerramentaDaNevoa
+          nivel={visao.nevoa}
+          areas={visao.nevoaAreas}
+          temMapa={comMapa !== null}
+          pincel={pincelDaNevoa}
+          aoMudarPincel={setPincelDaNevoa}
+          enviar={enviar}
+        />
+      );
     case 'trilha':
       return <FerramentaDaTrilha campanhaId={campanhaId} trilha={visao.trilha} enviar={enviar} />;
     case 'props':

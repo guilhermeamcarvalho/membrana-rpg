@@ -143,7 +143,7 @@ A investigação acontece pelos pontos de interesse, no formato do livro: cabeç
 | RF-32 | Informações ainda não descobertas aparecem como tarjas pretas, sem o texto |
 | RF-33 | Desafios de acesso abrem janelas próprias: destrancar (senha em d6), arrombar (barra de progresso), hack social (terminal) e alcançar |
 | RF-34 | Recapitular (Intuição DT 10) e Compartilhar (aliado faz Pesquisa DT 10) geram pistas de grupo |
-| RF-35 | Cada jogador tem uma ação importante por rodada; o mestre encerra a rodada |
+| RF-35 | Rodadas só existem no combate: na sua vez, o jogador tem uma ação importante (investigar ou testar) e anda até 6 quadrados; fora do combate, as ações são livres |
 | RF-36 | Teste livre (atributo + perícia) e dados avulsos de d4 a d20, com o resultado em destaque e no chat |
 | RF-37 | Chat da mesa com narração do mestre em caixa própria |
 | RF-38 | Marcar um ponto faz um pulso no mapa para todos; medir mostra quadrados e metros |
@@ -244,7 +244,8 @@ Toda permissão é decidida no servidor. Esconder algo só na tela não conta co
 4. Quando o grupo chega a uma área nova, o mestre revela o breu ou a sala.
 5. O mestre envia pistas ao inventário de quem as encontrou.
 6. Quem tem uma pista decide quando apresentá-la; ela aparece em Acontecimentos para todos.
-7. O mestre encerra a rodada, e o ciclo recomeça.
+
+A investigação é livre: cada um age quando quer. Rodadas e limite de ações só entram no combate.
 
 ## Status no protótipo
 

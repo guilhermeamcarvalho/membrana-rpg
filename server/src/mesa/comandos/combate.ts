@@ -2,6 +2,7 @@
 // gerenciar participantes), além de `combat.finishTurn` para o jogador no próprio turno.
 import {
   podeConduzirMesa,
+  TURNO_NOVO,
   type EstadoDoCombate,
   type EventoDaMesaSemSeq,
   type ParticipanteDoCombate,
@@ -26,7 +27,10 @@ function ordenarPorIniciativa(lista: ParticipanteDoCombate[]): ParticipanteDoCom
   return [...lista].sort((a, b) => b.iniciativa - a.iniciativa);
 }
 
-/** Avança para o próximo turno (pulando incapacitados se houver outros aptos). */
+/**
+ * Avança para o próximo turno (pulando incapacitados se houver outros aptos). Turno novo,
+ * orçamento novo: a ação importante e o movimento voltam (turno.ts).
+ */
 function avancarTurno(combate: EstadoDoCombate): {
   combate: EstadoDoCombate;
   mudouRodada: boolean;
@@ -48,7 +52,7 @@ function avancarTurno(combate: EstadoDoCombate): {
   }
 
   return {
-    combate: { ...combate, rodada, turnoIndex: idx },
+    combate: { ...combate, rodada, turnoIndex: idx, turno: TURNO_NOVO },
     mudouRodada,
   };
 }
@@ -76,7 +80,7 @@ function voltarTurno(combate: EstadoDoCombate): { combate: EstadoDoCombate; mudo
   }
 
   return {
-    combate: { ...combate, rodada, turnoIndex: idx },
+    combate: { ...combate, rodada, turnoIndex: idx, turno: TURNO_NOVO },
     mudouRodada,
   };
 }
@@ -91,6 +95,7 @@ export const tratadoresDeCombate: Tratadores = {
       rodada: 1,
       turnoIndex: primeiroAtivo >= 0 ? primeiroAtivo : 0,
       participantes: ordenados,
+      turno: TURNO_NOVO,
     };
     ctx.estado.combate = novo;
     return [
@@ -182,7 +187,14 @@ export const tratadoresDeCombate: Tratadores = {
     let novoIdx = atual.turnoIndex;
     if (idxRemovido < atual.turnoIndex) novoIdx -= 1;
     if (novoIdx >= restantes.length) novoIdx = 0;
-    const combate: EstadoDoCombate = { ...atual, participantes: restantes, turnoIndex: novoIdx };
+    // Saiu quem estava na vez: o próximo começa o turno do zero.
+    const saiuDaVez = idxRemovido === atual.turnoIndex;
+    const combate: EstadoDoCombate = {
+      ...atual,
+      participantes: restantes,
+      turnoIndex: novoIdx,
+      ...(saiuDaVez && { turno: TURNO_NOVO }),
+    };
     ctx.estado.combate = combate;
     return [{ type: 'combat.updated', combate }];
   },

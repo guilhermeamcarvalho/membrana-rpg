@@ -103,7 +103,7 @@ async function doMestre(a: FastifyInstance, mestre: Pessoa, id: string) {
 }
 
 describe('POST /api/personagens/:id/testes', () => {
-  it('rola no servidor com a DT do caso, grava e avisa a mesa', async () => {
+  it('rola no servidor sem DT (o mestre a define depois), grava e avisa a mesa', async () => {
     const { a, eventos, ana, bia, caso, davi } = await mesaPronta();
     rolar([5, 6], [9, 10]);
 
@@ -125,7 +125,7 @@ describe('POST /api/personagens/:id/testes', () => {
     expect(teste.id).toMatch(/^tst_/);
     // A jogadora não recebe DT nem veredito; o mestre vê no histórico.
     expect(await doMestre(a, ana, davi.id)).toMatchObject({
-      resultado: { total: 14, dt: 9, veredito: 'sucesso' },
+      resultado: { total: 14, dt: null, veredito: 'pendente' },
     });
     expect(personagem.ficha).toEqual(davi.ficha);
     expect(eventos).toEqual([
@@ -157,12 +157,13 @@ describe('POST /api/personagens/:id/testes', () => {
     expect(salvo.json<{ personagem: Personagem }>().personagem.ficha.pv).toBe(10);
   });
 
-  it('falha do Executor enche o Ímpeto automaticamente', async () => {
-    const { a, ana, bia, davi } = await mesaPronta();
+  it('falha do Executor enche o Ímpeto automaticamente (com a DT do mestre)', async () => {
+    const { a, ana, davi } = await mesaPronta();
     rolar([1, 6], [2, 10]);
 
+    // A DT é sempre do mestre: aqui ele testa pela ficha com DT 9.
     const { teste, personagem } = (
-      await testar(a, bia, davi.id, { periciaId: 'maquinas' })
+      await testar(a, ana, davi.id, { periciaId: 'maquinas', dt: 9 })
     ).json<Resposta>();
 
     expect((await doMestre(a, ana, davi.id))?.resultado.veredito).toBe('falha');
@@ -313,7 +314,7 @@ describe('POST /api/personagens/:id/testes/informado (dados físicos)', () => {
       resultado: { total: 14, informado: true },
     });
     expect(await doMestre(a, ana, davi.id)).toMatchObject({
-      resultado: { total: 14, dt: 9, veredito: 'sucesso', informado: true },
+      resultado: { total: 14, dt: null, veredito: 'pendente', informado: true },
     });
     expect(eventos).toEqual([
       { type: 'character.changed', campanhaId: caso, personagemId: davi.id, removido: false },
@@ -435,7 +436,7 @@ describe('DT e veredito: só o mestre escolhe e vê', () => {
   const ultimoGravado = (a: FastifyInstance) =>
     a.db.select().from(testLog).all().at(-1)?.registro as { resultado: { dt: number } };
 
-  it('a DT que o jogador mandar é ignorada: vale a do caso; a resposta vem sem DT e veredito', async () => {
+  it('a DT que o jogador mandar é ignorada: sem pedido, o teste sai sem DT, e a resposta não a traz', async () => {
     const { a, bia, davi } = await mesaPronta();
     rolar([2, 6], [2, 10]);
 
@@ -446,7 +447,7 @@ describe('DT e veredito: só o mestre escolhe e vê', () => {
     expect(teste.resultado.total).toBe(4);
     expect(teste.resultado).not.toHaveProperty('dt');
     expect(teste.resultado).not.toHaveProperty('veredito');
-    expect(ultimoGravado(a).resultado.dt).toBe(9);
+    expect(ultimoGravado(a).resultado.dt).toBeNull();
 
     const { testes } = await historico(a, bia, davi.id);
     expect(testes[0]?.resultado).not.toHaveProperty('veredito');
@@ -462,10 +463,10 @@ describe('DT e veredito: só o mestre escolhe e vê', () => {
     await testar(a, bia, davi.id, { periciaId: 'maquinas' });
     expect(ultimoGravado(a).resultado.dt).toBe(15);
 
-    // Outra perícia não é o pedido: volta a DT do caso.
+    // Outra perícia não é o pedido: sai sem DT (nunca a padrão do caso).
     rolar([2, 6], [2, 10]);
     await testar(a, bia, davi.id, { periciaId: 'percepcao' });
-    expect(ultimoGravado(a).resultado.dt).toBe(9);
+    expect(ultimoGravado(a).resultado.dt).toBeNull();
   });
 
   it('o mestre escolhe a DT e recebe DT e veredito', async () => {
@@ -477,5 +478,30 @@ describe('DT e veredito: só o mestre escolhe e vê', () => {
     expect(r.json<Resposta>().teste.resultado).toMatchObject({ dt: 2, veredito: 'sucesso' });
     const { testes } = await historico(a, ana, davi.id);
     expect(testes[0]?.resultado).toMatchObject({ dt: 2, veredito: 'sucesso' });
+  });
+});
+
+describe('POST /api/personagens/:id/testes/:testeId/dt', () => {
+  it('o mestre define a DT de um teste rolado sem ela; a jogadora não; e só uma vez', async () => {
+    const { a, ana, bia, davi } = await mesaPronta();
+    rolar([2, 6], [2, 10]);
+    const { teste } = (await testar(a, bia, davi.id, { periciaId: 'maquinas' })).json<Resposta>();
+    const definir = (quem: Pessoa, dt: number) =>
+      a.inject({
+        method: 'POST',
+        url: `/api/personagens/${davi.id}/testes/${teste.id}/dt`,
+        cookies: quem.cookies,
+        payload: { dt },
+      });
+
+    expect((await definir(bia, 3)).statusCode).toBe(403);
+    const r = await definir(ana, 9);
+    expect(r.statusCode).toBe(200);
+    expect(r.json<{ teste: RegistroDeTeste }>().teste.resultado).toMatchObject({
+      total: 4,
+      dt: 9,
+      veredito: 'falha',
+    });
+    expect((await definir(ana, 2)).statusCode).toBe(409);
   });
 });

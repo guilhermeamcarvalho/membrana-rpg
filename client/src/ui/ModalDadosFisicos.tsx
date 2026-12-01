@@ -34,7 +34,7 @@ import { Banner, Note, Tag } from './Display.tsx';
 import { Field, Input } from './Field.tsx';
 import { Icon } from './Icon.tsx';
 import { Modal } from './Overlay.tsx';
-import { textoDoVeredito } from './ResultadoTeste.tsx';
+import { textoDaDt, textoDoVeredito } from './ResultadoTeste.tsx';
 
 export type JeitoDeInformar = 'dados' | 'veredito';
 
@@ -60,7 +60,7 @@ function gravarJeito(jeito: JeitoDeInformar) {
 /** Vazio é "não informado"; texto que não é número vira NaN, e a regra recusa. */
 const numero = (texto: string) => (texto.trim() === '' ? undefined : Number(texto));
 
-const OPCOES_DE_VEREDITO: { valor: Veredito; texto: string }[] = [
+const OPCOES_DE_VEREDITO: { valor: Exclude<Veredito, 'pendente'>; texto: string }[] = [
   { valor: 'sucesso', texto: 'Sucesso' },
   { valor: 'falha', texto: 'Falha' },
   { valor: 'critico', texto: 'Sucesso crítico' },
@@ -72,6 +72,7 @@ const COR_DO_VEREDITO: Record<Veredito, string> = {
   critico: 'gold',
   falha: 'red',
   falhaCritica: 'red',
+  pendente: 'muted',
 };
 
 /** O que cada linha da tabela faz, curto, para caber no botão. */
@@ -105,8 +106,8 @@ function efeitoEmDestaque(falha: FalhaCriticaDoTeste, depois: FichaOp2) {
 export interface ModalDadosFisicosProps {
   /** A ficha como está agora: a prévia aplica o teste nela, sem gravar. */
   ficha: FichaOp2;
-  /** O teste pedido, com a DT, a Ajuda, o Ímpeto e as habilidades ligadas. */
-  pedido: PedidoDeTesteOp2 & { dt: number };
+  /** O teste pedido, com a DT (nula no teste livre), a Ajuda, o Ímpeto e as habilidades ligadas. */
+  pedido: PedidoDeTesteOp2 & { dt: number | null };
   enviando?: boolean;
   /** O servidor recusou o envio: o modal fica aberto com o motivo. */
   erro?: string | null;
@@ -155,7 +156,7 @@ export function ModalDadosFisicos({
   );
   const jeitoEfetivo: JeitoDeInformar = ocultarVeredito ? 'dados' : jeito;
   const [valores, setValores] = useState<string[]>(() => dados.map(() => ''));
-  const [veredito, setVeredito] = useState<Veredito | null>(null);
+  const [veredito, setVeredito] = useState<Exclude<Veredito, 'pendente'> | null>(null);
   const [numeros, setNumeros] = useState({ soma: '', maior: '', menor: '' });
   const [d8, setD8] = useState<number | null>(null);
   const [d4, setD4] = useState('');
@@ -211,10 +212,10 @@ export function ModalDadosFisicos({
   let relato: RelatoDeTesteOp2 | null = null;
   if (vereditoAtual) {
     const resultado: RelatoDeTesteOp2['resultado'] =
-      jeito === 'dados'
+      jeito === 'dados' || !veredito
         ? { modo: 'dados', valores: valores.map(Number) }
         : // Os números vazios ficam `undefined` e somem no JSON; na falha crítica nem vão.
-          { modo: 'veredito', veredito: vereditoAtual, ...(pedeFalha ? {} : informado) };
+          { modo: 'veredito', veredito, ...(pedeFalha ? {} : informado) };
     if (!pedeFalha) relato = { resultado };
     else if (d8 !== null) {
       relato = {
@@ -292,7 +293,7 @@ export function ModalDadosFisicos({
             <Tag>
               {nomeDaPericia(pedido.periciaId)} · {nomeDoAtributo(atributo)}
             </Tag>
-            {!ocultarVeredito && <Tag>DT {pedido.dt}</Tag>}
+            {!ocultarVeredito && <Tag>{textoDaDt(pedido.dt)}</Tag>}
             {dados
               .filter((d) => d.papel === 'bonus')
               .map((d, i) => (

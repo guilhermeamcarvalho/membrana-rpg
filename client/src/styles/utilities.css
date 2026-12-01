@@ -54,6 +54,9 @@
 .green {
   color: var(--green-hi);
 }
+.blue {
+  color: var(--blue-hi);
+}
 .num {
   font: 700 40px/1 var(--f-ui);
   font-variant-numeric: tabular-nums;

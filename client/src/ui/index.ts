@@ -34,6 +34,7 @@ export {
 } from './Overlay.tsx';
 export {
   ResultadoTeste,
+  textoDaDt,
   textoDoTotal,
   textoDoVeredito,
   type DadoDoResultado,

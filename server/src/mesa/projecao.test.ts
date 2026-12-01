@@ -6,6 +6,7 @@ import {
   estadoVazioDaMesa,
   type EstadoDaMesa,
   type EventoDaMesa,
+  type PoiNaMesa,
   type PropNaMesa,
   type RegistroDeTeste,
   type TokenNaMesa,
@@ -617,6 +618,67 @@ describe('projetarRegistro (session_log)', () => {
     };
     expect(projetarEventos(ANA, [pulso], estado, estado)).toEqual([pulso]);
     expect(projetarEventos(BIA, [pulso], estado, estado)).toEqual([pulso]);
+  });
+
+  it('a névoa por área é só visual: o jogador recebe as áreas, na visão e no evento', () => {
+    const area = {
+      id: 'nva_1',
+      forma: { tipo: 'retangulo' as const, x: 0, y: 0, largura: 40, altura: 40 },
+      nivel: 70,
+    };
+    const estado: EstadoDaMesa = { ...estadoVazioDaMesa(), nevoaAreas: [area] };
+    expect(projetarEstado(BIA, estado).nevoaAreas).toEqual([area]);
+    const evento: EventoDaMesa = { type: 'mist.areasChanged', areas: [area], seq: 4 };
+    expect(projetarEventos(BIA, [evento], estado, estado)).toEqual([evento]);
+  });
+
+  it('nenhuma DT de ponto de interesse chega ao jogador, nem na visão nem em poi.changed', () => {
+    const poi = {
+      id: 'poi_dt',
+      salaId: null,
+      numero: 2,
+      nome: 'Arquivo',
+      descricao: 'Gavetas de metal',
+      x: 10,
+      y: 10,
+      pericias: [{ periciaId: 'pesquisa' as const, dt: 8 }],
+      informacoes: [
+        { id: 'inf_a', nivel: 6, texto: 'Ficha rasgada', descoberta: true },
+        { id: 'inf_b', nivel: 10, texto: 'Nome riscado', descoberta: false },
+      ],
+      desafio: { tipo: 'destrancar', descricao: 'Cadeado', dt: 13 },
+      contextoMestre: '',
+    } satisfies PoiNaMesa;
+    const estado: EstadoDaMesa = { ...estadoVazioDaMesa(), pois: [poi] };
+    const semDt = (valor: unknown) => {
+      const texto = JSON.stringify(valor);
+      expect(texto).not.toMatch(/"dt"|"nivel"/);
+    };
+
+    const naVisao = projetarEstado(BIA, estado).pois[0];
+    semDt(naVisao);
+    expect(naVisao).toMatchObject({
+      pericias: [{ periciaId: 'pesquisa' }],
+      informacoes: [
+        { id: 'inf_a', descoberta: true, texto: 'Ficha rasgada' },
+        { id: 'inf_b', descoberta: false },
+      ],
+      desafio: { tipo: 'destrancar' },
+    });
+    semDt(
+      projetarEventos(
+        BIA,
+        [{ type: 'poi.changed', poiId: 'poi_dt', poi, seq: 3 }],
+        estadoVazioDaMesa(),
+        estado,
+      ),
+    );
+
+    // O mestre continua vendo tudo.
+    expect(projetarEstado(ANA, estado).pois[0]).toMatchObject({
+      pericias: [{ periciaId: 'pesquisa', dt: 8 }],
+      desafio: { tipo: 'destrancar', dt: 13 },
+    });
   });
 
   it('destinoMapaId de POI de atalho nunca vaza para jogadores na visão nem em poi.changed (#167)', () => {

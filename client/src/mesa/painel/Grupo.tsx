@@ -16,7 +16,7 @@ import {
 } from '@membrana/shared';
 import { pedir } from '../../auth/api.ts';
 import { primeiroNome } from '../../personagens/formatos.ts';
-import { Button, Icon, Input, Select, useToast } from '../../ui/index.ts';
+import { Button, Icon, Input, Meter, Select, useToast } from '../../ui/index.ts';
 
 export interface PainelGrupoProps {
   membros: readonly Membro[];
@@ -128,9 +128,9 @@ export function Grupo({
   const nomeDoJogador = (donoId: string) => membros.find((m) => m.id === donoId)?.nome ?? 'Jogador';
 
   return (
-    <div className="col mesa-grupo-mestre" style={{ gap: 10 }}>
-      {/* Lista do grupo com PV/PD reais e sussurro */}
-      <section className="col" aria-label="Fichas do grupo" style={{ gap: 6 }}>
+    <div className="col mesa-grupo-mestre">
+      {/* Lista do grupo com PV/PD reais (número e barra) e sussurro */}
+      <section className="col mesa-bloco" aria-label="Fichas do grupo" style={{ gap: 6 }}>
         <span className="lab">Grupo (PV · PD reais)</span>
         {personagens.length === 0 ? (
           <p className="small muted">Nenhum personagem em uso no caso ainda.</p>
@@ -141,23 +141,18 @@ export function Grupo({
               const estaOnline = online.includes(p.donoId);
               const sussurrando = sussurroPara === p.donoId;
               return (
-                <div
-                  key={p.id}
-                  className="col"
-                  style={{
-                    gap: 4,
-                    padding: '6px 8px',
-                    borderRadius: 6,
-                    border: '1px solid var(--line-2)',
-                    background: 'var(--panel-2)',
-                  }}
-                >
+                <div key={p.id} className="col grupo-card">
                   <div className="row between" style={{ gap: 6, alignItems: 'center' }}>
                     <div className="row" style={{ gap: 6, minWidth: 0, alignItems: 'center' }}>
                       <span
                         className={`dot ${estaOnline ? 'g' : ''}`}
-                        aria-hidden="true"
-                        title={estaOnline ? 'Online' : 'Offline'}
+                        role="img"
+                        aria-label={estaOnline ? 'Jogador na mesa agora' : 'Jogador fora da mesa'}
+                        title={
+                          estaOnline
+                            ? 'Verde: o jogador está na mesa agora'
+                            : 'Vermelho: o jogador não está na mesa'
+                        }
                       />
                       <b className="small" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {primeiroNome(p.nome)}
@@ -168,7 +163,7 @@ export function Grupo({
                       variant="ghost"
                       icon={<Icon name="chat" size="sm" />}
                       aria-label={`Sussurrar para ${p.nome}`}
-                      title={`Sussurrar para ${nomeDoJogador(p.donoId)}`}
+                      title={`Sussurro: mensagem secreta só para ${nomeDoJogador(p.donoId)}`}
                       onClick={() => {
                         setSussurroPara(sussurrando ? null : p.donoId);
                         setTextoSussurro('');
@@ -183,6 +178,12 @@ export function Grupo({
                       PD {rec ? `${String(rec.pd)}/${String(rec.pdMax)}` : '—'}
                     </span>
                   </div>
+                  {rec && (
+                    <div className="col grupo-barras">
+                      <Meter value={rec.pv} max={rec.pvMax} label={`PV de ${p.nome}`} />
+                      <Meter value={rec.pd} max={rec.pdMax} label={`PD de ${p.nome}`} kind="pd" />
+                    </div>
+                  )}
                   {sussurrando && (
                     <form
                       className="row"
@@ -217,10 +218,8 @@ export function Grupo({
         )}
       </section>
 
-      <hr className="hr" />
-
       {/* Ações rápidas em grupo */}
-      <section className="col" aria-label="Ações de grupo do mestre" style={{ gap: 6 }}>
+      <section className="col mesa-bloco" aria-label="Ações de grupo do mestre" style={{ gap: 6 }}>
         <span className="lab">Pedir teste a todos</span>
         <div className="col" style={{ gap: 6 }}>
           <Select
@@ -260,11 +259,11 @@ export function Grupo({
             </Button>
           </div>
         </div>
+      </section>
 
-        <span className="lab" style={{ marginTop: 4 }}>
-          Dano emocional e descanso
-        </span>
-        <div className="row wrapx" style={{ gap: 6 }}>
+      <section className="col mesa-bloco" aria-label="Dano emocional e descanso" style={{ gap: 6 }}>
+        <span className="lab">Dano emocional e descanso</span>
+        <div className="grupo-acoes-pd">
           <Button
             size="sm"
             variant="secondary"
@@ -284,6 +283,8 @@ export function Grupo({
           <Button
             size="sm"
             variant="secondary"
+            className="grupo-descanso"
+            icon={<Icon name="heart" size="sm" />}
             disabled={enviandoAcao || personagens.length === 0}
             onClick={() => void ajustarPdDoGrupo('descanso')}
           >

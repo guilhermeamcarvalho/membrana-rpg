@@ -128,7 +128,6 @@ describe('memberships', () => {
 
     expect(ana?.id).toMatch(/^usr_[0-9a-z]{16}$/);
     expect(caso?.id).toMatch(/^cmp_[0-9a-z]{16}$/);
-    expect(caso?.rodadas).toBe(true);
   });
 });
 

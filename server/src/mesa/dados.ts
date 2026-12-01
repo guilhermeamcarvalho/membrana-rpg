@@ -1,14 +1,16 @@
 // Consultas da mesa ao vivo: o estado salvo, os mapas, o registro da sessão e os personagens.
 // O mapa ativo (com tokens, props e breu) mora em `maps`, `tokens` e `props`; o resto do estado
-// (rodada, trilha, salas, pistas...) em `table_states`. Os dois são gravados juntos.
+// (combate, trilha, salas, pistas...) em `table_states`. Os dois são gravados juntos.
 import { and, asc, desc, eq, inArray, isNull, max, ne, notInArray, or, sql } from 'drizzle-orm';
 import {
   atributoDaPericia,
   esquemaFichaOp2,
   estadoVazioDaMesa,
+  julgarTesteLivre,
   migrarFicha,
   PERFIS_OP2,
   type AreaDoBreu,
+  type AreaDeNevoa,
   type EstadoDaMesa,
   type EventoDaMesa,
   type FichaOp2,
@@ -61,6 +63,7 @@ export interface ConteudoDoMapa {
   tokens: TokenNaMesa[];
   props: PropNaMesa[];
   breu: AreaDoBreu[];
+  nevoaAreas: AreaDeNevoa[];
   salas: SalaNaMesa[];
   pois: PoiNaMesa[];
   pistas: PistaNaMesa[];
@@ -168,6 +171,7 @@ export function lerMapa(db: Banco, campanhaId: string, mapaId: string): Conteudo
     tokens: tokensDoMapa,
     props: propsDoMapa,
     breu: linha.breu,
+    nevoaAreas: linha.nevoaAreas,
     salas: salasDoMapa,
     pois: comProgressoDosPois(db, campanhaId, poisDoMapa),
     pistas: pistasDoMapa,
@@ -221,6 +225,7 @@ function semOMapa(salvo: Partial<EstadoDaMesa>): Partial<RestoDaMesa> {
   delete resto.tokens;
   delete resto.props;
   delete resto.breu;
+  delete resto.nevoaAreas;
   delete resto.salas;
   delete resto.pois;
   delete resto.pistas;
@@ -230,8 +235,8 @@ function semOMapa(salvo: Partial<EstadoDaMesa>): Partial<RestoDaMesa> {
 
 /** O que vai para `table_states`: campo a campo, para um campo novo no estado não ficar de fora. */
 function restoDe(estado: EstadoDaMesa): RestoDaMesa {
-  const { nevoa, rodada, combate = null, trilha, guia, escudo, pedidoDeTeste = null } = estado;
-  return { nevoa, rodada, combate, trilha, guia, escudo, pedidoDeTeste };
+  const { nevoa, combate = null, trilha, guia, escudo, pedidoDeTeste = null } = estado;
+  return { nevoa, combate, trilha, guia, escudo, pedidoDeTeste };
 }
 
 /** Quem guarda cada pista no caso (`clue_holders`), já com título, texto e imagem para sobreviver à troca de mapa. */
@@ -272,6 +277,7 @@ export function lerEstadoSalvo(db: Banco, campanhaId: string): EstadoSalvo | nul
       tokens: conteudo?.tokens ?? [],
       props: conteudo?.props ?? [],
       breu: conteudo?.breu ?? [],
+      nevoaAreas: conteudo?.nevoaAreas ?? [],
       salas: conteudo?.salas ?? [],
       pois: conteudo?.pois ?? [],
       pistas: conteudo?.pistas ?? [],
@@ -299,11 +305,14 @@ export function lerEstadosSalvos(db: Banco): EstadoSalvo[] {
   return ids.flatMap((id) => lerEstadoSalvo(db, id) ?? []);
 }
 
-/** Grava o breu, a grade, os tokens e os props do mapa (sem mexer em qual está ativo). */
+/** Grava o breu, a névoa por área, a grade, os tokens e os props do mapa (sem mexer em qual está ativo). */
 function escreverMapa(tx: Transacao, estado: EstadoDaMesa) {
   const { mapa } = estado;
   if (!mapa) return;
-  tx.update(maps).set({ grade: mapa.grade, breu: estado.breu }).where(eq(maps.id, mapa.id)).run();
+  tx.update(maps)
+    .set({ grade: mapa.grade, breu: estado.breu, nevoaAreas: estado.nevoaAreas })
+    .where(eq(maps.id, mapa.id))
+    .run();
 
   tx.delete(tokens).where(eq(tokens.mapId, mapa.id)).run();
   if (estado.tokens.length > 0) {
@@ -588,16 +597,6 @@ export function lerFaixa(
   );
 }
 
-/** Se o caso limita a uma ação importante por rodada (`campaigns.rodadas`). */
-export function casoUsaRodadas(db: Pick<Banco, 'select'>, campaignId: string): boolean {
-  const linha = db
-    .select({ rodadas: campaigns.rodadas })
-    .from(campaigns)
-    .where(eq(campaigns.id, campaignId))
-    .get();
-  return linha?.rodadas ?? true;
-}
-
 /** O dono do personagem, se ele for deste caso: do caso, ou escolhido por alguém para jogar nele. */
 export function donoDoPersonagemNoCaso(
   db: Banco,
@@ -821,4 +820,94 @@ export function ajustarRecursoDaFicha(
     .set({ ficha: fichaNova, atualizadoEm: new Date() })
     .where(eq(characters.id, personagemId))
     .run();
+}
+
+/** Por que a DT não foi definida: o teste não existe (ou é de outro caso), ou já tem veredito. */
+export type FalhaDoJulgamento = 'nao-encontrado' | 'ja-julgado';
+
+/**
+ * O mestre define a DT de um teste rolado sem ela (veredito `pendente`): grava a DT e o veredito no
+ * histórico (`test_log`) e no registro da sessão, e aplica a consequência na ficha
+ * (`julgarTesteLivre`). Devolve o registro julgado. `campanhaId` limita ao caso de quem julga.
+ */
+export function julgarTeste(
+  db: Banco,
+  campanhaId: string,
+  testeId: string,
+  dt: number,
+): RegistroDeTeste | FalhaDoJulgamento {
+  return db.transaction((tx) => {
+    const linha = tx
+      .select({
+        id: testLog.id,
+        characterId: testLog.characterId,
+        campaignId: testLog.campaignId,
+        origem: testLog.origem,
+        registro: testLog.registro,
+        criadoEm: testLog.criadoEm,
+        autorId: users.id,
+        autorNome: users.nome,
+        ficha: characters.ficha,
+      })
+      .from(testLog)
+      .innerJoin(characters, eq(characters.id, testLog.characterId))
+      .leftJoin(users, eq(users.id, testLog.userId))
+      .where(and(eq(testLog.id, testeId), eq(testLog.campaignId, campanhaId)))
+      .get();
+    if (!linha) return 'nao-encontrado';
+    const gravado = linha.registro as Pick<
+      RegistroDeTeste,
+      'periciaId' | 'atributo' | 'resultado' | 'falhaCritica' | 'efeitos'
+    >;
+    if (gravado.resultado.veredito !== 'pendente') return 'ja-julgado';
+
+    const julgado = julgarTesteLivre(migrarFicha(linha.ficha), gravado.resultado, dt);
+    const { ficha, efeitos } = julgado;
+    const registro = {
+      ...gravado,
+      resultado: julgado.resultado,
+      efeitos: [...gravado.efeitos, ...efeitos],
+    };
+    tx.update(testLog).set({ registro }).where(eq(testLog.id, testeId)).run();
+    if (efeitos.length > 0) {
+      tx.update(characters)
+        .set({ ficha, atualizadoEm: new Date() })
+        .where(eq(characters.id, linha.characterId))
+        .run();
+    }
+
+    const completo: RegistroDeTeste = {
+      id: linha.id,
+      personagemId: linha.characterId,
+      personagemNome: ficha.nome,
+      campanhaId: linha.campaignId,
+      autor:
+        linha.autorId && linha.autorNome !== null
+          ? { id: linha.autorId, nome: linha.autorNome }
+          : null,
+      origem: linha.origem,
+      ...registro,
+      em: linha.criadoEm.toISOString(),
+    };
+    // O teste feito pela mesa também está no registro da sessão: quem recarregar vê o veredito.
+    const eventos = tx
+      .select({ seq: sessionLog.seq, dados: sessionLog.dados })
+      .from(sessionLog)
+      .where(
+        and(
+          eq(sessionLog.campaignId, campanhaId),
+          eq(sessionLog.tipo, 'test.resolved'),
+          sql`json_extract(${sessionLog.dados}, '$.registro.id') = ${testeId}`,
+        ),
+      )
+      .all();
+    for (const { seq, dados } of eventos) {
+      if (dados.type !== 'test.resolved') continue;
+      tx.update(sessionLog)
+        .set({ dados: { ...dados, registro: { ...dados.registro, ...completo } } })
+        .where(and(eq(sessionLog.campaignId, campanhaId), eq(sessionLog.seq, seq)))
+        .run();
+    }
+    return completo;
+  });
 }

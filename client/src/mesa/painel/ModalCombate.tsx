@@ -4,8 +4,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   dadoEfetivo,
-  esquemaNotasDoEscudo,
   rolar,
+  type BlocoDoEscudo,
   type ComandoDaMesa,
   type Dado,
   type Membro,
@@ -17,6 +17,7 @@ import {
 } from '@membrana/shared';
 import { pedir } from '../../auth/api.ts';
 import { Button, Checkbox, Icon, Modal, cx } from '../../ui/index.ts';
+import { temFicha } from '../ameacas.ts';
 
 interface LinhaInicial extends Omit<ParticipanteDoCombate, 'iniciativa'> {
   iniciativa: number | null;
@@ -32,22 +33,11 @@ function rolarPar(a: Dado, b: Dado): { total: number; detalhe: string } {
   return { total: va + vb, detalhe: `${String(va)} + ${String(vb)}` };
 }
 
-function lerAmeacasComFicha(escudoJson: string | null | undefined) {
-  if (!escudoJson) return [];
-  try {
-    const parsed = esquemaNotasDoEscudo.safeParse(JSON.parse(escudoJson));
-    if (!parsed.success) return [];
-    return parsed.data.ameacas.filter((a) => a.ficha != null);
-  } catch {
-    return [];
-  }
-}
-
 function montarLinhasIniciais(
   tokens: readonly TokenNaMesa[],
   _membros: readonly Membro[],
   _personagens: readonly PersonagemNaMesa[],
-  escudoJson: string | null | undefined,
+  ameacas: readonly BlocoDoEscudo[],
   meuId: string,
 ): LinhaInicial[] {
   const linhas: LinhaInicial[] = [];
@@ -77,8 +67,7 @@ function montarLinhasIniciais(
   }
 
   // 2. Ameaças/NPCs do mestre com ficha montada no Escudo que estão na cena (token no mapa atual)
-  for (const a of lerAmeacasComFicha(escudoJson)) {
-    if (!a.ficha) continue;
+  for (const a of ameacas.filter(temFicha)) {
     const tokenCorrespondente = tokens.find(
       (t) => !t.personagemId && t.nome.trim().toLowerCase() === a.titulo.trim().toLowerCase(),
     );
@@ -110,7 +99,7 @@ export function ModalCombate({
   tokens,
   membros,
   personagens,
-  escudo = null,
+  ameacas = [],
   meuId = '',
   enviar,
   aoFalhar,
@@ -120,22 +109,23 @@ export function ModalCombate({
   tokens: readonly TokenNaMesa[];
   membros: readonly Membro[];
   personagens: readonly PersonagemNaMesa[];
-  escudo?: string | null;
+  /** As ameaças e NPCs do Escudo (useAmeacasDoEscudo): entram as que têm ficha e token no mapa. */
+  ameacas?: readonly BlocoDoEscudo[];
   meuId?: string;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   aoFalhar: (motivo: string) => void;
 }) {
   const [linhas, setLinhas] = useState<LinhaInicial[]>([]);
   const [enviando, setEnviando] = useState(false);
-  const dadosRef = useRef({ tokens, membros, personagens, escudo, meuId });
+  const dadosRef = useRef({ tokens, membros, personagens, ameacas, meuId });
   useEffect(() => {
-    dadosRef.current = { tokens, membros, personagens, escudo, meuId };
-  }, [tokens, membros, personagens, escudo, meuId]);
+    dadosRef.current = { tokens, membros, personagens, ameacas, meuId };
+  }, [tokens, membros, personagens, ameacas, meuId]);
 
   useEffect(() => {
     if (!open) return;
-    const { tokens: t, membros: m, personagens: p, escudo: esc, meuId: mId } = dadosRef.current;
-    const iniciais = montarLinhasIniciais(t, m, p, esc, mId);
+    const { tokens: t, membros: m, personagens: p, ameacas: a, meuId: mId } = dadosRef.current;
+    const iniciais = montarLinhasIniciais(t, m, p, a, mId);
     setLinhas(iniciais);
 
     const idsPersonagens = [

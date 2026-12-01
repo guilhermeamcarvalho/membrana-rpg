@@ -118,6 +118,7 @@ export function PainelLateral({
             papel={visao.papel}
             membros={membros}
             personagens={personagens}
+            enviar={enviar}
           />
         )}
         {aba === 'pistas' && (

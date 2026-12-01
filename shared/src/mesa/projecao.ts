@@ -73,7 +73,10 @@ export function poiVisivel(quem: Espectador, poi: PoiNaMesa, estado: Pick<Estado
   return quem.papel === 'mestre' || !sobBreu(estado.breu, poi);
 }
 
-/** Ponto de interesse para o jogador: sem contextoMestre e com informações ocultas como tarjas. */
+/**
+ * Ponto de interesse para o jogador: sem contextoMestre, sem DT nenhuma e com informações ocultas
+ * como tarjas.
+ */
 export function poiParaJogador(poi: PoiNaMesa): PoiParaJogador {
   return {
     id: poi.id,
@@ -82,18 +85,14 @@ export function poiParaJogador(poi: PoiNaMesa): PoiParaJogador {
     descricao: poi.descricao,
     x: poi.x,
     y: poi.y,
-    pericias: poi.pericias,
+    // Nenhuma DT vai para o jogador: só o mestre sabe a dificuldade.
+    pericias: poi.pericias.map(({ periciaId }) => ({ periciaId })),
     informacoes: poi.informacoes.map((info) =>
       info.descoberta
-        ? { id: info.id, nivel: info.nivel, descoberta: true, texto: info.texto }
-        : { id: info.id, nivel: info.nivel, descoberta: false },
+        ? { id: info.id, descoberta: true, texto: info.texto }
+        : { id: info.id, descoberta: false },
     ),
-    desafio: poi.desafio
-      ? {
-          tipo: poi.desafio.tipo,
-          ...(poi.desafio.dt !== undefined && { dt: poi.desafio.dt }),
-        }
-      : null,
+    desafio: poi.desafio ? { tipo: poi.desafio.tipo } : null,
     ...(poi.estadoDesafio !== undefined && { estadoDesafio: poi.estadoDesafio }),
     tudoDescoberto:
       poi.informacoes.length > 0 && poi.informacoes.every((info) => info.descoberta === true),
@@ -152,7 +151,7 @@ export function projetarEstado(quem: Espectador, estado: EstadoDaMesa): VisaoDaM
     mapa: estado.mapa,
     breu: estado.breu,
     nevoa: estado.nevoa,
-    rodada: estado.rodada,
+    nevoaAreas: estado.nevoaAreas,
     trilha: estado.trilha,
   };
   if (quem.papel === 'mestre') {
@@ -282,12 +281,17 @@ function projetarParaJogador(
     case 'combat.roundChanged':
     case 'combat.ended':
     case 'mist.changed':
+    case 'mist.areasChanged':
     case 'board.pinged':
       return [evento];
 
     // DT e veredito são do mestre: o jogador vê o total e os dados (decisão A da revisão).
     case 'test.resolved':
       return [{ ...evento, registro: registroDoTeste(quem, evento.registro) }];
+
+    // O veredito é do mestre; o jogador vê a ficha mudar (character.changed), não o julgamento.
+    case 'test.judged':
+      return [];
 
     case 'group.testRequested':
       return [

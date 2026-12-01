@@ -13,7 +13,7 @@ import {
 } from '@membrana/shared';
 import { cx } from './cx.ts';
 import { Die, type TipoDeDado } from './Display.tsx';
-import { textoDoTotal, textoDoVeredito } from './ResultadoTeste.tsx';
+import { textoDaDt, textoDoTotal, textoDoVeredito } from './ResultadoTeste.tsx';
 
 export interface DadoRevelado {
   /** Sem tipo conhecido (um d3, um d100), o dado aparece só como número. */
@@ -34,7 +34,8 @@ export interface Revelacao {
   total: number | undefined;
   /** Só nos testes: rolagem livre não tem DT nem veredito. */
   veredito?: Veredito;
-  dt?: number;
+  /** Nula no teste livre: sem DT, o anúncio não diz "contra DT". */
+  dt?: number | null;
   /** Dados físicos já foram rolados na mão: aparece direto, sem giro. */
   girar: boolean;
 }
@@ -102,6 +103,7 @@ const COR_DO_VEREDITO = {
   critico: 'gold',
   falha: 'red',
   falhaCritica: 'red',
+  pendente: 'muted',
 } as const satisfies Record<Veredito, string>;
 
 const GIRO_MS = 650;
@@ -174,7 +176,7 @@ export function RevelacaoDoDado({
   const { veredito, dt } = revelacao;
   const cor = veredito ? COR_DO_VEREDITO[veredito] : null;
   const anuncio = veredito
-    ? `${revelacao.titulo}: ${textoDoTotal(revelacao.total)}, ${textoDoVeredito(veredito)} contra DT ${String(dt)}`
+    ? `${revelacao.titulo}: ${textoDoTotal(revelacao.total)}, ${textoDoVeredito(veredito)}${dt === null || dt === undefined ? '' : ` contra DT ${String(dt)}`}`
     : `${revelacao.titulo}: ${textoDoTotal(revelacao.total)}`;
 
   return createPortal(
@@ -204,7 +206,7 @@ export function RevelacaoDoDado({
         )}
         {dt !== undefined && (
           <span className="revelacao-dt" aria-hidden="true">
-            DT {dt}
+            {textoDaDt(dt)}
           </span>
         )}
         <span className={cx('revelacao-dados', girando && 'girando')} aria-hidden="true">

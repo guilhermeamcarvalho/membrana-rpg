@@ -17,7 +17,7 @@ import {
 } from '@membrana/shared';
 import { novoId } from '../../db/ids.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
-import { consumirAcaoDaRodada } from './rodada.ts';
+import { gastarAcaoImportante } from './turno.ts';
 
 function resolverPericia(pedida: string | undefined, poi: PoiNaMesa): PericiaOp2 {
   const candidata = pedida ?? poi.pericias[0]?.periciaId ?? 'percepcao';
@@ -45,10 +45,15 @@ function tipoDeDesafio(bruto: string | undefined): TipoDeDesafio {
     : 'destrancar';
 }
 
-function menorDtPendente(poi: PoiNaMesa): number {
+/**
+ * A DT da investigação: a menor das informações que ainda faltam (cada uma tem a DT que o mestre
+ * deu). Sem informação pendente, a perícia do ponto; sem nenhuma das duas, o teste sai sem DT e o
+ * mestre a define depois. Nunca uma DT inventada pelo app.
+ */
+function menorDtPendente(poi: PoiNaMesa): number | null {
   const pendentes = poi.informacoes.filter((i) => !i.descoberta).map((i) => i.nivel);
   if (pendentes.length > 0) return Math.min(...pendentes);
-  return poi.pericias[0]?.dt ?? 7;
+  return poi.pericias[0]?.dt ?? null;
 }
 
 function revelarPorTotal(poi: PoiNaMesa, total: number) {
@@ -67,11 +72,7 @@ export const tratadoresDeInvestigacao: Tratadores = {
     const { poiId, modo, personagemId: pidPedido, periciaId: periciaPedida, texto } = comando;
     const poi = ctx.estado.pois.find((p) => p.id === poiId);
 
-    // Compatibilidade com testes antigos que enviam apenas `{ type: 'poi.investigate', poiId }` sem POIs carregados.
-    if (!poi) {
-      if (modo) throw new Recusa('Esse ponto de interesse não existe neste mapa.');
-      return consumirAcaoDaRodada(ctx);
-    }
+    if (!poi) throw new Recusa('Esse ponto de interesse não existe neste mapa.');
 
     // Sob o breu, o jogador nem recebe o ponto: responde como se não existisse.
     if (!podeConduzirMesa(ctx.quem, ctx.campanha) && sobBreu(ctx.estado.breu, poi)) {
@@ -97,13 +98,14 @@ export const tratadoresDeInvestigacao: Tratadores = {
       throw new Recusa('Este desafio já foi superado.');
     }
 
-    const eventosRodada = consumirAcaoDaRodada(ctx);
+    // Fora do combate, investigar é livre; no combate, é a ação importante do turno (turno.ts).
+    const eventosDoTurno = gastarAcaoImportante(ctx, pidPedido);
 
     if (modo === 'interagir') {
       const acao = texto?.trim();
       if (!acao) throw new Recusa('Descreva o que você quer fazer neste ponto.');
       return [
-        ...eventosRodada,
+        ...eventosDoTurno,
         {
           type: 'chat.message',
           id: novoId('msg'),
@@ -123,12 +125,16 @@ export const tratadoresDeInvestigacao: Tratadores = {
     }
     const ficha = migrarFicha(alvo.ficha);
     const periciaId = resolverPericia(periciaPedida, poi);
-    const saida: EventoDaMesaSemSeq[] = [...eventosRodada];
+    const saida: EventoDaMesaSemSeq[] = [...eventosDoTurno];
 
     if (modo === 'desafio') {
       const desafioAtual =
         poi.estadoDesafio ?? criarEstadoDoDesafio(tipoDeDesafio(poi.desafio?.tipo));
-      const dt = poi.desafio?.dt ?? alvo.dtPadrao;
+      // A DT do desafio é do mestre: sem ela, não há como saber se a tentativa passou.
+      const dt = poi.desafio?.dt;
+      if (dt === undefined) {
+        throw new Recusa('O mestre ainda não definiu a DT deste desafio.');
+      }
       const teste = testarPericia(ficha, { periciaId, dt }, ctx.sorteio);
       const registro = ctx.gravarTeste({
         personagemId,

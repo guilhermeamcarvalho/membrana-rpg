@@ -91,12 +91,12 @@ describe('recuperação ao reiniciar', () => {
       type: 'darkness.add',
       forma: { tipo: 'retangulo', x: 0, y: 0, largura: 50, altura: 50 },
     });
-    mesa.aplicar(pessoas.ana, { type: 'round.end' });
+    mesa.aplicar(pessoas.ana, { type: 'dice.roll', expressao: '1d6' });
     mesa.aplicar(pessoas.ana, { type: 'mist.set', nivel: 55 });
     return { ...banco, ...pessoas, mapa, mesas, mesa };
   }
 
-  it('o estado salvo volta igual: tokens, breu, névoa, rodada e sequência', () => {
+  it('o estado salvo volta igual: tokens, breu, névoa, rolagem e sequência', () => {
     const m = mesaMexida();
     expect(m.mesas.pendentes).toBe(1);
     m.mesas.salvarTudo();
@@ -114,12 +114,12 @@ describe('recuperação ao reiniciar', () => {
 
   it('caiu antes de salvar: a sequência continua do registro, sem repetir número', () => {
     const m = mesaMexida();
-    // Sem salvarTudo: o estado não chegou ao banco, mas o round.started (seq 3) já foi registrado.
+    // Sem salvarTudo: o estado não chegou ao banco, mas a rolagem (seq 3) já foi registrada.
     const outrasMesas = new Mesas(m.db);
     const depois = outrasMesas.obter(m.caso);
     expect(depois.estado.tokens).toEqual([]);
     expect(depois.seq).toBe(3);
-    const r = depois.aplicar(m.ana, { type: 'round.end' });
+    const r = depois.aplicar(m.ana, { type: 'dice.roll', expressao: '1d6' });
     expect(r.ok && r.eventos[0]?.seq).toBe(4);
     m.mesas.descartar(m.caso);
     outrasMesas.descartar(m.caso);
@@ -279,7 +279,7 @@ describe('o mapa ativo nas tabelas dele', () => {
       .values({
         campaignId: m.caso,
         estado: {
-          rodada: { numero: 4 },
+          nevoa: 40,
           tokens: [{ id: 'tok_velho' }],
         } as unknown as typeof tableStates.$inferInsert.estado,
         seq: 9,
@@ -289,7 +289,7 @@ describe('o mapa ativo nas tabelas dele', () => {
         target: tableStates.campaignId,
         set: {
           estado: {
-            rodada: { numero: 4 },
+            nevoa: 40,
             tokens: [{ id: 'tok_velho' }],
           } as unknown as typeof tableStates.$inferInsert.estado,
         },
@@ -297,7 +297,7 @@ describe('o mapa ativo nas tabelas dele', () => {
       .run();
     const recuperada = new Mesas(m.db).obter(m.caso);
     expect(recuperada.estado.tokens).toEqual([]);
-    expect(recuperada.estado.rodada).toEqual({ numero: 4, agiram: [] });
+    expect(recuperada.estado.nevoa).toBe(40);
     expect(recuperada.estado.mapa?.id).toBe(m.mapa.id);
     m.sqlite.close();
   });

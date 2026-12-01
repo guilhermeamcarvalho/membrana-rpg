@@ -8,7 +8,7 @@ import type { ResultadoDeTeste } from '../regras/op2/teste.ts';
 export const esquemaPedidoDeTeste = z
   .object({
     periciaId: z.enum(IDS_DAS_PERICIAS_OP2, { error: 'Escolha uma das perícias da ficha.' }),
-    /** Sem ela, vale a DT padrão do caso. */
+    /** Só o mestre manda; sem ela, o teste sai sem DT e o mestre a define depois. */
     dt: z
       .int({ error: 'A DT precisa ser um número inteiro.' })
       .min(1, { error: 'A DT vai de 1 a 99.' })

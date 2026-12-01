@@ -33,10 +33,10 @@ const visao = (campos: Partial<VisaoDaMesa> = {}): VisaoDaMesa => ({
   props: [],
   breu: [],
   nevoa: 0,
+  nevoaAreas: [],
   pois: [],
   pistas: [],
   inventario: [],
-  rodada: { numero: 1, agiram: [] },
   trilha: null,
   ...campos,
 });
@@ -132,21 +132,25 @@ describe('aplicarEvento', () => {
       comEstado(),
       { type: 'darkness.changed', breu: [area], seq: 6 },
       { type: 'map.changed', mapa, seq: 7 },
-      { type: 'round.started', numero: 2, seq: 8 },
+      { type: 'mist.changed', nivel: 30, seq: 8 },
       { type: 'presence.changed', online, seq: 9 },
     );
     expect(mesa.visao?.breu).toEqual([area]);
     expect(mesa.visao?.mapa?.grade).toEqual(grade);
-    expect(mesa.visao?.rodada).toEqual({ numero: 2, agiram: [] });
+    expect(mesa.visao?.nevoa).toBe(30);
     expect(mesa.online).toEqual(online);
     expect(mesa.seq).toBe(9);
   });
 
-  it('round.acted marca quem agiu e round.started zera a lista', () => {
-    let mesa = aplicar(comEstado(), { type: 'round.acted', userId: 'usr_bia', seq: 6 });
-    expect(mesa.visao?.rodada).toEqual({ numero: 1, agiram: ['usr_bia'] });
-    mesa = aplicar(mesa, { type: 'round.started', numero: 2, seq: 7 });
-    expect(mesa.visao?.rodada).toEqual({ numero: 2, agiram: [] });
+  it('rodadas fora do combate de sessões antigas só entram no registro', () => {
+    const antes = comEstado();
+    const mesa = aplicar(
+      antes,
+      { type: 'round.acted', userId: 'usr_bia', seq: 6 },
+      { type: 'round.started', numero: 2, seq: 7 },
+    );
+    expect(mesa.visao).toEqual(antes.visao);
+    expect(mesa.seq).toBe(7);
   });
 
   it('névoa da Membrana: o nível novo substitui o anterior', () => {
@@ -157,6 +161,21 @@ describe('aplicarEvento', () => {
     );
     expect(mesa.visao?.nevoa).toBe(80);
     expect(mesa.seq).toBe(7);
+  });
+
+  it('névoa por área: a lista nova substitui a anterior, sem mexer na da cena', () => {
+    const area = {
+      id: 'nva_1',
+      forma: { tipo: 'retangulo' as const, x: 0, y: 0, largura: 50, altura: 50 },
+      nivel: 60,
+    };
+    const mesa = aplicar(
+      aplicarEvento(MESA_VAZIA, { type: 'mesa.estado', estado: visao({ nevoa: 20 }), seq: 5 }),
+      { type: 'mist.areasChanged', areas: [area], seq: 6 },
+      { type: 'mist.areasChanged', areas: [{ ...area, nivel: 90 }], seq: 7 },
+    );
+    expect(mesa.visao?.nevoaAreas).toEqual([{ ...area, nivel: 90 }]);
+    expect(mesa.visao?.nevoa).toBe(20);
   });
 
   it('presença chega mesmo antes do estado; o resto espera o estado', () => {

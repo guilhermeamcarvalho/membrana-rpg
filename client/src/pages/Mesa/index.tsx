@@ -25,6 +25,7 @@ import { CartaoPoi } from '../../mesa/CartaoPoi.tsx';
 import type { ModoDoPalco } from '../../mesa/medicao.ts';
 import { descreverNevoa, NevoaDaMembrana } from '../../mesa/NevoaDaMembrana.tsx';
 import type { PincelDoBreu } from '../../mesa/Breu.tsx';
+import type { PincelDaNevoa } from '../../mesa/painel/Nevoa.tsx';
 import { DadosETestes } from '../../mesa/painel/DadosETestes.tsx';
 import { Jogador } from '../../mesa/painel/Jogador.tsx';
 import { Palco } from '../../mesa/Palco.tsx';
@@ -63,6 +64,8 @@ import { PedidoDeTesteDoGrupo } from './jogador/PedidoDeTesteDoGrupo.tsx';
 import { FerramentaDoMestre, type EdicaoDeSalas } from './mestre/FerramentaDoMestre.tsx';
 import { PainelLateral, type AbaLateral } from './PainelLateral.tsx';
 import { TrilhaNoTopo } from '../../mesa/trilha/TrilhaNoTopo.tsx';
+import { ehMinhaVez, turnoAtual } from '../../mesa/turno.ts';
+import { useAmeacasDoEscudo } from '../../mesa/ameacas.ts';
 interface PaineisSalvos {
   esquerdo: boolean;
   direito: boolean;
@@ -160,6 +163,10 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const [pistaAbertaId, setPistaAbertaId] = useState<string | null>(null);
   const [modo, setModo] = useState<ModoDoPalco>('mover');
   const [pincel, setPincel] = useState<PincelDoBreu>({ modo: 'cobrir', forma: 'retangulo' });
+  const [pincelDaNevoa, setPincelDaNevoa] = useState<PincelDaNevoa>({
+    forma: 'retangulo',
+    nivel: 60,
+  });
   const [tracoSala, setTracoSala] = useState<TracoDaSala>('retangulo');
   const [nomeNovaSala, setNomeNovaSala] = useState('');
   const [adicionandoSala, setAdicionandoSala] = useState(false);
@@ -229,10 +236,10 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   }, [salaDaUrl, visao?.mapa, visao?.salas]);
 
   const mestre = visao?.papel === 'mestre';
+  // As ameaças ficam nas notas do Escudo, fora do estado da mesa: o mestre as busca à parte.
+  const ameacasDoEscudo = useAmeacasDoEscudo(campanhaId, mestre);
   const temMapa = Boolean(visao?.mapa);
   const meuId = sessao.estado === 'logado' ? sessao.usuario.id : '';
-  const rodadasAtivo = detalhe?.rodadas !== false;
-  const jaAgiuNaRodada = Boolean(visao?.rodada.agiram.includes(meuId));
 
   const maxSeqInicial = historico.eventos.at(-1)?.seq ?? 0;
   const baseChat = seqVistoChat ?? maxSeqInicial;
@@ -388,6 +395,12 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     if (!r.ok) avisos.show({ type: 'err', title: 'Não deu para mexer no breu', text: r.motivo });
   }
 
+  /** A área desenhada no mapa vira névoa, com a densidade escolhida na ferramenta. */
+  async function desenharNevoa(forma: FormaDoBreu) {
+    const r = await enviar({ type: 'mist.addArea', forma, nivel: pincelDaNevoa.nivel });
+    if (!r.ok) avisos.show({ type: 'err', title: 'Não deu para mexer na névoa', text: r.motivo });
+  }
+
   /** A forma desenhada no mapa cria uma sala exclusiva do mestre (#82) ou reajusta a sala em edição. */
   async function criarOuReajustarSala(area: Ponto[]) {
     if (salaEmReajusteId) {
@@ -426,12 +439,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const combate = visao?.combate?.ativo ? visao.combate : null;
   const participanteDaVez = combate ? (combate.participantes[combate.turnoIndex] ?? null) : null;
   const turnoTokenId = participanteDaVez?.tokenId ?? null;
-  const meuTurnoCombate =
-    !mestre &&
-    participanteDaVez !== null &&
-    (participanteDaVez.donoId === meuId ||
-      (detalhe?.meuPersonagem?.id != null &&
-        participanteDaVez.personagemId === detalhe.meuPersonagem.id));
+  const meuTurnoCombate = !mestre && ehMinhaVez(combate, meuId, detalhe?.meuPersonagem?.id ?? null);
+  const acaoDoTurnoUsada = combate !== null && turnoAtual(combate).acaoImportante;
 
   const alvosVerComo = useMemo(
     () => alvosParaVerComo(detalhe?.membros ?? [], personagens),
@@ -519,13 +528,12 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
       meuPersonagemId={detalhe?.meuPersonagem?.id ?? null}
       versaoPersonagens={mesa.versaoPersonagens}
       dtPadrao={detalhe?.dtPadrao}
-      rodadas={rodadasAtivo}
-      rodada={visao.rodada}
       combate={combate}
       meuId={meuId}
       membros={detalhe?.membros ?? []}
       personagens={personagens}
       online={mesa.online}
+      ameacas={ameacasDoEscudo}
       enviar={enviar}
       aoAbrirDadosAvulsos={() => {
         setPainel('dados');
@@ -598,10 +606,10 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
         <div className="row mesa-titulo-linha">
           <h1 className="mesa-titulo">{nomeDoCaso ?? 'Mesa'}</h1>
           {mestre && <span className="mesa-selo-mestre">Mestre</span>}
-          {/* De quem é a vez fica visível sem procurar, e o leitor de tela anuncia a mudança. */}
-          {!mestre && visao && rodadasAtivo && (
-            <span role="status" className={cx('tag', jaAgiuNaRodada ? 'ink' : 'green')}>
-              {jaAgiuNaRodada ? 'Ação usada' : 'Sua vez'}
+          {/* No combate, a vez do jogador fica visível sem procurar, e o leitor de tela anuncia. */}
+          {meuTurnoCombate && (
+            <span role="status" className={cx('tag', acaoDoTurnoUsada ? 'ink' : 'green')}>
+              {acaoDoTurnoUsada ? 'Ação usada' : 'Sua vez'}
             </span>
           )}
         </div>
@@ -616,6 +624,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               meuId={meuId}
               membros={detalhe?.membros ?? []}
               personagens={personagens}
+              ameacas={ameacasDoEscudo}
               enviar={enviar}
             />
           )}
@@ -817,6 +826,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               aoSoltarImagem={(arquivo, ponto) => void aoSoltarImagem(arquivo, ponto, comMapaPalco)}
               pincelDoBreu={mestre && aberta?.id === 'breu' ? pincel : null}
               aoDesenharBreu={(forma) => void desenharBreu(forma)}
+              tracoDaNevoa={mestre && aberta?.id === 'nevoa' ? pincelDaNevoa.forma : null}
+              aoDesenharNevoa={(forma) => void desenharNevoa(forma)}
               tracoDaSala={
                 mestre && aberta?.id === 'salas' && (adicionandoSala || salaEmReajusteId !== null)
                   ? tracoSala
@@ -997,6 +1008,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               registro={resultadoVisivel}
               papel={visao.papel}
               nomesDePersonagens={nomesDePersonagens}
+              enviar={enviar}
               aoFechar={() => {
                 setSeqResultadoFechado(mesa.ultimoTeste?.seq ?? 0);
               }}
@@ -1013,16 +1025,23 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           )}
 
           {/* Legenda do artboard 11: o mestre vê através, mas o jogador não. */}
-          {mestre && !vendoComo && ((comMapa && comMapa.breu.length > 0) || visao.nevoa > 0) && (
-            <div className="mesa-legenda">
-              {comMapa && comMapa.breu.length > 0 && (
-                <Chip status="alert">Breu: jogadores veem preto</Chip>
-              )}
-              {visao.nevoa > 0 && (
-                <Chip>{`${descreverNevoa(visao.nevoa)} (${String(visao.nevoa)}%)`}</Chip>
-              )}
-            </div>
-          )}
+          {mestre &&
+            !vendoComo &&
+            ((comMapa && comMapa.breu.length > 0) ||
+              visao.nevoa > 0 ||
+              visao.nevoaAreas.length > 0) && (
+              <div className="mesa-legenda">
+                {comMapa && comMapa.breu.length > 0 && (
+                  <Chip status="alert">Breu: jogadores veem preto</Chip>
+                )}
+                {visao.nevoa > 0 && (
+                  <Chip>{`${descreverNevoa(visao.nevoa)} (${String(visao.nevoa)}%)`}</Chip>
+                )}
+                {visao.nevoaAreas.length > 0 && (
+                  <Chip>{`Névoa em ${String(visao.nevoaAreas.length)} ${visao.nevoaAreas.length === 1 ? 'área' : 'áreas'}`}</Chip>
+                )}
+              </div>
+            )}
 
           {mostrarBarra && (
             <BarraDeFerramentas
@@ -1040,7 +1059,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           )}
 
           {visao && aberta && (
-            <aside className="mesa-painel" aria-label={aberta.titulo}>
+            <aside className="mesa-painel" data-painel={aberta.id} aria-label={aberta.titulo}>
               <div className="row between">
                 <h2 className="h3">
                   {aberta.id === 'salas'
@@ -1087,6 +1106,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                   mapasDoCaso={mapasDoCaso}
                   pincel={pincel}
                   setPincel={setPincel}
+                  pincelDaNevoa={pincelDaNevoa}
+                  setPincelDaNevoa={setPincelDaNevoa}
                   salas={edicaoDeSalas}
                   aoTrazerGrupo={() => {
                     setEscolhendoGrupo(true);
@@ -1166,7 +1187,6 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           </div>
           <ControleCelular
             campanhaId={campanhaId}
-            rodada={visao.rodada}
             trilha={visao.trilha}
             tokens={visao.tokens}
             pistas={visao.pistas.filter((p) => 'notaMestre' in p)}

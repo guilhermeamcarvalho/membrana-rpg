@@ -42,6 +42,18 @@ describe('Ações de grupo do mestre (#96)', () => {
 
     expect(await screen.findByText('PV 9/12')).toBeDefined();
     expect(screen.getByText('PD 7/12')).toBeDefined();
+    // PD em azul, como na ficha; as barras finas dizem o mesmo de relance.
+    expect(screen.getByText('PD 7/12').className).toContain('blue');
+    expect(
+      screen.getByRole('meter', { name: 'PV de Davi Rocha' }).getAttribute('aria-valuenow'),
+    ).toBe('9');
+    expect(
+      screen.getByRole('meter', { name: 'PD de Davi Rocha' }).getAttribute('aria-valuenow'),
+    ).toBe('7');
+    // A bolinha diz o que é.
+    expect(
+      screen.getByRole('img', { name: 'Jogador na mesa agora' }).getAttribute('title'),
+    ).toMatch(/está na mesa/);
 
     // Sussurrar
     fireEvent.click(screen.getByRole('button', { name: 'Sussurrar para Davi Rocha' }));

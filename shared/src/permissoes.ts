@@ -12,8 +12,6 @@ export interface CampanhaComMembros {
   membros: readonly { userId: string; papel: Papel }[];
   /** O mestre pode deixar os jogadores verem as fichas uns dos outros. */
   fichasVisiveis?: boolean;
-  /** Mesa em rodadas: cada jogador tem uma ação importante por rodada. */
-  rodadas?: boolean;
 }
 
 export interface PersonagemMinimo {
@@ -58,7 +56,10 @@ export function podeEditarFicha(
   return papel === 'jogador' && personagem.donoId === quem?.id;
 }
 
-/** Dados físicos (`test.report`): só quem joga com o próprio personagem informa o que rolou na mão. */
+/**
+ * Dados físicos (`test.report`): quem joga com o próprio personagem informa o que rolou na mão, e o
+ * mestre do caso também, em qualquer ficha dele (o mestre escolhe os próprios dados).
+ */
 export function podeInformarTeste(
   quem: Quem,
   personagem: PersonagemMinimo,
@@ -67,7 +68,7 @@ export function podeInformarTeste(
   return (
     personagem.campanhaId === campanha.id &&
     podeVerCampanha(quem, campanha) &&
-    personagem.donoId === quem?.id
+    (personagem.donoId === quem?.id || ehMestre(quem, campanha))
   );
 }
 
@@ -120,7 +121,7 @@ export function podeAlterarToken(
 
 /**
  * Ferramentas do mestre na mesa: criar e remover tokens, props, breu, mapa ativo, salas, pistas,
- * trilha e passar a rodada.
+ * trilha e o combate.
  */
 export function podeConduzirMesa(quem: Quem, campanha: CampanhaComMembros): boolean {
   return ehMestre(quem, campanha);

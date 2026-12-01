@@ -1,0 +1,1 @@
+ALTER TABLE `maps` ADD `nevoa_areas` text DEFAULT '[]' NOT NULL;

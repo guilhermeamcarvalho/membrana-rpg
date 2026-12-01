@@ -85,7 +85,7 @@ describe('interpretarEntradaDoChat', () => {
 });
 
 describe('Chat', () => {
-  it('exibe os quatro tipos do artboard 10: narração, fala comum, sussurro e resultados', () => {
+  it('mostra só mensagens: narração, fala comum e sussurro; testes e rolagens ficam no Registro', () => {
     const eventos: EventoDaMesa[] = [
       {
         type: 'chat.message',
@@ -148,10 +148,8 @@ describe('Chat', () => {
     expect(container.querySelector('.msg.sussurro')?.textContent).toContain(
       'Helena · só para você',
     );
-    const resultado = container.querySelector('.rmsg');
-    expect(resultado?.textContent).toContain('dados físicos');
-    expect(resultado?.textContent).not.toContain('DT ');
-    expect(screen.getByText('Davi · 2d6+1')).toBeDefined();
+    expect(container.querySelector('.rmsg')).toBeNull();
+    expect(screen.queryByText('Davi · 2d6+1')).toBeNull();
   });
 
   it('envia /r 2d6 pelo campo de mensagem e limpa o campo ao confirmar', async () => {
@@ -430,12 +428,11 @@ describe('Chat com muitas mensagens', () => {
     );
 
     expect(screen.queryByText('Mensagem 1')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Carregar mais antigas (5)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Carregar mais antigas (4)' }));
     expect(screen.getByText('Mensagem 1')).toBeDefined();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Dados' }));
-    expect(screen.getByText('Davi · 2d6')).toBeDefined();
-    expect(screen.queryByText('Mensagem 1')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Dados' })).toBeNull();
+    expect(screen.queryByText('Davi · 2d6')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Tudo' }));
     const campoBusca = screen.getByRole('searchbox', { name: 'Buscar no chat' });
@@ -450,36 +447,5 @@ describe('Chat com muitas mensagens', () => {
     expect(screen.getByText('Mensagem 1')).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Rolar dado' }));
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Mensagem' }).value).toBe('/r ');
-  });
-
-  it('compacta rolagem simples de 1 dado sem redundância e usa estilo neutro', () => {
-    const eventos: EventoDaMesa[] = [
-      {
-        type: 'dice.rolled',
-        autorId: 'usr_bia',
-        expressao: 'd8',
-        dados: [7],
-        total: 7,
-        secreta: false,
-        seq: 1,
-      },
-    ];
-    const { container } = render(
-      <Chat
-        eventos={eventos}
-        meuId="usr_bia"
-        papel="jogador"
-        membros={MEMBROS}
-        personagens={PERSONAGENS}
-        meuPersonagemNome="Davi Rocha"
-        enviar={() => Promise.resolve({ ok: true })}
-      />,
-    );
-
-    expect(container.querySelector('.rmsg.neutro')).not.toBeNull();
-    expect(screen.getByText('Davi · d8')).toBeDefined();
-    expect(screen.getByText('7')).toBeDefined();
-    expect(screen.queryByText(/Total 7/)).toBeNull();
-    expect(container.querySelector('.rmsg-dados')).toBeNull();
   });
 });

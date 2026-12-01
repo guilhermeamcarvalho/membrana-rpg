@@ -310,6 +310,11 @@
   background: var(--panel);
   box-shadow: var(--shadow-lg);
 }
+/* O painel "Dados e testes" é um pouco mais estreito: sobra mais mapa. */
+.mesa-painel[data-painel='dados'] {
+  width: min(328px, calc(100% - var(--barra-l) - 36px));
+}
+
 .mesa-painel > .row:first-child .h3 {
   font: 700 var(--t-lg) var(--f-ui);
 }
@@ -852,6 +857,10 @@
     left: 8px;
     width: auto;
     max-height: 62%;
+  }
+
+  .mesa-painel[data-painel='dados'] {
+    width: auto;
   }
   .mesa-legenda,
   .mesa .zoom {
@@ -1462,8 +1471,100 @@
   gap: 10px;
 }
 
+/* Os 7 dados avulsos numa linha só, iguais, ocupando a largura toda (nada sobra sozinho). */
 .dados-rapidos {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.dados-rapidos .btn {
+  min-width: 0;
+  padding: 0 2px;
+}
+
+/* O cabeçalho que recolhe os dados avulsos: uma linha clicável, sem cara de botão. */
+.dados-cabeca {
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.dados-cabeca:hover {
+  color: var(--text);
+}
+
+.dados-cabeca:focus-visible {
+  outline: 2px solid var(--red-hi);
+  outline-offset: 2px;
+}
+
+.dados-seta {
+  transition: transform var(--dur-micro) var(--ease-out);
+}
+
+.dados-seta.aberta {
+  transform: rotate(180deg);
+}
+
+.dados-modo {
+  gap: 4px;
+}
+
+/* Blocos da barra lateral do mestre (seleção, grupo, pedir teste, dano e descanso, quem está na
+   mesa): mesmo espaço entre eles e um divisor discreto. */
+.mesa-bloco {
+  padding-top: 12px;
+  border-top: 1px solid var(--line-2);
+}
+
+.mesa-bloco:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.mesa-grupo-mestre {
+  gap: 12px;
+}
+
+/* Muitas ameaças não empurram o resto para fora da tela: altura máxima, com rolagem discreta. */
+.mesa-ameacas-lista {
+  max-height: 112px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.grupo-card {
+  gap: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  background: var(--panel-2);
+}
+
+/* PV e PD do card: barras finas, para bater o olho no grupo. */
+.grupo-barras {
+  gap: 3px;
+}
+
+.grupo-barras .meter {
+  height: 4px;
+}
+
+/* Dano emocional lado a lado; o descanso, embaixo, na largura toda e num tom de cura. */
+.grupo-acoes-pd {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 6px;
+}
+
+.grupo-descanso {
+  grid-column: 1 / -1;
+  border-color: var(--green-a50);
+  color: var(--green-hi);
 }
 
 .dados-form {
@@ -1537,6 +1638,15 @@
   opacity: calc(var(--nevoa, 0) * 0.9);
   pointer-events: none;
   transition: opacity var(--dur-enter) var(--ease-out);
+}
+
+/* Névoa por área: a mesma névoa, numa caixa no lugar da área sobre o mapa. O desfoque da caixa
+   esfuma a borda do recorte (o filtro vem antes do recorte de quem está dentro). */
+.mesa-nevoa-area {
+  position: absolute;
+  z-index: 1;
+  filter: blur(14px);
+  pointer-events: none;
 }
 
 .mesa-nevoa-camada {
@@ -1815,4 +1925,15 @@
   .combate-step-btn {
     transition: none;
   }
+}
+
+/* Definir a DT de um teste rolado sem ela (só o mestre). */
+.definir-dt {
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: center;
+  margin-top: var(--s2);
+}
+.definir-dt-campo {
+  width: 72px;
 }

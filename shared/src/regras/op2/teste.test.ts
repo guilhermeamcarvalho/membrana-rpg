@@ -314,7 +314,7 @@ describe('propriedades do teste (fast-check)', () => {
           ? 'critico'
           : tudoUm
             ? 'falhaCritica'
-            : r.total >= r.dt
+            : r.dt !== null && r.total >= r.dt
               ? 'sucesso'
               : 'falha';
         expect(r.veredito).toBe(esperado);
@@ -404,5 +404,35 @@ describe('resolverTesteSoVeredito (só o resultado)', () => {
 
   it('confere a DT como qualquer teste', () => {
     expect(erroDe(() => so({ veredito: 'sucesso' }, { dt: 0 })).campo).toBe('dt');
+  });
+});
+
+describe('teste livre (sem DT)', () => {
+  const livre: TesteOp2 = { atributo: 'd8', pericia: 'd10', extras: [], dt: null };
+
+  it('sem crítico nem falha crítica, o veredito fica pendente até o mestre julgar', () => {
+    const r = resolverTesteInformado(livre, [3, 7]);
+    expect(r).toMatchObject({ total: 10, dt: null, veredito: 'pendente' });
+    expect(falhou(r.veredito)).toBe(false);
+  });
+
+  it('crítico e falha crítica só dependem dos dados: valem também sem DT', () => {
+    expect(resolverTesteInformado(livre, [7, 7]).veredito).toBe('critico');
+    expect(resolverTesteInformado(livre, [1, 1]).veredito).toBe('falhaCritica');
+  });
+
+  it('aceita a DT nula e continua recusando DT fora da faixa', () => {
+    expect(dadosDoTeste(livre)).toHaveLength(2);
+    expect(() => dadosDoTeste({ ...livre, dt: 0 })).toThrow('A DT precisa ser');
+  });
+
+  it('no "só o resultado", sem DT, pede os dados; a falha crítica (só dos dados) passa', () => {
+    expect(() => resolverTesteSoVeredito(livre, { veredito: 'sucesso' })).toThrow(
+      'Teste sem DT: informe os dados',
+    );
+    expect(resolverTesteSoVeredito(livre, { veredito: 'falhaCritica' })).toMatchObject({
+      dt: null,
+      veredito: 'falhaCritica',
+    });
   });
 });
