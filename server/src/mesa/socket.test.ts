@@ -201,18 +201,18 @@ describe('na sala', () => {
     await Promise.all([conectado(mestre), conectado(jogadora)]);
     await mestre.esperar(ehDo('mesa.estado'));
 
-    expect(await jogadora.emitir({ type: 'round.end' })).toEqual({
+    expect(await jogadora.emitir({ type: 'mist.set', nivel: 20 })).toEqual({
       ok: false,
-      motivo: 'Só o mestre passa a rodada.',
+      motivo: 'Só o mestre mexe na névoa.',
     });
     expect(await jogadora.emitir({ type: 'token.move', tokenId: 'tok_1', x: -1, y: 0 })).toEqual({
       ok: false,
       motivo: 'A posição não pode ser negativa.',
     });
-    // O próximo evento que o mestre vê é o da rodada que ele mesmo passou: nada vazou antes.
-    await mestre.emitir({ type: 'round.end' });
+    // O próximo evento que o mestre vê é o da névoa que ele mesmo mudou: nada vazou antes.
+    await mestre.emitir({ type: 'mist.set', nivel: 20 });
     const depoisDoEstado = mestre.eventos.filter((e) => e.type !== 'presence.changed');
-    expect(depoisDoEstado.map((e) => e.type)).toEqual(['mesa.estado', 'round.started']);
+    expect(depoisDoEstado.map((e) => e.type)).toEqual(['mesa.estado', 'mist.changed']);
   });
 
   it('o jogador não recebe o token oculto', async () => {
@@ -222,8 +222,8 @@ describe('na sala', () => {
     await Promise.all([conectado(mestre), conectado(jogadora)]);
 
     await mestre.emitir({ type: 'token.create', nome: 'Sombra', x: 1, y: 1, oculto: true });
-    await mestre.emitir({ type: 'round.end' });
-    await jogadora.esperar(ehDo('round.started'));
+    await mestre.emitir({ type: 'mist.set', nivel: 20 });
+    await jogadora.esperar(ehDo('mist.changed'));
     expect(mestre.eventos.some((e) => e.type === 'token.changed')).toBe(true);
     expect(JSON.stringify(jogadora.eventos)).not.toContain('Sombra');
   });
@@ -235,14 +235,16 @@ describe('na sala', () => {
     await Promise.all([conectado(mestre), conectado(jogadora)]);
     await jogadora.esperar(ehDo('mesa.estado'));
 
-    const pedidos = Array.from({ length: 20 }, () => mestre.emitir({ type: 'round.end' }));
+    const pedidos = Array.from({ length: 20 }, (_, i) =>
+      mestre.emitir({ type: 'mist.set', nivel: i + 1 }),
+    );
     await Promise.all(pedidos);
-    await jogadora.esperar((e) => e.type === 'round.started' && e.numero === 21);
+    await jogadora.esperar((e) => e.type === 'mist.changed' && e.nivel === 20);
 
     const seqs = jogadora.eventos.map((e) => e.seq);
     expect(seqs).toEqual([...seqs].sort((a, b) => a - b));
-    const rodadas = jogadora.eventos.flatMap((e) => (e.type === 'round.started' ? [e.numero] : []));
-    expect(rodadas).toEqual(Array.from({ length: 20 }, (_, i) => i + 2));
+    const niveis = jogadora.eventos.flatMap((e) => (e.type === 'mist.changed' ? [e.nivel] : []));
+    expect(niveis).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
   });
 
   it('ao voltar de uma queda, recebe o estado completo', async () => {
@@ -254,12 +256,12 @@ describe('na sala', () => {
     const primeira = abrir(url, bia, caso);
     await conectado(primeira);
     primeira.cliente.disconnect();
-    await mestre.emitir({ type: 'round.end' });
+    await mestre.emitir({ type: 'mist.set', nivel: 30 });
 
     const segunda = abrir(url, bia, caso);
     await conectado(segunda);
     expect(await segunda.esperar(ehDo('mesa.estado'))).toMatchObject({
-      estado: { tokens: [{ nome: 'Vulto' }], rodada: { numero: 2 } },
+      estado: { tokens: [{ nome: 'Vulto' }], nevoa: 30 },
     });
   });
 
@@ -402,9 +404,9 @@ describe('arrasto', () => {
     if (criado.type !== 'token.changed' || !criado.token) throw new Error('sem token');
 
     await mestre.emitir({ type: 'token.drag', tokenId: criado.token.id, x: 150, y: 120 });
-    await mestre.emitir({ type: 'round.end' });
+    await mestre.emitir({ type: 'mist.set', nivel: 20 });
     expect(await jogadora.esperar(ehDo('token.dragging'))).toMatchObject({ x: 150, y: 120 });
-    await mestre.esperar(ehDo('round.started'));
+    await mestre.esperar(ehDo('mist.changed'));
     expect(mestre.eventos.some((e) => e.type === 'token.dragging')).toBe(false);
   });
 });
@@ -600,7 +602,7 @@ describe('dois clientes e latência (#78, #80)', () => {
     ).toMatchObject({ token: { nome: 'Vulto', x: 180, y: 180 } });
   });
 
-  it('rodadas e névoa sincronizam entre mestre e jogador em tempo real e na reconexão', async () => {
+  it('a névoa sincroniza entre mestre e jogador em tempo real e na reconexão', async () => {
     const { url, caso, ana, bia } = await servidor();
     const mestre = abrir(url, ana, caso);
     const jogadora = abrir(url, bia, caso);
@@ -611,30 +613,12 @@ describe('dois clientes e latência (#78, #80)', () => {
     expect(await mestre.emitir({ type: 'mist.set', nivel: 65 })).toEqual({ ok: true });
     expect(await jogadora.esperar(ehDo('mist.changed'))).toMatchObject({ nivel: 65 });
 
-    // Jogadora age na rodada 1; segunda ação na mesma rodada é recusada até o mestre encerrar.
-    expect(await jogadora.emitir({ type: 'poi.investigate', poiId: 'poi_1' })).toEqual({
-      ok: true,
-    });
-    await mestre.esperar((e) => e.type === 'round.acted' && e.userId === bia.id);
-
-    const segundaAcao = await jogadora.emitir({ type: 'poi.investigate', poiId: 'poi_2' });
-    expect(segundaAcao.ok).toBe(false);
-
-    expect(await mestre.emitir({ type: 'round.end' })).toEqual({ ok: true });
-    expect(
-      await jogadora.esperar((e) => e.type === 'round.started' && e.numero === 2),
-    ).toBeDefined();
-
-    expect(await jogadora.emitir({ type: 'poi.investigate', poiId: 'poi_2' })).toEqual({
-      ok: true,
-    });
-
-    // Reconexão recebe névoa e rodada atualizadas no mesa.estado.
+    // Reconexão recebe a névoa atualizada no mesa.estado.
     jogadora.cliente.disconnect();
     const reconectada = abrir(url, bia, caso);
     await conectado(reconectada);
     expect(await reconectada.esperar(ehDo('mesa.estado'))).toMatchObject({
-      estado: { nevoa: 65, rodada: { numero: 2, agiram: [bia.id] } },
+      estado: { nevoa: 65 },
     });
   });
 

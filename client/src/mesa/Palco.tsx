@@ -11,6 +11,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useMemo,
   useRef,
   useState,
   type DragEvent,
@@ -53,7 +54,8 @@ import {
   type ModoDoPalco,
   type PulsoNoMapa,
 } from './medicao.ts';
-import { CamadaDeDesenhoDoBreu, type PincelDoBreu } from './Breu.tsx';
+import { CamadaDeDesenhoDoBreu, type PincelDoBreu, type TracoDoBreu } from './Breu.tsx';
+import { NevoaNasAreas } from './NevoaDaMembrana.tsx';
 import { CamadaDeProps } from './Props.tsx';
 import { CamadaDeTokens, raioDoToken } from './Tokens.tsx';
 
@@ -80,6 +82,10 @@ export interface PalcoProps {
   pincelDoBreu?: PincelDoBreu | null;
   /** A forma que o mestre acabou de desenhar, para cobrir ou revelar conforme o pincel. */
   aoDesenharBreu?: (forma: FormaDoBreu) => void;
+  /** Ferramenta da névoa aberta (só o mestre): o botão esquerdo desenha uma área de névoa. */
+  tracoDaNevoa?: TracoDoBreu | null;
+  /** A área de névoa que o mestre acabou de desenhar. */
+  aoDesenharNevoa?: (forma: FormaDoBreu) => void;
   /** Ferramenta de salas aberta (só o mestre): o botão esquerdo desenha a área da sala. */
   tracoDaSala?: TracoDaSala | null;
   /** A área que o mestre acabou de desenhar para a sala. */
@@ -128,6 +134,8 @@ export function Palco({
   aoSoltarImagem,
   pincelDoBreu,
   aoDesenharBreu,
+  tracoDaNevoa,
+  aoDesenharNevoa,
   tracoDaSala,
   aoDesenharSala,
   modo = 'mover',
@@ -162,9 +170,19 @@ export function Palco({
   const mestre = visao.papel === 'mestre';
   const escolhendo = Boolean(aoEscolherPonto);
   const pincel = mestre && !escolhendo && aoDesenharBreu ? (pincelDoBreu ?? null) : null;
+  // A névoa usa o mesmo desenho do breu. O pincel precisa ser o mesmo objeto enquanto o traço não
+  // muda: trocar de pincel apaga o desenho pela metade.
+  const tracoDaNevoaAtivo =
+    mestre && !escolhendo && pincel === null && aoDesenharNevoa ? (tracoDaNevoa ?? null) : null;
+  const pincelDaNevoa = useMemo<PincelDoBreu | null>(
+    () => (tracoDaNevoaAtivo ? { modo: 'cobrir', forma: tracoDaNevoaAtivo } : null),
+    [tracoDaNevoaAtivo],
+  );
   const salaAtiva =
-    mestre && !escolhendo && pincel === null && aoDesenharSala ? (tracoDaSala ?? null) : null;
-  const desenhando = pincel !== null || salaAtiva !== null;
+    mestre && !escolhendo && pincel === null && pincelDaNevoa === null && aoDesenharSala
+      ? (tracoDaSala ?? null)
+      : null;
+  const desenhando = pincel !== null || pincelDaNevoa !== null || salaAtiva !== null;
   const modoAtivo: ModoDoPalco = escolhendo || desenhando ? 'mover' : modo;
   const medindo = modoAtivo === 'medir' && !espaco;
   const marcando = modoAtivo === 'marcar' && !espaco;
@@ -577,6 +595,15 @@ export function Palco({
             aoRecusar={recusado}
             cancelarArrasto={cancelarArrasto}
           />
+          {pincelDaNevoa && aoDesenharNevoa && (
+            <CamadaDeDesenhoDoBreu
+              pincel={pincelDaNevoa}
+              mapa={mapa}
+              escala={camera.escala}
+              pausado={espaco}
+              aoDesenhar={aoDesenharNevoa}
+            />
+          )}
           {pincel && aoDesenharBreu && (
             <CamadaDeDesenhoDoBreu
               pincel={pincel}
@@ -599,6 +626,8 @@ export function Palco({
           <CamadaDePulsos pulsos={pulsos} escala={camera.escala} nomes={nomes} />
         </Stage>
       )}
+      {/* Névoa por área: o mesmo desenho da névoa da cena, por cima do mapa, no lugar de cada área. */}
+      {camera && <NevoaNasAreas areas={visao.nevoaAreas} camera={camera} />}
 
       {podeEditarToken && !escolhendo && (
         <BarraDoToken

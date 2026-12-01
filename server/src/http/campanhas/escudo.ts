@@ -61,6 +61,14 @@ export function rotaEscudo(app: FastifyInstance) {
     };
   });
 
+  // Só as notas (ameaças, relógios, segredos): a mesa lê daqui as ameaças da aba do mestre e do
+  // combate, sem carregar o escudo inteiro.
+  app.get<{ Params: { id: string } }>('/:id/escudo/notas', (request) => {
+    const usuario = usuarioLogado(request);
+    exigirMestreDoCaso(app, request.params.id, usuario);
+    return { notas: carregarNotas(app, request.params.id) };
+  });
+
   app.put<{ Params: { id: string } }>('/:id/escudo/notas', (request) => {
     const usuario = usuarioLogado(request);
     const { id } = request.params;

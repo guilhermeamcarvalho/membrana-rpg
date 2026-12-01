@@ -9,7 +9,6 @@ import { tratadoresDoBreu } from './breu.ts';
 import { tratadoresDaNevoa } from './nevoa.ts';
 import { tratadoresDePistas } from './pistas.ts';
 import { tratadoresDeProps } from './props.ts';
-import { tratadoresDaRodada } from './rodada.ts';
 import { tratadoresDeCombate } from './combate.ts';
 import { tratadoresDeGrupo } from './grupo.ts';
 import { tratadoresDeSalas } from './salas.ts';
@@ -22,7 +21,6 @@ const TRATADORES: Tratadores = {
   ...tratadoresDeProps,
   ...tratadoresDoBreu,
   ...tratadoresDaNevoa,
-  ...tratadoresDaRodada,
   ...tratadoresDeCombate,
   ...tratadoresDeGrupo,
   ...tratadoresDeInvestigacao,

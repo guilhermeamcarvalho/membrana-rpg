@@ -93,7 +93,7 @@ describe('Mesa.aplicar', () => {
 
   it('quem não participa do caso é recusado', () => {
     const m = montar();
-    expect(motivo(m.mesa.aplicar(m.estranho, { type: 'round.end' }))).toBe(
+    expect(motivo(m.mesa.aplicar(m.estranho, { type: 'mist.set', nivel: 10 }))).toBe(
       'Você não está neste caso.',
     );
   });
@@ -108,7 +108,7 @@ describe('Mesa.aplicar', () => {
     const seqs = [
       ...eventos(m.mesa.aplicar(m.bia, { type: 'token.move', tokenId: token.id, x: 10, y: 10 })),
       ...eventos(m.mesa.aplicar(m.ana, BREU_NO_CANTO)),
-      ...eventos(m.mesa.aplicar(m.ana, { type: 'round.end' })),
+      ...eventos(m.mesa.aplicar(m.ana, { type: 'mist.set', nivel: 10 })),
     ].map((e) => e.seq);
     expect(seqs).toEqual([2, 3, 4]);
     expect(m.mesa.carimbar({ type: 'presence.changed', online: [] }).seq).toBe(5);
@@ -240,7 +240,7 @@ describe('tokens', () => {
   });
 });
 
-describe('props, breu e rodada', () => {
+describe('props, breu e turno', () => {
   it('só o mestre mexe em props; o novo fica por cima', () => {
     const m = montar();
     const imagem = `${'a'.repeat(64)}.webp`;
@@ -313,6 +313,43 @@ describe('props, breu e rodada', () => {
     expect(m.mesa.estado.nevoa).toBe(40);
   });
 
+  it('névoa por área: o mestre desenha, ajusta a densidade e apaga; precisa de mapa', () => {
+    const m = montar();
+    const canto = { tipo: 'retangulo', x: 0, y: 0, largura: 200, altura: 100 } as const;
+    expect(motivo(m.mesa.aplicar(m.bia, { type: 'mist.addArea', forma: canto, nivel: 60 }))).toBe(
+      'Só o mestre mexe na névoa.',
+    );
+
+    const [criada] = eventos(
+      m.mesa.aplicar(m.ana, { type: 'mist.addArea', forma: canto, nivel: 60 }),
+    );
+    expect(criada).toMatchObject({
+      type: 'mist.areasChanged',
+      areas: [{ forma: canto, nivel: 60 }],
+    });
+    const areaId = m.mesa.estado.nevoaAreas[0]?.id ?? '';
+    expect(areaId).toMatch(/^nva_/);
+
+    eventos(m.mesa.aplicar(m.ana, { type: 'mist.updateArea', areaId, nivel: 100 }));
+    expect(m.mesa.estado.nevoaAreas[0]?.nivel).toBe(100);
+    expect(
+      motivo(m.mesa.aplicar(m.ana, { type: 'mist.updateArea', areaId: 'nva_x', nivel: 5 })),
+    ).toBe('Essa área da névoa não existe mais.');
+
+    eventos(m.mesa.aplicar(m.ana, { type: 'mist.addArea', forma: canto, nivel: 30 }));
+    eventos(m.mesa.aplicar(m.ana, { type: 'mist.removeArea', areaId }));
+    expect(m.mesa.estado.nevoaAreas.map((a) => a.nivel)).toEqual([30]);
+    eventos(m.mesa.aplicar(m.ana, { type: 'mist.removeArea', tudo: true }));
+    expect(m.mesa.estado.nevoaAreas).toEqual([]);
+    // A névoa da cena inteira é outra coisa e não muda.
+    expect(m.mesa.estado.nevoa).toBe(0);
+
+    const semMapa = montar({ comMapa: false });
+    expect(
+      motivo(semMapa.mesa.aplicar(semMapa.ana, { type: 'mist.addArea', forma: canto, nivel: 60 })),
+    ).toBe('Ponha um mapa na mesa antes.');
+  });
+
   it('névoa é só visual: no máximo, o jogador anda e vê tudo igual', () => {
     const m = montar();
     const token = criarToken(m, { personagemId: m.davi });
@@ -323,43 +360,105 @@ describe('props, breu e rodada', () => {
     expect(m.mesa.estado.breu).toEqual([]);
   });
 
-  it('a rodada passa pelo mestre e entra no registro da sessão', () => {
+  it('fora do combate, investigar é livre: o jogador age quantas vezes quiser', () => {
     const m = montar();
-    expect(motivo(m.mesa.aplicar(m.bia, { type: 'round.end' }))).toBe(
-      'Só o mestre passa a rodada.',
-    );
-    expect(eventos(m.mesa.aplicar(m.ana, { type: 'round.end' }))).toEqual([
-      { type: 'round.started', numero: 2, seq: 1 },
-    ]);
-    const registro = m.db.select().from(sessionLog).where(eq(sessionLog.campaignId, m.caso)).all();
-    expect(registro).toMatchObject([
-      { seq: 1, tipo: 'round.started', dados: { type: 'round.started', numero: 2, seq: 1 } },
-    ]);
+    eventos(m.mesa.aplicar(m.ana, { type: 'poi.create', nome: 'Porão', x: 100, y: 100 }));
+    const poiId = m.mesa.estado.pois[0]?.id ?? '';
+    const interagir = { type: 'poi.investigate', poiId, modo: 'interagir', texto: 'Abro a porta' };
+    for (let i = 0; i < 3; i++) {
+      expect(eventos(m.mesa.aplicar(m.bia, interagir)).map((e) => e.type)).toEqual([
+        'chat.message',
+      ]);
+    }
+    expect(motivo(m.mesa.aplicar(m.bia, { type: 'round.end' }))).toBe('Comando desconhecido.');
   });
 
-  it('uma ação por rodada: recusa a segunda ação do jogador e libera ao encerrar; sem rodadas, é livre', () => {
+  it('no combate, a vez é de quem age: 1 ação importante, até 6 quadrados, e reação fora da vez', () => {
     const m = montar();
-    expect(eventos(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId: 'poi_1' }))).toEqual([
-      { type: 'round.acted', userId: m.bia.id, seq: 1 },
-    ]);
-    expect(m.mesa.estado.rodada.agiram).toEqual([m.bia.id]);
-    expect(motivo(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId: 'poi_2' }))).toBe(
-      'Você já usou sua ação nesta rodada. Aguarde o mestre encerrar a rodada.',
+    eventos(m.mesa.aplicar(m.ana, { type: 'poi.create', nome: 'Porão', x: 100, y: 100 }));
+    const poiId = m.mesa.estado.pois[0]?.id ?? '';
+    const interagir = { type: 'poi.investigate', poiId, modo: 'interagir', texto: 'Chuto a porta' };
+    const testar = { type: 'test.resolve', personagemId: m.davi, periciaId: 'luta' };
+    // Grade de 50 px: 6 quadrados são 300 px.
+    const token = criarToken(m, { personagemId: m.davi });
+    const vulto = criarToken(m);
+    eventos(
+      m.mesa.aplicar(m.ana, {
+        type: 'combat.start',
+        participantes: [
+          {
+            id: 'p_davi',
+            tipo: 'jogador',
+            nome: 'Davi',
+            tokenId: token.id,
+            donoId: m.bia.id,
+            personagemId: m.davi,
+            iniciativa: 15,
+            oculto: false,
+            incapacitado: false,
+            condicoes: [],
+          },
+          {
+            id: 'p_vulto',
+            tipo: 'npc',
+            nome: 'Vulto',
+            tokenId: vulto.id,
+            donoId: null,
+            personagemId: null,
+            iniciativa: 5,
+            oculto: false,
+            incapacitado: false,
+            condicoes: [],
+          },
+        ],
+      }),
     );
-    // Outro jogador ainda pode agir; o mestre encerra e todos voltam a agir.
-    expect(eventos(m.mesa.aplicar(m.caio, { type: 'poi.investigate', poiId: 'poi_1' }))).toEqual([
-      { type: 'round.acted', userId: m.caio.id, seq: 2 },
-    ]);
-    eventos(m.mesa.aplicar(m.ana, { type: 'round.end' }));
-    expect(m.mesa.estado.rodada.agiram).toEqual([]);
-    expect(eventos(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId: 'poi_2' }))).toEqual([
-      { type: 'round.acted', userId: m.bia.id, seq: 4 },
-    ]);
 
-    // Com a opção desligada no caso, não há limite de ações.
-    m.db.update(campaigns).set({ rodadas: false }).where(eq(campaigns.id, m.caso)).run();
-    expect(eventos(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId: 'poi_3' }))).toEqual([]);
-    expect(eventos(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId: 'poi_4' }))).toEqual([]);
+    // Na vez do Davi: a primeira ação importante passa e fica marcada; a segunda (e um teste), não.
+    expect(eventos(m.mesa.aplicar(m.bia, interagir)).map((e) => e.type)).toEqual([
+      'combat.updated',
+      'chat.message',
+    ]);
+    expect(m.mesa.estado.combate?.turno?.acaoImportante).toBe(true);
+    const jaUsou = 'Você já usou a ação importante deste turno. Mova-se ou encerre o turno.';
+    expect(motivo(m.mesa.aplicar(m.bia, interagir))).toBe(jaUsou);
+    expect(motivo(m.mesa.aplicar(m.bia, testar))).toBe(jaUsou);
+
+    // Anda até 6 quadrados de onde saiu, em quantos passos quiser; 7 é demais.
+    eventos(m.mesa.aplicar(m.bia, { type: 'token.move', tokenId: token.id, x: 250, y: 100 }));
+    expect(m.mesa.estado.combate?.turno?.inicio).toEqual({ x: 100, y: 100 });
+    eventos(m.mesa.aplicar(m.bia, { type: 'token.move', tokenId: token.id, x: 400, y: 100 }));
+    expect(
+      motivo(m.mesa.aplicar(m.bia, { type: 'token.move', tokenId: token.id, x: 450, y: 100 })),
+    ).toBe('No combate, você anda até 6 quadrados por turno.');
+    expect(
+      motivo(m.mesa.aplicar(m.bia, { type: 'token.drag', tokenId: token.id, x: 450, y: 100 })),
+    ).toBe('No combate, você anda até 6 quadrados por turno.');
+
+    // Na vez do Vulto: o jogador não anda nem investiga, mas testa (é a reação dele) sem gastar nada.
+    eventos(m.mesa.aplicar(m.ana, { type: 'combat.nextTurn' }));
+    const naoEhAVez = 'Não é o seu turno. Espere a sua vez no combate.';
+    expect(motivo(m.mesa.aplicar(m.bia, interagir))).toBe(naoEhAVez);
+    expect(
+      motivo(m.mesa.aplicar(m.bia, { type: 'token.move', tokenId: token.id, x: 400, y: 150 })),
+    ).toBe('Não é o seu turno. Espere a sua vez para mover o token.');
+    expect(eventos(m.mesa.aplicar(m.bia, testar)).map((e) => e.type)).toEqual([
+      'test.resolved',
+      'character.changed',
+    ]);
+    // O mestre nunca é barrado.
+    eventos(m.mesa.aplicar(m.ana, { type: 'token.move', tokenId: vulto.id, x: 1500, y: 1000 }));
+    eventos(m.mesa.aplicar(m.ana, { type: 'token.move', tokenId: token.id, x: 1500, y: 1100 }));
+
+    // Turno novo, orçamento novo.
+    eventos(m.mesa.aplicar(m.ana, { type: 'combat.nextTurn' }));
+    expect(m.mesa.estado.combate?.turno).toEqual({ acaoImportante: false, inicio: null });
+    expect(eventos(m.mesa.aplicar(m.bia, interagir)).map((e) => e.type)).toContain('chat.message');
+
+    // Sem combate, tudo volta a ser livre.
+    eventos(m.mesa.aplicar(m.ana, { type: 'combat.end' }));
+    eventos(m.mesa.aplicar(m.bia, interagir));
+    eventos(m.mesa.aplicar(m.bia, { type: 'token.move', tokenId: token.id, x: 100, y: 100 }));
   });
 
   it('movimento não entra no registro da sessão', () => {
@@ -384,10 +483,15 @@ describe('mapa', () => {
     expect(m.mesa.estado.tokens).toEqual([]);
 
     criarToken(m, { nome: 'No porão' });
+    // A névoa por área é do mapa, como o breu: fica no porão e não vai para o outro.
+    const neblina = { tipo: 'retangulo', x: 10, y: 10, largura: 100, altura: 100 } as const;
+    eventos(m.mesa.aplicar(m.ana, { type: 'mist.addArea', forma: neblina, nivel: 70 }));
     eventos(m.mesa.aplicar(m.ana, { type: 'map.activate', mapaId: primeiro }));
     expect(m.mesa.estado.tokens.map((t) => t.nome)).toEqual(['No primeiro']);
+    expect(m.mesa.estado.nevoaAreas).toEqual([]);
     eventos(m.mesa.aplicar(m.ana, { type: 'map.activate', mapaId: segundo.id }));
     expect(m.mesa.estado.tokens.map((t) => t.nome)).toEqual(['No porão']);
+    expect(m.mesa.estado.nevoaAreas).toMatchObject([{ forma: neblina, nivel: 70 }]);
   });
 
   it('a troca entra no registro da sessão; ativar o mapa que já está na mesa não faz nada', () => {
@@ -733,19 +837,17 @@ describe('dados avulsos, testes da ficha e chat', () => {
       ),
     ).toBe('Esta ficha está no modo de dados físicos: role na mão e informe o resultado.');
 
-    // Nem outro jogador nem o mestre informam dados físicos na ficha alheia.
-    for (const quem of [m.caio, m.ana]) {
-      expect(
-        motivo(
-          m.mesa.aplicar(quem, {
-            type: 'test.report',
-            personagemId: m.davi,
-            periciaId: 'maquinas',
-            resultado: { modo: 'dados', valores: [5, 8] },
-          }),
-        ),
-      ).toBe('Só quem joga com este personagem pode informar dados físicos.');
-    }
+    // Outro jogador não informa dados físicos na ficha alheia.
+    expect(
+      motivo(
+        m.mesa.aplicar(m.caio, {
+          type: 'test.report',
+          personagemId: m.davi,
+          periciaId: 'maquinas',
+          resultado: { modo: 'dados', valores: [5, 8] },
+        }),
+      ),
+    ).toBe('Só quem joga com este personagem ou o mestre pode informar dados físicos.');
 
     const gerados = eventos(
       m.mesa.aplicar(m.bia, {
@@ -778,6 +880,35 @@ describe('dados avulsos, testes da ficha e chat', () => {
         }),
       ),
     ).toBe('O mestre deste caso não permite dados físicos. Troque a ficha para dados virtuais.');
+  });
+
+  it('o mestre usa os próprios dados em qualquer ficha: físicos ou virtuais, como ele escolher', () => {
+    const m = montar();
+    const teste = { personagemId: m.davi, periciaId: 'maquinas' } as const;
+    // O caso nem permite dados físicos aos jogadores: isso não vale para o mestre.
+    m.db.update(campaigns).set({ dadosFisicos: false }).where(eq(campaigns.id, m.caso)).run();
+
+    // Ficha no modo virtual: o mestre rolou na mão e informa.
+    expect(
+      eventos(
+        m.mesa.aplicar(m.ana, {
+          type: 'test.report',
+          ...teste,
+          resultado: { modo: 'dados', valores: [5, 6] },
+        }),
+      )[0],
+    ).toMatchObject({
+      type: 'test.resolved',
+      registro: { origem: 'fisico', autor: { id: m.ana.id }, resultado: { total: 11 } },
+    });
+
+    // Ficha no modo físico: o mestre deixa o app rolar.
+    const fichaFisica: FichaOp2 = { ...fichaDoDavi(), modoDados: 'fisico' };
+    m.db.update(characters).set({ ficha: fichaFisica }).where(eq(characters.id, m.davi)).run();
+    expect(eventos(m.mesa.aplicar(m.ana, { type: 'test.resolve', ...teste }))[0]).toMatchObject({
+      type: 'test.resolved',
+      registro: { origem: 'virtual' },
+    });
   });
 
   it('chat.send: mensagem comum, narração só do mestre e sussurro só para membro do caso', () => {
@@ -905,7 +1036,6 @@ describe('salas e pontos de interesse (#82, #83)', () => {
     expect(
       motivo(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId, modo: 'investigar' })),
     ).toBe('Esse ponto de interesse não existe neste mapa.');
-    expect(m.mesa.estado.rodada.agiram).toEqual([]);
     expect(m.mesa.aplicar(m.ana, { type: 'poi.investigate', poiId, modo: 'liberar' }).ok).toBe(
       true,
     );
@@ -926,12 +1056,10 @@ describe('salas e pontos de interesse (#82, #83)', () => {
     const poiId = m.mesa.estado.pois[0]?.id ?? '';
     eventos(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId, modo: 'desafio' }));
     expect(m.mesa.estado.pois[0]?.estadoDesafio?.resolvido).toBe(true);
-    eventos(m.mesa.aplicar(m.ana, { type: 'round.end' }));
 
     expect(motivo(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId, modo: 'desafio' }))).toBe(
       'Este desafio já foi superado.',
     );
-    expect(m.mesa.estado.rodada.agiram).toEqual([]);
   });
 
   it('investigar, examinar (−1 PD sem novidade), interagir e desafio travado (#84, #85, #86)', () => {
@@ -966,8 +1094,7 @@ describe('salas e pontos de interesse (#82, #83)', () => {
     expect(m.mesa.estado.pois[0]?.informacoes[0]?.descoberta).toBe(true);
     expect(m.mesa.estado.pois[0]?.informacoes[1]?.descoberta).toBeFalsy();
 
-    // 2. Mestre encerra rodada; Bia Examina sem achar nada novo -> perde 1 PD.
-    eventos(m.mesa.aplicar(m.ana, { type: 'round.end' }));
+    // 2. Bia Examina sem achar nada novo -> perde 1 PD.
     const pdAntes = (
       m.db.select().from(characters).where(eq(characters.id, m.davi)).get()?.ficha as {
         pd: number;
@@ -989,7 +1116,6 @@ describe('salas e pontos de interesse (#82, #83)', () => {
     expect(pdDepois).toBe(pdAntes - 1);
 
     // 3. Interagir envia descrição ao chat da mesa.
-    eventos(m.mesa.aplicar(m.ana, { type: 'round.end' }));
     const inter = eventos(
       m.mesa.aplicar(m.bia, {
         type: 'poi.investigate',
@@ -999,18 +1125,15 @@ describe('salas e pontos de interesse (#82, #83)', () => {
       }),
     );
     expect(inter).toMatchObject([
-      { type: 'round.acted' },
       { type: 'chat.message', texto: '[Armário de fitas] Lanço luz por baixo da fresta' },
     ]);
 
     // 4. Esgotar tentativas no desafio trava o ponto até o mestre liberar.
     for (let i = 0; i < 4; i++) {
-      eventos(m.mesa.aplicar(m.ana, { type: 'round.end' }));
       eventos(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId, modo: 'desafio' }));
     }
     expect(m.mesa.estado.pois[0]?.estadoDesafio?.travado).toBe(true);
 
-    eventos(m.mesa.aplicar(m.ana, { type: 'round.end' }));
     expect(
       motivo(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId, modo: 'investigar' })),
     ).toBe('Este ponto está travado. Aguarde o mestre liberar.');

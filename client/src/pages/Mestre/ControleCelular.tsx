@@ -1,10 +1,9 @@
-// Aba Controle do mestre no celular (#98): controla a sessão sem desenhar — encerrar rodada,
-// pedir teste, grupo com ajuste rápido, trilha, NPCs (ocultar/mostrar) e pistas (revelar/revogar),
+// Aba Controle do mestre no celular (#98): controla a sessão sem desenhar — pedir teste,
+// grupo com ajuste rápido, trilha, NPCs (ocultar/mostrar) e pistas (revelar/revogar),
 // com aviso fixo de que névoa, salas, props e mapa ficam no computador.
 import { Link } from 'react-router';
 import type {
   ComandoDaMesa,
-  EstadoDaRodada,
   ItemDoInventario,
   Membro,
   PersonagemNaMesa,
@@ -20,7 +19,6 @@ import { Button, Icon, Note, useToast } from '../../ui/index.ts';
 
 export interface ControleCelularProps {
   campanhaId: string;
-  rodada: EstadoDaRodada;
   trilha: TrilhaTocando | null;
   tokens: readonly TokenNaMesa[];
   pistas: readonly PistaNaMesa[];
@@ -35,7 +33,6 @@ export interface ControleCelularProps {
 
 export function ControleCelular({
   campanhaId,
-  rodada,
   trilha,
   tokens,
   pistas,
@@ -59,19 +56,8 @@ export function ControleCelular({
     <div className="col mestre-controle-celular" style={{ gap: 12, padding: '8px 12px 20px' }}>
       <Note role="note">Névoa, salas, props e mapa só no computador.</Note>
 
-      {/* Rodada e Trilha */}
-      <section className="col" aria-label="Rodada e trilha" style={{ gap: 8 }}>
-        <div className="row between" style={{ alignItems: 'center' }}>
-          <span className="lab">Rodada {rodada.numero}</span>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => void executar({ type: 'round.end' }, 'Não deu para encerrar a rodada')}
-          >
-            Encerrar rodada
-          </Button>
-        </div>
-
+      {/* Trilha */}
+      <section className="col" aria-label="Trilha" style={{ gap: 8 }}>
         <div
           className="row between"
           style={{

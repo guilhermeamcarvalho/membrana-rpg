@@ -2,6 +2,7 @@
 // mestre, "Iniciar combate", "Próximo turno" e "Encerrar combate", com a confirmação.
 import { useState } from 'react';
 import type {
+  BlocoDoEscudo,
   ComandoDaMesa,
   EstadoDoCombate,
   Membro,
@@ -19,6 +20,8 @@ export interface CombateNoTopoProps {
   meuId: string;
   membros: readonly Membro[];
   personagens: readonly PersonagemNaMesa[];
+  /** As ameaças do Escudo, para o modal de iniciar combate. */
+  ameacas: readonly BlocoDoEscudo[];
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
 }
 
@@ -29,6 +32,7 @@ export function CombateNoTopo({
   meuId,
   membros,
   personagens,
+  ameacas,
   enviar,
 }: CombateNoTopoProps) {
   const avisos = useToast();
@@ -110,7 +114,7 @@ export function CombateNoTopo({
           tokens={visao.tokens}
           membros={membros}
           personagens={personagens}
-          escudo={visao.escudo ?? null}
+          ameacas={ameacas}
           meuId={meuId}
           enviar={enviar}
           aoFalhar={(motivo) =>

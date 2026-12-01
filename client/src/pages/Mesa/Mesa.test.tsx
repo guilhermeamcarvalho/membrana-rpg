@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import type {
   ComandoDaMesa,
   EventoDaMesa,
+  FichaOp2,
   MapaDoCaso,
   RespostaDoComando,
   TokenNaMesa,
@@ -114,10 +115,10 @@ const visao = (campos: Partial<VisaoDaMesa> = {}): VisaoDaMesa => ({
   props: [],
   breu: [],
   nevoa: 0,
+  nevoaAreas: [],
   pois: [],
   pistas: [],
   inventario: [],
-  rodada: { numero: 3, agiram: [] },
   trilha: null,
   ...campos,
 });
@@ -158,8 +159,37 @@ describe('conexão', () => {
     expect((socket().opcoes as { auth: unknown }).auth).toEqual({ campanhaId: 'cmp_1' });
     expect(await screen.findByTestId('palco')).toHaveProperty('textContent', 'Rádio, 2º andar');
     expect(screen.getByRole('heading', { name: 'O Sinal de Santa Ermida' })).toBeDefined();
-    expect(screen.getByText('Sua vez').getAttribute('role')).toBe('status');
+    // Fora do combate a mesa é livre: não há "Sua vez".
+    expect(screen.queryByText('Sua vez')).toBeNull();
     expect(screen.getByText('Ao vivo')).toBeDefined();
+  });
+
+  it('no combate, o jogador vê quando é a vez dele e o que já gastou no turno', async () => {
+    const participante = {
+      id: 'p_marta',
+      tipo: 'jogador' as const,
+      nome: 'Marta',
+      tokenId: null,
+      donoId: 'usr_1',
+      personagemId: null,
+      iniciativa: 12,
+      oculto: false,
+      incapacitado: false,
+      condicoes: [],
+    };
+    const combate = { ativo: true, rodada: 1, turnoIndex: 0, participantes: [participante] };
+    await naMesa({ ...visao(), combate });
+    expect((await screen.findByText('Sua vez')).getAttribute('role')).toBe('status');
+    // No aviso do turno e na linha de quem está na vez.
+    expect(screen.getAllByText('Ação importante livre · anda até 6 quadrados')).toHaveLength(2);
+
+    socket().receber({
+      type: 'combat.updated',
+      combate: { ...combate, turno: { acaoImportante: true, inicio: null } },
+      seq: 2,
+    });
+    expect(await screen.findByText('Ação usada')).toBeDefined();
+    expect(screen.queryByText('Sua vez')).toBeNull();
   });
 
   it('recusada pelo servidor: diz por quê e leva de volta à Central', async () => {
@@ -755,7 +785,7 @@ describe('névoa da Membrana', () => {
 
   it('N abre a régua; arrastar manda um nível só, depois de parar', async () => {
     const painel = await abrirNevoa();
-    const regua = within(painel).getByRole('slider', { name: 'Nível da névoa' });
+    const regua = within(painel).getByRole('slider', { name: 'Névoa da cena inteira' });
     fireEvent.change(regua, { target: { value: '20' } });
     fireEvent.change(regua, { target: { value: '45' } });
     expect(within(painel).getByText('Névoa densa')).toBeDefined();
@@ -767,17 +797,55 @@ describe('névoa da Membrana', () => {
   it('os atalhos mandam na hora; a legenda do mestre mostra o nível', async () => {
     const painel = await abrirNevoa({ nevoa: 30 });
     expect(screen.getByText('Névoa fina (30%)')).toBeDefined();
-    expect(within(painel).getByRole('button', { name: 'Fina' }).getAttribute('aria-pressed')).toBe(
+    const atalhos = within(painel).getByRole('group', { name: 'Atalhos da névoa da cena' });
+    expect(within(atalhos).getByRole('button', { name: 'Fina' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
-    fireEvent.click(within(painel).getByRole('button', { name: 'Espessa' }));
-    fireEvent.click(within(painel).getByRole('button', { name: 'Sem névoa' }));
+    fireEvent.click(within(atalhos).getByRole('button', { name: 'Espessa' }));
+    fireEvent.click(within(atalhos).getByRole('button', { name: 'Sem névoa' }));
     await waitFor(() => {
       expect(socket().comandos).toEqual([
         { type: 'mist.set', nivel: 100 },
         { type: 'mist.set', nivel: 0 },
       ]);
     });
+  });
+
+  it('por área: com a ferramenta aberta, o mapa desenha a névoa na densidade escolhida', async () => {
+    const area = {
+      id: 'nva_1',
+      forma: { tipo: 'retangulo' as const, x: 0, y: 0, largura: 80, altura: 60 },
+      nivel: 60,
+    };
+    const painel = await abrirNevoa({ nevoaAreas: [area] });
+    expect(screen.getByText('Névoa em 1 área')).toBeDefined();
+    // O palco recebe o traço: o mapa vira prancheta, como no breu.
+    expect(palco().tracoDaNevoa).toBe('retangulo');
+
+    const densidade = within(painel).getByRole('group', { name: 'Densidade da próxima área' });
+    fireEvent.click(within(densidade).getByRole('button', { name: 'Espessa' }));
+    fireEvent.click(within(painel).getByRole('button', { name: 'Polígono' }));
+    await waitFor(() => {
+      expect(palco().tracoDaNevoa).toBe('poligono');
+    });
+    act(() => {
+      palco().aoDesenharNevoa?.(area.forma);
+    });
+    fireEvent.click(within(painel).getByRole('button', { name: 'Área 1: Fina' }));
+    fireEvent.click(within(painel).getByRole('button', { name: 'Apagar Área 1' }));
+    await waitFor(() => {
+      expect(socket().comandos).toEqual([
+        { type: 'mist.addArea', forma: area.forma, nivel: 100 },
+        { type: 'mist.updateArea', areaId: 'nva_1', nivel: 30 },
+        { type: 'mist.removeArea', areaId: 'nva_1' },
+      ]);
+    });
+  });
+
+  it('sem a ferramenta aberta, o mapa não desenha névoa', async () => {
+    await naMesa(visao({ papel: 'mestre' }));
+    await screen.findByTestId('palco');
+    expect(palco().tracoDaNevoa ?? null).toBeNull();
   });
 
   it('vale sem mapa na mesa', async () => {
@@ -895,6 +963,48 @@ describe('dados, testes, chat e registro na página da Mesa', () => {
     expect(screen.queryByRole('region', { name: 'Resultado do teste na mesa' })).toBeNull();
   });
 
+  it('o mestre escolhe os próprios dados: no físico, informa o resultado em qualquer ficha', async () => {
+    // A ficha do Davi está no modo virtual: o modo do mestre é outro, e só dele.
+    const daviVirtual = personagem();
+    await naMesa(visao({ papel: 'mestre' }), {
+      'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe({ papel: 'mestre' }) }),
+      'GET /api/campanhas/cmp_1/registro': json(200, {
+        eventos: [],
+        personagens: [
+          { id: daviVirtual.id, donoId: 'usr_2', nome: daviVirtual.ficha.nome, perfil: null },
+        ],
+      }),
+      'GET /api/personagens/chr_davi': json(200, { personagem: daviVirtual }),
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Dados' }));
+    const painel = await screen.findByRole('complementary', { name: 'Dados e testes' });
+    expect(await within(painel).findByText(/Seus dados de mestre/)).toBeDefined();
+    fireEvent.click(within(painel).getByRole('button', { name: /Dados físicos/ }));
+    fireEvent.click(within(painel).getByRole('button', { name: /Testar Percepção/ }));
+
+    const modal = await screen.findByRole('dialog');
+    // O mestre conhece a DT: no modal dele, ela aparece.
+    expect(within(modal).getByText('DT 7')).toBeDefined();
+    const campos = within(modal).getAllByLabelText(/^Valor do /);
+    for (const campo of campos) {
+      fireEvent.change(campo, { target: { value: '4' } });
+    }
+    fireEvent.click(within(modal).getByRole('button', { name: 'Enviar resultado' }));
+
+    await waitFor(() => {
+      expect(socket().comandos).toContainEqual({
+        type: 'test.report',
+        personagemId: 'chr_davi',
+        periciaId: 'percepcao',
+        dt: 7,
+        resultado: { modo: 'dados', valores: campos.map(() => 4) },
+      });
+    });
+    // A escolha fica guardada para a próxima vez.
+    expect(localStorage.getItem('membrana:dados-do-mestre')).toBe('fisico');
+  });
+
   it('no modo de dados físicos abre o modal e envia test.report', async () => {
     const daviFisico = personagem({}, { modoDados: 'fisico' });
     await naMesa(visao(), {
@@ -921,14 +1031,13 @@ describe('dados, testes, chat e registro na página da Mesa', () => {
         type: 'test.report',
         personagemId: 'chr_davi',
         periciaId: 'percepcao',
-        dt: 7,
         resultado: { modo: 'dados', valores: campos.map(() => 4) },
       });
     });
   });
 });
 
-describe('layout recolhível, painel do jogador e ordem da rodada', () => {
+describe('layout recolhível, painel do jogador e quem está na mesa', () => {
   it('recolhe os painéis esquerdo e direito e lembra a escolha ao reabrir', async () => {
     await naMesa(visao());
     expect(await screen.findByRole('complementary', { name: 'Você e o grupo' })).toBeDefined();
@@ -980,11 +1089,92 @@ describe('layout recolhível, painel do jogador e ordem da rodada', () => {
     expect(await screen.findByRole('complementary', { name: 'Dados e testes' })).toBeDefined();
   });
 
-  it('ordem da rodada mostra quem age, quem já agiu e quem está ausente; mestre encerra a rodada', async () => {
+  it('a aba do mestre abre qualquer ficha da mesa e as ameaças do Escudo', async () => {
+    const davi = personagem();
+    const vigia = personagem({ id: 'chr_vigia', donoId: 'usr_9' }, { nome: 'Vigia Noturno' });
+    await naMesa(visao({ papel: 'mestre' }), {
+      'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe({ papel: 'mestre' }) }),
+      'GET /api/campanhas/cmp_1/registro': json(200, {
+        eventos: [],
+        personagens: [
+          { id: davi.id, donoId: MARTA.id, nome: davi.ficha.nome, perfil: 'executor' },
+          { id: vigia.id, donoId: 'usr_9', nome: 'Vigia Noturno', perfil: null },
+        ],
+      }),
+      'GET /api/personagens/chr_davi': json(200, { personagem: davi }),
+      'GET /api/personagens/chr_vigia': json(200, { personagem: vigia }),
+      // As ameaças vêm das notas do Escudo, fora do estado da mesa.
+      'GET /api/campanhas/cmp_1/escudo/notas': json(200, {
+        notas: {
+          regras: [],
+          ameacas: [
+            {
+              id: 'amc_z',
+              titulo: 'Zumbi',
+              texto: 'Arrasta a perna.',
+              ficha: {
+                fisico: 'd8',
+                mente: 'd4',
+                emocao: 'd6',
+                acrobacia: 'd4',
+                luta: 'd6',
+                pontaria: 'd4',
+                pvMax: 8,
+                pdMax: 4,
+                patamar: 'capanga',
+              },
+            },
+            // Anotado no Escudo sem ficha de combate: aparece também.
+            { id: 'amc_d', titulo: 'Delegado', texto: 'Sabe mais do que diz.', ficha: null },
+          ],
+          relogios: [],
+          segredos: [],
+        },
+      }),
+    });
+
+    const fichas = await screen.findByRole('group', { name: 'Fichas da mesa' });
+    expect(within(fichas).getByRole('button', { name: 'Grupo' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    // O NPC com ficha completa do mestre aparece marcado; a ameaça, no grupo das ameaças.
+    expect(await within(fichas).findByRole('button', { name: 'Vigia · NPC' })).toBeDefined();
+
+    fireEvent.click(within(fichas).getByRole('button', { name: 'Davi' }));
+    const [primeiro] = await screen.findAllByRole('button', { name: /^Teste rápido de / });
+    // O seletor de modo (virtual ou físico) fica só no painel Dados e testes, não na ficha ao lado.
+    expect(screen.queryByRole('group', { name: 'Como rolar os dados' })).toBeNull();
+    if (!primeiro) throw new Error('sem teste rápido');
+    fireEvent.click(primeiro);
+    await waitFor(() => {
+      expect(
+        socket().comandos.some(
+          (c) => c.type === 'test.resolve' && c.personagemId === 'chr_davi' && c.dt === 7,
+        ),
+      ).toBe(true);
+    });
+
+    fireEvent.click(within(fichas).getByRole('button', { name: 'Zumbi' }));
+    expect(await screen.findByText('Arrasta a perna.')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Rolar em segredo' })).toBeDefined();
+
+    // A lista de ameaças recolhe, para não empurrar o resto da barra.
+    const cabecaAmeacas = within(fichas).getByRole('button', { name: 'Ameaças (2)' });
+    fireEvent.click(cabecaAmeacas);
+    expect(cabecaAmeacas.getAttribute('aria-expanded')).toBe('false');
+    expect(within(fichas).queryByRole('button', { name: 'Delegado · sem ficha' })).toBeNull();
+    fireEvent.click(cabecaAmeacas);
+
+    fireEvent.click(within(fichas).getByRole('button', { name: 'Delegado · sem ficha' }));
+    expect(await screen.findByText('Sabe mais do que diz.')).toBeDefined();
+    expect(screen.getByText(/Sem ficha de combate/)).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Rolar em segredo' })).toBeNull();
+  });
+
+  it('fora do combate, o painel mostra quem está na mesa e quem está ausente; o mestre inicia o combate', async () => {
     await naMesa(
       visao({
         papel: 'mestre',
-        rodada: { numero: 3, agiram: ['usr_1'] },
         tokens: [
           {
             id: 'tok_z',
@@ -998,29 +1188,6 @@ describe('layout recolhível, painel do jogador e ordem da rodada', () => {
             personagemId: null,
           },
         ],
-        escudo: JSON.stringify({
-          regras: [],
-          ameacas: [
-            {
-              id: 'amc_z',
-              titulo: 'Zumbi',
-              texto: '',
-              ficha: {
-                fisico: 'd6',
-                mente: 'd4',
-                emocao: 'd4',
-                acrobacia: 'd6',
-                luta: 'd6',
-                pontaria: 'd4',
-                pvMax: 10,
-                pdMax: 6,
-                patamar: 'capanga',
-              },
-            },
-          ],
-          relogios: [],
-          segredos: [],
-        }),
       }),
       {
         'GET /api/campanhas/cmp_1': json(200, {
@@ -1033,6 +1200,31 @@ describe('layout recolhível, painel do jogador e ordem da rodada', () => {
               { id: 'usr_3', nome: 'Téo', papel: 'jogador' },
             ],
           }),
+        }),
+        'GET /api/campanhas/cmp_1/escudo/notas': json(200, {
+          notas: {
+            regras: [],
+            ameacas: [
+              {
+                id: 'amc_z',
+                titulo: 'Zumbi',
+                texto: '',
+                ficha: {
+                  fisico: 'd6',
+                  mente: 'd4',
+                  emocao: 'd4',
+                  acrobacia: 'd6',
+                  luta: 'd6',
+                  pontaria: 'd4',
+                  pvMax: 10,
+                  pdMax: 6,
+                  patamar: 'capanga',
+                },
+              },
+            ],
+            relogios: [],
+            segredos: [],
+          },
         }),
       },
     );
@@ -1047,18 +1239,22 @@ describe('layout recolhível, painel do jogador e ordem da rodada', () => {
       seq: 2,
     });
 
-    const ordem = await screen.findByRole('list', { name: 'Ordem da rodada' });
-    const [martaItem, caioItem, teoItem] = within(ordem).getAllByRole('listitem');
-    if (!martaItem || !caioItem || !teoItem) throw new Error('faltou item na ordem');
-    expect(within(martaItem).getByLabelText('Já agiu')).toBeDefined();
-    expect(within(caioItem).getByText('Agindo')).toBeDefined();
+    const naMesaLista = await screen.findByRole('list', { name: 'Quem está na mesa' });
+    const [martaItem, caioItem, teoItem] = within(naMesaLista).getAllByRole('listitem');
+    if (!martaItem || !caioItem || !teoItem) throw new Error('faltou item na lista');
+    expect(within(martaItem).getByText('na mesa')).toBeDefined();
+    expect(within(caioItem).getByText('na mesa')).toBeDefined();
     expect(within(teoItem).getByText('ausente')).toBeDefined();
+    // Fora do combate as ações são livres: ninguém "já agiu" nem espera a vez.
+    expect(screen.queryByLabelText('Já agiu')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar combate' }));
     const dialogo = await screen.findByRole('dialog', { name: 'Iniciar combate' });
     fireEvent.click(within(dialogo).getByRole('button', { name: /iniciar/i }));
     await waitFor(() => {
-      expect(socket().comandos.some((c) => c.type === 'combat.start')).toBe(true);
+      // A ameaça com ficha do Escudo e token no mapa entra na iniciativa.
+      const inicio = socket().comandos.find((c) => c.type === 'combat.start');
+      expect(JSON.stringify(inicio)).toContain('"nome":"Zumbi"');
     });
   });
 
@@ -1210,7 +1406,7 @@ describe('layout recolhível, painel do jogador e ordem da rodada', () => {
     });
 
     const cartao = await screen.findByRole('dialog', { name: 'Ponto 2: Mesa de som' });
-    expect(within(cartao).getByText(/gasta sua ação da rodada/)).toBeDefined();
+    expect(within(cartao).getByText(/no combate, gasta a ação do turno/)).toBeDefined();
     expect(within(cartao).getByText(/custa 1 PD se não houver nada novo/)).toBeDefined();
     expect(within(cartao).getByText(/Descreva a ação; o mestre decide o teste/)).toBeDefined();
     expect(within(cartao).getByText('Fita marcada 33.')).toBeDefined();
@@ -1649,6 +1845,54 @@ describe('painéis recolhidos', () => {
 
     const lateral = await screen.findByRole('complementary', { name: 'Chat e registros' });
     expect(within(lateral).getByRole('tab', { name: 'Guia' })).toBeDefined();
+  });
+});
+
+describe('painel Dados e testes', () => {
+  async function abrirDados(ficha: Partial<FichaOp2> = {}) {
+    const davi = personagem({}, ficha);
+    await naMesa(visao(), {
+      'GET /api/campanhas/cmp_1': json(200, {
+        campanha: detalhe({ meuPersonagem: { id: davi.id, nome: davi.ficha.nome } }),
+      }),
+      'GET /api/personagens/chr_davi': json(200, { personagem: davi }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Dados' }));
+    return screen.findByRole('complementary', { name: 'Dados e testes' });
+  }
+
+  it('um seletor de modo só, sem o resumo da ficha; avulsos numa linha e Rolar em destaque', async () => {
+    const painel = await abrirDados();
+    expect(await within(painel).findByRole('group', { name: 'Como rolar os dados' })).toBeDefined();
+    expect(screen.getAllByRole('group', { name: 'Como rolar os dados' })).toHaveLength(1);
+    // PV, PD e o recurso do perfil ficam na barra lateral, não aqui.
+    expect(within(painel).queryByText(/PV [0-9]+.[0-9]+ · PD/)).toBeNull();
+    expect(within(painel).getByRole('button', { name: 'Rolar' }).className).toContain('red');
+
+    // Os avulsos recolhem (e a escolha fica guardada).
+    const cabeca = within(painel).getByRole('button', { name: 'Dados avulsos' });
+    expect(cabeca.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(cabeca);
+    expect(cabeca.getAttribute('aria-expanded')).toBe('false');
+    expect(within(painel).queryByRole('button', { name: 'd100' })).toBeNull();
+    expect(localStorage.getItem('membrana:dados-avulsos-abertos')).toBe('nao');
+  });
+
+  it('a busca filtra as perícias, sem ligar para acento', async () => {
+    const painel = await abrirDados();
+    const busca = await within(painel).findByRole('searchbox', { name: 'Buscar perícia' });
+    fireEvent.change(busca, { target: { value: 'percepcao' } });
+    const pericias = within(painel).getByRole('group', { name: 'Perícias para testar' });
+    expect(within(pericias).getAllByRole('button')).toHaveLength(1);
+    expect(within(pericias).getByRole('button', { name: /Percepção/ })).toBeDefined();
+    fireEvent.change(busca, { target: { value: 'xyz' } });
+    expect(within(pericias).getByText('Nenhuma perícia com “xyz”.')).toBeDefined();
+  });
+
+  it('no modo físico, o painel diz que os avulsos continuam rolando no app', async () => {
+    const painel = await abrirDados({ modoDados: 'fisico' });
+    expect(await within(painel).findByRole('button', { name: 'Rolar no app' })).toBeDefined();
+    expect(within(painel).getByText(/Os dados avulsos continuam rolando no app/)).toBeDefined();
   });
 });
 

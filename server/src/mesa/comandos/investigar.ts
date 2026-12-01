@@ -17,7 +17,7 @@ import {
 } from '@membrana/shared';
 import { novoId } from '../../db/ids.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
-import { consumirAcaoDaRodada } from './rodada.ts';
+import { gastarAcaoImportante } from './turno.ts';
 
 function resolverPericia(pedida: string | undefined, poi: PoiNaMesa): PericiaOp2 {
   const candidata = pedida ?? poi.pericias[0]?.periciaId ?? 'percepcao';
@@ -72,11 +72,7 @@ export const tratadoresDeInvestigacao: Tratadores = {
     const { poiId, modo, personagemId: pidPedido, periciaId: periciaPedida, texto } = comando;
     const poi = ctx.estado.pois.find((p) => p.id === poiId);
 
-    // Compatibilidade com testes antigos que enviam apenas `{ type: 'poi.investigate', poiId }` sem POIs carregados.
-    if (!poi) {
-      if (modo) throw new Recusa('Esse ponto de interesse não existe neste mapa.');
-      return consumirAcaoDaRodada(ctx);
-    }
+    if (!poi) throw new Recusa('Esse ponto de interesse não existe neste mapa.');
 
     // Sob o breu, o jogador nem recebe o ponto: responde como se não existisse.
     if (!podeConduzirMesa(ctx.quem, ctx.campanha) && sobBreu(ctx.estado.breu, poi)) {
@@ -102,13 +98,14 @@ export const tratadoresDeInvestigacao: Tratadores = {
       throw new Recusa('Este desafio já foi superado.');
     }
 
-    const eventosRodada = consumirAcaoDaRodada(ctx);
+    // Fora do combate, investigar é livre; no combate, é a ação importante do turno (turno.ts).
+    const eventosDoTurno = gastarAcaoImportante(ctx, pidPedido);
 
     if (modo === 'interagir') {
       const acao = texto?.trim();
       if (!acao) throw new Recusa('Descreva o que você quer fazer neste ponto.');
       return [
-        ...eventosRodada,
+        ...eventosDoTurno,
         {
           type: 'chat.message',
           id: novoId('msg'),
@@ -128,7 +125,7 @@ export const tratadoresDeInvestigacao: Tratadores = {
     }
     const ficha = migrarFicha(alvo.ficha);
     const periciaId = resolverPericia(periciaPedida, poi);
-    const saida: EventoDaMesaSemSeq[] = [...eventosRodada];
+    const saida: EventoDaMesaSemSeq[] = [...eventosDoTurno];
 
     if (modo === 'desafio') {
       const desafioAtual =

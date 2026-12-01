@@ -12,6 +12,7 @@ import {
   testarPericia,
 } from '@membrana/shared';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
+import { gastarAcaoDoTeste } from './turno.ts';
 
 function carregarAlvo(ctx: Contexto, personagemId: string) {
   const alvo = ctx.fichaNoCaso(personagemId);
@@ -64,11 +65,15 @@ export const tratadoresDeTestes: Tratadores = {
     if (!podeEditarFicha(ctx.quem, alvo.minimo, ctx.campanha)) {
       throw new Recusa('Só quem joga com este personagem ou o mestre do caso pode testar por ele.');
     }
-    if (alvo.ficha.modoDados === 'fisico') {
+    // O modo da ficha é do jogador; o mestre escolhe os próprios dados (virtuais aqui).
+    const mestre = podeConduzirMesa(ctx.quem, ctx.campanha);
+    if (!mestre && alvo.ficha.modoDados === 'fisico') {
       throw new Recusa(
         'Esta ficha está no modo de dados físicos: role na mão e informe o resultado.',
       );
     }
+    // Antes de rolar: no combate, na sua vez, o teste é a ação importante (turno.ts).
+    const eventosDoTurno = gastarAcaoDoTeste(ctx, personagemId);
     const dt = dtDoTeste(ctx, periciaId, pedido.dt);
     const teste = rodarRegra(() => testarPericia(alvo.ficha, { ...pedido, dt }, ctx.sorteio));
     const registro = ctx.gravarTeste({
@@ -79,6 +84,7 @@ export const tratadoresDeTestes: Tratadores = {
       teste,
     });
     return [
+      ...eventosDoTurno,
       { type: 'test.resolved', registro },
       { type: 'character.changed', campanhaId: ctx.campanha.id, personagemId, removido: false },
     ];
@@ -126,16 +132,20 @@ export const tratadoresDeTestes: Tratadores = {
     };
     const alvo = carregarAlvo(ctx, personagemId);
     if (!podeInformarTeste(ctx.quem, alvo.minimo, ctx.campanha)) {
-      throw new Recusa('Só quem joga com este personagem pode informar dados físicos.');
+      throw new Recusa('Só quem joga com este personagem ou o mestre pode informar dados físicos.');
     }
-    if (alvo.ficha.modoDados !== 'fisico') {
+    // O mestre rola na mão quando quiser, em qualquer ficha: o modo da ficha e a opção "dados
+    // físicos" do caso valem para os jogadores.
+    const mestre = podeConduzirMesa(ctx.quem, ctx.campanha);
+    if (!mestre && alvo.ficha.modoDados !== 'fisico') {
       throw new Recusa('Esta ficha está no modo de dados virtuais: quem rola é o app.');
     }
-    if (!alvo.dadosFisicos) {
+    if (!mestre && !alvo.dadosFisicos) {
       throw new Recusa(
         'O mestre deste caso não permite dados físicos. Troque a ficha para dados virtuais.',
       );
     }
+    const eventosDoTurno = gastarAcaoDoTeste(ctx, personagemId);
     const dt = dtDoTeste(ctx, periciaId, pedido.dt);
     const teste = rodarRegra(() =>
       registrarTesteInformado(
@@ -152,6 +162,7 @@ export const tratadoresDeTestes: Tratadores = {
       teste,
     });
     return [
+      ...eventosDoTurno,
       { type: 'test.resolved', registro },
       { type: 'character.changed', campanhaId: ctx.campanha.id, personagemId, removido: false },
     ];

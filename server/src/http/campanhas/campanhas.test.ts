@@ -64,7 +64,6 @@ describe('POST /api/campanhas', () => {
       nome: 'O Sinal de Santa Ermida',
       numero: 1,
       papel: 'mestre',
-      rodadas: true,
       sistema: { id: 'sys_op2', nome: 'Ordem Paranormal II', tipo: 'op2' },
       proximaSessao: '2026-11-22T00:00:00.000Z',
       contagens: { jogadores: 0 },
@@ -192,12 +191,12 @@ describe('PATCH /api/campanhas/:id', () => {
       method: 'PATCH',
       url: `/api/campanhas/${campanha.id}`,
       cookies: ana.cookies,
-      payload: { nome: 'O Sinal de Santa Ermida', rodadas: false, proximaSessao: null },
+      payload: { nome: 'O Sinal de Santa Ermida', dadosFisicos: false, proximaSessao: null },
     });
 
     expect(r.statusCode).toBe(200);
     expect(r.json()).toMatchObject({
-      campanha: { nome: 'O Sinal de Santa Ermida', rodadas: false },
+      campanha: { nome: 'O Sinal de Santa Ermida', dadosFisicos: false },
     });
   });
 
@@ -252,7 +251,6 @@ describe('detalhes do caso (assistente de novo caso)', () => {
     formato: 'one-shot',
     nivelInicial: 2,
     dtPadrao: 9,
-    rodadas: false,
     dadosFisicos: false,
     fichasVisiveis: true,
     agenda: { diaDaSemana: 5, horario: '21:00', frequencia: 'quinzenal' },
@@ -272,7 +270,6 @@ describe('detalhes do caso (assistente de novo caso)', () => {
       formato: 'one-shot',
       nivelInicial: 2,
       dtPadrao: 9,
-      rodadas: false,
       dadosFisicos: false,
       fichasVisiveis: true,
       agenda: { diaDaSemana: 5, horario: '21:00', frequencia: 'quinzenal' },
@@ -293,7 +290,6 @@ describe('detalhes do caso (assistente de novo caso)', () => {
       formato: 'campanha-curta',
       nivelInicial: 1,
       dtPadrao: 7,
-      rodadas: true,
       dadosFisicos: true,
       fichasVisiveis: false,
       agenda: null,
@@ -346,7 +342,6 @@ describe('detalhes do caso (assistente de novo caso)', () => {
     expect(r.json<{ campanha: CampanhaDetalhe }>().campanha).toMatchObject({
       nome: 'Maré Alta',
       tom: 'suspense',
-      rodadas: false,
       dadosFisicos: false,
       fichasVisiveis: true,
       dtPadrao: 9,
@@ -430,6 +425,21 @@ describe('escudo do mestre (#92, #93)', () => {
       cookies: ana.cookies,
     });
     expect(recarregado.json<{ notas: typeof atualizadas }>().notas).toEqual(atualizadas);
+
+    // Só as notas, para a mesa (aba do mestre e combate) ler as ameaças sem o escudo inteiro.
+    const soNotas = await a.inject({
+      method: 'GET',
+      url: `/api/campanhas/${campanha.id}/escudo/notas`,
+      cookies: ana.cookies,
+    });
+    expect(soNotas.statusCode).toBe(200);
+    expect(soNotas.json<{ notas: typeof atualizadas }>().notas).toEqual(atualizadas);
+    const soNotasDoJogador = await a.inject({
+      method: 'GET',
+      url: `/api/campanhas/${campanha.id}/escudo/notas`,
+      cookies: bia.cookies,
+    });
+    expect(soNotasDoJogador.statusCode).toBe(403);
 
     const proibidoGet = await a.inject({
       method: 'GET',

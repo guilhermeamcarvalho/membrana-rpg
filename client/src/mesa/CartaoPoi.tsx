@@ -1,5 +1,5 @@
 // Cartão flutuante do ponto de interesse (artboard 10 · Mesa, #84, #85, #86):
-// mostra Investigar (1 ação), Examinar (−1 PD se não achar nada novo), Interagir (texto livre) e
+// mostra Investigar (livre; no combate, a ação do turno), Examinar (−1 PD se não achar nada novo), Interagir (texto livre) e
 // Desafio de acesso (tentativas e travamento), sempre com o custo visível antes de clicar.
 // Informações ainda não descobertas aparecem como tarjas pretas; recém-descobertas ganham destaque.
 import { useState } from 'react';
@@ -150,8 +150,8 @@ export function CartaoPoi({
             <b>Investigar</b>
             <span>
               {periciaNome}
-              {dtPrincipal !== undefined ? ` · DT ${String(dtPrincipal)}` : ''} · gasta sua ação da
-              rodada
+              {dtPrincipal !== undefined ? ` · DT ${String(dtPrincipal)}` : ''} · no combate, gasta
+              a ação do turno
             </span>
           </button>
 

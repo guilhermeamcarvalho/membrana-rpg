@@ -10,7 +10,7 @@ afterEach(() => {
 });
 
 describe('Mestre no celular — Controle (#98)', () => {
-  it('exibe aviso de recursos só no computador e dispara ações de rodada, NPC e pistas', async () => {
+  it('exibe aviso de recursos só no computador e dispara ações de trilha, NPC e pistas', async () => {
     const enviar = vi.fn().mockResolvedValue({ ok: true });
 
     render(
@@ -18,7 +18,6 @@ describe('Mestre no celular — Controle (#98)', () => {
         <ToastProvider>
           <ControleCelular
             campanhaId="cmp_1"
-            rodada={{ numero: 2, agiram: [] }}
             trilha={{
               faixaId: 'chuva-na-antena',
               nome: 'chuva-na-antena',
@@ -75,10 +74,8 @@ describe('Mestre no celular — Controle (#98)', () => {
 
     expect(screen.getByText('Névoa, salas, props e mapa só no computador.')).toBeDefined();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Encerrar rodada' }));
-    await waitFor(() => {
-      expect(enviar).toHaveBeenCalledWith({ type: 'round.end' });
-    });
+    // Rodadas só existem no combate: o celular não tem mais "Encerrar rodada".
+    expect(screen.queryByRole('button', { name: 'Encerrar rodada' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Parar' }));
     await waitFor(() => {

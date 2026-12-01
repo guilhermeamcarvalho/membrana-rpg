@@ -1,10 +1,10 @@
-// Ordem da rodada no painel esquerdo da mesa (#73), para o mestre e para o jogador. Em combate,
-// vira a ordem de iniciativa: o mestre reordena, acrescenta e tira participantes; o jogador vê
-// de quem é a vez. Fora dele, mostra quem já agiu na rodada e, sem jogadores, o convite.
+// Ordem da rodada no painel esquerdo da mesa (#73), para o mestre e para o jogador. Rodadas só
+// existem no combate: lá, é a ordem de iniciativa (o mestre reordena, acrescenta e tira
+// participantes; todos veem de quem é a vez e o que ela já gastou no turno). Fora dele, a mesa é
+// livre e o painel só mostra quem está nela e, sem jogadores, o convite.
 import { useState } from 'react';
 import {
   type ComandoDaMesa,
-  type EstadoDaRodada,
   type EstadoDoCombate,
   type Membro,
   type Papel,
@@ -17,13 +17,12 @@ import { pedir } from '../../auth/api.ts';
 import { iniciais, linkDoConvite } from '../../casos/formatos.ts';
 import { primeiroNome, TOM_DO_PERFIL } from '../../personagens/formatos.ts';
 import { Avatar, Button, cx, Icon, Input, Tag, useToast } from '../../ui/index.ts';
+import { ehMinhaVez, resumoDoTurno, turnoAtual } from '../turno.ts';
 
 export interface OrdemDaRodadaProps {
   membros: readonly Membro[];
   personagens: readonly PersonagemNaMesa[];
   online: readonly PresencaNaMesa[];
-  rodada: EstadoDaRodada;
-  rodadas: boolean;
   combate?: EstadoDoCombate | null;
   meuId?: string;
   meuPersonagemId?: string | null;
@@ -36,8 +35,6 @@ export function OrdemDaRodada({
   membros,
   personagens,
   online,
-  rodada,
-  rodadas,
   combate = null,
   meuId = '',
   meuPersonagemId = null,
@@ -58,12 +55,8 @@ export function OrdemDaRodada({
 
   if (combate?.ativo) {
     const mestre = papel === 'mestre';
-    const atual = combate.participantes[combate.turnoIndex] ?? null;
-    const meuTurno =
-      !mestre &&
-      atual !== null &&
-      (atual.donoId === meuId ||
-        (meuPersonagemId !== null && atual.personagemId === meuPersonagemId));
+    const meuTurno = !mestre && ehMinhaVez(combate, meuId, meuPersonagemId);
+    const resumo = resumoDoTurno(turnoAtual(combate));
 
     function mover(index: number, delta: number) {
       if (!combate) return;
@@ -136,8 +129,9 @@ export function OrdemDaRodada({
 
         {meuTurno && (
           <div className="combate-meu-turno" role="status">
-            <span className="small">
+            <span className="small col">
               <b>É o seu turno!</b>
+              <span className="muted">{resumo}</span>
             </span>
             <Button
               size="sm"
@@ -222,6 +216,8 @@ export function OrdemDaRodada({
                         .join(' · ')}
                     </span>
                   )}
+                  {/* O limite do turno só vale para jogadores: o mestre move os NPCs à vontade. */}
+                  {ativo && p.tipo === 'jogador' && <span className="small muted">{resumo}</span>}
                 </div>
                 {ativo && <Tag tone="red">Turno</Tag>}
                 {mestre && (
@@ -329,7 +325,7 @@ export function OrdemDaRodada({
   if (jogadores.length === 0) {
     return (
       <div className="col jogador-secao">
-        <span className="lab">Ordem da rodada</span>
+        <span className="lab">Na mesa</span>
         <p className="small muted">Ninguém do grupo entrou ainda.</p>
         {campanhaId && papel === 'mestre' && (
           <Button
@@ -349,50 +345,29 @@ export function OrdemDaRodada({
   }
 
   const onlineIds = new Set(online.map((p) => p.id));
-  const agiramIds = new Set(rodada.agiram);
   const personagemPorDono = Object.fromEntries(personagens.map((p) => [p.donoId, p]));
-  const primeiroAtivoId = rodadas
-    ? (jogadores.find((j) => onlineIds.has(j.id) && !agiramIds.has(j.id))?.id ?? null)
-    : null;
 
   return (
     <div className="col jogador-secao">
       <div className="row between">
-        <span className="lab">Ordem da rodada</span>
-        <span className="small muted tabular">
-          {rodadas
-            ? `${String(agiramIds.size)}/${String(jogadores.length)} agiram`
-            : 'Ações livres'}
-        </span>
+        <span className="lab">Na mesa</span>
+        <span className="small muted">Ações livres</span>
       </div>
-      <div className="list" role="list" aria-label="Ordem da rodada">
+      <div className="list" role="list" aria-label="Quem está na mesa">
         {jogadores.map((j) => {
           const pers = personagemPorDono[j.id];
           const nome = pers ? primeiroNome(pers.nome) || pers.nome : j.nome;
           const tom = pers?.perfil ? TOM_DO_PERFIL[pers.perfil] : 'red';
           const presente = onlineIds.has(j.id);
-          const agiu = rodadas && agiramIds.has(j.id);
-          const agindo = rodadas && j.id === primeiroAtivoId;
-
           return (
             <div
               key={j.id}
               role="listitem"
-              className={cx('li jogador-ordem-item', agindo && 'on', !presente && 'ausente')}
+              className={cx('li jogador-ordem-item', !presente && 'ausente')}
             >
               <Avatar initials={iniciais(nome) || '?'} name={nome} tone={tom} size="sm" />
               <b className="grow small">{nome}</b>
-              {!presente ? (
-                <span className="small muted">ausente</span>
-              ) : agiu ? (
-                <span className="small green jogador-agiu" aria-label="Já agiu">
-                  <Icon name="check" size="sm" />
-                </span>
-              ) : agindo ? (
-                <Tag tone="red">Agindo</Tag>
-              ) : (
-                <span className="small muted">{rodadas ? 'aguardando' : 'na mesa'}</span>
-              )}
+              <span className="small muted">{presente ? 'na mesa' : 'ausente'}</span>
             </div>
           );
         })}

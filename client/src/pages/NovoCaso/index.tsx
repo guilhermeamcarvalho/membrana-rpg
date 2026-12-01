@@ -232,22 +232,6 @@ function Regras({ r, mudar, erro }: PropsDoPasso) {
       <div className="col" style={{ gap: 10 }}>
         <Card className="novo-opcao">
           <Switch
-            checked={r.rodadas}
-            onChange={(rodadas) => {
-              mudar({ rodadas });
-            }}
-            label={
-              <span>
-                <b>Uma ação por rodada</b>
-                <span className="small muted" style={{ display: 'block' }}>
-                  Investigar gasta a ação do jogador; o mestre encerra a rodada.
-                </span>
-              </span>
-            }
-          />
-        </Card>
-        <Card className="novo-opcao">
-          <Switch
             checked={r.dadosFisicos}
             onChange={(dadosFisicos) => {
               mudar({ dadosFisicos });
@@ -415,7 +399,6 @@ function Revisao({ r, irPara, agora }: { r: Rascunho; irPara: (p: number) => voi
       [
         `Nível ${r.nivelInicial}`,
         `DT ${r.dtPadrao}`,
-        r.rodadas ? 'uma ação por rodada' : 'ações livres',
         r.dadosFisicos ? 'dados físicos permitidos' : 'só dados virtuais',
         r.fichasVisiveis ? 'fichas visíveis ao grupo' : 'fichas só para o dono',
       ].join(' · '),

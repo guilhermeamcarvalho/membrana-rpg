@@ -16,7 +16,7 @@ import {
 
 export const PASSOS = [
   { id: 'premissa', nome: 'Premissa', dica: 'Sistema e mistério' },
-  { id: 'regras', nome: 'Regras', dica: 'Nível, DT, rodadas' },
+  { id: 'regras', nome: 'Regras', dica: 'Nível, DT, dados' },
   { id: 'agenda', nome: 'Agenda', dica: 'Quando a mesa se reúne' },
   { id: 'convites', nome: 'Convites', dica: 'Link e código' },
   { id: 'revisao', nome: 'Revisão', dica: 'Confirme e abra' },
@@ -32,7 +32,6 @@ export interface Rascunho {
   formato: Formato;
   nivelInicial: string;
   dtPadrao: string;
-  rodadas: boolean;
   dadosFisicos: boolean;
   fichasVisiveis: boolean;
   temAgenda: boolean;
@@ -51,7 +50,6 @@ export const RASCUNHO_VAZIO: Rascunho = {
   formato: 'campanha-curta',
   nivelInicial: '1',
   dtPadrao: String(DT_PADRAO),
-  rodadas: true,
   dadosFisicos: true,
   fichasVisiveis: false,
   temAgenda: true,
@@ -127,7 +125,6 @@ export function montarPedido(r: Rascunho, agora: Date) {
     formato: r.formato,
     nivelInicial: numero(r.nivelInicial),
     dtPadrao: numero(r.dtPadrao),
-    rodadas: r.rodadas,
     dadosFisicos: r.dadosFisicos,
     fichasVisiveis: r.fichasVisiveis,
     agenda,
@@ -140,8 +137,7 @@ export function montarPedido(r: Rascunho, agora: Date) {
 export function passoDoCampo(campo: string): number {
   const raiz = campo.split('.')[0] ?? '';
   if (['nome', 'gancho', 'tom', 'formato', 'sistemaId'].includes(raiz)) return 0;
-  if (['nivelInicial', 'dtPadrao', 'rodadas', 'dadosFisicos', 'fichasVisiveis'].includes(raiz))
-    return 1;
+  if (['nivelInicial', 'dtPadrao', 'dadosFisicos', 'fichasVisiveis'].includes(raiz)) return 1;
   if (['agenda', 'proximaSessao'].includes(raiz)) return 2;
   if (raiz === 'convite') return 3;
   return 4;

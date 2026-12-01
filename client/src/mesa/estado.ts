@@ -246,6 +246,8 @@ export function aplicarEvento(mesa: MesaNoCliente, evento: EventoDaMesa): MesaNo
       return { ...mesa, seq, eventos, visao: { ...visao, breu: evento.breu } };
     case 'mist.changed':
       return { ...mesa, seq, eventos, visao: { ...visao, nevoa: evento.nivel } };
+    case 'mist.areasChanged':
+      return { ...mesa, seq, eventos, visao: { ...visao, nevoaAreas: evento.areas } };
     case 'map.activated':
       // O mapa novo, com tudo o que está sobre ele, chega logo depois num `mesa.estado`.
       return { ...mesa, seq, eventos, ultimoPulso: null };
@@ -258,19 +260,10 @@ export function aplicarEvento(mesa: MesaNoCliente, evento: EventoDaMesa): MesaNo
       };
     case 'map.changed':
       return { ...mesa, seq, eventos, visao: { ...visao, mapa: evento.mapa } };
+    // Legado: rodadas fora do combate (o registro de sessões antigas ainda as traz).
     case 'round.started':
-      return {
-        ...mesa,
-        seq,
-        eventos,
-        visao: { ...visao, rodada: { numero: evento.numero, agiram: [] } },
-      };
-    case 'round.acted': {
-      const agiram = visao.rodada.agiram.includes(evento.userId)
-        ? visao.rodada.agiram
-        : [...visao.rodada.agiram, evento.userId];
-      return { ...mesa, seq, eventos, visao: { ...visao, rodada: { ...visao.rodada, agiram } } };
-    }
+    case 'round.acted':
+      return { ...mesa, seq, eventos };
     case 'combat.updated':
       return { ...mesa, seq, eventos, visao: { ...visao, combate: evento.combate } };
     case 'combat.started':

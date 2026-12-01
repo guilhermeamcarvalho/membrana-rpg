@@ -620,6 +620,18 @@ describe('projetarRegistro (session_log)', () => {
     expect(projetarEventos(BIA, [pulso], estado, estado)).toEqual([pulso]);
   });
 
+  it('a névoa por área é só visual: o jogador recebe as áreas, na visão e no evento', () => {
+    const area = {
+      id: 'nva_1',
+      forma: { tipo: 'retangulo' as const, x: 0, y: 0, largura: 40, altura: 40 },
+      nivel: 70,
+    };
+    const estado: EstadoDaMesa = { ...estadoVazioDaMesa(), nevoaAreas: [area] };
+    expect(projetarEstado(BIA, estado).nevoaAreas).toEqual([area]);
+    const evento: EventoDaMesa = { type: 'mist.areasChanged', areas: [area], seq: 4 };
+    expect(projetarEventos(BIA, [evento], estado, estado)).toEqual([evento]);
+  });
+
   it('nenhuma DT de ponto de interesse chega ao jogador, nem na visão nem em poi.changed', () => {
     const poi = {
       id: 'poi_dt',

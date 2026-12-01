@@ -42,7 +42,7 @@ describe('validarComando', () => {
     expect(motivo({})).toBe('Comando desconhecido.');
     expect(motivo(null)).toBe('Comando inválido.');
     expect(motivo('token.move')).toBe('Comando inválido.');
-    expect(motivo([{ type: 'round.end' }])).toBe('Comando inválido.');
+    expect(motivo([{ type: 'combat.end' }])).toBe('Comando inválido.');
   });
 
   it('sem mensagem própria no schema, a recusa sai numa mensagem padrão em português', () => {
@@ -125,6 +125,9 @@ describe('validarComando', () => {
         'darkness.reveal',
         'darkness.remove',
         'mist.set',
+        'mist.addArea',
+        'mist.updateArea',
+        'mist.removeArea',
         'map.activate',
         'map.grid',
         'room.create',
@@ -149,7 +152,6 @@ describe('validarComando', () => {
         'audio.stop',
         'audio.volume',
         'chat.send',
-        'round.end',
         'combat.start',
         'combat.end',
         'combat.nextTurn',
@@ -171,6 +173,14 @@ describe('névoa da Membrana', () => {
   it('mist.set: um inteiro de 0 a 100', () => {
     expect(validarComando({ type: 'mist.set', nivel: 0 }).ok).toBe(true);
     expect(validarComando({ type: 'mist.set', nivel: 100 }).ok).toBe(true);
+    const forma = { tipo: 'retangulo', x: 0, y: 0, largura: 10, altura: 10 };
+    expect(validarComando({ type: 'mist.addArea', forma, nivel: 60 }).ok).toBe(true);
+    expect(motivo({ type: 'mist.addArea', forma, nivel: 0 })).toBe(
+      'Uma área de névoa precisa de algum nível: para tirar, apague a área.',
+    );
+    expect(motivo({ type: 'mist.removeArea' })).toBe(
+      'Diga qual área da névoa apagar, ou apague todas.',
+    );
     expect(motivo({ type: 'mist.set', nivel: 101 })).toBe('O nível da névoa vai de 0 a 100.');
     expect(motivo({ type: 'mist.set', nivel: -1 })).toBe('O nível da névoa vai de 0 a 100.');
     expect(motivo({ type: 'mist.set', nivel: 50.5 })).toBe('O nível da névoa é um número inteiro.');

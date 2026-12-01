@@ -39,10 +39,10 @@ import {
   Meter,
   Modal,
   ModalDadosFisicos,
-  ModoDados,
   Skeleton,
   useCarga,
   useToast,
+  type ModoDeDados,
 } from '../../ui/index.ts';
 
 /** Escolhe as 3 perícias de maior dado efetivo na ficha para os testes rápidos. */
@@ -61,6 +61,11 @@ interface CartaoDoPersonagemProps {
    * servidor ignora a que ele mandar). Fica aberto para o mestre escolher uma ao testar.
    */
   dt?: number | null;
+  /**
+   * Só quando é o mestre olhando a ficha (aba lateral dele): os dados dele valem no lugar do modo
+   * gravado na ficha, e ele vê a DT e o veredito ao informar dados físicos.
+   */
+  dadosDoMestre?: { modo: ModoDeDados; trocar: (modo: ModoDeDados) => void } | undefined;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   aoAbrirDadosAvulsos: () => void;
 }
@@ -181,6 +186,7 @@ export function CartaoDoPersonagem({
   versao,
   caso = null,
   dt = null,
+  dadosDoMestre,
   enviar,
   aoAbrirDadosAvulsos,
 }: CartaoDoPersonagemProps) {
@@ -225,30 +231,9 @@ export function CartaoDoPersonagem({
     }
   }
 
-  async function trocarModo(p: Personagem, modoDados: 'virtual' | 'fisico') {
-    if (p.ficha.modoDados === modoDados) return;
-    const fichaNova = { ...p.ficha, modoDados };
-    setCarregado({ ...p, ficha: fichaNova });
-    try {
-      const { personagem: salvo } = await pedir<{ personagem: Personagem }>(url, {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ficha: fichaNova }),
-      });
-      setCarregado(salvo);
-    } catch (e) {
-      setCarregado(p);
-      avisos.show({
-        type: 'err',
-        title: 'Não deu para mudar o modo dos dados',
-        text: e instanceof Error ? e.message : 'Tente novamente.',
-      });
-    }
-  }
-
   async function testarRapido(personagem: Personagem, periciaId: PericiaOp2) {
     if (testando) return;
-    if (personagem.ficha.modoDados === 'fisico') {
+    if ((dadosDoMestre?.modo ?? personagem.ficha.modoDados) === 'fisico') {
       setErroFisico(null);
       setFisico(periciaId);
       return;
@@ -383,12 +368,6 @@ export function CartaoDoPersonagem({
 
         <hr className="hr" />
 
-        <ModoDados
-          value={ficha.modoDados}
-          permitirFisico={caso?.dadosFisicos !== false}
-          onChange={(modo) => void trocarModo(personagem, modo)}
-        />
-
         <span className="lab">Testes rápidos</span>
         <div className="col jogador-rapidos">
           {rapidas.map((p) => {
@@ -461,7 +440,7 @@ export function CartaoDoPersonagem({
             pedido={{ ...previaFisica.pedido, dt }}
             enviando={testando}
             erro={erroFisico}
-            ocultarVeredito
+            ocultarVeredito={!dadosDoMestre}
             aoEnviar={(relato) => void informarRapido(personagem, previaFisica.pedido, relato)}
             aoCancelar={() => {
               setFisico(null);
@@ -479,7 +458,7 @@ export function CartaoDoPersonagem({
       ) : (
         <Async
           uso={uso}
-          falha="Sua ficha não carregou."
+          falha={dadosDoMestre ? 'A ficha não carregou.' : 'Sua ficha não carregou.'}
           esqueleto={
             <div className="col">
               <Skeleton />

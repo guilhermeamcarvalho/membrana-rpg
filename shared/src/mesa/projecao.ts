@@ -151,7 +151,7 @@ export function projetarEstado(quem: Espectador, estado: EstadoDaMesa): VisaoDaM
     mapa: estado.mapa,
     breu: estado.breu,
     nevoa: estado.nevoa,
-    rodada: estado.rodada,
+    nevoaAreas: estado.nevoaAreas,
     trilha: estado.trilha,
   };
   if (quem.papel === 'mestre') {
@@ -281,6 +281,7 @@ function projetarParaJogador(
     case 'combat.roundChanged':
     case 'combat.ended':
     case 'mist.changed':
+    case 'mist.areasChanged':
     case 'board.pinged':
       return [evento];
 

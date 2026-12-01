@@ -15,6 +15,7 @@ import {
   DT_PADRAO,
   type Agenda,
   type AreaDoBreu,
+  type AreaDeNevoa,
   type ConfigDeSistema,
   type DesafioDoPoi,
   type EstadoDaMesa,
@@ -140,8 +141,6 @@ export const campaigns = sqliteTable(
     nome: text('nome').notNull(),
     /** A frase que abre o caso, mostrada no cartão. */
     gancho: text('gancho'),
-    /** Mesa em rodadas: uma ação por vez. */
-    rodadas: integer('rodadas', { mode: 'boolean' }).notNull().default(true),
     /** Data e hora da próxima sessão, se já marcada. */
     proximaSessao: integer('proxima_sessao', { mode: 'timestamp_ms' }),
     tom: text('tom').$type<Tom>().notNull().default('horror-investigativo'),
@@ -293,6 +292,11 @@ export const maps = sqliteTable(
     grade: text('grade', { mode: 'json' }).$type<GradeDoMapa>().notNull(),
     breu: text('breu', { mode: 'json' })
       .$type<AreaDoBreu[]>()
+      .notNull()
+      .default(sql`'[]'`),
+    /** A névoa por área deste mapa (só visual), como o breu: troca junto com o mapa. */
+    nevoaAreas: text('nevoa_areas', { mode: 'json' })
+      .$type<AreaDeNevoa[]>()
       .notNull()
       .default(sql`'[]'`),
     ativo: integer('ativo', { mode: 'boolean' }).notNull().default(false),
@@ -509,11 +513,11 @@ export const tracks = sqliteTable(
 /** O que a mesa guarda além do mapa ativo e das pistas (estes ficam em tabelas próprias). */
 export type RestoDaMesa = Omit<
   EstadoDaMesa,
-  'mapa' | 'tokens' | 'props' | 'breu' | 'salas' | 'pois' | 'pistas' | 'comAlguem'
+  'mapa' | 'tokens' | 'props' | 'breu' | 'nevoaAreas' | 'salas' | 'pois' | 'pistas' | 'comAlguem'
 >;
 
 /**
- * O resto do estado de cada mesa ao vivo (rodada, trilha, salas, pistas...), salvo junto com o
+ * O resto do estado de cada mesa ao vivo (combate, trilha, salas, pistas...), salvo junto com o
  * mapa ativo no máximo 1 s depois de uma mudança. `seq` é o último número de evento.
  */
 export const tableStates = sqliteTable('table_states', {
@@ -527,7 +531,7 @@ export const tableStates = sqliteTable('table_states', {
 
 /**
  * Registro da sessão: os eventos importantes da mesa (rolagens, testes, pistas apresentadas,
- * conversa, mudança de rodada, de cena e de trilha), para a aba Acontecimentos e o resumo.
+ * conversa, rodada do combate, mudança de cena e de trilha), para a aba Acontecimentos e o resumo.
  * Guarda o evento inteiro; quem lê filtra pelo que cada pessoa pode ver.
  */
 export const sessionLog = sqliteTable(

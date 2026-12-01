@@ -148,6 +148,20 @@
       "when": 1796041707431,
       "tag": "0020_confirmacao_de_email",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1796125407899,
+      "tag": "0021_sem_rodadas_fora_do_combate",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1796128767075,
+      "tag": "0022_nevoa_por_area",
+      "breakpoints": true
     }
   ]
 }

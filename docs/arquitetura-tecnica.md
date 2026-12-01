@@ -174,7 +174,7 @@ O cliente só envia comandos e o servidor só envia eventos, todos com schema Zo
 | `poi.investigate` | `poi.infoRevealed` | Jogador | Quem tem acesso à pista |
 | `audio.play`, `audio.stop`, `audio.volume` | `audio.changed` | Mestre | Todos |
 | `chat.send` | `chat.message` | Todos | Todos, ou só o destinatário |
-| `round.end` | `round.started` | Mestre | Todos |
+| `combat.nextTurn`, `combat.finishTurn` | `combat.updated` | Mestre; jogador no próprio turno | Todos |
 
 Com Socket.IO, o envio fica assim:
 

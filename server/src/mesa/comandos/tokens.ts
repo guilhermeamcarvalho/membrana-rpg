@@ -13,6 +13,7 @@ import {
 } from '@membrana/shared';
 import { novoId } from '../../db/ids.ts';
 import { exigirMapa, Recusa, type Contexto, type Tratadores } from './contexto.ts';
+import { conferirMovimentoNoTurno } from './turno.ts';
 
 function acharToken(ctx: Contexto, tokenId: string): TokenNaMesa {
   const token = ctx.estado.tokens.find((t) => t.id === tokenId);
@@ -68,14 +69,18 @@ export const tratadoresDeTokens: Tratadores = {
   'token.move'(ctx, { tokenId, x, y }) {
     const token = acharToken(ctx, tokenId);
     conferirMovimento(ctx, token, x, y);
+    // No combate, só na sua vez e até 6 quadrados de onde o token saiu (turno.ts).
+    const eventosDoTurno = conferirMovimentoNoTurno(ctx, token, { x, y }, true);
     token.x = x;
     token.y = y;
-    return [{ type: 'token.moved', tokenId, x, y }];
+    return [...eventosDoTurno, { type: 'token.moved', tokenId, x, y }];
   },
 
   // A posição no meio do arrasto: confere igual, mas não grava.
   'token.drag'(ctx, { tokenId, x, y }) {
-    conferirMovimento(ctx, acharToken(ctx, tokenId), x, y);
+    const token = acharToken(ctx, tokenId);
+    conferirMovimento(ctx, token, x, y);
+    conferirMovimentoNoTurno(ctx, token, { x, y }, false);
     return [{ type: 'token.dragging', tokenId, x, y }];
   },
 

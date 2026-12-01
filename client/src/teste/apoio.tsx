@@ -110,7 +110,6 @@ export function detalhe(campos: Partial<CampanhaDetalhe> = {}): CampanhaDetalhe 
     formato: 'campanha-curta',
     nivelInicial: 1,
     dtPadrao: 7,
-    rodadas: true,
     dadosFisicos: true,
     fichasVisiveis: false,
     membros: [

@@ -86,8 +86,6 @@ const camposDaCampanha = {
     .int({ error: 'Use um número inteiro.' })
     .min(1, { error: 'A DT é pelo menos 1.' })
     .max(30, { error: 'No máximo DT 30.' }),
-  /** Mesa em rodadas: uma ação por vez. */
-  rodadas: z.boolean(),
   /** O jogador pode rolar dados de verdade e informar o resultado. */
   dadosFisicos: z.boolean(),
   /** Os jogadores veem as fichas uns dos outros. */
@@ -105,7 +103,6 @@ export const esquemaNovaCampanha = z.object({
   formato: camposDaCampanha.formato.default('campanha-curta'),
   nivelInicial: camposDaCampanha.nivelInicial.default(1),
   dtPadrao: camposDaCampanha.dtPadrao.default(DT_PADRAO),
-  rodadas: camposDaCampanha.rodadas.default(true),
   dadosFisicos: camposDaCampanha.dadosFisicos.default(true),
   fichasVisiveis: camposDaCampanha.fichasVisiveis.default(false),
   agenda: camposDaCampanha.agenda.optional(),
@@ -166,7 +163,6 @@ export interface CampanhaDetalhe extends CampanhaNaLista {
   formato: Formato;
   nivelInicial: number;
   dtPadrao: number;
-  rodadas: boolean;
   dadosFisicos: boolean;
   fichasVisiveis: boolean;
   membros: Membro[];

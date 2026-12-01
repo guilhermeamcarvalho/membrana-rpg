@@ -80,4 +80,27 @@ describe('Ameaças com a mesma regra dos jogadores (#94)', () => {
     fireEvent.click(within(status).getByRole('button', { name: 'Limpar resultado de Vulto' }));
     expect(screen.queryByRole('status', { name: 'Resultado secreto de Vulto' })).toBeNull();
   });
+
+  it('com dados físicos, o mestre informa os valores que rolou na mão', () => {
+    render(<RoladorDeAmeaca nome="Vulto" ficha={FICHA_AMEACA} fisico />);
+
+    // Luta: Físico d8 + Luta d10. Um valor fora do dado é recusado com o motivo.
+    fireEvent.change(screen.getByLabelText('DT da rolagem de Vulto'), { target: { value: '10' } });
+    expect(screen.queryByRole('button', { name: 'Rolar em segredo' })).toBeNull();
+    fireEvent.change(screen.getByLabelText('Valor do d8 (atributo) de Vulto'), {
+      target: { value: '9' },
+    });
+    fireEvent.change(screen.getByLabelText('Valor do d10 (perícia) de Vulto'), {
+      target: { value: '3' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar em segredo' }));
+    expect(screen.getByRole('alert').textContent).toBe('O d8 vai de 1 a 8.');
+
+    fireEvent.change(screen.getByLabelText('Valor do d8 (atributo) de Vulto'), {
+      target: { value: '7' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar em segredo' }));
+    const status = screen.getByRole('status', { name: 'Resultado secreto de Vulto' });
+    expect(status.textContent).toContain('10 · Sucesso (DT 10)');
+  });
 });

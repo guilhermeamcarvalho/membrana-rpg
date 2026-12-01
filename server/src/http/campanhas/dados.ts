@@ -140,7 +140,6 @@ export function detalhar(
       formato: campaigns.formato,
       nivelInicial: campaigns.nivelInicial,
       dtPadrao: campaigns.dtPadrao,
-      rodadas: campaigns.rodadas,
       dadosFisicos: campaigns.dadosFisicos,
       fichasVisiveis: campaigns.fichasVisiveis,
       sistema: { id: gameSystems.id, nome: gameSystems.nome, tipo: gameSystems.tipo },

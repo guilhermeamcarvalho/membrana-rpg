@@ -1,20 +1,25 @@
-// Rolagem secreta de ameaças usando a mesma função `resolverTeste` dos jogadores (#94).
+// Rolagem secreta de ameaças usando a mesma função `resolverTeste` dos jogadores (#94). Com os
+// dados físicos do mestre, ele rola na mão e informa os valores (`resolverTesteInformado`).
 import { useState } from 'react';
 import {
   atributoDaPericia,
+  dadosDoTeste,
   DT_PADRAO,
+  ErroDeRegra,
   ESCALA_DT_OP2,
   nomeDaPericia,
   nomeDoAtributo,
   PERICIAS_OP2,
   resolverTeste,
+  resolverTesteInformado,
   type Dado,
   type FichaDeAmeaca,
   type PericiaOp2,
   type ResultadoDeTeste,
   type Rng,
+  type TesteOp2,
 } from '@membrana/shared';
-import { Button, cx, Die, Icon, Select, textoDoVeredito } from '../../ui/index.ts';
+import { Button, cx, Die, Icon, Input, Select, textoDoVeredito } from '../../ui/index.ts';
 
 type PericiaNaFichaDeAmeaca =
   'acrobacia' | 'luta' | 'pontaria' | 'percepcao' | 'furtividade' | 'vigor' | 'disciplina';
@@ -36,6 +41,17 @@ export function dadoDePericiaDaAmeaca(ficha: FichaDeAmeaca, periciaId: PericiaOp
   return 'd4';
 }
 
+/** O teste de uma perícia da ameaça: o dado do atributo e o da perícia, contra a DT. */
+export function testeDeAmeaca(ficha: FichaDeAmeaca, periciaId: PericiaOp2, dt: number): TesteOp2 {
+  return {
+    atributo: ficha[atributoDaPericia(periciaId)],
+    pericia: dadoDePericiaDaAmeaca(ficha, periciaId),
+    extras: [],
+    dt,
+    periciaId,
+  };
+}
+
 /**
  * Rola um teste de ameaça usando exatamente `resolverTeste`, a mesma função dos jogadores.
  * O resultado é estritamente local (em segredo para o mestre).
@@ -46,18 +62,10 @@ export function rolarTesteDeAmeaca(
   dt: number = DT_PADRAO,
   sorteio: Rng = Math.random,
 ): ResultadoDeTeste {
-  const atributoId = atributoDaPericia(periciaId);
-  return resolverTeste(
-    {
-      atributo: ficha[atributoId],
-      pericia: dadoDePericiaDaAmeaca(ficha, periciaId),
-      extras: [],
-      dt,
-      periciaId,
-    },
-    sorteio,
-  );
+  return resolverTeste(testeDeAmeaca(ficha, periciaId, dt), sorteio);
 }
+
+const PAPEL_DO_DADO = { atributo: 'atributo', pericia: 'perícia', bonus: 'bônus' } as const;
 
 const COR_VEREDITO = {
   sucesso: 'green',
@@ -67,7 +75,16 @@ const COR_VEREDITO = {
   pendente: 'muted',
 } as const;
 
-export function RoladorDeAmeaca({ nome, ficha }: { nome: string; ficha: FichaDeAmeaca }) {
+export function RoladorDeAmeaca({
+  nome,
+  ficha,
+  fisico = false,
+}: {
+  nome: string;
+  ficha: FichaDeAmeaca;
+  /** Os dados físicos do mestre: em vez de rolar, ele informa o que tirou na mão. */
+  fisico?: boolean;
+}) {
   const [periciaId, setPericiaId] = useState<PericiaOp2>('luta');
   const [dt, setDt] = useState<number>(DT_PADRAO);
   const [ultimo, setUltimo] = useState<{
@@ -79,9 +96,27 @@ export function RoladorDeAmeaca({ nome, ficha }: { nome: string; ficha: FichaDeA
   const dadoAtributo = ficha[atributoId];
   const dadoPericia = dadoDePericiaDaAmeaca(ficha, periciaId);
 
+  const dadosDoTesteAtual = dadosDoTeste(testeDeAmeaca(ficha, periciaId, dt));
+  const [valores, setValores] = useState<string[]>([]);
+  const [erro, setErro] = useState<string | null>(null);
+
   function rolar() {
     const resultado = rolarTesteDeAmeaca(ficha, periciaId, dt);
     setUltimo({ periciaId, resultado });
+  }
+
+  function registrar() {
+    try {
+      const resultado = resolverTesteInformado(
+        testeDeAmeaca(ficha, periciaId, dt),
+        dadosDoTesteAtual.map((_, i) => Number(valores[i] ?? '')),
+      );
+      setErro(null);
+      setUltimo({ periciaId, resultado });
+    } catch (e) {
+      if (!(e instanceof ErroDeRegra)) throw e;
+      setErro(e.message);
+    }
   }
 
   return (
@@ -92,6 +127,9 @@ export function RoladorDeAmeaca({ nome, ficha }: { nome: string; ficha: FichaDeA
           value={periciaId}
           onChange={(e) => {
             setPericiaId(e.target.value as PericiaOp2);
+            // Outra perícia, outros dados: os valores informados não valem mais.
+            setValores([]);
+            setErro(null);
           }}
         >
           {PERICIAS_OP2.map((p) => (
@@ -113,16 +151,50 @@ export function RoladorDeAmeaca({ nome, ficha }: { nome: string; ficha: FichaDeA
             </option>
           ))}
         </Select>
-        <Button
-          size="sm"
-          variant="secondary"
-          icon={<Icon name="dice" size="sm" />}
-          onClick={rolar}
-          title={`Rolar ${nomeDaPericia(periciaId)} (${dadoAtributo} + ${dadoPericia}) em segredo`}
-        >
-          Rolar em segredo
-        </Button>
+        {!fisico && (
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<Icon name="dice" size="sm" />}
+            onClick={rolar}
+            title={`Rolar ${nomeDaPericia(periciaId)} (${dadoAtributo} + ${dadoPericia}) em segredo`}
+          >
+            Rolar em segredo
+          </Button>
+        )}
       </div>
+
+      {fisico && (
+        <div className="row wrapx" style={{ gap: 6, alignItems: 'center' }}>
+          {dadosDoTesteAtual.map((d, i) => (
+            <Input
+              key={`${periciaId}-${String(i)}`}
+              className="sm"
+              style={{ width: 72 }}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              placeholder={d.tipo}
+              aria-label={`Valor do ${d.tipo} (${PAPEL_DO_DADO[d.papel]}) de ${nome}`}
+              value={valores[i] ?? ''}
+              onChange={(e) => {
+                const proximos = [...valores];
+                proximos[i] = e.target.value;
+                setValores(proximos);
+                setErro(null);
+              }}
+            />
+          ))}
+          <Button size="sm" variant="secondary" onClick={registrar}>
+            Registrar em segredo
+          </Button>
+          {erro && (
+            <span className="small red" role="alert">
+              {erro}
+            </span>
+          )}
+        </div>
+      )}
 
       {ultimo && (
         <div

@@ -119,7 +119,6 @@ describe('Novo caso', () => {
       sistemaId: 'sys_op2',
       nivelInicial: 2,
       dtPadrao: 7,
-      rodadas: true,
       dadosFisicos: true,
       fichasVisiveis: true,
       agenda: { diaDaSemana: 6, horario: '15:00', frequencia: 'semanal' },

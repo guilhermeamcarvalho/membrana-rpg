@@ -43,7 +43,6 @@ describe('esquemas de campanha', () => {
       formato: 'campanha-curta',
       nivelInicial: 1,
       dtPadrao: 7,
-      rodadas: true,
       dadosFisicos: true,
       fichasVisiveis: false,
     });
