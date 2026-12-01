@@ -15,6 +15,18 @@ import { Button, cx, Icon, Input, Select, Tag, useToast } from '../ui/index.ts';
 
 const rotuloPericia = (id: string) => PERICIAS_OP2.find((p) => p.id === id)?.nome ?? id;
 
+/**
+ * A DT de uma perícia, informação ou desafio. Só existe na versão do mestre: o jogador recebe o
+ * ponto sem DT nenhuma (projecao.ts), e o cartão simplesmente não a mostra.
+ */
+function dtDe(item: object | null | undefined, campo: 'dt' | 'nivel' = 'dt'): number | undefined {
+  if (!item || !(campo in item)) return undefined;
+  const valor = (item as Record<string, unknown>)[campo];
+  return typeof valor === 'number' ? valor : undefined;
+}
+
+const prefixoDt = (dt: number | undefined) => (dt === undefined ? '' : `DT ${String(dt)} · `);
+
 const ROTULO_DESAFIO: Record<string, string> = {
   destrancar: 'Destrancar',
   arrombar: 'Arrombar',
@@ -47,7 +59,7 @@ export function CartaoPoi({
   const estadoDesafio = poi.estadoDesafio ?? null;
   const travado = Boolean(estadoDesafio?.travado);
   const periciaNome = rotuloPericia(pericia);
-  const dtPrincipal = poi.pericias.find((p) => p.periciaId === pericia)?.dt ?? poi.pericias[0]?.dt;
+  const dtPrincipal = dtDe(poi.pericias.find((p) => p.periciaId === pericia) ?? poi.pericias[0]);
   const ocultas = poi.informacoes.filter((i) => !i.descoberta).length;
 
   async function disparar(comando: ComandoDaMesa) {
@@ -113,7 +125,8 @@ export function CartaoPoi({
           >
             {poi.pericias.map((p) => (
               <option key={p.periciaId} value={p.periciaId}>
-                {rotuloPericia(p.periciaId)} · DT {p.dt}
+                {rotuloPericia(p.periciaId)}
+                {dtDe(p) !== undefined && ` · DT ${String(dtDe(p))}`}
               </option>
             ))}
           </Select>
@@ -137,7 +150,8 @@ export function CartaoPoi({
             <b>Investigar</b>
             <span>
               {periciaNome}
-              {dtPrincipal ? ` · DT ${String(dtPrincipal)}` : ''} · gasta sua ação da rodada
+              {dtPrincipal !== undefined ? ` · DT ${String(dtPrincipal)}` : ''} · gasta sua ação da
+              rodada
             </span>
           </button>
 
@@ -225,7 +239,7 @@ export function CartaoPoi({
               <span>
                 {estadoDesafio?.resolvido
                   ? 'Resolvido'
-                  : `${poi.desafio.dt ? `DT ${String(poi.desafio.dt)} · ` : ''}${
+                  : `${prefixoDt(dtDe(poi.desafio))}${
                       poi.desafio.tipo === 'arrombar' ? '−1 PV por tentativa · ' : ''
                     }${String(estadoDesafio?.tentativasUsadas ?? 0)}/${String(
                       estadoDesafio?.tentativasMaximas ?? 4,
@@ -251,13 +265,17 @@ export function CartaoPoi({
                   key={info.id}
                   className={cx('poi-info', novasInfoIds.includes(info.id) && 'destaque')}
                 >
-                  <span className="small muted">DT {info.nivel} · </span>
+                  {dtDe(info, 'nivel') !== undefined && (
+                    <span className="small muted">{prefixoDt(dtDe(info, 'nivel'))}</span>
+                  )}
                   <span className="small">{info.texto}</span>
                 </div>
               ) : (
                 <div key={info.id} className="poi-tarja" aria-label="Informação oculta">
                   <Icon name="lock" size="sm" />
-                  <span className="small">DT {info.nivel} · informação escondida</span>
+                  <span className="small">
+                    {prefixoDt(dtDe(info, 'nivel'))}informação escondida
+                  </span>
                 </div>
               ),
             )}

@@ -1193,10 +1193,10 @@ describe('layout recolhível, painel do jogador e ordem da rodada', () => {
             descricao: 'Os faders estão no máximo.',
             x: 445,
             y: 64,
-            pericias: [{ periciaId: 'percepcao', dt: 7 }],
+            pericias: [{ periciaId: 'percepcao' }],
             informacoes: [
-              { id: 'inf_1', nivel: 5, descoberta: true, texto: 'Fita marcada 33.' },
-              { id: 'inf_2', nivel: 12, descoberta: false },
+              { id: 'inf_1', descoberta: true, texto: 'Fita marcada 33.' },
+              { id: 'inf_2', descoberta: false },
             ],
             desafio: null,
             tudoDescoberto: false,
@@ -1215,6 +1215,8 @@ describe('layout recolhível, painel do jogador e ordem da rodada', () => {
     expect(within(cartao).getByText(/Descreva a ação; o mestre decide o teste/)).toBeDefined();
     expect(within(cartao).getByText('Fita marcada 33.')).toBeDefined();
     expect(within(cartao).getByLabelText('Informação oculta')).toBeDefined();
+    // O jogador recebe o ponto sem DT nenhuma, e o cartão não inventa uma.
+    expect(cartao.textContent).not.toMatch(/\bDT\b/);
 
     fireEvent.click(within(cartao).getByRole('button', { name: /Investigar/ }));
     await waitFor(() => {

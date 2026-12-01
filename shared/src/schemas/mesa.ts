@@ -592,11 +592,14 @@ export interface PoiNaMesa {
   destinoMapaId?: string | null | undefined;
 }
 
+/** A DT (o `nivel`) de cada informação é só do mestre. */
 export type InformacaoParaJogador =
-  | { id: string; nivel: number; descoberta: true; texto: string }
-  | { id: string; nivel: number; descoberta: false };
+  { id: string; descoberta: true; texto: string } | { id: string; descoberta: false };
 
-/** O que o jogador vê de um ponto de interesse no mapa (sem contextoMestre nem segredos). */
+/**
+ * O que o jogador vê de um ponto de interesse no mapa: sem contextoMestre, sem segredos e sem
+ * nenhuma DT (das perícias, das informações e do desafio), que só o mestre conhece.
+ */
 export interface PoiParaJogador {
   id: string;
   numero: number;
@@ -604,9 +607,9 @@ export interface PoiParaJogador {
   descricao: string;
   x: number;
   y: number;
-  pericias: PericiaDoPoi[];
+  pericias: Pick<PericiaDoPoi, 'periciaId'>[];
   informacoes: InformacaoParaJogador[];
-  desafio: { tipo: string; dt?: number } | null;
+  desafio: { tipo: string } | null;
   estadoDesafio?: EstadoDoDesafio | null;
   tudoDescoberto: boolean;
 }

@@ -34,7 +34,7 @@ import { Banner, Note, Tag } from './Display.tsx';
 import { Field, Input } from './Field.tsx';
 import { Icon } from './Icon.tsx';
 import { Modal } from './Overlay.tsx';
-import { textoDoVeredito } from './ResultadoTeste.tsx';
+import { textoDaDt, textoDoVeredito } from './ResultadoTeste.tsx';
 
 export type JeitoDeInformar = 'dados' | 'veredito';
 
@@ -106,8 +106,8 @@ function efeitoEmDestaque(falha: FalhaCriticaDoTeste, depois: FichaOp2) {
 export interface ModalDadosFisicosProps {
   /** A ficha como está agora: a prévia aplica o teste nela, sem gravar. */
   ficha: FichaOp2;
-  /** O teste pedido, com a DT, a Ajuda, o Ímpeto e as habilidades ligadas. */
-  pedido: PedidoDeTesteOp2 & { dt: number };
+  /** O teste pedido, com a DT (nula no teste livre), a Ajuda, o Ímpeto e as habilidades ligadas. */
+  pedido: PedidoDeTesteOp2 & { dt: number | null };
   enviando?: boolean;
   /** O servidor recusou o envio: o modal fica aberto com o motivo. */
   erro?: string | null;
@@ -293,7 +293,7 @@ export function ModalDadosFisicos({
             <Tag>
               {nomeDaPericia(pedido.periciaId)} · {nomeDoAtributo(atributo)}
             </Tag>
-            {!ocultarVeredito && <Tag>DT {pedido.dt}</Tag>}
+            {!ocultarVeredito && <Tag>{textoDaDt(pedido.dt)}</Tag>}
             {dados
               .filter((d) => d.papel === 'bonus')
               .map((d, i) => (

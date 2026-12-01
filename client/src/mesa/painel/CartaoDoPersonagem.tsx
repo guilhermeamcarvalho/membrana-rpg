@@ -56,7 +56,11 @@ interface CartaoDoPersonagemProps {
   personagemId: string;
   versao: number;
   caso?: CampanhaDetalhe | null | undefined;
-  dtPadrao: number;
+  /**
+   * Sem DT: o teste sai pendente e o mestre a define depois (o jogador nem conhece a DT, e o
+   * servidor ignora a que ele mandar). Fica aberto para o mestre escolher uma ao testar.
+   */
+  dt?: number | null;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   aoAbrirDadosAvulsos: () => void;
 }
@@ -176,7 +180,7 @@ export function CartaoDoPersonagem({
   personagemId,
   versao,
   caso = null,
-  dtPadrao,
+  dt = null,
   enviar,
   aoAbrirDadosAvulsos,
 }: CartaoDoPersonagemProps) {
@@ -250,7 +254,7 @@ export function CartaoDoPersonagem({
       return;
     }
     const { pedido } = previaDoTeste(personagem.ficha, periciaId, {
-      dt: dtPadrao,
+      dt,
       ajuda: false,
       armados,
     });
@@ -297,9 +301,7 @@ export function CartaoDoPersonagem({
     const { ficha } = personagem;
     const rapidas = periciasRapidas(ficha);
     const previaFisica =
-      fisico === null
-        ? null
-        : previaDoTeste(ficha, fisico, { dt: dtPadrao, ajuda: false, armados });
+      fisico === null ? null : previaDoTeste(ficha, fisico, { dt, ajuda: false, armados });
 
     return (
       <div className="col jogador-ficha">
@@ -391,7 +393,7 @@ export function CartaoDoPersonagem({
         <div className="col jogador-rapidos">
           {rapidas.map((p) => {
             const previa = previaDoTeste(ficha, p.id, {
-              dt: dtPadrao,
+              dt,
               ajuda: false,
               armados,
             });
@@ -456,7 +458,7 @@ export function CartaoDoPersonagem({
           <ModalDadosFisicos
             key={fisico}
             ficha={ficha}
-            pedido={{ ...previaFisica.pedido, dt: dtPadrao }}
+            pedido={{ ...previaFisica.pedido, dt }}
             enviando={testando}
             erro={erroFisico}
             ocultarVeredito

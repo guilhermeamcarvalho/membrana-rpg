@@ -62,7 +62,7 @@ export function imobilizadoPorCarga(ficha: Pick<FichaOp2, 'atributos' | 'itens'>
 
 export interface OpcoesDoTeste {
   /** A DT que o mestre definiu; sem ela, o teste sai sem veredito e o mestre a define depois. */
-  dt?: number | null;
+  dt?: number | null | undefined;
   /** Um aliado ajuda: +1 passo em perícia d4..d8, ou +2 passos em d10..d12 (Ordem 2, p. 26). */
   ajuda?: boolean;
 }

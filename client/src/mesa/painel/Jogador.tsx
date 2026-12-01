@@ -43,13 +43,12 @@ function PainelDoJogador({
   caso,
   meuPersonagemId,
   versaoPersonagens,
-  dtPadrao,
   enviar,
   aoAbrirDadosAvulsos,
 }: Pick<
   PainelEsquerdoProps,
   'caso' | 'meuPersonagemId' | 'versaoPersonagens' | 'enviar' | 'aoAbrirDadosAvulsos'
-> & { dtPadrao: number }) {
+>) {
   if (!meuPersonagemId) {
     return (
       <p className="small muted">
@@ -64,7 +63,6 @@ function PainelDoJogador({
       personagemId={meuPersonagemId}
       versao={versaoPersonagens[meuPersonagemId] ?? 0}
       caso={caso}
-      dtPadrao={dtPadrao}
       enviar={enviar}
       aoAbrirDadosAvulsos={aoAbrirDadosAvulsos}
     />
@@ -130,7 +128,6 @@ export function Jogador({
           caso={caso}
           meuPersonagemId={meuPersonagemId}
           versaoPersonagens={versaoPersonagens}
-          dtPadrao={dtPadrao}
           enviar={enviar}
           aoAbrirDadosAvulsos={aoAbrirDadosAvulsos}
         />

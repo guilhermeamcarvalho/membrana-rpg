@@ -25,7 +25,7 @@ import {
 
 export interface PedidoDeTesteOp2 {
   periciaId: PericiaOp2;
-  /** Sem ela, a DT padrão; `null` é o teste livre, que o mestre julga depois. */
+  /** Sem ela (ou `null`), é o teste livre: sai pendente e o mestre define a DT depois. */
   dt?: number | null | undefined;
   /** Um aliado ajuda: a perícia sobe um passo. */
   ajuda?: boolean | undefined;
