@@ -75,6 +75,12 @@ describe('Escudo do mestre', () => {
     abrirEscudo();
     const toggleSalas = await screen.findByRole('button', { name: /Salas \(1\)/i });
     expect(screen.getByText('Cabine')).toBeDefined();
+    // Ao abrir o escudo, todas as seções vêm abertas (Itens também).
+    for (const secao of [/Salas/, /Pistas/, /Pontos de interesse/, /Ameaças e NPCs/, /^Itens$/]) {
+      expect(screen.getByRole('button', { name: secao }).getAttribute('aria-expanded')).toBe(
+        'true',
+      );
+    }
 
     // Recolhe e expande o dropdown de Salas.
     fireEvent.click(toggleSalas);

@@ -221,3 +221,55 @@
   font-size: var(--t-xs);
   font-weight: 700;
 }
+
+/* Itens no Escudo: os itens do mestre (por categoria), com "Entregar" à ficha do caso. */
+.escudo-itens {
+  gap: 14px;
+  padding: 16px;
+}
+
+.escudo-itens-lista {
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.escudo-item {
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  background: var(--panel-2);
+}
+
+.escudo-item-desc {
+  margin: 0;
+}
+
+.escudo-item-entrega,
+.escudo-item-form {
+  padding-top: 8px;
+  border-top: 1px solid var(--line-2);
+}
+
+.escudo-item-form {
+  gap: 8px;
+}
+
+.escudo-item-dados {
+  gap: 4px;
+}
+
+.escudo-item-dados-form {
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* A categoria a consultar e a busca, lado a lado. */
+.escudo-itens-filtros {
+  gap: 8px;
+  align-items: center;
+}

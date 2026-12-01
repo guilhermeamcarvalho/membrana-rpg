@@ -3,7 +3,7 @@ import { customAlphabet } from 'nanoid';
 // Minúsculas e números: cabem em URL e não confundem quem lê em voz alta. 16 caracteres sobram.
 const gerar = customAlphabet('0123456789abcdefghijklmnopqrstuvwxyz', 16);
 
-/** Prefixo diz o que é o id só de olhar: usr_…, cmp_…, sys_…, inv_…, chr_…, tst_…, tok_…, prp_…, nev_… (breu), nva_… (névoa por área), map_…, msg_…, rom_…, poi_…, pst_…, trk_… */
+/** Prefixo diz o que é o id só de olhar: usr_…, cmp_…, sys_…, inv_…, chr_…, tst_…, tok_…, prp_…, nev_… (breu), nva_… (névoa por área), itm_… (item do mestre), map_…, msg_…, rom_…, poi_…, pst_…, trk_… */
 export type PrefixoDeId =
   | 'usr'
   | 'cmp'
@@ -15,6 +15,7 @@ export type PrefixoDeId =
   | 'prp'
   | 'nev'
   | 'nva'
+  | 'itm'
   | 'map'
   | 'msg'
   | 'rom'

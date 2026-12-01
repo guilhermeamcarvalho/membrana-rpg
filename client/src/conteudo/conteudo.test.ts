@@ -80,12 +80,11 @@ continua aqui.
 });
 
 describe('conteúdo do Arquivo', () => {
-  it('tem as sete seções, em ordem, com ícones que existem', () => {
+  it('tem as seis seções, em ordem, com ícones que existem (os itens foram para o Escudo)', () => {
     expect(SECOES.map((s) => s.titulo)).toEqual([
       'Testes e dados',
       'Perfis e habilidades',
       'As 20 perícias',
-      'Itens',
       'Ameaças',
       'Falha crítica',
       'Regras da casa',
@@ -106,14 +105,8 @@ describe('conteúdo do Arquivo', () => {
     expect(titulos('falha-critica')).toEqual(TABELA_FALHA_CRITICA.map((l) => l.nome));
   });
 
-  it('buscar "lanterna" acha os 3 itens', () => {
-    const achados = [...TEXTO_DE_BUSCA]
-      .filter(([, t]) => combina(t, 'lanterna'))
-      .map(([e]) => e.id);
-    expect(achados).toEqual([
-      'itens/lanterna-tatica',
-      'itens/lanterna-de-cabeca',
-      'itens/lanterna-uv',
-    ]);
+  it('a busca do Arquivo não acha mais item: os itens ficam no Escudo do mestre', () => {
+    const achados = [...TEXTO_DE_BUSCA].filter(([, t]) => combina(t, 'lanterna'));
+    expect(achados).toEqual([]);
   });
 });
