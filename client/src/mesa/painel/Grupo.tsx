@@ -140,6 +140,9 @@ export function Grupo({
               const rec = recursos[p.id];
               const estaOnline = online.includes(p.donoId);
               const sussurrando = sussurroPara === p.donoId;
+              // Sussurro é para gente na mesa: só se o dono da ficha é jogador do caso (não um NPC
+              // do mestre).
+              const temJogador = membros.some((m) => m.id === p.donoId && m.papel === 'jogador');
               return (
                 <div key={p.id} className="col grupo-card">
                   <div className="row between" style={{ gap: 6, alignItems: 'center' }}>
@@ -158,17 +161,19 @@ export function Grupo({
                         {primeiroNome(p.nome)}
                       </b>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      icon={<Icon name="chat" size="sm" />}
-                      aria-label={`Sussurrar para ${p.nome}`}
-                      title={`Sussurro: mensagem secreta só para ${nomeDoJogador(p.donoId)}`}
-                      onClick={() => {
-                        setSussurroPara(sussurrando ? null : p.donoId);
-                        setTextoSussurro('');
-                      }}
-                    />
+                    {temJogador && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={<Icon name="chat" size="sm" />}
+                        aria-label={`Sussurrar para ${p.nome}`}
+                        title={`Sussurro: mensagem secreta só para ${nomeDoJogador(p.donoId)}`}
+                        onClick={() => {
+                          setSussurroPara(sussurrando ? null : p.donoId);
+                          setTextoSussurro('');
+                        }}
+                      />
+                    )}
                   </div>
                   <div className="row between small tabular">
                     <span className="red">
@@ -184,7 +189,7 @@ export function Grupo({
                       <Meter value={rec.pd} max={rec.pdMax} label={`PD de ${p.nome}`} kind="pd" />
                     </div>
                   )}
-                  {sussurrando && (
+                  {temJogador && sussurrando && (
                     <form
                       className="row"
                       style={{ gap: 4, marginTop: 4 }}
