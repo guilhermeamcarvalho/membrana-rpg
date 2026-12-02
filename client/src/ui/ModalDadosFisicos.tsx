@@ -113,6 +113,8 @@ export interface ModalDadosFisicosProps {
   erro?: string | null;
   /** Quando verdadeiro (jogador sem DT visível), oculta DT, veredito e a aba "Só o resultado". */
   ocultarVeredito?: boolean;
+  /** No celular (4.16): o modal ocupa a tela toda, com os campos grandes ao alcance do polegar. */
+  telaCheia?: boolean;
   aoEnviar: (relato: RelatoDeTesteOp2) => void;
   /** Fechar ou cancelar: nada é enviado. */
   aoCancelar: () => void;
@@ -124,6 +126,7 @@ export function ModalDadosFisicos({
   enviando = false,
   erro = null,
   ocultarVeredito = false,
+  telaCheia = false,
   aoEnviar,
   aoCancelar,
 }: ModalDadosFisicosProps) {
@@ -262,6 +265,7 @@ export function ModalDadosFisicos({
       }}
       title={titulo}
       closeLabel="Fechar sem enviar"
+      {...(telaCheia && { size: 'cheia' as const })}
       footer={
         <>
           <Button variant="ghost" disabled={enviando} onClick={aoCancelar}>

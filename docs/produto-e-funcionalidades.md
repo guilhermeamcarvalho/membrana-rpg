@@ -54,7 +54,7 @@ São 10 telas. A Mesa é onde o jogo acontece; as outras preparam ou registram o
 | Criar personagem | Passo a passo ou ficha em branco | Jogador | `OPCriar` |
 | Ficha | Atributos, perícias, testes, PV/PD, foto, token, itens e pistas | Jogador (mestre consulta) | `OPFicha` |
 | Mesa | Mapa, tokens, props, breu, pistas, dados, chat, trilha e guia do mestre | Todos | `OPMesa` |
-| Mesa no celular | A mesa adaptada para telas de 390 px | Jogador | `OPMesaMobile` |
+| Mesa no celular | A mesa adaptada para telas de 390 px: barra de baixo e gaveta. Jogador: Mapa, Ficha, Teste, Pistas, Chat. Mestre: Mapa, Controle, Guia, Pistas, Chat | Todos | `OPMesaMobile` |
 | Mestre | Escudo do mestre, editor de pontos de interesse, grupo, caso | Mestre | `OPMestre` |
 | Arquivo | Biblioteca de regras, perícias e ameaças | Todos | `OPArquivo` |
 | Perfil | Conta, aparência, som, notificações e privacidade | Todos | `OPPerfil` |
@@ -268,7 +268,18 @@ Todas as funcionalidades pedidas estão no protótipo navegável do Claude Desig
 - **Multiplayer simulado:** os outros jogadores são simulados. Para ver as permissões, troque entre Jogador e Mestre no topo da mesa.
 - **Dados no navegador:** mapas, breu, tokens, props, pistas, salas e o escudo ficam salvos no navegador de quem usa, não num servidor. Imagens grandes podem não caber e valem só na sessão.
 - **Músicas enviadas:** tocam só até recarregar a página; os ambientes prontos sempre funcionam.
-- **Celular:** a mesa no celular move o token e investiga, mas ainda não tem props, pistas no mapa, breu editável nem controles de trilha.
-- **Dados físicos:** o app confia no resultado que o jogador informa. No celular, a falha crítica é registrada, mas ainda não pede o d8 da tabela.
+- **Celular:** a mesa no celular move o token, investiga, testa, guarda e apresenta pistas e conversa. O que é de preparar a cena fica no computador (veja "Só no computador").
+- **Dados físicos:** o app confia no resultado que o jogador informa. No celular, o modal dos dados físicos abre em tela cheia e pede o d8 da falha crítica (e o d4, quando o efeito pede), como no computador.
 - **Regras provisórias:** as habilidades de Analista, Vigilante e das ocupações foram criadas para o protótipo e devem ser trocadas pelas do manual completo.
 - **Propriedade intelectual:** Ordem Paranormal pertence a terceiros. Uso privado entre amigos tem risco baixo; publicar ou cobrar exige licença.
+
+### Só no computador
+
+O mestre conduz a sessão pelo celular (Controle, Guia, Pistas e Chat), mas estas ferramentas existem **só no computador**, porque desenhar com o dedo numa tela pequena erra demais e cobre o que se desenha:
+
+- **Névoa** (áreas e densidade)
+- **Salas** (criar, reajustar)
+- **Props**
+- **Mapa** (enviar, trocar, grade) e o **breu**
+
+No celular do mestre, uma faixa fixa abaixo do cabeçalho da mesa lembra isso (`client/src/mesa/celular/Aviso.tsx`). O jogador não vê a faixa: nada do que ele usa fica de fora.

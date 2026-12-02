@@ -15,6 +15,11 @@ export interface BarraDeFerramentasProps {
   setModo: Dispatch<SetStateAction<ModoDoPalco>>;
   prepararAberto: boolean;
   aoAlternarPreparar: () => void;
+  /**
+   * Celular (4.15, 4.17): só Mover, Medir e Marcar (e Dados para o mestre, que não tem a aba Teste).
+   * As ferramentas de preparar a cena ficam no computador.
+   */
+  celular?: boolean;
 }
 
 export function BarraDeFerramentas({
@@ -26,9 +31,10 @@ export function BarraDeFerramentas({
   setModo,
   prepararAberto,
   aoAlternarPreparar,
+  celular = false,
 }: BarraDeFerramentasProps) {
-  const ferramentasComuns = FERRAMENTAS.filter((f) => !f.soMestre);
-  const ferramentasDoMestre = mestre ? FERRAMENTAS.filter((f) => f.soMestre) : [];
+  const ferramentasComuns = celular && !mestre ? [] : FERRAMENTAS.filter((f) => !f.soMestre);
+  const ferramentasDoMestre = mestre && !celular ? FERRAMENTAS.filter((f) => f.soMestre) : [];
   /** Trocar de modo fecha o breu (que também toma o clique no mapa). */
   const trocarModo = (proximo: (agora: ModoDoPalco) => ModoDoPalco) => {
     setPainel((agora) => (agora === 'breu' ? null : agora));

@@ -905,6 +905,35 @@ textarea.fld {
 .modal.lg {
   width: min(1040px, 100%);
 }
+/* No celular, o modal `cheia` toma a tela toda: os dados físicos da mesa (4.16), com o rodapé
+   (Enviar resultado) sempre à vista embaixo, sem rolar até ele. */
+@media (max-width: 720px) {
+  .scrim.cheia {
+    padding: 0;
+  }
+  .modal.cheia {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
+    border: 0;
+    border-radius: 0;
+  }
+  .modal.cheia .modal-b {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+  .modal.cheia .modal-f {
+    flex-direction: column-reverse;
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+  .modal.cheia .modal-f > .btn {
+    width: 100%;
+  }
+}
 .modal-h {
   display: flex;
   justify-content: space-between;

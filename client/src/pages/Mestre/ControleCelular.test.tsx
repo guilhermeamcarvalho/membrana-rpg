@@ -10,7 +10,7 @@ afterEach(() => {
 });
 
 describe('Mestre no celular — Controle (#98)', () => {
-  it('exibe aviso de recursos só no computador e dispara ações de trilha, NPC e pistas', async () => {
+  it('dispara ações de trilha, NPC e pistas', async () => {
     const enviar = vi.fn().mockResolvedValue({ ok: true });
 
     render(
@@ -72,7 +72,8 @@ describe('Mestre no celular — Controle (#98)', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('Névoa, salas, props e mapa só no computador.')).toBeDefined();
+    // O aviso do que é só computador saiu daqui: é a faixa fixa da mesa no celular (4.17).
+    expect(screen.queryByText(/só no computador/)).toBeNull();
 
     // Rodadas só existem no combate: o celular não tem mais "Encerrar rodada".
     expect(screen.queryByRole('button', { name: 'Encerrar rodada' })).toBeNull();
