@@ -147,7 +147,15 @@ export interface CampanhaNaLista {
   situacao: SituacaoDoCaso;
   agenda: Agenda | null;
   proximaSessao: string | null;
-  contagens: { jogadores: number };
+  contagens: {
+    jogadores: number;
+    /** Sessões que o mestre já começou na mesa (4.05). */
+    sessoes: number;
+    /** Pistas diferentes apresentadas ao grupo. */
+    pistas: number;
+    /** Pessoas na mesa agora (o mestre conta). */
+    online: number;
+  };
   /** A mesa ao vivo está aberta (o mestre está conectado) desde quando, em ISO; ou nulo. */
   mesaAbertaDesde: string | null;
 }

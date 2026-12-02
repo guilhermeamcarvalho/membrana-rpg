@@ -97,7 +97,7 @@ export function caso(campos: Partial<CampanhaNaLista> = {}): CampanhaNaLista {
     situacao: 'em-curso',
     agenda: null,
     proximaSessao: null,
-    contagens: { jogadores: 3 },
+    contagens: { jogadores: 3, sessoes: 0, pistas: 0, online: 0 },
     mesaAbertaDesde: null,
     ...campos,
   };

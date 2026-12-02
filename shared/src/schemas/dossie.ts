@@ -3,6 +3,7 @@
 // mestre abre e encerra na mesa (`session.start` / `session.end`).
 import { z } from 'zod';
 import type { PericiaOp2 } from '../regras/op2/index.ts';
+import type { CampanhaNaLista } from './campanha.ts';
 import type { EventoDaMesa, PersonagemNaMesa } from './mesa.ts';
 
 /* ---------- Sessões ---------- */
@@ -252,4 +253,25 @@ export interface ResumoDaSessao {
 
 export interface RespostaDosResumos {
   resumos: ResumoDaSessao[];
+}
+
+/* ---------- Notificações do sino (4.20) ---------- */
+
+/** Uma pista nova: entregue pelo mestre a um personagem seu, ou apresentada ao grupo por outro. */
+export interface PistaNova {
+  tipo: 'recebida' | 'apresentada';
+  /** Estável entre pedidos: o client lembra quais já viu. */
+  id: string;
+  campanha: { id: string; nome: string };
+  titulo: string;
+  /** Quem apresentou (nome do personagem); nulo quando foi o mestre que entregou. */
+  por: string | null;
+  /** ISO. */
+  em: string;
+}
+
+export interface RespostaDasNotificacoes {
+  pistas: PistaNova[];
+  /** Casos em curso em que a pessoa joga e o mestre está na mesa agora. */
+  mesas: CampanhaNaLista[];
 }

@@ -6,19 +6,9 @@ import type { CampanhaDetalhe } from '@membrana/shared';
 import { pedir } from '../auth/api.ts';
 import { useMe } from '../auth/sessao.tsx';
 import { PAPEL, iniciais } from '../casos/formatos.ts';
-import { useConvitesPendentes } from '../convites/pendentes.ts';
-import {
-  Button,
-  Card,
-  Icon,
-  Marca,
-  Modal,
-  Skeleton,
-  Tag,
-  useCarga,
-  type NomeDoIcone,
-} from '../ui/index.ts';
+import { Card, Icon, Marca, Skeleton, Tag, useCarga, type NomeDoIcone } from '../ui/index.ts';
 import { ContextoDoCelular, NADA_PROPRIO, type CelularProprio } from './celular.tsx';
+import { Notificacoes, useNotificacoes } from './Notificacoes.tsx';
 import './app.css';
 
 interface ItemDoMenu {
@@ -91,60 +81,6 @@ function ContextoDoCaso({ caso }: { caso: CampanhaDetalhe }) {
   );
 }
 
-function Notificacoes() {
-  const pendentes = useConvitesPendentes();
-  const [aberta, setAberta] = useState(false);
-  const novas = pendentes.length;
-  return (
-    <span className="com-badge">
-      <Button
-        variant="ghost"
-        icon={<Icon name="bell" />}
-        aria-label={
-          novas > 0
-            ? `Notificações, ${String(novas)} ${novas === 1 ? 'nova' : 'novas'}`
-            : 'Notificações'
-        }
-        aria-haspopup="dialog"
-        onClick={() => {
-          setAberta(true);
-        }}
-      />
-      {novas > 0 && <span className="badge" aria-hidden="true" />}
-      <Modal
-        open={aberta}
-        onClose={() => {
-          setAberta(false);
-        }}
-        title="Notificações"
-      >
-        {novas > 0 ? (
-          <div className="col">
-            <p>
-              {novas === 1
-                ? 'Um convite espera a sua resposta.'
-                : `${String(novas)} convites esperam a sua resposta.`}
-            </p>
-            <div>
-              <Link
-                className="btn red sm"
-                to="/#convites"
-                onClick={() => {
-                  setAberta(false);
-                }}
-              >
-                Ver convites
-              </Link>
-            </div>
-          </div>
-        ) : (
-          <p className="muted">Nada novo por aqui.</p>
-        )}
-      </Modal>
-    </span>
-  );
-}
-
 /** Enquanto o código da página chega: o esqueleto, nunca uma tela em branco. */
 export function CarregandoPagina() {
   return (
@@ -165,6 +101,7 @@ export function AppLayout() {
   const caso = useCasoDaUrl();
   const casoAberto = caso.carga.estado === 'pronto' ? caso.carga.dados : null;
   const nome = sessao.estado === 'logado' ? sessao.usuario.nome : '';
+  const sino = useNotificacoes(sessao.estado === 'logado' ? sessao.usuario.id : '');
   // Criação e Ficha trazem o próprio cabeçalho e a própria barra no celular (celular.tsx).
   const [proprio, setProprio] = useState<CelularProprio>(NADA_PROPRIO);
 
@@ -208,7 +145,7 @@ export function AppLayout() {
               {nome}
             </span>
           </Link>
-          <Notificacoes />
+          <Notificacoes dados={sino} />
         </div>
       </header>
 
@@ -218,7 +155,7 @@ export function AppLayout() {
           <div className="t">
             <b>{casoAberto?.nome ?? tituloDaRota(local.pathname)}</b>
           </div>
-          <Notificacoes />
+          <Notificacoes dados={sino} />
         </header>
       )}
 

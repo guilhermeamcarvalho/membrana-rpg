@@ -66,7 +66,7 @@ describe('POST /api/campanhas', () => {
       papel: 'mestre',
       sistema: { id: 'sys_op2', nome: 'Ordem Paranormal II', tipo: 'op2' },
       proximaSessao: '2026-11-22T00:00:00.000Z',
-      contagens: { jogadores: 0 },
+      contagens: { jogadores: 0, sessoes: 0, pistas: 0, online: 0 },
       membros: [{ id: ana.id, nome: 'Ana', papel: 'mestre' }],
     });
   });

@@ -497,3 +497,54 @@ a.card:hover {
     z-index: var(--z-panel);
   }
 }
+
+/* ---------- Sino: notificações (4.20) ---------- */
+
+.sino {
+  gap: var(--s5);
+}
+
+.sino-grupo {
+  gap: var(--s2);
+}
+
+.sino-lista {
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sino-item {
+  gap: 10px;
+  padding: 8px 0;
+}
+
+.sino-pista {
+  align-items: flex-start;
+  padding: 8px 10px;
+  border-radius: var(--r);
+  color: inherit;
+  text-decoration: none;
+}
+
+.sino-pista:hover {
+  background: var(--panel-2);
+}
+
+.sino-pista:focus-visible {
+  outline: 2px solid var(--red-hi);
+  outline-offset: -2px;
+}
+
+.sino-ponto {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 7px;
+  border-radius: 50%;
+}
+
+.sino-ponto.nova {
+  background: var(--red-hi);
+}

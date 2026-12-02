@@ -149,5 +149,20 @@ export function useTrilha(trilha: TrilhaTocando | null) {
     setBloqueada(false);
   }, []);
 
+  // Qualquer toque ou tecla na mesa já conta como o clique que o navegador pede: quem mexe no mapa
+  // ou no chat passa a ouvir sem procurar o botão.
+  useEffect(() => {
+    if (!bloqueada) return;
+    const aoInteragir = () => {
+      liberar();
+    };
+    document.addEventListener('pointerdown', aoInteragir, { once: true });
+    document.addEventListener('keydown', aoInteragir, { once: true });
+    return () => {
+      document.removeEventListener('pointerdown', aoInteragir);
+      document.removeEventListener('keydown', aoInteragir);
+    };
+  }, [bloqueada, liberar]);
+
   return { local, mudarLocal, bloqueada, liberar };
 }

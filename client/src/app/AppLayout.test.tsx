@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { reiniciarConvitesPendentes } from '../convites/pendentes.ts';
-import { abrir, detalhe, endereco, json, servidor } from '../teste/apoio.tsx';
+import { abrir, caso, detalhe, endereco, json, servidor } from '../teste/apoio.tsx';
 
 beforeEach(() => {
   localStorage.clear();
@@ -157,5 +157,52 @@ describe('notificações', () => {
     await waitFor(() => {
       expect(endereco()).toBe('/');
     });
+  });
+
+  it('mostra a mesa aberta e as pistas novas; abrir o sino marca tudo como visto', async () => {
+    const antes = new Date(Date.now() - 60_000).toISOString();
+    servidor({
+      'GET /api/campanhas': json(200, { campanhas: [] }),
+      'GET /api/campanhas/notificacoes': json(200, {
+        mesas: [caso({ nome: 'Santa Ermida', papel: 'jogador', mesaAbertaDesde: antes })],
+        pistas: [
+          {
+            tipo: 'apresentada',
+            id: 'apresentada:cmp_1:4',
+            campanha: { id: 'cmp_1', nome: 'Santa Ermida' },
+            titulo: 'Fita 33',
+            por: 'Davi Rocha',
+            em: antes,
+          },
+        ],
+      }),
+    });
+    abrir('/arquivo');
+
+    const [sino] = await screen.findAllByRole('button', { name: 'Notificações, 2 novas' });
+    fireEvent.click(sino as HTMLElement);
+    const janela = await screen.findByRole('dialog', { name: 'Notificações' });
+
+    const mesa = within(janela).getByRole('region', { name: 'Mesa aberta' });
+    expect(within(mesa).getByText('Santa Ermida')).toBeDefined();
+    expect(within(mesa).getByRole('link', { name: 'Entrar na mesa' }).getAttribute('href')).toBe(
+      '/campanhas/cmp_1/mesa',
+    );
+    const pista = within(janela).getByRole('link', { name: /Davi Rocha apresentou “Fita 33”/ });
+    expect(pista.textContent).toContain('Nova:');
+    expect(pista.getAttribute('href')).toBe('/casos/cmp_1?aba=quadro');
+
+    expect(screen.getAllByRole('button', { name: 'Notificações' }).length).toBeGreaterThan(0);
+    expect(localStorage.getItem('membrana.notificacoes.vistas.v1:usr_1')).not.toBeNull();
+  });
+
+  it('sem nada novo, a janela diz que não há nada', async () => {
+    servidor({ 'GET /api/campanhas': json(200, { campanhas: [] }) });
+    abrir('/arquivo');
+
+    const [sino] = await screen.findAllByRole('button', { name: 'Notificações' });
+    fireEvent.click(sino as HTMLElement);
+    const janela = await screen.findByRole('dialog', { name: 'Notificações' });
+    expect(within(janela).getByText('Nada novo por aqui.')).toBeDefined();
   });
 });
