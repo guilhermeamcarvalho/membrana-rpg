@@ -1,285 +1,228 @@
 # Produto e funcionalidades
 
-Nov 18, 2026 · @Guilherme
+Atualizado em 02/12/2026 (conferência pós-Fase 4) · @Guilherme
 
 ## Visão do produto
 
-A MEMBRANA é uma mesa virtual para um grupo de amigos jogar RPG de mesa online: Ordem Paranormal II. Ela reúne ficha, mapa, breu, pistas, dados, chat e trilha sonora num só lugar, com o visual de dossiê da marca MEMBRANA.
+A **MEMBRANA** é uma mesa virtual para um grupo de amigos jogar RPG de mesa online em **Ordem Paranormal II** (Livro de Regras da Mesa v1.1). Ela reúne ficha, mapa, breu, névoa, pistas, pontos de interesse, dados (virtuais e físicos), combate, chat, dossiê do caso e trilha sonora num só lugar.
 
-Esta documentação tem três abas:
+A documentação do produto é composta por:
 
-- **Produto e funcionalidades** (esta): o que o sistema faz, para quem e com quais permissões.
-- **Arquitetura técnica:** como o sistema é construído, hospedado e testado.
-- **Regras do jogo:** as regras que o motor implementa.
+- **Produto e funcionalidades** (este documento): o que o sistema faz, requisitos com status real, ator, critério de aceite e matriz de permissões.
+- **[Arquitetura técnica](arquitetura-tecnica.md):** pilha, estrutura do código, mesa ao vivo, modelo de dados, hospedagem e testes.
+- **[Regras do jogo](regras-do-jogo.md):** regras de Ordem Paranormal II v1.1 implementadas pelo motor (com exemplos testados no CI).
+- **[Guia do design](guia-do-design.md):** tokens, regras de cor, catálogo de componentes (espelhando `/dev/componentes`), acessibilidade e limitações.
+- **[Conferência requisito por requisito](conferencia-requisitos.md):** relatório final de verificação de cada RF no produto real e leitura cruzada dos documentos.
+
+### Escala de status dos requisitos
+
+Cada requisito abaixo é classificado em um de cinco estados reais:
+
+| Status | Significado |
+| --- | --- |
+| **Feito** | Implementado no produto real e validado contra o critério de aceite (testes unitários, integração e/ou Playwright). |
+| **Parcial** | Parte principal funciona no produto real, mas algum subitem do requisito foi simplificado ou ficou para depois (detalhado na [conferência](conferencia-requisitos.md)). |
+| **Em andamento** | Trabalho iniciado, ainda sem critério de aceite completo. |
+| **Simulado** | Funciona apenas como demonstração/mock local, sem persistência ou sincronização real. |
+| **Não feito** | Ainda não implementado no produto. |
 
 ### Papéis
 
 | Papel | Quem é | O que faz |
 | --- | --- | --- |
-| Mestre | Quem conduz o caso | Prepara mapas, salas, pistas e ameaças; controla o breu e a trilha; narra; vê tudo |
-| Jogador | Cada amigo com um personagem | Move o próprio token, investiga, rola testes, guarda e apresenta pistas |
+| **Mestre** | Quem conduz o caso | Prepara mapas, salas, pontos de interesse, pistas e ameaças; controla o breu, a névoa, o combate e a trilha; narra; vê tudo |
+| **Jogador** | Cada amigo com um personagem | Move o próprio token, investiga, rola testes (virtuais ou físicos), guarda e apresenta pistas |
 
-Uma mesma pessoa pode ser mestre num caso e jogador em outro. O papel vale por caso, não por conta.
+Uma mesma pessoa pode ser mestre num caso e jogador em outro. O papel vale por caso (`memberships`), não por conta.
 
 ## Glossário
 
 | Termo | Significado |
 | --- | --- |
-| Caso | Uma campanha: história, grupo, sistema de jogo e sessões |
-| Sessão | Um encontro de jogo, com rodadas, chat e registro próprios |
-| Cena | Um trecho da história num lugar, normalmente um mapa |
-| Rodada | Ciclo em que cada jogador faz uma ação importante |
-| Ponto de interesse | Lugar do mapa com informações liberadas por perícia e DT |
+| Caso | Uma campanha: história, grupo, sistema de jogo (`op2`) e sessões |
+| Sessão | Um encontro de jogo iniciado/encerrado pelo mestre, com diário e registro próprios |
+| Cena | Um trecho da história num lugar, normalmente um mapa ativo |
+| Rodada | Ciclo de turnos **exclusivo do combate**, com ordem de iniciativa (`Físico + Percepção`) |
+| Ponto de interesse (POI) | Lugar do mapa com informações liberadas por perícia/DT e, opcionalmente, um desafio de acesso ou atalho para outro mapa |
 | Pista | Informação que o mestre coloca no mapa ou envia a um jogador, e que ele pode apresentar ao grupo |
-| Inventário de pistas | Pistas que um jogador tem e os outros ainda não viram |
-| Acontecimentos | Aba lateral com o registro da sessão, incluindo pistas apresentadas |
+| Inventário de pistas | Pistas que um personagem possui e os outros ainda não viram |
+| Registro (Acontecimentos) | Aba lateral da mesa com o histórico da sessão (rolagens, testes, pistas apresentadas, trilhas, combate e sessões) |
 | Token | Peça de um personagem ou NPC no mapa |
-| Prop | Objeto de cena no mapa (caixote, mancha, papel), abaixo dos tokens |
-| Breu | Área do mapa que o mestre tampa para os jogadores não verem; eles enxergam só escuridão até o mestre revelar |
-| Névoa | A névoa da Membrana, de Ordem Paranormal: a barreira entre a Realidade e o Outro Lado. Quando ela se adensa numa cena, a Membrana está fina e o paranormal pode atravessar. Na mesa, o mestre controla o quanto ela está densa e todos a veem sobre o mapa. É só visual: não esconde nada no mapa nem barra ninguém; isso é o breu |
-| Sala | Área do mapa com notas que só o mestre vê |
-| Guia de cena | Aba lateral do mestre na mesa, com roteiro, pontos de interesse, pistas e salas |
-| Escudo do mestre | Tela de referência do mestre, com 4 painéis editáveis |
+| Prop | Objeto de cena no mapa (caixote, mancha, papel, etc.), abaixo dos tokens |
+| Breu | Área do mapa que o mestre tampa para os jogadores não verem; eles enxergam preto até o mestre revelar |
+| Névoa | Névoa da Membrana sobre o mapa (global ou por área). Só visual: não esconde nada nem barra movimento |
+| Sala | Área demarcada no mapa com notas que só o mestre vê |
+| Guia de cena | Aba lateral do mestre na mesa, com abertura, roteiro, pontos de interesse e salas |
+| Escudo do mestre | Tela privada (`/campanhas/:id/escudo`) com painéis editáveis de salas, pistas, POIs, ameaças/NPCs, itens, segredos/relógios e regras |
 | DT | Dificuldade de um teste; o padrão é 7 |
 
 ## Mapa de telas
 
-São 10 telas. A Mesa é onde o jogo acontece; as outras preparam ou registram o que acontece nela.
+São 12 rotas principais autenticadas (além das telas de acesso `/entrar`, `/criar-conta`, `/redefinir-senha` e `/c/:codigo`):
 
-| Tela | Para que serve | Quem usa | Arquivo no protótipo |
+| Tela | Rota | Para que serve | Quem usa |
 | --- | --- | --- | --- |
-| Central | Início: caso em andamento, convites, próximas sessões | Todos | `OPCentral` |
-| Casos | Lista de casos com filtros e busca; diário, quadro de pistas, objetivos | Todos | `OPCasos` |
-| Novo caso | Criar um caso: sistema de jogo, premissa, regras, agenda e convites | Mestre | `OPNovoCaso` |
-| Criar personagem | Passo a passo ou ficha em branco | Jogador | `OPCriar` |
-| Ficha | Atributos, perícias, testes, PV/PD, foto, token, itens e pistas | Jogador (mestre consulta) | `OPFicha` |
-| Mesa | Mapa, tokens, props, breu, pistas, dados, chat, trilha e guia do mestre | Todos | `OPMesa` |
-| Mesa no celular | A mesa adaptada para telas de 390 px: barra de baixo e gaveta. Jogador: Mapa, Ficha, Teste, Pistas, Chat. Mestre: Mapa, Controle, Guia, Pistas, Chat | Todos | `OPMesaMobile` |
-| Mestre | Escudo do mestre, editor de pontos de interesse, grupo, caso | Mestre | `OPMestre` |
-| Arquivo | Biblioteca de regras, perícias e ameaças | Todos | `OPArquivo` |
-| Perfil | Conta, aparência, som, notificações e privacidade | Todos | `OPPerfil` |
+| Entrar / Criar conta / Redefinir senha | `/entrar`, `/criar-conta`, `/redefinir-senha` | Login e cadastro por e-mail/senha ou Discord e recuperação de senha | Todos |
+| Convite | `/c/:codigo`, `/convite` | Validar código e entrar num caso como jogador | Todos |
+| Central | `/` | Início: caso em andamento, notificações, próximas sessões e atalhos | Todos |
+| Casos (Dossiê) | `/casos`, `/casos/:id` | Lista de casos com filtros e busca; dossiê com diário, quadro de pistas, objetivos e linha do tempo | Todos |
+| Novo caso | `/casos/novo` | Assistente para abrir um caso de Ordem Paranormal II | Mestre |
+| Personagens | `/personagens` | Lista de sobreviventes da conta (com ou sem caso vinculado) | Todos |
+| Criar personagem | `/personagens/novo`, `/personagens/novo/ficha` | Criação guiada em 5 etapas ou ficha em branco | Jogador / Mestre |
+| Ficha | `/personagens/:id/ficha` | Atributos, perícias, testes virtuais/físicos, PV/PD/barra de perfil, foto, token, itens e pistas | Jogador (mestre consulta) |
+| Mesa | `/campanhas/:id/mesa` | Mapa, tokens, props, breu, névoa, POIs, pistas, combate, dados, chat, trilha e guia do mestre | Todos |
+| Mesa no celular | `/campanhas/:id/mesa` (≤ 390 px) | Barra inferior e gavetas: Jogador (`Mapa`, `Ficha`, `Teste`, `Pistas`, `Chat`); Mestre (`Mapa`, `Controle`, `Guia`, `Pistas`, `Chat`) | Todos |
+| Escudo do mestre | `/campanhas/:id/escudo` | Painéis privados de salas, pistas, POIs, ameaças/NPCs, itens, segredos/relógios e regras | Mestre |
+| Arquivo | `/arquivo` | Biblioteca pesquisável de regras, 20 perícias, perfis, 17 ocupações, ameaças, desafios e falha crítica | Todos |
+| Perfil | `/perfil` | Conta (e-mail, senha, Discord), modo de dados e mesa, som e privacidade (exportar dados e excluir conta) | Todos |
 
 ## Casos, campanhas e sistemas de jogo
 
-Todo caso é de Ordem Paranormal II. A tela Casos filtra por situação, papel e busca.
-
-| Código | Requisito |
-| --- | --- |
-| RF-01 | O mestre cria um caso de Ordem Paranormal II |
-| RF-03 | A lista de casos filtra por situação (em curso ou encerrado), por papel (mestre) e por busca no nome do caso ou do mestre |
-| RF-04 | O mestre define premissa, capa, tipo de personagens, nível inicial, DT padrão, vagas, agenda e convites |
-| RF-05 | Jogadores entram no caso por código ou link de convite |
-| RF-06 | Cada caso tem diário, quadro de pistas com ligações, objetivos e linha do tempo |
+| Código | Ator | Requisito | Critério de aceite | Status |
+| --- | --- | --- | --- | --- |
+| RF-01 | Mestre | Criar um caso de Ordem Paranormal II | Assistente `/casos/novo` cria campanha vinculada a `game_systems` (`op2`) e abre o dossiê `/casos/:id` | **Feito** |
+| RF-03 | Todos | Filtrar a lista de casos por situação (em curso ou encerrado), por papel e por busca | Filtros e campo de busca em `/casos` exibem somente os casos correspondentes | **Feito** |
+| RF-04 | Mestre | Definir premissa (gancho), tom, formato, nível inicial, DT padrão, regras de dados/fichas, agenda e convites | Assistente `/casos/novo` grava os campos em `campaigns` e gera o convite inicial (capa personalizada e tipo livre de personagens ficaram fora do escopo) | **Parcial** |
+| RF-05 | Jogador | Entrar no caso por código ou link de convite | Abrir `/c/:codigo` ou digitar o código em `/convite` valida o convite e cria `memberships` como jogador | **Feito** |
+| RF-06 | Todos | Dossiê do caso com diário, quadro de pistas com ligações (barbantes), objetivos e linha do tempo | Abas de `/casos/:id` carregam e persistem `session_diary`, `clue_boards`, `case_objectives` e eventos de `session_log` | **Feito** |
 
 ## Personagens e fichas
 
-Há dois caminhos para criar um personagem: o passo a passo, que aplica as regras de criação, e a ficha em branco, para quem já sabe o que quer ou traz um personagem pronto.
+| Código | Ator | Requisito | Critério de aceite | Status |
+| --- | --- | --- | --- | --- |
+| RF-07 | Jogador | Criação guiada em 5 etapas (perfil, ocupação, atributos, perícias e toques finais) com prévia ao lado | Fluxo `/personagens/novo` aplica limites da regra v1.1 (`d10` em atributos, `d8` em perícias, trava de passos) e cria o personagem | **Feito** |
+| RF-08 | Jogador / Mestre | Ficha em branco com todos os campos numa página, dados de `d4` a `d12`, habilidade livre e PV/PD | Rota `/personagens/novo/ficha` e modal no Escudo criam personagem completo sem passar pelo assistente | **Feito** |
+| RF-09 | Jogador | A ficha em branco avisa, sem bloquear, quando atributos ou perícias fogem da regra de criação | Avisos de validação aparecem nos campos fora do padrão, mantendo o botão de salvar habilitado | **Feito** |
+| RF-10 | Jogador | Enviar arte do personagem (foto) e imagem do token (ou gerar token a partir da foto) | Upload em WebP salva `foto` e `token_img` em `characters` com recorte no modal | **Feito** |
+| RF-11 | Jogador | A imagem do token aparece na mesa e na lista do grupo assim que é trocada | Trocar `token_img` atualiza a mesa conectada e os cartões do grupo sem recarregar | **Feito** |
+| RF-12 | Jogador / Mestre | Rolar testes pela ficha (virtuais ou físicos), aplicando Ajuda, barra de perfil e habilidades, com histórico | Clicar numa perícia resolve no servidor, atualiza recursos/efeitos e grava em `test_log` / `session_log` | **Feito** |
+| RF-13 | Jogador | Exibir itens (espaços limitados por `5 + faces(Físico)`), anotações, ferimentos e inventário de pistas | Ficha exibe carga, notas, ferimentos e pistas de `GET /api/personagens/:id/pistas` | **Feito** |
+| RF-83 | Jogador | Escolher **Dados virtuais** ou **Dados físicos** por personagem (na criação, ficha, mesa e celular) | Seletor `ModoDados` persiste `modoDados` na ficha e reflete imediatamente nas duas telas | **Feito** |
+| RF-84 | Jogador | No modo físico, modal mostra dados a rolar e aceita digitar cada dado ou informar apenas o resultado | `ModalDadosFisicos` oferece os dois modos, calcula soma/críticos no servidor e lembra a última escolha | **Feito** |
+| RF-85 | Jogador | No modo simplificado, soma é opcional e pede soma/RA/RB quando o teste exige | Envio sem soma conta como DT exata; campos extras aparecem quando solicitados | **Feito** |
+| RF-86 | Jogador | Falha crítica no modo físico pede `d8` da tabela e `d4` de perda (Acidente/Frustração) | Modal coleta `d8`/`d4` e o servidor aplica as mesmas consequências do modo virtual | **Feito** |
+| RF-87 | Jogador / Mestre | Resultado físico consome recursos, registra origem “Dados físicos” e cancelar não envia nada | Registro da sessão marca `origem: 'fisico'`; cancelar fecha sem enviar `test.report` | **Feito** |
 
-| Código | Requisito |
-| --- | --- |
-| RF-07 | Criação guiada em 5 etapas: conceito, perfil, atributos, perícias e revisão, com prévia da ficha ao lado |
-| RF-08 | Ficha em branco: todos os campos numa página, atributos e perícias de d4 a d12, habilidade livre, PV e PD calculados ou digitados |
-| RF-09 | A ficha em branco avisa, sem bloquear, quando os atributos ou perícias fogem da regra de criação |
-| RF-10 | O jogador envia a arte do personagem (foto da ficha) e a imagem do token; pode gerar o token a partir da foto |
-| RF-11 | A imagem do token aparece na mesa e na lista do grupo assim que é trocada |
-| RF-12 | A ficha rola testes ao clicar numa perícia (ou, no modo de dados físicos, registra o resultado informado), aplica Ajuda, Ímpeto e habilidades, e registra o histórico |
-| RF-13 | A ficha mostra itens (espaços limitados pelo Físico), anotações, ferimentos e o inventário de pistas recebidas na mesa |
-| RF-83 | Modo de dados de cada personagem: virtuais (o app rola) ou físicos (o jogador rola dados de verdade). Escolhido na criação e trocado a qualquer momento na ficha ou na mesa; vale nas duas telas e no celular |
-| RF-84 | No modo físico, clicar numa perícia abre um modal com os dados a rolar (atributo, perícia e bônus) e a DT, e oferece dois jeitos: digitar o valor de cada dado, e o sistema soma os três maiores, confere a DT e os críticos e diz se passou; ou só dizer se foi sucesso, fracasso, sucesso crítico ou falha crítica. O app lembra o último jeito usado |
-| RF-85 | Quando o jogador só diz o resultado, a soma dos dados é opcional. Nos testes que dependem dela (investigar, hack social) ou do maior ou menor dado (arrombar, alcançar), o modal pede esses valores; sem eles, o sucesso conta como a DT exata |
-| RF-86 | Falha crítica no modo físico pede o resultado do d8 da tabela e, em Acidente ou Frustração, o d4 de perda; os efeitos são aplicados como no modo virtual |
-| RF-87 | O resultado informado consome Ímpeto e Gambiarra, preenche o ímpeto na falha, entra no histórico e no chat marcado como “dados físicos” e aparece para o mestre em Acontecimentos. Cancelar o modal não registra nada |
+## Mesa: mapas, tokens, props, breu e névoa
 
-## Mesa: mapas, tokens, props e breu
+| Código | Ator | Requisito | Critério de aceite | Status |
+| --- | --- | --- | --- | --- |
+| RF-14 | Mestre | Enviar mapas (ou usar prontos), trocar entre mapas e ajustar a grade de cada um | Upload PNG/JPG/WebP/AVIF até 20 MB, troca via `map.activate` e ajuste via `map.grid` sincronizam para todos | **Feito** |
+| RF-15 | Mestre / Jogador | Barra de ferramentas (mover, medir 1 quad = 1,5 m, marcar ponto, breu, névoa, sala, pista, grade e encaixe) | Ferramentas funcionam no palco Konva respeitando permissões por papel | **Feito** |
+| RF-16 | Jogador | Arrastar apenas o próprio token; token alheio não se move e mostra o dono | Servidor recusa `token.move` de outro jogador e desfaz no cliente | **Feito** |
+| RF-17 | Jogador | Não soltar o token dentro do breu | Servidor valida `sobBreu` em `token.move` e recusa destino coberto | **Feito** |
+| RF-18 | Jogador / Mestre | Tokens com imagem, tamanho `1×`/`2×`/`3×`, movimento pelas setas e ocultação pelo mestre | Setas movem token selecionado; token oculto não entra na projeção do jogador | **Feito** |
+| RF-19 | Mestre | Criar tokens de NPC/ameaça (imagem própria ou prontos) e trazer o grupo (`token.gather`) | Criação de NPC e `token.gather` posicionam tokens no mapa ativo | **Feito** |
+| RF-20 | Mestre | Colocar props com arte própria ou modelos prontos | `prop.create` adiciona prop pronto ou enviado abaixo dos tokens | **Feito** |
+| RF-21 | Mestre | Mover, girar, redimensionar, duplicar, travar e ordenar props; jogadores não mexem | `prop.update` altera transformações; comandos de jogador em props são recusados | **Feito** |
+| RF-22 | Mestre | Breu: cobrir/revelar por retângulo ou polígono, desfazer, cobrir/limpar tudo e revelar por sala | `darkness.add`/`reveal`/`remove` funcionam e botão “Revelar [Sala]” libera a área da sala | **Feito** |
+| RF-23 | Todos | Jogadores veem o breu em preto; mestre vê hachurado e enxerga o que está embaixo | Palco renderiza breu opaco para jogador e translúcido para mestre; servidor oculta tokens/props sob o breu | **Feito** |
+| RF-24 | Mestre / Jogador | Soltar uma imagem do computador sobre o mapa cria token (mestre) ou troca imagem do próprio token (jogador) | `onDrop` em `Palco.tsx` sobe a imagem e executa `token.create` ou `token.update` | **Feito** |
+| RF-88 | Mestre | Névoa da Membrana (0–100, atalhos e por área), só visual, igual para todos | `mist.set` e `mist.*Area` sincronizam névoa animada sem bloquear movimento nem esconder itens | **Feito** |
+| RF-89 | Mestre | Atalhos entre mapas via ponto de interesse (`destinoMapaId`), ocultos do jogador até a troca | Vincular destino no POI troca o mapa ativo ao clicar; `destinoMapaId` não vai na projeção do jogador | **Feito** |
 
-A mesa segue o modelo do Owlbear Rodeo: o mapa é uma imagem com grade, as peças são arrastadas com o mouse ou o dedo, e o mestre esconde áreas sob o breu e as revela quando o grupo chega lá.
+## Pistas, inventário e registro
 
-O mapa tem camadas, de baixo para cima: imagem do mapa, grade, props, contornos das salas (só o mestre), breu, pontos de interesse, pistas e tokens.
-
-| Código | Requisito |
-| --- | --- |
-| RF-14 | O mestre envia imagens de mapa, troca entre mapas e ajusta o tamanho da grade de cada um |
-| RF-15 | Barra de ferramentas: mover, medir (1 quadrado = 1,5 m), marcar um ponto, breu, revelar, névoa, sala e pista; grade e encaixe ligam e desligam |
-| RF-16 | Cada jogador arrasta o próprio token; o de outro jogador não se move e mostra quem é o dono |
-| RF-17 | Um jogador não solta o token dentro do breu |
-| RF-18 | Tokens têm imagem, tamanho 1×, 2× ou 3× e movimento pelas setas do teclado; o mestre pode ocultá-los |
-| RF-19 | O mestre cria tokens de NPC e ameaças com imagem enviada ou modelos prontos, e traz o grupo para outro mapa |
-| RF-20 | Props: o mestre coloca objetos de cena com arte própria ou desenhos prontos (caixote, contorno, papel, mancha, rádio) |
-| RF-21 | Props são movidos, girados (livre ou de 45 em 45 graus), redimensionados, duplicados, travados e trazidos para a frente; jogadores não mexem neles |
-| RF-22 | Breu: o mestre arrasta para cobrir e para revelar, apaga blocos, cobre ou limpa o mapa inteiro, e cobre ou revela uma sala com um clique |
-| RF-23 | Jogadores veem o breu em preto; o mestre vê hachurado e enxerga o que está embaixo |
-| RF-88 | Névoa da Membrana: o mestre ajusta numa régua de 0 a 100 (com atalhos Sem névoa, Fina, Densa e Espessa) o quanto a névoa está densa na cena, e todos veem a mesma névoa animada sobre o mapa. É só visual: não esconde tokens, props nem pistas e não impede movimento; vale mesmo sem mapa na mesa |
-| RF-89 | Atalhos entre mapas: o mestre pode vincular um ponto de interesse no mapa (ex.: uma casa no mapa da cidade) a outro mapa do caso (`destinoMapaId`). Ao clicar no marcador no mapa, a mesa troca direto para o mapa de destino (`map.activate`), mantendo o vínculo oculto dos jogadores até a troca |
-| RF-24 | Soltar uma imagem do computador sobre o mapa cria um token ali (mestre) ou troca a imagem do próprio token (jogador) |
-
-## Pistas, inventário e acontecimentos
-
-Além das informações dos pontos de interesse, o mestre coloca pistas soltas no mapa e decide quem as recebe. Quem recebe uma pista escolhe a hora de mostrá-la ao grupo.
-
-> Diagrama: ciclo de vida de uma pista · 4 estados. Está só no [documento original](https://claude.ai/artifact/HbsQrCdY2GKt2kfP3mcYGj); a exportação para Markdown não leva diagramas.
-
-O mestre pode recolher uma pista do inventário a qualquer momento, e uma pista pode estar com mais de um jogador.
-
-| Código | Requisito |
-| --- | --- |
-| RF-40 | Com a ferramenta Pista, o mestre clica no mapa para criar uma pista com título, texto para o jogador e nota só do mestre |
-| RF-41 | O marcador da pista fica oculto até o mestre ligar “visível para os jogadores”; pistas sob o breu não aparecem |
-| RF-42 | No painel da pista, o mestre envia ou recolhe a pista do inventário de cada jogador com um clique no nome |
-| RF-43 | O jogador guarda no inventário uma pista visível que encontrou no mapa |
-| RF-44 | A aba Inventário do jogador lista as pistas com a origem (enviada pelo mestre ou encontrada no mapa), Apresentar ao grupo e Ver no mapa |
-| RF-45 | Ao apresentar, a aba Acontecimentos mostra “\[Jogador\] compartilhou uma pista” com o cartão da pista, e ela entra na aba Pistas do grupo |
-| RF-46 | A aba Acontecimentos registra a sessão: movimentos, breu, pistas entregues e apresentadas, trilhas e rodadas, com contador de novidades |
-| RF-47 | As pistas do inventário também aparecem na ficha do personagem |
+| Código | Ator | Requisito | Critério de aceite | Status |
+| --- | --- | --- | --- | --- |
+| RF-40 | Mestre | Criar pista no mapa com título, texto para o jogador e nota secreta do mestre | `clue.create` salva em `clues`; `notaMestre` nunca entra na projeção do jogador | **Feito** |
+| RF-41 | Mestre | Marcador oculto até marcar visível; pistas sob o breu não aparecem para jogadores | `projetarPara` filtra pistas com `visivel = false` ou sob o breu | **Feito** |
+| RF-42 | Mestre | Enviar ou recolher pista do inventário de cada personagem com um clique | `clue.send` e `clue.revoke` atualizam `clue_holders` e notificam em tempo real | **Feito** |
+| RF-43 | Jogador | Guardar no inventário uma pista visível encontrada no mapa | `clue.take` adiciona a pista ao inventário do personagem | **Feito** |
+| RF-44 | Jogador | Aba Pistas lista pistas recebidas com Apresentar ao grupo e localização | Painel de pistas (desktop e celular) exibe pistas próprias e do grupo | **Feito** |
+| RF-45 | Jogador | Ao apresentar, entra no registro da sessão e na aba de pistas do grupo | `clue.present` emite `clue.presented`, grava em `session_log` e exibe “apresentada por …” para todos | **Feito** |
+| RF-46 | Todos | Aba Registro (Acontecimentos) lista eventos da sessão com contador de novidades | Aba Registro recebe eventos filtrados por papel e exibe contador de novos itens | **Feito** |
+| RF-47 | Jogador | Pistas do inventário aparecem também na ficha do personagem | `GET /api/personagens/:id/pistas` exibe na ficha as pistas recebidas na mesa | **Feito** |
 
 ## Investigação, testes, dados e chat
 
-A investigação acontece pelos pontos de interesse, no formato do livro: cabeçalho, quadro de perícias com DT e uma descrição contextual que só o mestre lê.
-
-| Código | Requisito |
-| --- | --- |
-| RF-30 | Ao abrir um ponto de interesse, o jogador escolhe a perícia e Investiga: recebe as informações cuja DT é menor ou igual ao valor do dado |
-| RF-31 | Depois de investigar, o jogador Examina (teste; sem informação nova, perde 1 PD) ou Interage (ações sugeridas ou texto livre) |
-| RF-32 | Informações ainda não descobertas aparecem como tarjas pretas, sem o texto |
-| RF-33 | Desafios de acesso abrem janelas próprias: destrancar (senha em d6), arrombar (barra de progresso), hack social (terminal) e alcançar |
-| RF-34 | Recapitular (Intuição DT 10) e Compartilhar (aliado faz Pesquisa DT 10) geram pistas de grupo |
-| RF-35 | Rodadas só existem no combate: na sua vez, o jogador tem uma ação importante (investigar ou testar) e anda até 6 quadrados; fora do combate, as ações são livres |
-| RF-36 | Teste livre (atributo + perícia) e dados avulsos de d4 a d20, com o resultado em destaque e no chat |
-| RF-37 | Chat da mesa com narração do mestre em caixa própria |
-| RF-38 | Marcar um ponto faz um pulso no mapa para todos; medir mostra quadrados e metros |
+| Código | Ator | Requisito | Critério de aceite | Status |
+| --- | --- | --- | --- | --- |
+| RF-30 | Jogador | Abrir POI, escolher perícia e Investigar (revela infos com `DT ≤ máximo do dado`) | `poi.investigate` (`modo: 'investigar'`) persiste descobertas em `poi_discoveries` | **Feito** |
+| RF-31 | Jogador | Examinar (rola teste; sem info nova perde 1 PD) e Interagir (texto livre) | `poi.investigate` (`examinar`/`interagir`) aplica custo de 1 PD quando não revela informação nova | **Feito** |
+| RF-32 | Jogador | Informações ainda não descobertas aparecem como tarjas pretas, sem o texto | `PoiParaJogador` envia `{ id, descoberta: false }` sem `texto` nem `nivel` | **Feito** |
+| RF-33 | Jogador | Desafios de acesso (destrancar, arrombar, hack técnico, hack social, alcançar) com estado persistido | Motor em `shared/src/regras/op2/desafios.ts` e `poi_challenges` resolvem e salvam progresso | **Feito** |
+| RF-34 | Jogador | Recapitular (Intuição DT 10) e Compartilhar (Pesquisa DT 10) para gerar pistas de grupo | Regras documentadas no Arquivo/regras; falta botão dedicado no cartão de POI (feito hoje via rolagem manual) | **Parcial** |
+| RF-35 | Todos | Rodadas só no combate: 1 ação importante + 6 quadrados por turno; fora do combate ações livres | Combate (`combat.*`) aplica limite de turno e ordem de iniciativa; fora do combate o movimento é livre | **Feito** |
+| RF-36 | Todos | Teste livre (atributo + perícia) e dados avulsos (`d4` a `d100`), com resultado em destaque e no registro | `dice.roll` e `test.resolve` exibem cartão `Resultado` e registram em `session_log` | **Feito** |
+| RF-37 | Todos | Chat da mesa com narração do mestre em caixa própria e sussurros | `chat.send` suporta mensagem pública, sussurro (`para`) e narração (só mestre) | **Feito** |
+| RF-38 | Todos | Marcar ponto (pulso para todos) e medir distância (quadrados e metros) | `board.ping` pulsa em todos os clientes; régua mede células (`1 quad = 1,5 m`) | **Feito** |
 
 ## Ferramentas do mestre
 
-O mestre tem dois apoios: o guia de cena, numa aba lateral da própria mesa, para narrar sem trocar de tela; e o escudo do mestre, uma tela de referência com quatro painéis, como um escudo físico.
-
-### Guia de cena (aba Guia da mesa)
-
-| Código | Requisito |
-| --- | --- |
-| RF-50 | A aba Guia mostra a cena atual e a leitura de abertura, editável, com botão para narrar no chat |
-| RF-51 | Roteiro do ato com as cenas em ordem, marcáveis como feitas |
-| RF-52 | Lista de pontos de interesse do mapa: descrição, nota só do mestre, quadro de perícias com o que o grupo já descobriu (verde) e o que falta (amarelo), e os botões Narrar descrição e Abrir no mapa |
-| RF-53 | Lista de pistas do mapa: se estão visíveis e com quem estão, com atalho para abrir cada uma |
-| RF-54 | Lista de salas com Narrar leitura e Notas |
-
-### Salas e notas
-
-| Código | Requisito |
-| --- | --- |
-| RF-55 | O mestre desenha a área de uma sala no mapa e anota leitura em voz alta, atmosfera, perigos e testes, segredos, NPCs e notas livres |
-| RF-56 | Salas aparecem só para o mestre, com contorno e etiqueta clicável; os jogadores não recebem nada delas |
-
-### Escudo do mestre (tela Mestre)
-
-| Código | Requisito |
-| --- | --- |
-| RF-57 | Quatro painéis: Regras na mão, Cena e salas, Ameaças e NPCs, Segredos e relógios |
-| RF-58 | Todo texto é editável no lugar, incluindo títulos; cada painel aceita novas anotações e tabelas |
-| RF-59 | As salas do escudo são as mesmas da mesa: editar num lugar muda no outro |
-| RF-60 | Fichas de ameaças com PV, atributos, perícias que rolam ao clicar, ações e táticas |
-| RF-61 | Segredos com chave de revelado, relógio de perigo com segmentos, PV e PD do grupo e ganchos de cada jogador |
-| RF-62 | Botão Virar o escudo mostra o lado que os jogadores veem |
-| RF-63 | Editor de pontos de interesse com prévia no formato do livro |
+| Código | Ator | Requisito | Critério de aceite | Status |
+| --- | --- | --- | --- | --- |
+| RF-50 | Mestre | Aba Guia mostra leitura de abertura editável com botão para narrar no chat | `Guia.tsx` salva em `gm_notes` e envia `chat.send` (`narracao: true`) | **Feito** |
+| RF-51 | Mestre | Roteiro do ato com passos em ordem marcáveis como feitos | Checklist editável em `Guia.tsx` persiste em `gm_notes.guia.roteiro` | **Feito** |
+| RF-52 | Mestre | Lista de POIs no Guia com descrição, contexto secreto, status de descoberta e atalhos | `Guia.tsx` mostra progresso (verde/dourado), edição rápida e foco no mapa | **Feito** |
+| RF-53 | Mestre | Acesso rápido às pistas do mapa com visibilidade e posse na barra lateral | Atendido na ferramenta/aba **Pistas** ao lado da aba Guia (não duplicado dentro da aba Guia) | **Parcial** |
+| RF-54 | Mestre | Lista de salas com notas e foco no mapa | `Guia.tsx` permite selecionar sala, editar notas secretas e focar no mapa | **Feito** |
+| RF-55 | Mestre | Desenhar área da sala no mapa e anotar notas secretas | `room.create`/`update` salva polígono e `notas_mestre` em `rooms` | **Feito** |
+| RF-56 | Mestre | Salas aparecem só para o mestre; jogadores nunca recebem nada delas | `projetarPara` omite `salas`; validado por testes unitários e E2E (`mestre.spec.ts`) | **Feito** |
+| RF-57 | Mestre | Escudo do mestre com painéis editáveis (Salas, Pistas, POIs, Ameaças/NPCs, Itens, Segredos/Relógios, Regras) | `/campanhas/:id/escudo` exibe todos os painéis com seção retrátil e acesso exclusivo (403 para jogador) | **Feito** |
+| RF-58 | Mestre | Blocos editáveis no lugar, com inclusão e remoção de anotações e regras | `BlocosEditaveis.tsx` persiste em `gm_notes` via `PUT /api/campanhas/:id/escudo/notas` | **Feito** |
+| RF-59 | Mestre | Salas, POIs e pistas do Escudo são as mesmas tabelas da mesa (sincronizados em tempo real) | Escudo executa comandos da mesa e escuta Socket.IO para manter estado sincronizado | **Feito** |
+| RF-60 | Mestre | Fichas de ameaças (Capanga/Tenente/Chefe) com atributos, perícias clicáveis para rolar e fichas completas | `BlocosEditaveis.tsx`, `Ameacas.tsx` e `FichasCompletasDoMestre` rolam direto e entram na iniciativa | **Feito** |
+| RF-61 | Mestre | Segredos com marcação de sessão revelada, relógios (2–12 segmentos), PV/PD do grupo e ganchos | Segredos e relógios ficam no Escudo (`Relogio.tsx`); PV/PD do grupo fica no painel esquerdo da Mesa (não duplicado no Escudo) | **Parcial** |
+| RF-62 | Mestre | Botão “Virar o escudo” oculta segredos e deixa só a tabela de referência | `Escudo/index.tsx` alterna o modo virado exibindo apenas a escala de DT | **Feito** |
+| RF-63 | Mestre | Editor de pontos de interesse no Escudo e na mesa | `EditorPoi.tsx` edita perícias, infos por DT, contexto e atalho de mapa (sem caixa de prévia impressa separada) | **Parcial** |
 
 ## Trilha sonora
 
-O mestre escolhe o que toca, e toca para a mesa inteira. Cada jogador controla só o próprio volume.
+| Código | Ator | Requisito | Critério de aceite | Status |
+| --- | --- | --- | --- | --- |
+| RF-70 | Mestre | Quatro ambientes prontos gerados via Web Audio (Estática, Drone, Chuva, Coração) | Ambientes tocam sem arquivo externo em `client/src/mesa/audio/` | **Feito** |
+| RF-71 | Mestre | Enviar músicas próprias (MP3, OGG, WAV até 15 MB) que tocam em repetição | Upload grava em `tracks` e toca em loop com streaming `Range` | **Feito** |
+| RF-72 | Mestre | Tocar e parar pela ferramenta de trilha; só uma faixa toca por vez | `audio.play` e `audio.stop` trocam ou encerram a faixa ativa para toda a sala | **Feito** |
+| RF-73 | Todos | Mestre define volume da mesa; cada pessoa ajusta o próprio volume, silencia e ativa som bloqueado | `audio.volume` sincroniza o geral; controle local ajusta volume individual e exibe aviso de autoplay bloqueado | **Feito** |
+| RF-74 | Todos | Trocar de trilha entra no registro da sessão | `audio.changed` registra entrada na aba Registro | **Feito** |
 
-| Código | Requisito |
-| --- | --- |
-| RF-70 | Quatro ambientes prontos, gerados no navegador sem arquivo: Estática de rádio, Drone do Outro Lado, Chuva na janela e Coração acelerado |
-| RF-71 | O mestre envia músicas próprias (MP3, OGG, WAV), que tocam em repetição |
-| RF-72 | Tocar e parar ficam na aba Mestre; só uma trilha toca por vez |
-| RF-73 | O mestre define o volume da mesa; cada jogador ajusta o próprio volume e silencia no topo da mesa, onde aparece o nome da faixa |
-| RF-74 | Trocar de trilha fica no registro de Acontecimentos |
+## Arquivo, itens e perfil
 
-## Arquivo e perfil
+| Código | Ator | Requisito | Critério de aceite | Status |
+| --- | --- | --- | --- | --- |
+| RF-80 | Todos / Mestre | Arquivo pesquisável (20 perícias, perfis, 17 ocupações, ameaças, desafios, falha crítica) e “Meus itens” no Escudo | `/arquivo` lista e filtra o livro v1.1; `gm_items` guarda catálogo pessoal do mestre e entrega às fichas | **Feito** |
+| RF-81 | Jogador / Mestre | Itens vão para o inventário do personagem respeitando limite de carga (`5 + faces(Físico)`) | Ficha e aba Itens da mesa calculam espaços ocupados e alertam sobrecarga | **Feito** |
+| RF-82 | Todos | Perfil com conta, preferências de dados/mesa, som e privacidade | `/perfil` gerencia Conta, Dados e mesa, Som e Privacidade (conquistas, tema papel, estilo de dados e avisos de conteúdo foram simplificados fora do escopo) | **Parcial** |
 
-| Código | Requisito |
-| --- | --- |
-| RF-80 | O Arquivo reúne as 20 perícias, os perfis, as ocupações, ameaças, desafios de acesso e a tabela de falha crítica, com busca. Os itens ficam no Escudo do mestre, em "Meus itens", consultados por categoria (uma lista suspensa escolhe qual; o cadastro abre num modal): valem em todos os casos dele, começam com o catálogo pronto (que ele pode editar ou excluir) e podem ter dados ligados (teste, dano). O mestre os entrega às fichas do caso |
-| RF-81 | Itens vão para o inventário de um personagem, limitado por espaços conforme o Físico |
-| RF-82 | O Perfil tem nome, cor, conquistas, histórico de rolagens e configurações: tema escuro ou papel, estilo dos dados, som, notificações, privacidade, avisos de conteúdo e conta |
+## Novos requisitos (pós-protótipo)
+
+| Código | Ator | Requisito | Critério de aceite | Status |
+| --- | --- | --- | --- | --- |
+| RF-90 | Todos | Lista de sobreviventes (`/personagens`), permitindo personagens sem caso (`campaign_id` nulo) e escolha do personagem ativo por campanha (`memberships.character_id`) | `/personagens` lista, filtra, ordena, cria e vincula personagens a casos | **Feito** |
+| RF-91 | Todos | Barra superior comum (`AppLayout`) com Central, Casos, Personagens, Arquivo, sininho de notificações, “Entrar com código” e Perfil | Navegação consistente em todas as telas (exceto Mesa, que usa barra própria) com sino de novidades | **Feito** |
+| RF-92 | Todos | Login e cadastro por e-mail e senha (Argon2id, 10+ caracteres, confirmação e recuperação opcionais via SMTP) e Discord OAuth na mesma conta | `/entrar`, `/criar-conta`, `/redefinir-senha` e vínculo de Discord no Perfil passam nos testes HTTP e E2E | **Feito** |
+| RF-93 | Todos | Gestão de sessões (`session.start`/`end`), resumo de sessão e privacidade (exportar dados da conta e excluir conta) | Sessões numeram o diário/resumo; Perfil permite baixar JSON dos dados e excluir a conta com confirmação | **Feito** |
 
 ## Matriz de permissões
 
-Toda permissão é decidida no servidor. Esconder algo só na tela não conta como permissão.
+Toda permissão é decidida no servidor (`shared/src/permissoes.ts`). Esconder algo só na tela não conta como permissão.
 
-| Ação | Mestre | Jogador, no que é dele | Jogador, no que é de outro |
+| Ação | Mestre | Jogador (no que é dele) | Jogador (no que é de outro) |
 | --- | --- | --- | --- |
-| Mover token | Sim | Sim, fora do breu | Não |
+| Mover token | Sim | Sim, fora do breu (e até 6 quad no turno de combate) | Não |
 | Trocar imagem e tamanho do token | Sim | Sim | Não |
 | Ocultar token, criar ou remover NPC | Sim | Não | Não |
-| Colocar, mover e girar props | Sim | Não | Não |
-| Enviar mapa e mudar a grade | Sim | Não | Não |
+| Colocar, mover, girar e apagar props | Sim | Não | Não |
+| Enviar mapa, trocar mapa e mudar grade | Sim | Não | Não |
 | Desenhar e remover o breu | Sim | Não | Não |
 | Ver o que está sob o breu | Sim | Não | Não |
-| Mudar o nível da névoa | Sim | Não | Não |
-| Criar, editar e enviar pistas | Sim | Não | Não |
+| Mudar a névoa (cena e áreas) | Sim | Não | Não |
+| Criar, editar, enviar e recolher pistas | Sim | Não | Não |
 | Guardar pista visível no mapa | Não se aplica | Sim | Não se aplica |
 | Apresentar pista ao grupo | Não se aplica | Sim | Não |
-| Ver notas de salas e contexto de pontos de interesse | Sim | Não | Não |
+| Ver salas, notas de salas, `contextoMestre` e `destinoMapaId` | Sim | Não | Não |
+| Iniciar/encerrar combate e avançar turno | Sim | Só encerrar o próprio turno | Não |
 | Tocar trilha e mudar o volume da mesa | Sim | Não | Não |
 | Mudar o próprio volume ou silenciar | Sim | Sim | Não se aplica |
-| Editar ficha | Sim | Sim | Ver, se a campanha permitir |
-| Escudo do mestre e guia de cena | Sim | Não | Não |
+| Editar ficha | Sim | Sim | Ver, se `fichasVisiveis` estiver ligado |
+| Escudo do mestre, guia de cena e catálogo `gm_items` | Sim | Não (`403`) | Não (`403`) |
 
-## Fluxos principais
+## Limitações atuais conhecidas
 
-### Preparar uma sessão (mestre)
+A lista única de limitações (incluindo o que é exclusivo do computador no celular do mestre) é mantida no [Guia do design](guia-do-design.md#limitações-conhecidas):
 
-1. Na Mesa, envie o mapa e ajuste a grade.
-2. Cubra com o breu o que o grupo ainda não conhece.
-3. Desenhe as salas e preencha as notas, ou edite as salas pelo escudo.
-4. Coloque props e os tokens de NPCs e ameaças, deixando ocultos os que forem surpresa.
-5. Coloque as pistas no mapa, com o texto do jogador e a nota do mestre.
-6. No escudo, revise ameaças, segredos e o relógio de perigo.
-7. Na aba Guia, escreva a leitura de abertura.
-
-### Jogar uma cena de investigação
-
-1. O mestre toca a trilha e narra a abertura pela aba Guia.
-2. Cada jogador move o próprio token e abre um ponto de interesse.
-3. O jogador investiga, depois examina ou interage; as pistas reveladas vão para a aba Pistas.
-4. Quando o grupo chega a uma área nova, o mestre revela o breu ou a sala.
-5. O mestre envia pistas ao inventário de quem as encontrou.
-6. Quem tem uma pista decide quando apresentá-la; ela aparece em Acontecimentos para todos.
-
-A investigação é livre: cada um age quando quer. Rodadas e limite de ações só entram no combate.
-
-## Status no protótipo
-
-Todas as funcionalidades pedidas estão no protótipo navegável do Claude Design. O que muda na versão real é a sincronização entre pessoas, que no protótipo é simulada.
-
-| Funcionalidade | Protótipo | Onde |
-| --- | --- | --- |
-| Artes próprias: mapas, props, tokens e arte da ficha | Sim | Mesa (aba Mestre, painel do token, painel do prop), Ficha |
-| Pistas no mapa com descrição e envio ao inventário de um jogador | Sim | Mesa: ferramenta Pista e painel da pista |
-| Jogador apresenta a pista em Acontecimentos | Sim | Mesa: aba Inventário e aba Acontecimentos |
-| Ficha em branco, sem o passo a passo | Sim | Criar personagem |
-| Breu | Sim | Mesa: ferramentas Breu e Revelar |
-| Jogadores movem os próprios tokens | Sim | Mesa e Mesa no celular |
-| Escudo do mestre | Sim | Mestre |
-| Guia lateral para narrar cenas com pontos de interesse e pistas | Sim | Mesa: aba Guia |
-| Trilha sonora para todos | Sim | Mesa: aba Mestre e topo da mesa |
-| Ficha manual com dados físicos e modal de sucesso ou fracasso | Sim | Ficha, Mesa, Mesa no celular e Criar personagem |
-
-### Limitações conhecidas do protótipo
-
-- **Multiplayer simulado:** os outros jogadores são simulados. Para ver as permissões, troque entre Jogador e Mestre no topo da mesa.
-- **Dados no navegador:** mapas, breu, tokens, props, pistas, salas e o escudo ficam salvos no navegador de quem usa, não num servidor. Imagens grandes podem não caber e valem só na sessão.
-- **Músicas enviadas:** tocam só até recarregar a página; os ambientes prontos sempre funcionam.
-- **Celular:** a mesa no celular move o token, investiga, testa, guarda e apresenta pistas e conversa. O que é de preparar a cena fica no computador (veja "Só no computador").
-- **Dados físicos:** o app confia no resultado que o jogador informa. No celular, o modal dos dados físicos abre em tela cheia e pede o d8 da falha crítica (e o d4, quando o efeito pede), como no computador.
-- **Regras provisórias:** as habilidades de Analista, Vigilante e das ocupações foram criadas para o protótipo e devem ser trocadas pelas do manual completo.
-- **Propriedade intelectual:** Ordem Paranormal pertence a terceiros. Uso privado entre amigos tem risco baixo; publicar ou cobrar exige licença.
-
-### Só no computador
-
-O mestre conduz a sessão pelo celular (Controle, Guia, Pistas e Chat), mas estas ferramentas existem **só no computador**, porque desenhar com o dedo numa tela pequena erra demais e cobre o que se desenha:
-
-- **Névoa** (áreas e densidade)
-- **Salas** (criar, reajustar)
-- **Props**
-- **Mapa** (enviar, trocar, grade) e o **breu**
-
-No celular do mestre, uma faixa fixa abaixo do cabeçalho da mesa lembra isso (`client/src/mesa/celular/Aviso.tsx`). O jogador não vê a faixa: nada do que ele usa fica de fora.
+- **Só no computador (mestre):** ferramentas de desenho/preparação de cena na mesa (**Névoa**, **Salas**, **Props**, **Mapa/grade** e **Breu**). No celular, o mestre conduz a sessão por `Mapa`, `Controle`, `Guia`, `Pistas` e `Chat`, e uma faixa fixa (`client/src/mesa/celular/Aviso.tsx`) lembra dessa restrição. O jogador não tem nenhuma limitação no celular.
+- **Dados físicos:** o app confia no resultado informado pelo jogador, marcando o registro como `Dados físicos` para transparência com o mestre.
+- **Áudio no navegador:** navegadores bloqueiam reprodução automática sem interação; a mesa exibe o aviso para ativar o som quando necessário.
+- **Propriedade intelectual:** Ordem Paranormal pertence a terceiros; uso privado entre amigos tem risco baixo, mas publicação comercial exigiria licença.
