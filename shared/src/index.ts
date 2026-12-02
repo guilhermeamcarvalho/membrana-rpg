@@ -14,6 +14,7 @@ export * from './permissoes.ts';
 export * from './schemas/campanha.ts';
 export * from './schemas/convite.ts';
 export * from './schemas/escudo.ts';
+export * from './schemas/dossie.ts';
 export * from './schemas/itens.ts';
 export * from './regras/itens-prontos.ts';
 export * from './codigo.ts';

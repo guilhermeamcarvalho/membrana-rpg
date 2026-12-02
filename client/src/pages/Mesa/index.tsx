@@ -61,6 +61,7 @@ import './mesa.css';
 import '../../mesa/celular/celular.css';
 import { BarraDeFerramentas } from './BarraDeFerramentas.tsx';
 import { CombateNoTopo } from './CombateNoTopo.tsx';
+import { SessaoNoTopo } from './SessaoNoTopo.tsx';
 import { FERRAMENTAS, type Ferramenta } from './ferramentas.ts';
 import { PedidoDeTesteDoGrupo } from './jogador/PedidoDeTesteDoGrupo.tsx';
 import { FerramentaDoMestre, type EdicaoDeSalas } from './mestre/FerramentaDoMestre.tsx';
@@ -767,6 +768,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
 
         {/* No computador, `display: contents` (nada muda); no celular, uma linha só que rola. */}
         <div className="mesa-topo-acoes">
+          {visao && <SessaoNoTopo sessao={visao.sessao ?? null} mestre={mestre} enviar={enviar} />}
           {visao && (
             <CombateNoTopo
               visao={visao}

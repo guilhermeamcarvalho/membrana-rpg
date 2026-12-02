@@ -438,6 +438,30 @@ describe('eventos', () => {
   });
 });
 
+describe('sessão de jogo (4.05)', () => {
+  it('mestre: começa a sessão, e o topo passa a mostrar o número e o encerrar', async () => {
+    await naMesa(visao({ papel: 'mestre', sessao: null }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Começar sessão' }));
+    await waitFor(() => {
+      expect(socket().comandos).toContainEqual({ type: 'session.start' });
+    });
+
+    const sessao = { numero: 1, iniciadaEm: '2026-12-02T22:00:00.000Z' };
+    socket().receber({ type: 'session.started', sessao, seq: 2 });
+    fireEvent.click(await screen.findByRole('button', { name: 'Sessão 1 · encerrar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Encerrar sessão' }));
+    await waitFor(() => {
+      expect(socket().comandos).toContainEqual({ type: 'session.end' });
+    });
+  });
+
+  it('jogador: vê o número da sessão aberta, sem botões', async () => {
+    await naMesa(visao({ sessao: { numero: 4, iniciadaEm: '2026-12-02T22:00:00.000Z' } }));
+    expect(await screen.findByText('Sessão 4')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Começar sessão' })).toBeNull();
+  });
+});
+
 describe('caso excluído com a mesa aberta', () => {
   it('avisa que o mestre excluiu o caso, mesmo com a queda logo depois', async () => {
     await naMesa(visao());

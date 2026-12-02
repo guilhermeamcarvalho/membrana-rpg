@@ -148,6 +148,7 @@ function combatParaJogador(
 
 export function projetarEstado(quem: Espectador, estado: EstadoDaMesa): VisaoDaMesa {
   const comum = {
+    sessao: estado.sessao ?? null,
     mapa: estado.mapa,
     breu: estado.breu,
     nevoa: estado.nevoa,
@@ -283,6 +284,8 @@ function projetarParaJogador(
     case 'mist.changed':
     case 'mist.areasChanged':
     case 'board.pinged':
+    case 'session.started':
+    case 'session.ended':
       return [evento];
 
     // DT e veredito são do mestre: o jogador vê o total e os dados (decisão A da revisão).
@@ -477,6 +480,8 @@ export function projetarRegistro(
       case 'map.activated':
       case 'audio.changed':
       case 'round.started':
+      case 'session.started':
+      case 'session.ended':
         return true;
       default:
         return false;

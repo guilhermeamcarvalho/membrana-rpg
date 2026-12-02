@@ -8,10 +8,12 @@ import { campaigns, gameSystems, memberships } from '../../db/schema.ts';
 import { exigirLogin, usuarioLogado } from '../auth/sessao.ts';
 import { inserirConvite } from '../convites/dados.ts';
 import { ErroDaApi, validar } from '../erros.ts';
+import { rotasDoDossie } from './dossie.ts';
 import { rotaEscudo } from './escudo.ts';
 import { rotaExcluir } from './excluir.ts';
 import { rotaMeuPersonagem } from './meu-personagem.ts';
 import { rotaRegistro } from './registro.ts';
+import { rotaResumos } from './resumo.ts';
 import {
   campanhaVisivel,
   convitesDoMestre,
@@ -136,6 +138,8 @@ export const rotas: FastifyPluginAsync = (app) => {
   rotaEscudo(app);
   rotaExcluir(app);
   rotaRegistro(app);
+  rotasDoDossie(app);
+  rotaResumos(app);
 
   return Promise.resolve();
 };

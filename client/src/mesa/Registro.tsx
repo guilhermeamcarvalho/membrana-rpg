@@ -52,7 +52,9 @@ export type ItemDeAcontecimento = Extract<
       | 'combat.started'
       | 'combat.roundChanged'
       | 'combat.ended'
-      | 'audio.changed';
+      | 'audio.changed'
+      | 'session.started'
+      | 'session.ended';
   }
 >;
 
@@ -67,7 +69,9 @@ export function ehAcontecimento(evento: EventoDaMesa): evento is ItemDeAcontecim
     evento.type === 'combat.started' ||
     evento.type === 'combat.roundChanged' ||
     evento.type === 'combat.ended' ||
-    evento.type === 'audio.changed'
+    evento.type === 'audio.changed' ||
+    evento.type === 'session.started' ||
+    evento.type === 'session.ended'
   );
 }
 
@@ -96,7 +100,9 @@ export function filtrarAcontecimentos(
           e.type === 'round.started' ||
           e.type === 'combat.started' ||
           e.type === 'combat.roundChanged' ||
-          e.type === 'combat.ended'
+          e.type === 'combat.ended' ||
+          e.type === 'session.started' ||
+          e.type === 'session.ended'
         );
       case 'trilha':
         return e.type === 'audio.changed';
@@ -126,6 +132,8 @@ function iconeDo(tipo: ItemDeAcontecimento['type']): NomeDoIcone {
     case 'combat.started':
     case 'combat.roundChanged':
     case 'combat.ended':
+    case 'session.started':
+    case 'session.ended':
       return 'flag';
     case 'audio.changed':
       return 'music';
@@ -146,6 +154,8 @@ function categoriaDo(tipo: ItemDeAcontecimento['type']): string {
     case 'combat.started':
     case 'combat.roundChanged':
     case 'combat.ended':
+    case 'session.started':
+    case 'session.ended':
       return 'cena';
     case 'audio.changed':
       return 'trilha';
@@ -162,6 +172,8 @@ function horarioDoItem(item: ItemDeAcontecimento): string {
   if (item.type === 'test.resolved') return horarioCurto(item.registro.em);
   if (item.type === 'clue.presented') return horarioCurto(item.item.em);
   if (item.type === 'audio.changed') return horarioCurto(item.trilha?.iniciadaEm);
+  if (item.type === 'session.started') return horarioCurto(item.sessao.iniciadaEm);
+  if (item.type === 'session.ended') return horarioCurto(item.em);
   return '';
 }
 
@@ -219,6 +231,10 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
             return (item.mapa?.nome ?? 'mapa recolhido').toLowerCase().includes(termo);
           case 'round.started':
             return `rodada ${String(item.numero)}`.includes(termo);
+          case 'session.started':
+            return `sessão ${String(item.sessao.numero)}`.includes(termo);
+          case 'session.ended':
+            return `sessão ${String(item.numero)}`.includes(termo);
           case 'audio.changed':
             return (item.trilha?.nome ?? 'trilha parada').toLowerCase().includes(termo);
         }
@@ -413,6 +429,24 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
                     <div className="row between" style={{ gap: 8 }}>
                       <span className="small">
                         <b>Rodada {item.numero}</b> iniciada
+                      </span>
+                      {hora && <span className="registro-hora">{hora}</span>}
+                    </div>
+                  )}
+
+                  {item.type === 'session.started' && (
+                    <div className="row between" style={{ gap: 8 }}>
+                      <span className="small">
+                        <b>Sessão {item.sessao.numero}</b> começou
+                      </span>
+                      {hora && <span className="registro-hora">{hora}</span>}
+                    </div>
+                  )}
+
+                  {item.type === 'session.ended' && (
+                    <div className="row between" style={{ gap: 8 }}>
+                      <span className="small">
+                        <b>Sessão {item.numero}</b> encerrada
                       </span>
                       {hora && <span className="registro-hora">{hora}</span>}
                     </div>

@@ -34,6 +34,8 @@ const REGISTRADOS: ReadonlySet<TipoDeEvento> = new Set([
   'combat.started',
   'combat.roundChanged',
   'combat.ended',
+  'session.started',
+  'session.ended',
 ]);
 
 export const ehRegistrado = (tipo: TipoDeEvento) => REGISTRADOS.has(tipo);

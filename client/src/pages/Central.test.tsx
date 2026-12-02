@@ -238,3 +238,43 @@ describe('sobreviventes', () => {
     expect(within(secao).getByText('Em uso')).toBeDefined();
   });
 });
+
+describe('desde a última sessão', () => {
+  it('conta o que houve na última sessão encerrada e leva à linha do tempo', async () => {
+    servidor({
+      'GET /api/campanhas': json(200, { campanhas: [caso({ id: 'cmp_1' })] }),
+      'GET /api/campanhas/resumos': json(200, {
+        resumos: [
+          {
+            campanhaId: 'cmp_1',
+            nomeDoCaso: 'O Sinal de Santa Ermida',
+            sessao: {
+              numero: 3,
+              iniciadaEm: '2026-11-20T22:00:00.000Z',
+              encerradaEm: '2026-11-21T01:00:00.000Z',
+            },
+            pistas: [{ titulo: 'Fita cassete', por: 'Iara' }],
+            cenas: ['Igreja', 'Torre'],
+            testes: [{ personagem: 'Iara', periciaId: 'percepcao' }],
+            revelacoes: 2,
+            resumoPublicado: 'O grupo achou a fita.',
+          },
+        ],
+      }),
+    });
+    abrir('/');
+
+    const bloco = (await screen.findByRole('heading', { name: 'Desde a última sessão' })).closest(
+      'section',
+    );
+    if (!bloco) throw new Error('sem bloco');
+    expect(await within(bloco).findByText('O grupo achou a fita.')).toBeDefined();
+    expect(within(bloco).getByText('Iara apresentou “Fita cassete”.')).toBeDefined();
+    expect(within(bloco).getByText('Cena: Igreja → Torre.')).toBeDefined();
+    expect(within(bloco).getByText('1 teste: Iara (Percepção).')).toBeDefined();
+    expect(within(bloco).getByText('2 informações novas reveladas.')).toBeDefined();
+    expect(
+      within(bloco).getByRole('link', { name: 'Ver a linha do tempo' }).getAttribute('href'),
+    ).toMatch(/cmp_1\?aba=linha-do-tempo$/);
+  });
+});
