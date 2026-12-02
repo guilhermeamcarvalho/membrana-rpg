@@ -240,6 +240,15 @@ describe('rascunho', () => {
       atributos: { fisico: 'd4', mente: 'd8', emocao: 'd4' },
     });
   });
+
+  it('sem rascunho, o modo de dados é o padrão do Perfil; o do rascunho vale mais', () => {
+    expect(lerRascunho(MARTA.id, null, 'fisico').modoDados).toBe('fisico');
+    localStorage.setItem(
+      `membrana.criar.rascunho.v1:${MARTA.id}:sem-caso`,
+      JSON.stringify({ modoDados: 'virtual' }),
+    );
+    expect(lerRascunho(MARTA.id, null, 'fisico').modoDados).toBe('virtual');
+  });
 });
 
 describe('Criação no celular (#56)', () => {

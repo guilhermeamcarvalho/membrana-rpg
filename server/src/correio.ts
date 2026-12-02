@@ -50,3 +50,27 @@ export function mensagemDeConfirmacao(para: string, nome: string, link: string):
     ].join('\n'),
   };
 }
+
+/** O e-mail de "esqueci a senha": um link que vale 30 minutos, uma vez só. */
+export function mensagemDeRedefinicao(para: string, nome: string, link: string): Mensagem {
+  const ola = nome ? `Olá, ${nome}.` : 'Olá.';
+  return {
+    para,
+    assunto: 'Redefinir sua senha na MEMBRANA',
+    texto: [
+      ola,
+      '',
+      'Alguém pediu para redefinir a senha desta conta. Para criar uma senha nova, abra o link',
+      'abaixo. Ele vale por 30 minutos e funciona uma vez só:',
+      link,
+      '',
+      'Se não foi você, ignore esta mensagem: sua senha continua a mesma.',
+    ].join('\n'),
+    html: [
+      `<p>${escapar(ola)}</p>`,
+      '<p>Alguém pediu para redefinir a senha desta conta. Para criar uma senha nova, abra o link abaixo. Ele vale por 30 minutos e funciona uma vez só:</p>',
+      `<p><a href="${escapar(link)}">Criar uma senha nova</a></p>`,
+      '<p>Se não foi você, ignore esta mensagem: sua senha continua a mesma.</p>',
+    ].join('\n'),
+  };
+}

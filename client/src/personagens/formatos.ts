@@ -1,5 +1,6 @@
 // Como os personagens aparecem nas telas: cores do perfil, textos e links.
 import type { FichaOp2, PerfilOp2 } from '@membrana/shared';
+import { opcoesDoFuso } from '../preferencias.ts';
 
 /** A cor de cada perfil: no anel do avatar e na etiqueta. */
 export const TOM_DO_PERFIL = {
@@ -49,7 +50,11 @@ export function textoDeSalva(salvaEm: number, agora: number): string {
   if (passou < MINUTO) return 'Salva agora';
   if (passou < HORA) return `Salva há ${String(Math.floor(passou / MINUTO))} min`;
   if (passou < 24 * HORA) return `Salva há ${String(Math.floor(passou / HORA))} h`;
-  const data = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' });
+  const data = new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    ...opcoesDoFuso(),
+  });
   return `Salva em ${data.format(new Date(salvaEm))}`;
 }
 

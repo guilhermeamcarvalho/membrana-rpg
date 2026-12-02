@@ -55,6 +55,32 @@ function imagensDoCaso(app: FastifyInstance, campanhaId: string): Set<string> {
   return imagens;
 }
 
+/**
+ * Apaga o caso e tudo o que é dele (cascata), avisa quem está na mesa e tira do disco as imagens e
+ * músicas que nenhum outro caso usa. Também usado ao excluir a conta do mestre (4.19).
+ */
+export async function excluirCaso(app: FastifyInstance, id: string) {
+  const imagens = imagensDoCaso(app, id);
+  const musicas = app.db
+    .select({ arquivo: tracks.arquivo })
+    .from(tracks)
+    .where(eq(tracks.campaignId, id))
+    .all()
+    .map((t) => t.arquivo);
+  app.db.delete(campaigns).where(eq(campaigns.id, id)).run();
+  // Quem está na mesa fica sabendo e sai; a mesa sai da memória sem salvar de novo.
+  app.mesa.emitir({ type: 'campaign.deleted', campanhaId: id });
+  app.mesas.descartar(id);
+
+  for (const imagem of imagens) {
+    await apagarSeLivre(app.db, app.config.UPLOADS_DIR, imagem, (n) => app.mesas.usaArquivo(n));
+  }
+  // As músicas da trilha saem com o caso (cascata); o arquivo, se nenhum outro caso usar.
+  for (const musica of new Set(musicas)) {
+    await apagarMusicaSeLivre(app.db, app.config.UPLOADS_DIR, musica);
+  }
+}
+
 export function rotaExcluir(app: FastifyInstance) {
   app.delete<{ Params: { id: string } }>('/:id', async (request, reply) => {
     const usuario = usuarioLogado(request);
@@ -70,25 +96,7 @@ export function rotaExcluir(app: FastifyInstance) {
       });
     }
 
-    const imagens = imagensDoCaso(app, id);
-    const musicas = app.db
-      .select({ arquivo: tracks.arquivo })
-      .from(tracks)
-      .where(eq(tracks.campaignId, id))
-      .all()
-      .map((t) => t.arquivo);
-    app.db.delete(campaigns).where(eq(campaigns.id, id)).run();
-    // Quem está na mesa fica sabendo e sai; a mesa sai da memória sem salvar de novo.
-    app.mesa.emitir({ type: 'campaign.deleted', campanhaId: id });
-    app.mesas.descartar(id);
-
-    for (const imagem of imagens) {
-      await apagarSeLivre(app.db, app.config.UPLOADS_DIR, imagem, (n) => app.mesas.usaArquivo(n));
-    }
-    // As músicas da trilha saem com o caso (cascata); o arquivo, se nenhum outro caso usar.
-    for (const musica of new Set(musicas)) {
-      await apagarMusicaSeLivre(app.db, app.config.UPLOADS_DIR, musica);
-    }
+    await excluirCaso(app, id);
     return reply.status(204).send();
   });
 }

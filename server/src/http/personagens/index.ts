@@ -100,7 +100,7 @@ export const rotas: FastifyPluginAsync = (app) => {
       throw new ErroDaApi(
         403,
         'FICHA_OCULTA',
-        'Neste caso, o mestre não deixou os jogadores verem as fichas uns dos outros.',
+        'Esta ficha não está aberta aos outros jogadores (pelo caso ou por quem a criou).',
       );
     }
     return { personagem: paraApi(linha) };

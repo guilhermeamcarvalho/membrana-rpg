@@ -3,7 +3,18 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { tituloDaPagina } from '@membrana/shared';
 import { useMe } from '../auth/sessao.tsx';
-import { Banner, Button, Checkbox, Field, Input, Marca, Note } from '../ui/index.ts';
+import { pedir } from '../auth/api.ts';
+import {
+  Banner,
+  Button,
+  Checkbox,
+  Field,
+  Icon,
+  Input,
+  Marca,
+  Note,
+  useEnvio,
+} from '../ui/index.ts';
 import {
   AvisoDeFalha,
   BotaoDiscord,
@@ -11,8 +22,10 @@ import {
   caminhoSeguro,
   linkDoDiscord,
   Ou,
+  interpretarFalha,
   TelaDeAcesso,
-  useDiscordLigado,
+  type Falha,
+  useOpcoesDeAcesso,
   useEntrarPorEmail,
 } from './acesso/comum.tsx';
 
@@ -30,12 +43,74 @@ const ERROS_DO_DISCORD: Record<string, string> = {
     'Já existe uma conta com o e-mail do seu Discord. Entre com o e-mail e a senha; depois, ligue o Discord no seu perfil.',
 };
 
+/**
+ * "Esqueci a senha" com SMTP (4.21): manda um link de uso único, que vale 30 minutos. A resposta é
+ * a mesma exista a conta ou não.
+ */
+function PedirLink({ emailInicial }: { emailInicial: string }) {
+  const [email, setEmail] = useState(emailInicial);
+  const [enviado, setEnviado] = useState<string | null>(null);
+  const [falha, setFalha] = useState<Falha | null>(null);
+  const envio = useEnvio(async () => {
+    setFalha(null);
+    try {
+      await pedir('/api/auth/esqueci', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      setEnviado(email.trim());
+    } catch (erro) {
+      setFalha(interpretarFalha(erro));
+    }
+  });
+
+  if (enviado) {
+    return (
+      <Note>
+        Se houver uma conta com {enviado}, mandamos um link para criar uma senha nova. Ele vale por
+        30 minutos e funciona uma vez só. Confira também a caixa de spam.
+      </Note>
+    );
+  }
+  const camposComErro = falha?.tipo === 'campos' ? falha.campos : {};
+  return (
+    <div className="col" style={{ gap: 10 }} role="group" aria-label="Recuperar a senha">
+      <Field
+        label="E-mail da conta"
+        help="Mandamos um link para você criar uma senha nova."
+        error={camposComErro['email']}
+      >
+        <Input
+          type="email"
+          autoComplete="email"
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value);
+          }}
+        />
+      </Field>
+      <Button
+        size="sm"
+        icon={<Icon name="send" size="sm" />}
+        loading={envio.enviando}
+        disabled={!email.trim()}
+        onClick={() => void envio.enviar()}
+      >
+        Mandar link
+      </Button>
+      <AvisoDeFalha falha={falha} tentarDeNovo={() => void envio.enviar()} />
+    </div>
+  );
+}
+
 export function Entrar() {
   const { sessao } = useMe();
   const [params] = useSearchParams();
   const voltar = caminhoSeguro(params.get('voltar'));
   const erroDoDiscord = params.get('erro');
-  const discord = useDiscordLigado();
+  const opcoes = useOpcoesDeAcesso();
+  const discord = opcoes ? opcoes.discord : null;
 
   const [manter, setManter] = useState(true);
   const { email, setEmail, senha, setSenha, enviando, falha, enviar, camposComErro } =
@@ -124,12 +199,15 @@ export function Entrar() {
               }}
             />
           </Field>
-          {esqueci && (
-            <Note>
-              Peça ao mestre do seu grupo para redefinir sua senha. Ele recebe uma senha provisória
-              para mandar a você.
-            </Note>
-          )}
+          {esqueci &&
+            (opcoes?.recuperarSenha ? (
+              <PedirLink emailInicial={email} />
+            ) : (
+              <Note>
+                Peça ao mestre do seu grupo para redefinir sua senha. Ele recebe uma senha
+                provisória para mandar a você.
+              </Note>
+            ))}
         </div>
         <div className="so-pc">
           <Checkbox

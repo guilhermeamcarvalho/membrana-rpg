@@ -10,6 +10,7 @@ import {
   type Personagem,
 } from '@membrana/shared';
 import { pedir } from '../../auth/api.ts';
+import { usePreferencias } from '../../auth/preferencias.ts';
 import { Async, Tag, useCarga, useToast } from '../../ui/index.ts';
 import { Esqueleto, useSalvar } from './comum.tsx';
 import { EdicaoDaFicha } from './Edicao.tsx';
@@ -21,6 +22,7 @@ export function FichaEmBranco() {
   const casoId = params.get('caso');
   const navegar = useNavigate();
   const avisos = useToast();
+  const { preferencias } = usePreferencias();
   const uso = useCarga(casoId ? `/api/campanhas/${casoId}` : 'sem-caso', (signal) =>
     casoId
       ? pedir<{ campanha: CampanhaDetalhe }>(`/api/campanhas/${encodeURIComponent(casoId)}`, {
@@ -60,7 +62,11 @@ export function FichaEmBranco() {
     <Async uso={uso} falha="O caso não carregou." esqueleto={<Esqueleto />}>
       {(caso) => (
         <EdicaoDaFicha
-          inicial={fichaNova({ nivel: caso?.nivelInicial ?? 1 })}
+          inicial={{
+            ...fichaNova({ nivel: caso?.nivelInicial ?? 1 }),
+            // O modo de dados padrão do Perfil (4.18), se o caso deixar dados físicos.
+            modoDados: caso?.dadosFisicos === false ? 'virtual' : preferencias.modoDados,
+          }}
           titulo="Ficha em branco"
           contexto={
             <div className="row wrapx" style={{ gap: 6 }}>

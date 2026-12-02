@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
+import { PREFERENCIAS_PADRAO } from '@membrana/shared';
 import { schema } from '../../db/index.ts';
 import { appDeTeste } from '../../teste/apoio.ts';
 import type { ClienteDiscord, PerfilDiscord } from './discord.ts';
@@ -81,6 +82,7 @@ describe('GET /api/auth/discord', () => {
     expect((await a.inject({ method: 'GET', url: '/api/auth/opcoes' })).json()).toEqual({
       discord: false,
       confirmacaoDeEmail: false,
+      recuperarSenha: false,
     });
   });
 });
@@ -108,6 +110,7 @@ describe('GET /api/auth/discord/callback', () => {
         nome: 'Marta',
         email: MARTA.email,
         emailConfirmado: true,
+        preferencias: PREFERENCIAS_PADRAO,
       },
     });
   });

@@ -25,6 +25,7 @@ import {
   Tag,
   useToast,
 } from '../ui/index.ts';
+import { opcoesDoFuso, partesNoFuso } from '../preferencias.ts';
 import {
   AvisoDeFalha,
   BotaoDiscord,
@@ -41,10 +42,16 @@ import {
 /** "sexta, 21/11, às 21h" (ou "às 21h30"). */
 export function quandoFoiMarcada(iso: string): string {
   const d = new Date(iso);
-  const dia = new Intl.DateTimeFormat('pt-BR', { weekday: 'long' }).format(d).split('-')[0];
-  const data = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' }).format(d);
-  const minutos = d.getMinutes();
-  const hora = `${String(d.getHours())}h${minutos ? String(minutos).padStart(2, '0') : ''}`;
+  const dia = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', ...opcoesDoFuso() })
+    .format(d)
+    .split('-')[0];
+  const data = new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    ...opcoesDoFuso(),
+  }).format(d);
+  const { horas, minutos } = partesNoFuso(d);
+  const hora = `${String(horas)}h${minutos ? String(minutos).padStart(2, '0') : ''}`;
   return `${dia ?? ''}, ${data}, às ${hora}`;
 }
 

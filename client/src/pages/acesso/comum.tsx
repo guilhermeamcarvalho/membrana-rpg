@@ -9,10 +9,14 @@ import './acesso.css';
 /** Só caminhos deste site: a mesma regra do servidor, no shared. */
 export { caminhoSeguro };
 
-/** O que o servidor oferece: entrar pelo Discord e confirmar o e-mail (há SMTP). */
+/**
+ * O que o servidor oferece: entrar pelo Discord; confirmar o e-mail e recuperar a senha por e-mail
+ * (os dois só com SMTP).
+ */
 export interface OpcoesDeAcesso {
   discord: boolean;
   confirmacaoDeEmail: boolean;
+  recuperarSenha: boolean;
 }
 
 /** As opções de acesso do servidor. `null` enquanto pergunta. */
@@ -24,10 +28,11 @@ export function useOpcoesDeAcesso(): OpcoesDeAcesso | null {
         setOpcoes({
           discord: r.discord === true,
           confirmacaoDeEmail: r.confirmacaoDeEmail === true,
+          recuperarSenha: r.recuperarSenha === true,
         });
       })
       .catch(() => {
-        setOpcoes({ discord: false, confirmacaoDeEmail: false });
+        setOpcoes({ discord: false, confirmacaoDeEmail: false, recuperarSenha: false });
       });
   }, []);
   return opcoes;
