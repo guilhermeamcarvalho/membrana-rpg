@@ -14,8 +14,8 @@ export function numeroDoCaso(numero: number | null): string {
 }
 
 export const PAPEL = {
-  mestre: { rotulo: 'Mestre', voce: 'você mestra', tom: 'gold' },
-  jogador: { rotulo: 'Jogador', voce: 'você joga', tom: 'red' },
+  mestre: { rotulo: 'Mestre', voce: 'Você mestra', tom: 'gold' },
+  jogador: { rotulo: 'Jogador', voce: 'Você joga', tom: 'red' },
 } as const satisfies Record<Papel, { rotulo: string; voce: string; tom: 'gold' | 'red' }>;
 
 const ETIQUETA_DO_SISTEMA = { op2: 'Ordem' } as const satisfies Record<TipoDeSistema, string>;
