@@ -1,0 +1,166 @@
+// Helpers compartilhados pelos testes E2E (#125, #126): criação de contextos isolados por IP
+// (para cada usuário de teste ter sua própria janela de rate-limit), geração de PNG real para
+// upload de mapa e registro de todo o tráfego Socket.IO (long-polling HTTP e WebSocket).
+import { deflateSync } from 'node:zlib';
+import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
+
+let contador = 1;
+
+export function proximoEmail(prefixo: string): string {
+  const n = contador++;
+  return `${prefixo}.${String(n)}.${String(Date.now())}@membrana.teste`;
+}
+
+export function proximoIp(): string {
+  const n = contador++;
+  const c = Math.floor(n / 200) % 250;
+  const d = (n % 200) + 10;
+  return `10.123.${String(c)}.${String(d)}`;
+}
+
+/** Cria um contexto de navegador com IP lógico próprio (evita 429 no rate-limit de login/cadastro). */
+export async function novoContexto(
+  browser: Browser,
+  opcoes: BrowserContextOptions = {},
+): Promise<BrowserContext> {
+  return browser.newContext({
+    ...opcoes,
+    extraHTTPHeaders: {
+      ...opcoes.extraHTTPHeaders,
+      'x-forwarded-for': proximoIp(),
+    },
+  });
+}
+
+/**
+ * Registra tudo que a mesa recebe pelo Socket.IO — tanto respostas HTTP de long-polling
+ * (`/socket.io/`) quanto frames de texto de WebSocket após o upgrade.
+ */
+export function capturarTrafegoMesa(page: Page): string[] {
+  const pacotes: string[] = [];
+  page.on('websocket', (ws) => {
+    ws.on('framereceived', (evento) => {
+      if (typeof evento.payload === 'string') {
+        pacotes.push(evento.payload);
+      }
+    });
+  });
+  page.on('response', (res) => {
+    if (!res.url().includes('/socket.io/')) return;
+    void res
+      .text()
+      .then((corpo) => {
+        if (corpo) pacotes.push(corpo);
+      })
+      .catch(() => undefined);
+  });
+  return pacotes;
+}
+
+/** Cadastra uma conta pelo formulário real `/criar-conta` (e espera sair da página de cadastro). */
+export async function cadastrarPelaTela(
+  page: Page,
+  { nome, email, senha, voltar }: { nome: string; email: string; senha: string; voltar?: string },
+) {
+  const destino = voltar ? `/criar-conta?voltar=${encodeURIComponent(voltar)}` : '/criar-conta';
+  await page.goto(destino);
+  await page.getByLabel('Nome que aparece na mesa').fill(nome);
+  await page.getByLabel('E-mail').fill(email);
+  await page.getByLabel('Senha', { exact: true }).fill(senha);
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Criar conta' }).click();
+}
+
+/** Preenche os 5 passos da criação guiada de personagem a partir de `/personagens/novo`. */
+export async function criarPersonagemGuiado(page: Page, { nome }: { nome: string }) {
+  // Passo 1 · Perfil
+  await page.getByRole('heading', { name: 'Que tipo de sobrevivente', level: 1 }).waitFor();
+  await page.getByRole('radio', { name: /Executor/ }).check();
+  await page.getByRole('button', { name: /^Próximo/ }).click();
+
+  // Passo 2 · Ocupação
+  await page.getByRole('heading', { name: 'O que fazia antes disso', level: 1 }).waitFor();
+  await page.getByRole('radio', { name: /Técnico/ }).check();
+  await page.getByRole('button', { name: /^Próximo/ }).click();
+
+  // Passo 3 · Atributos (5 passos: Físico +2 -> d8, Mente +2 -> d8, Emoção +1 -> d6)
+  await page.getByRole('heading', { name: 'Do que é feito', level: 1 }).waitFor();
+  await page.getByRole('button', { name: 'Subir Físico' }).click();
+  await page.getByRole('button', { name: 'Subir Físico' }).click();
+  await page.getByRole('button', { name: 'Subir Mente' }).click();
+  await page.getByRole('button', { name: 'Subir Mente' }).click();
+  await page.getByRole('button', { name: 'Subir Emoção' }).click();
+  await page.getByRole('button', { name: /^Próximo/ }).click();
+
+  // Passo 4 · Perícias (sobe Máquinas e Luta até d8)
+  await page.getByRole('heading', { name: 'O que sabe fazer', level: 1 }).waitFor();
+  await page.getByRole('button', { name: 'Subir Máquinas' }).click();
+  await page.getByRole('button', { name: 'Subir Máquinas' }).click();
+  await page.getByRole('button', { name: 'Subir Luta' }).click();
+  await page.getByRole('button', { name: 'Subir Luta' }).click();
+  await page.getByRole('button', { name: 'Subir Percepção' }).click();
+  await page.getByRole('button', { name: 'Subir Percepção' }).click();
+  await page.getByRole('button', { name: 'Subir Vigor' }).click();
+  await page.getByRole('button', { name: /^Próximo/ }).click();
+
+  // Passo 5 · Toques finais
+  await page.getByRole('heading', { name: 'Os toques finais', level: 1 }).waitFor();
+  await page.locator('.criar-corpo input[placeholder="Bianca Moreira"]').fill(nome);
+  await page.getByRole('button', { name: 'Criar personagem' }).click();
+  await page.getByRole('heading', { name: nome, level: 1 }).waitFor();
+}
+
+/** Gera um PNG RGB válido (sem dependência externa) para testar o upload real de mapas. */
+function crc32(dados: Buffer): number {
+  let crc = 0xffffffff;
+  for (const byte of dados) {
+    crc ^= byte;
+    for (let i = 0; i < 8; i++) {
+      crc = (crc & 1) !== 0 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1;
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function chunkPng(tipo: string, dados: Buffer): Buffer {
+  const tamanho = Buffer.alloc(4);
+  tamanho.writeUInt32BE(dados.length, 0);
+  const nome = Buffer.from(tipo, 'ascii');
+  const crcBuf = Buffer.alloc(4);
+  crcBuf.writeUInt32BE(crc32(Buffer.concat([nome, dados])), 0);
+  return Buffer.concat([tamanho, nome, dados, crcBuf]);
+}
+
+export function gerarPng(largura = 640, altura = 480): Buffer {
+  const assinatura = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(largura, 0);
+  ihdr.writeUInt32BE(altura, 4);
+  ihdr[8] = 8; // 8 bits por canal
+  ihdr[9] = 2; // RGB
+  ihdr[10] = 0;
+  ihdr[11] = 0;
+  ihdr[12] = 0;
+
+  // Cada linha começa com o byte de filtro (0) seguido de largura * 3 bytes RGB.
+  const stride = 1 + largura * 3;
+  const bruto = Buffer.alloc(stride * altura);
+  for (let y = 0; y < altura; y++) {
+    const base = y * stride;
+    bruto[base] = 0;
+    for (let x = 0; x < largura; x++) {
+      const p = base + 1 + x * 3;
+      bruto[p] = 28;
+      bruto[p + 1] = 32;
+      bruto[p + 2] = 44;
+    }
+  }
+
+  const idat = deflateSync(bruto);
+  return Buffer.concat([
+    assinatura,
+    chunkPng('IHDR', ihdr),
+    chunkPng('IDAT', idat),
+    chunkPng('IEND', Buffer.alloc(0)),
+  ]);
+}

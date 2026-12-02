@@ -17,7 +17,7 @@ jobs:
   verificar:
     name: Lint, tipos, testes e build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
 
@@ -38,10 +38,24 @@ jobs:
       - run: pnpm test:coverage
       - run: pnpm build
 
+      - name: Instalar navegador do Playwright (Chromium)
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Testes de ponta a ponta (Playwright)
+        run: pnpm test:e2e
+
       - name: Guardar a cobertura do shared
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cobertura-shared
           path: coverage/
+          if-no-files-found: ignore
+
+      - name: Guardar relatório do Playwright em caso de falha
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-playwright
+          path: playwright-report/
           if-no-files-found: ignore
