@@ -1,6 +1,8 @@
 pnpm-lock.yaml
 **/dist/
 coverage/
+playwright-report/
+test-results/
 data/
 
 # Arquivos exportados ou gerados: reformatar só criaria diferenças sem sentido

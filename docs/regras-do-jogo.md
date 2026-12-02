@@ -44,6 +44,29 @@ Um teste soma o dado do **atributo** e o dado da **perícia** contra uma **DT** 
 
 Quem prefere rolar dados reais marca **Dados físicos** na criação, na ficha ou na mesa. O app calcula os dados a rolar (com Ajuda, barra de perfil e habilidades) e aplica as mesmas regras de críticos, falha crítica e efeitos.
 
+## Exemplos de cálculo
+
+Todos os exemplos abaixo usam a ficha de exemplo do **Davi Rocha** (nível 2, **Executor**, **Técnico**, Físico `d8`, Mente `d6`, Emoção `d6`, Máquinas `d10`, Luta `d8`, PV `17/17`, PD `11/13`, Ímpeto `1/3`). A tabela abaixo é lida e executada diretamente pela suíte de testes (`server/src/exemplos-das-regras.test.ts`): mudar qualquer número aqui sem refletir a regra quebra o CI.
+
+1. **Teste comum (sucesso):** Davi testa **Máquinas** (`d6 + d10`) contra DT `7` e rola `5` e `9`. Total `14` (`RA = 9`, `RB = 5`) → **sucesso**. PV continua `17` e Ímpeto continua `1`.
+2. **Teste comum (falha em Físico):** Davi testa **Luta** (`d8 + d8`) contra DT `10` e rola `2` e `4`. Total `6` (`RA = 4`, `RB = 2`) → **falha**. Como é Executor falhando em teste de Físico, ganha +1 de Ímpeto (`1 → 2`).
+3. **Sucesso crítico:** Davi testa **Luta** (`d8 + d8`) contra DT `16` e rola `6` e `6`. Total `12` (`RA = 6`, `RB = 6`): mesmo abaixo da DT `16`, o par de `6` garante **sucesso crítico** (`critico`).
+4. **Falha crítica (1d8):** Davi testa **Luta** (`d8 + d8`) contra DT `7` e rola `1` e `1`. Total `2` (`RA = 1`, `RB = 1`) → **falha crítica** (`falhaCritica`). No `d8` sai `5` (**Acidente**) e no `d4` sai `3`: perde `3` PV (`17 → 14`) e, pela falha em Físico, Ímpeto sobe para `2`.
+5. **Ímpeto (+d4):** Davi gasta `1` de Ímpeto em **Luta** (`d8 + d8 + d4`) contra DT `10` e rola `4`, `3` e `4`. Total `11` (`RA = 4`, `RB = 3`) → **sucesso**. Ímpeto vai de `1` para `0`.
+6. **Ímpeto + Gambiarra (4 dados, contam os 3 maiores):** Davi arma **Ímpeto** (`+d4`) e **Gambiarra** (`+d4`) em **Máquinas** (`d6 + d10 + d4 + d4`) contra DT `16` e rola `5`, `9`, `3` e `2`. O menor dado (`2`, da Gambiarra) é descartado; somam-se os 3 maiores (`5 + 9 + 3 = 17`, `RA = 9`, `RB = 3`) → **sucesso**. Ímpeto vai de `1` para `0` e PV permanece `17` (Gambiarra não custa PV).
+7. **Ímpeto (gastar 3 para subir atributo):** Com Ímpeto `3/3`, Davi gasta `3` espaços para subir **Mente** em +1 passo até o fim da cena: Mente vai de `d6` para `d8` e Ímpeto vai para `0`.
+
+### Tabela de conferência dos exemplos
+
+| Exemplo | Perícia | DT | Extras | Rolagens | Falha (d8/d4) | Total | RA | RB | Veredito | PV final | Ímpeto final |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Teste comum (sucesso) | maquinas | 7 | - | 5, 9 | - | 14 | 9 | 5 | sucesso | 17 | 1 |
+| Teste comum (falha em Físico) | luta | 10 | - | 2, 4 | - | 6 | 4 | 2 | falha | 17 | 2 |
+| Sucesso crítico | luta | 16 | - | 6, 6 | - | 12 | 6 | 6 | critico | 17 | 1 |
+| Falha crítica (Acidente) | luta | 7 | - | 1, 1 | 5/3 | 2 | 1 | 1 | falhaCritica | 14 | 2 |
+| Ímpeto (+d4) | luta | 10 | impeto | 4, 3, 4 | - | 11 | 4 | 3 | sucesso | 17 | 0 |
+| Ímpeto e Gambiarra (4 dados) | maquinas | 16 | impeto, gambiarra | 5, 9, 3, 2 | - | 17 | 9 | 3 | sucesso | 17 | 0 |
+
 ## Criação de personagem, atributos e perícias
 
 - **Nível 1 (campanha):** 5 passos de atributo (partindo de `d4`, máx. `d10`), 7 passos de perícia (partindo de `d4`, máx. `d8`), `PV + PD = 28`.

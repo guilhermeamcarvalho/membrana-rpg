@@ -7,7 +7,15 @@ import tseslint from 'typescript-eslint';
 
 export default defineConfig(
   {
-    ignores: ['**/dist/', 'coverage/', 'data/', 'design/', 'docs/'],
+    ignores: [
+      '**/dist/',
+      'coverage/',
+      'playwright-report/',
+      'test-results/',
+      'data/',
+      'design/',
+      'docs/',
+    ],
   },
 
   js.configs.recommended,
@@ -33,7 +41,7 @@ export default defineConfig(
     languageOptions: { globals: globals.browser },
   },
   {
-    files: ['server/**/*.ts', 'shared/**/*.ts', '*.{js,ts}'],
+    files: ['server/**/*.ts', 'shared/**/*.ts', 'e2e/**/*.ts', '*.{js,ts}'],
     languageOptions: { globals: globals.node },
   },
 
