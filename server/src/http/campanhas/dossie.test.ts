@@ -256,3 +256,66 @@ describe('linha do tempo e resumo da sessão', () => {
     expect(doEstranho.json<RespostaDosResumos>().resumos).toEqual([]);
   });
 });
+
+describe('notificações do sino (4.20)', () => {
+  type Resposta = {
+    pistas: { tipo: string; titulo: string; por: string | null }[];
+    mesas: { id: string; mesaAbertaDesde: string | null }[];
+  };
+  const notificacoes = (m: Awaited<ReturnType<typeof montar>>, quem: { cookies: object }) =>
+    m.a
+      .inject({
+        method: 'GET',
+        url: '/api/campanhas/notificacoes',
+        cookies: quem.cookies as Record<string, string>,
+      })
+      .then((r) => r.json<Resposta>());
+
+  it('quem recebeu vê "recebida"; os outros veem quem apresentou ao grupo', async () => {
+    const m = await montar();
+    pistaApresentada(m, 'Fita 33');
+    m.a.mesas.salvarTudo();
+
+    const daBia = await notificacoes(m, m.bia);
+    expect(daBia.pistas).toEqual([
+      expect.objectContaining({ tipo: 'recebida', titulo: 'Fita 33', por: null }),
+    ]);
+    const doCaio = await notificacoes(m, m.caio);
+    expect(doCaio.pistas).toEqual([
+      expect.objectContaining({ tipo: 'apresentada', titulo: 'Fita 33', por: 'Davi Rocha' }),
+    ]);
+    expect((await notificacoes(m, m.estranho)).pistas).toEqual([]);
+  });
+
+  it('a mesa aberta aparece para quem joga, não para o mestre', async () => {
+    const m = await montar();
+    expect((await notificacoes(m, m.caio)).mesas).toEqual([]);
+    m.a.presenca.entrar(m.caso, 'c1', {
+      id: m.ana.id,
+      nome: 'Ana',
+      papel: 'mestre',
+      personagemId: null,
+    });
+
+    const doCaio = await notificacoes(m, m.caio);
+    expect(doCaio.mesas.map((c) => c.id)).toEqual([m.caso]);
+    expect(doCaio.mesas[0]?.mesaAbertaDesde).toEqual(expect.any(String));
+    expect((await notificacoes(m, m.ana)).mesas).toEqual([]);
+  });
+});
+
+describe('números dos casos na Central', () => {
+  it('a lista conta sessões, pistas apresentadas e quem está online', async () => {
+    const m = await montar();
+    m.naMesa(m.ana, { type: 'session.start' });
+    m.naMesa(m.ana, { type: 'session.end' });
+    m.naMesa(m.ana, { type: 'session.start' });
+    pistaApresentada(m, 'Fita 33');
+    pistaApresentada(m, 'Recorte de jornal');
+    m.a.mesas.salvarTudo();
+
+    const r = await m.a.inject({ method: 'GET', url: '/api/campanhas', cookies: m.caio.cookies });
+    const [caso] = r.json<{ campanhas: { contagens: object }[] }>().campanhas;
+    expect(caso?.contagens).toEqual({ jogadores: 2, sessoes: 2, pistas: 2, online: 0 });
+  });
+});

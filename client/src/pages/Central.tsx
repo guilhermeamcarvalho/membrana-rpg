@@ -94,11 +94,20 @@ function hoje(agora: Date): string {
 
 /* ---------- Continuar investigação ---------- */
 
-function ContinuarInvestigacao({ caso }: { caso: CampanhaNaLista }) {
+function ContinuarInvestigacao({
+  caso,
+  meu,
+}: {
+  caso: CampanhaNaLista;
+  /** O personagem que a pessoa usa neste caso, se for jogador e já tiver escolhido. */
+  meu: PersonagemNaLista | null;
+}) {
   const papel = PAPEL[caso.papel];
   const mestra = caso.papel === 'mestre';
   const sessao = sessaoFutura(caso);
-  const jogadores = caso.contagens.jogadores;
+  const { jogadores, sessoes, online } = caso.contagens;
+  const nomeDoMeu = meu ? primeiroNome(meu.ficha.nome) || meu.ficha.nome : null;
+  const imagemDoMeu = meu ? (meu.tokenImg ?? meu.foto) : null;
   return (
     <article className="card hl central-continuar" aria-labelledby="continuar-titulo">
       <div className="card-b">
@@ -106,6 +115,7 @@ function ContinuarInvestigacao({ caso }: { caso: CampanhaNaLista }) {
           <div className="row wrapx">
             <Tag tone="red">Continuar investigação</Tag>
             <Tag tone={papel.tom}>{papel.voce}</Tag>
+            {sessoes > 0 && <Tag>Sessão {sessoes}</Tag>}
           </div>
           {caso.mesaAbertaDesde && (
             <Chip status="online">{mesaAbertaHa(caso.mesaAbertaDesde)}</Chip>
@@ -122,8 +132,31 @@ function ContinuarInvestigacao({ caso }: { caso: CampanhaNaLista }) {
               <b>{caso.mestre.nome}</b>
             </div>
           )}
+          {meu && (
+            <div className="col" style={{ gap: 6 }}>
+              <span className="lab">Seu personagem</span>
+              <div className="row" style={{ gap: 10 }}>
+                <Avatar
+                  initials={iniciais(meu.ficha.nome) || '?'}
+                  name={meu.ficha.nome}
+                  tone={TOM_DO_PERFIL[meu.ficha.perfil]}
+                  src={imagemDoMeu ? urlDoArquivo(imagemDoMeu) : undefined}
+                />
+                <div className="col" style={{ gap: 0 }}>
+                  <b>{meu.ficha.nome}</b>
+                  <span className="small muted">
+                    {NOME_DO_PERFIL[meu.ficha.perfil]} · PV {meu.ficha.pv}/{meu.ficha.pvMax} · PD{' '}
+                    {meu.ficha.pd}/{meu.ficha.pdMax}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
           <div className="col" style={{ gap: 6 }}>
-            <span className="lab">Grupo</span>
+            <span className="lab">
+              Grupo
+              {caso.mesaAbertaDesde && ` · ${String(online)} de ${String(jogadores + 1)} na mesa`}
+            </span>
             <b>
               {jogadores === 0
                 ? 'Nenhum jogador ainda'
@@ -154,7 +187,7 @@ function ContinuarInvestigacao({ caso }: { caso: CampanhaNaLista }) {
           ) : (
             <Link className="btn" to={linkDaCampanha(caso.id, 'ficha')}>
               <Icon name="user" size="sm" />
-              Ficha
+              {nomeDoMeu ? `Ficha de ${nomeDoMeu}` : 'Ficha'}
             </Link>
           )}
           <Link className="btn ghost" to={linkDoDossie(caso.id)}>
@@ -220,9 +253,11 @@ function SemCasos() {
 function CartaoDoCaso({ caso }: { caso: CampanhaNaLista }) {
   const papel = PAPEL[caso.papel];
   const sessao = sessaoFutura(caso);
-  const jogadores = caso.contagens.jogadores;
+  const { jogadores, sessoes, pistas } = caso.contagens;
   const detalhes = [
     `${String(jogadores)} ${jogadores === 1 ? 'jogador' : 'jogadores'}`,
+    sessoes > 0 && `${String(sessoes)} ${sessoes === 1 ? 'sessão' : 'sessões'}`,
+    pistas > 0 && `${String(pistas)} ${pistas === 1 ? 'pista' : 'pistas'}`,
     sessao && quandoCurto(sessao),
     caso.situacao === 'encerrado' && 'encerrado',
   ].filter(Boolean);
@@ -240,7 +275,13 @@ function CartaoDoCaso({ caso }: { caso: CampanhaNaLista }) {
   );
 }
 
-function Inicio({ casos }: { casos: Casos }) {
+function Inicio({
+  casos,
+  personagens,
+}: {
+  casos: Casos;
+  personagens: UsoDaCarga<PersonagemNaLista[]>;
+}) {
   return (
     <Async
       uso={casos}
@@ -253,7 +294,16 @@ function Inicio({ casos }: { casos: Casos }) {
         return (
           <>
             {continuar ? (
-              <ContinuarInvestigacao caso={continuar} />
+              <ContinuarInvestigacao
+                caso={continuar}
+                meu={
+                  personagens.carga.estado === 'pronto'
+                    ? (personagens.carga.dados.find(
+                        (p) => p.emUso && p.campanha?.id === continuar.id,
+                      ) ?? null)
+                    : null
+                }
+              />
             ) : (
               <Card pad>
                 <EmptyState
@@ -577,7 +627,9 @@ function Agenda({ casos }: { casos: Casos }) {
                         <span className="lab">{mes}</span>
                       </div>
                       <div className="grow">
-                        <b>{caso.nome}</b>
+                        <b>
+                          {caso.nome} · sessão {caso.contagens.sessoes + 1}
+                        </b>
                         <div className="small muted">
                           {(dia ?? '').charAt(0).toUpperCase()}
                           {(dia ?? '').slice(1)} · {hora(d)} ·{' '}
@@ -686,7 +738,7 @@ export function Central() {
 
       <div className="split">
         <div className="main col" style={{ gap: 24 }}>
-          <Inicio casos={casos} />
+          <Inicio casos={casos} personagens={personagens} />
           <Sobreviventes personagens={personagens} />
         </div>
         <aside

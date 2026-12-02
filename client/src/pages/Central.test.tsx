@@ -62,6 +62,31 @@ describe('Continuar investigação', () => {
     expect(within(cartao).queryByRole('link', { name: 'Escudo' })).toBeNull();
   });
 
+  it('mostra a sessão, o seu personagem e quantos estão na mesa', async () => {
+    servidor({
+      'GET /api/campanhas': json(200, {
+        campanhas: [
+          caso({
+            mesaAbertaDesde: new Date().toISOString(),
+            contagens: { jogadores: 3, sessoes: 4, pistas: 7, online: 2 },
+          }),
+        ],
+      }),
+      'GET /api/me/personagens': json(200, { personagens: [personagem({ emUso: true })] }),
+    });
+    abrir('/');
+
+    const cartao = await continuar();
+    expect(within(cartao).getByText('Sessão 4')).toBeDefined();
+    expect(await within(cartao).findByText('Seu personagem')).toBeDefined();
+    expect(within(cartao).getByText(/Grupo · 2 de 4 na mesa/)).toBeDefined();
+    expect(within(cartao).getByRole('link', { name: /^Ficha de / })).toBeDefined();
+
+    const secao = screen.getByRole('heading', { name: 'Seus casos' }).closest('section');
+    if (!secao) throw new Error('sem seção');
+    expect(within(secao).getByText(/3 jogadores · 4 sessões · 7 pistas/)).toBeDefined();
+  });
+
   it('mostra "Mesa aberta" enquanto o mestre está na mesa', async () => {
     const haCincoMin = new Date(Date.now() - 5 * 60_000).toISOString();
     servidor({
@@ -221,8 +246,8 @@ describe('agenda', () => {
     if (!bloco) throw new Error('sem bloco');
     const itens = await within(bloco).findAllByRole('listitem');
     expect(itens.map((i) => within(i).getByText(/Ermida|Maré/).textContent)).toEqual([
-      'Santa Ermida',
-      'Maré de Concreto',
+      'Santa Ermida · sessão 1',
+      'Maré de Concreto · sessão 1',
     ]);
     expect(within(bloco).getByText('você mestra')).toBeDefined();
   });

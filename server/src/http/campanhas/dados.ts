@@ -17,14 +17,18 @@ import {
   campaigns,
   characters,
   gameSystems,
+  clueHolders,
+  clues,
   invites,
+  maps,
   memberships,
+  sessionLog,
   users,
 } from '../../db/schema.ts';
 import { ErroDaApi } from '../erros.ts';
 
 /** Quem diz se a mesa de cada caso está aberta agora (o mestre conectado). */
-export type MesaAberta = Pick<Presenca, 'mesaAbertaDesde'>;
+export type MesaAberta = Pick<Presenca, 'mesaAbertaDesde' | 'online'>;
 
 /** 404, e não 403: quem não participa nem fica sabendo que o caso existe. */
 export const CASO_NAO_ENCONTRADO = new ErroDaApi(
@@ -43,6 +47,40 @@ function contagemDeJogadores(db: Banco) {
     .where(eq(memberships.papel, 'jogador'))
     .groupBy(memberships.campaignId)
     .as('contagem');
+}
+
+/**
+ * Sessões jogadas e pistas apresentadas ao grupo de cada caso (os números do cartão na Central),
+ * em duas consultas para a lista toda.
+ */
+function numerosDosCasos(db: Banco, ids: string[]) {
+  const numeros = new Map<string, { sessoes: number; pistas: number }>();
+  if (ids.length === 0) return numeros;
+  for (const id of ids) numeros.set(id, { sessoes: 0, pistas: 0 });
+  for (const linha of db
+    .select({ campaignId: sessionLog.campaignId, n: count().as('n') })
+    .from(sessionLog)
+    .where(and(inArray(sessionLog.campaignId, ids), eq(sessionLog.tipo, 'session.started')))
+    .groupBy(sessionLog.campaignId)
+    .all()) {
+    const n = numeros.get(linha.campaignId);
+    if (n) n.sessoes = linha.n;
+  }
+  for (const linha of db
+    .select({
+      campaignId: maps.campaignId,
+      n: sql<number>`count(distinct ${clueHolders.clueId})`.as('n'),
+    })
+    .from(clueHolders)
+    .innerJoin(clues, eq(clues.id, clueHolders.clueId))
+    .innerJoin(maps, eq(maps.id, clues.mapId))
+    .where(and(inArray(maps.campaignId, ids), eq(clueHolders.apresentada, true)))
+    .groupBy(maps.campaignId)
+    .all()) {
+    const n = numeros.get(linha.campaignId);
+    if (n) n.pistas = linha.n;
+  }
+  return numeros;
 }
 
 const situacao = (encerradoEm: Date | null): SituacaoDoCaso =>
@@ -86,16 +124,20 @@ export function listarDoUsuario(
     .where(eq(memberships.userId, userId))
     .orderBy(desc(campaigns.criadoEm), desc(campaigns.numero))
     .all();
-  const mestres = mestresDe(
-    db,
-    linhas.map((l) => l.id),
-  );
+  const ids = linhas.map((l) => l.id);
+  const mestres = mestresDe(db, ids);
+  const numeros = numerosDosCasos(db, ids);
   return linhas.map(({ jogadores, proximaSessao, encerradoEm, ...resto }) => ({
     ...resto,
     mestre: mestres.get(resto.id) ?? null,
     situacao: situacao(encerradoEm),
     proximaSessao: iso(proximaSessao),
-    contagens: { jogadores },
+    contagens: {
+      jogadores,
+      sessoes: numeros.get(resto.id)?.sessoes ?? 0,
+      pistas: numeros.get(resto.id)?.pistas ?? 0,
+      online: mesaAberta.online(resto.id).length,
+    },
     mesaAbertaDesde: iso(mesaAberta.mesaAbertaDesde(resto.id)),
   }));
 }
@@ -164,6 +206,7 @@ export function detalhar(
     .all();
 
   const { jogadores, proximaSessao, encerradoEm, ...resto } = linha;
+  const numeros = numerosDosCasos(db, [id]).get(id);
   const mestre = membros.find((m) => m.papel === 'mestre');
   return {
     ...resto,
@@ -171,7 +214,12 @@ export function detalhar(
     mestre: mestre ? { id: mestre.id, nome: mestre.nome } : null,
     situacao: situacao(encerradoEm),
     proximaSessao: iso(proximaSessao),
-    contagens: { jogadores },
+    contagens: {
+      jogadores,
+      sessoes: numeros?.sessoes ?? 0,
+      pistas: numeros?.pistas ?? 0,
+      online: mesaAberta.online(id).length,
+    },
     mesaAbertaDesde: iso(mesaAberta.mesaAbertaDesde(id)),
     membros,
     meuPersonagem: personagemEmUso(db, id, userId),

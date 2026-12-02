@@ -1964,6 +1964,41 @@ describe('trilha sonora (RF-70 a RF-73)', () => {
     // Nada vai para a mesa: o volume de cada um é só dele.
     expect(socket().comandos).toEqual([]);
   });
+
+  it('navegador que bloqueia o som: avisa, e qualquer toque na mesa já libera', async () => {
+    const tocar = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error('NotAllowedError'))
+      .mockResolvedValue(undefined);
+    class AudioFalso {
+      loop = false;
+      volume = 1;
+      currentTime = 0;
+      play = tocar;
+      pause() {}
+      addEventListener() {}
+      removeAttribute() {}
+    }
+    vi.stubGlobal('Audio', AudioFalso);
+    await naMesa({
+      ...visao({ papel: 'jogador' }),
+      trilha: {
+        faixaId: 'fx_1',
+        nome: 'Tema do caso',
+        arquivo: 'faixas/tema.mp3',
+        volume: 0.6,
+        iniciadaEm: '2026-11-30T20:00:00.000Z',
+      },
+    });
+
+    const trilha = await screen.findByRole('group', { name: 'Trilha sonora' });
+    expect(await within(trilha).findByText('O navegador bloqueou o som')).toBeDefined();
+    expect(within(trilha).getByRole('button', { name: 'Ativar som' })).toBeDefined();
+
+    fireEvent.pointerDown(document.body);
+    expect(await within(trilha).findByRole('button', { name: 'Silenciar' })).toBeDefined();
+    expect(tocar).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('atalhos de teclado', () => {

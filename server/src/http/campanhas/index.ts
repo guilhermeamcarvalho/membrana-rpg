@@ -14,6 +14,7 @@ import { rotaExcluir } from './excluir.ts';
 import { rotaMeuPersonagem } from './meu-personagem.ts';
 import { rotaRegistro } from './registro.ts';
 import { rotaResumos } from './resumo.ts';
+import { rotaNotificacoes } from './notificacoes.ts';
 import {
   campanhaVisivel,
   convitesDoMestre,
@@ -140,6 +141,7 @@ export const rotas: FastifyPluginAsync = (app) => {
   rotaRegistro(app);
   rotasDoDossie(app);
   rotaResumos(app);
+  rotaNotificacoes(app);
 
   return Promise.resolve();
 };
