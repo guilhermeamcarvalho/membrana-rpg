@@ -5,6 +5,7 @@ import {
   habilidadesDaFicha,
   montarTeste,
   nomeDaPericia,
+  recursoDoPerfil,
   temImpeto,
   type Dado,
   type FichaOp2,
@@ -46,7 +47,7 @@ export function bonusDaPericia(
 ): BonusDaPericia[] {
   const bonus: BonusDaPericia[] = [];
   if (armados.impeto && temImpeto(ficha) && ficha.impeto >= 1) {
-    bonus.push({ tipo: 'd4', origem: 'Ímpeto', armado: true });
+    bonus.push({ tipo: 'd4', origem: recursoDoPerfil(ficha.perfil).nome, armado: true });
   }
   for (const hab of habilidadesDaFicha(ficha)) {
     if (!hab.pericias.includes(periciaId) || !habilidadeDisponivel(ficha, hab)) continue;

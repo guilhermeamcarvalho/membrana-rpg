@@ -146,24 +146,24 @@ describe('POST /api/personagens/:id/testes', () => {
 
     const { teste, personagem } = r.json<Resposta>();
     expect(teste.resultado.total).toBe(17);
-    expect(teste.efeitos).toEqual(['Ímpeto gasto: +d4.', 'Gambiarra usada: −2 PV.']);
-    expect(personagem.ficha).toMatchObject({ impeto: 0, pv: 10, usadasNaCena: ['gambiarra'] });
+    expect(teste.efeitos).toEqual(['Ímpeto gasto: +d4.', 'Gambiarra usada.']);
+    expect(personagem.ficha).toMatchObject({ impeto: 0, pv: fichaDoDavi().pv, usadasNaCena: [] });
 
     const salvo = await a.inject({
       method: 'GET',
       url: `/api/personagens/${davi.id}`,
       cookies: bia.cookies,
     });
-    expect(salvo.json<{ personagem: Personagem }>().personagem.ficha.pv).toBe(10);
+    expect(salvo.json<{ personagem: Personagem }>().personagem.ficha.impeto).toBe(0);
   });
 
-  it('falha do Executor enche o Ímpeto automaticamente (com a DT do mestre)', async () => {
+  it('falha do Executor em Físico enche o Ímpeto automaticamente (com a DT do mestre)', async () => {
     const { a, ana, davi } = await mesaPronta();
-    rolar([1, 6], [2, 10]);
+    rolar([1, 8], [2, 8]);
 
-    // A DT é sempre do mestre: aqui ele testa pela ficha com DT 9.
+    // A DT é sempre do mestre: aqui ele testa pela ficha com DT 9 em Luta (Físico).
     const { teste, personagem } = (
-      await testar(a, ana, davi.id, { periciaId: 'maquinas', dt: 9 })
+      await testar(a, ana, davi.id, { periciaId: 'luta', dt: 9 })
     ).json<Resposta>();
 
     expect((await doMestre(a, ana, davi.id))?.resultado.veredito).toBe('falha');
@@ -173,10 +173,10 @@ describe('POST /api/personagens/:id/testes', () => {
 
   it('falha crítica: o servidor rola o d8 e aplica o efeito', async () => {
     const { a, ana, bia, davi } = await mesaPronta();
-    rolar([1, 6], [1, 10], [5, 8], [3, 4]);
+    rolar([1, 8], [1, 8], [5, 8], [3, 4]);
 
     const { teste, personagem } = (
-      await testar(a, bia, davi.id, { periciaId: 'maquinas' })
+      await testar(a, bia, davi.id, { periciaId: 'luta' })
     ).json<Resposta>();
 
     // A jogadora vê o efeito nos `efeitos`; o detalhe da tabela, só o mestre.
@@ -188,7 +188,7 @@ describe('POST /api/personagens/:id/testes', () => {
       nome: 'Acidente',
       descricao: 'Perde 3 PV.',
     });
-    expect(personagem.ficha).toMatchObject({ pv: 9, impeto: 2 });
+    expect(personagem.ficha).toMatchObject({ pv: fichaDoDavi().pv - 3, impeto: 2 });
   });
 
   it('o mestre do caso pode testar pela ficha', async () => {
@@ -209,16 +209,20 @@ describe('POST /api/personagens/:id/testes', () => {
   });
 
   it('regra recusada é 422 no campo, sem gravar nada', async () => {
-    const { a, bia, davi } = await mesaPronta({ ...fichaDoDavi(), usadasNaCena: ['gambiarra'] });
+    const { a, bia, davi } = await mesaPronta({
+      ...fichaDoDavi(),
+      ocupacao: 'Investigador',
+      usadasNaCena: ['faro'],
+    });
 
-    const r = await testar(a, bia, davi.id, { periciaId: 'maquinas', habilidades: ['gambiarra'] });
+    const r = await testar(a, bia, davi.id, { periciaId: 'percepcao', habilidades: ['faro'] });
 
     expect(r.statusCode).toBe(422);
     expect(r.json()).toEqual({
       erro: {
         codigo: 'TESTE_RECUSADO',
-        mensagem: 'Gambiarra já foi usada nesta cena.',
-        campos: { habilidade: 'Gambiarra já foi usada nesta cena.' },
+        mensagem: 'Faro já foi usada nesta cena.',
+        campos: { habilidade: 'Faro já foi usada nesta cena.' },
       },
     });
     expect(a.db.select().from(testLog).all()).toEqual([]);
@@ -342,7 +346,7 @@ describe('POST /api/personagens/:id/testes/informado (dados físicos)', () => {
     const { a, ana, bia, davi } = await mesaPronta(fisica());
 
     const r = await informar(a, bia, davi.id, {
-      periciaId: 'maquinas',
+      periciaId: 'luta',
       impeto: true,
       resultado: { modo: 'veredito', veredito: 'falhaCritica' },
       falhaCritica: { d8: 5, d4: 3 },
@@ -355,7 +359,7 @@ describe('POST /api/personagens/:id/testes/informado (dados físicos)', () => {
       nome: 'Acidente',
       descricao: 'Perde 3 PV.',
     });
-    expect(personagem.ficha).toMatchObject({ pv: 9, impeto: 1 });
+    expect(personagem.ficha).toMatchObject({ pv: fichaDoDavi().pv - 3, impeto: 1 });
   });
 
   it('ficha no modo virtual: quem rola é o app', async () => {

@@ -53,7 +53,7 @@ function registro(campos: Partial<RegistroDeTeste> = {}): RegistroDeTeste {
       informado: false,
     },
     falhaCritica: null,
-    efeitos: ['Gambiarra usada: −2 PV.'],
+    efeitos: ['Gambiarra usada.'],
     em: '2026-11-23T14:00:00.000Z',
     ...campos,
   };
@@ -85,7 +85,7 @@ describe('Ficha: topo, atributos, PV/PD, Ímpeto e Gambiarra (#45)', () => {
     expect(within(topo).getByText('Ordem Paranormal II')).toBeDefined();
     expect(within(topo).getByText(/^Salva (há|em|agora)/)).toBeDefined();
     expect(within(topo).getByText('Executor')).toBeDefined();
-    expect(within(topo).getByText('Mecânico · nível 2 · 34 anos · Santa Ermida')).toBeDefined();
+    expect(within(topo).getByText('Técnico · nível 2 · 34 anos · Santa Ermida')).toBeDefined();
     expect(within(topo).getByRole('button', { name: 'Editar ficha' })).toBeDefined();
     expect(within(topo).getByRole('link', { name: 'Jogar na mesa' }).getAttribute('href')).toBe(
       '/campanhas/cmp_1/mesa',
@@ -106,9 +106,9 @@ describe('Ficha: topo, atributos, PV/PD, Ímpeto e Gambiarra (#45)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Perder 1 PV' }));
 
-    expect(screen.getByRole('group', { name: 'PV: 11 de 12' })).toBeDefined();
+    expect(screen.getByRole('group', { name: 'PV: 16 de 17' })).toBeDefined();
     await waitFor(() => {
-      expect(ultimoPut(chamadas)?.pv).toBe(11);
+      expect(ultimoPut(chamadas)?.pv).toBe(16);
     });
     expect(await within(topo).findByText('Salva agora')).toBeDefined();
   });
@@ -118,10 +118,10 @@ describe('Ficha: topo, atributos, PV/PD, Ímpeto e Gambiarra (#45)', () => {
     const caixa4 = screen.getByRole('button', { name: 'PD, caixa 4' });
 
     fireEvent.click(caixa4);
-    expect(screen.getByRole('group', { name: 'PD: 4 de 12' })).toBeDefined();
+    expect(screen.getByRole('group', { name: 'PD: 4 de 13' })).toBeDefined();
     expect(caixa4.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(caixa4);
-    expect(screen.getByRole('group', { name: 'PD: 3 de 12' })).toBeDefined();
+    expect(screen.getByRole('group', { name: 'PD: 3 de 13' })).toBeDefined();
 
     await waitFor(() => {
       expect(ultimoPut(chamadas)?.pd).toBe(3);
@@ -142,16 +142,16 @@ describe('Ficha: topo, atributos, PV/PD, Ímpeto e Gambiarra (#45)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Perder 1 PV' }));
 
     expect(await screen.findByText(/Só quem joga pode mudar a ficha\./)).toBeDefined();
-    expect(screen.getByRole('group', { name: 'PV: 12 de 12' })).toBeDefined();
+    expect(screen.getByRole('group', { name: 'PV: 17 de 17' })).toBeDefined();
   });
 
-  it('Ímpeto e Gambiarra aparecem para o Executor mecânico', async () => {
+  it('Ímpeto e Gambiarra aparecem para o Executor técnico', async () => {
     await abrirDavi();
     expect(screen.getByText('Ímpeto · Executor')).toBeDefined();
     expect(screen.getByRole('meter', { name: 'Ímpeto' }).getAttribute('aria-valuenow')).toBe('1');
     expect(screen.getByText('Gambiarra')).toBeDefined();
-    expect(screen.getByText('1 por cena · disponível')).toBeDefined();
-    expect(screen.getByText('+d4 em Máquinas ou Crime. Custa 2 PV.')).toBeDefined();
+    expect(screen.getByText('disponível')).toBeDefined();
+    expect(screen.getByText('+d4 em Máquinas ou Tecnologia.')).toBeDefined();
     expect(screen.getByRole('button', { name: 'Gastar 3 · +1 passo' })).toHaveProperty(
       'disabled',
       true,
@@ -210,7 +210,7 @@ describe('Ficha: 20 perícias com prévia de teste (#46)', () => {
   });
 
   it('em dados virtuais, clicar pede o resultado oficial ao servidor e mostra o cartão', async () => {
-    const depois = personagem({}, { pv: 10, usadasNaCena: ['gambiarra'] });
+    const depois = personagem({}, { pv: 15 });
     const { chamadas } = await abrirDavi(
       {},
       {
@@ -236,11 +236,10 @@ describe('Ficha: 20 perícias com prévia de teste (#46)', () => {
     });
     expect(within(resultado).getByText('17')).toBeDefined();
     expect(within(resultado).queryByText(/Sucesso/)).toBeNull();
-    expect(within(resultado).getByText('Gambiarra usada: −2 PV.')).toBeDefined();
+    expect(within(resultado).getByText('Gambiarra usada.')).toBeDefined();
     expect(within(resultado).getByText('Máquinas · Mente · agora')).toBeDefined();
     // A ficha passa a ser a que o servidor devolveu.
-    expect(screen.getByRole('group', { name: 'PV: 10 de 12' })).toBeDefined();
-    expect(screen.getByText('1 por cena · usada')).toBeDefined();
+    expect(screen.getByRole('group', { name: 'PV: 15 de 17' })).toBeDefined();
   });
 
   it('Ímpeto ligado vai no pedido e desliga depois do teste', async () => {
@@ -380,7 +379,7 @@ describe('Ficha: modal de dados físicos (#50, #51)', () => {
     valor(janela, 'Acidente: quanto deu o d4?', '3');
 
     expect(within(janela).getByText('−3 PV')).toBeDefined();
-    expect(within(janela).getByText(/fica com 9\/12 PV/)).toBeDefined();
+    expect(within(janela).getByText(/fica com 14\/17 PV/)).toBeDefined();
     fireEvent.click(enviar(janela));
     await waitFor(() => {
       expect(informados(chamadas)).toHaveLength(1);

@@ -2,7 +2,7 @@
 // habilidades pedidas, rola, aplica a falha crítica e enche o Ímpeto na falha. O servidor chama
 // esta função para o resultado oficial (com o sorteio criptográfico) e grava a ficha que ela
 // devolve; nada aqui decide pela tela. Referência: docs/regras-do-jogo.md, "Como funciona um teste".
-import { IMPETO_MAXIMO, type FichaOp2 } from '../../schemas/ficha-op2.ts';
+import type { FichaOp2 } from '../../schemas/ficha-op2.ts';
 import { ErroDeRegra, rolar, type Rng } from '../dados.ts';
 import {
   aplicarFalhaCritica,
@@ -10,9 +10,14 @@ import {
   type EfeitoDeFalhaCritica,
 } from './falha-critica.ts';
 import { montarTeste } from './ficha.ts';
-import { gastarImpetoNoTeste, registrarResultadoNoImpeto } from './impeto.ts';
+import {
+  gastarImpetoNoTeste,
+  maximoDaBarraDePerfil,
+  recursoDoPerfil,
+  registrarResultadoNoImpeto,
+} from './impeto.ts';
 import { aplicarModificador, HABILIDADES_OP2, type Habilidade } from './modificadores.ts';
-import type { PericiaOp2 } from './pericias.ts';
+import { atributoDaPericia, type AtributoOp2, type PericiaOp2 } from './pericias.ts';
 import {
   resolverTeste,
   resolverTesteInformado,
@@ -84,7 +89,7 @@ export function prepararTeste(ficha: FichaOp2, pedido: PedidoDeTesteOp2): TesteP
     const gasto = gastarImpetoNoTeste(atual);
     atual = gasto.ficha;
     teste = { ...teste, extras: [...teste.extras, gasto.extra] };
-    efeitos.push('Ímpeto gasto: +d4.');
+    efeitos.push(`${gasto.extra.origem} gasto: +d4.`);
   }
 
   for (const id of new Set(pedido.habilidades ?? [])) {
@@ -106,6 +111,7 @@ export const pedeD4 = (d8: number): boolean => d8 === 5 || d8 === 6;
  */
 function concluirTeste(
   { ficha, teste, efeitos }: TestePreparado,
+  periciaId: PericiaOp2,
   resultado: ResultadoDeTeste,
   dadosDaFalha: () => { d8: number; d4?: number | undefined },
 ): TesteDaFicha {
@@ -126,9 +132,11 @@ function concluirTeste(
   }
 
   const impetoAntes = atual.impeto;
-  atual = registrarResultadoNoImpeto(atual, resultado.veredito);
+  atual = registrarResultadoNoImpeto(atual, resultado.veredito, atributoDaPericia(periciaId));
   if (atual.impeto > impetoAntes) {
-    efeitos.push(`Ímpeto +1 (${String(atual.impeto)}/${String(IMPETO_MAXIMO)}).`);
+    const nomeBarra = recursoDoPerfil(atual.perfil).nome;
+    const maxBarra = maximoDaBarraDePerfil(atual);
+    efeitos.push(`${nomeBarra} +1 (${String(atual.impeto)}/${String(maxBarra)}).`);
   }
 
   return { ficha: atual, teste, resultado, falhaCritica, efeitos };
@@ -137,7 +145,7 @@ function concluirTeste(
 export function testarPericia(ficha: FichaOp2, pedido: PedidoDeTesteOp2, rng: Rng): TesteDaFicha {
   const preparado = prepararTeste(ficha, pedido);
   const resultado = resolverTeste(preparado.teste, rng);
-  return concluirTeste(preparado, resultado, () => {
+  return concluirTeste(preparado, pedido.periciaId, resultado, () => {
     const d8 = rolar('d8', rng);
     return pedeD4(d8) ? { d8, d4: rolar('d4', rng) } : { d8 };
   });
@@ -187,23 +195,32 @@ export function registrarTesteInformado(
       }
     }
   }
-  return concluirTeste(preparado, resultado, () => falha as NonNullable<typeof falha>);
+  return concluirTeste(
+    preparado,
+    pedido.periciaId,
+    resultado,
+    () => falha as NonNullable<typeof falha>,
+  );
 }
 
 /**
  * O mestre define a DT de um teste rolado sem ela: decide o veredito (`definirDtDoTeste`) e aplica
- * na ficha o que esse veredito aplicaria: hoje, o Executor enche o Ímpeto na falha.
+ * na ficha o que esse veredito aplicaria (Executor enche Ímpeto na falha de Físico; Analista enche
+ * Plano na falha de Mente).
  */
 export function julgarTesteLivre(
   ficha: FichaOp2,
   resultado: ResultadoDeTeste,
   dt: number,
+  atributo?: AtributoOp2,
 ): { ficha: FichaOp2; resultado: ResultadoDeTeste; efeitos: string[] } {
   const julgado = definirDtDoTeste(resultado, dt);
-  const atual = registrarResultadoNoImpeto(ficha, julgado.veredito);
+  const atual = registrarResultadoNoImpeto(ficha, julgado.veredito, atributo);
+  const nomeBarra = recursoDoPerfil(atual.perfil).nome;
+  const maxBarra = maximoDaBarraDePerfil(atual);
   const efeitos =
     atual.impeto > ficha.impeto
-      ? [`Ímpeto +1 (${String(atual.impeto)}/${String(IMPETO_MAXIMO)}).`]
+      ? [`${nomeBarra} +1 (${String(atual.impeto)}/${String(maxBarra)}).`]
       : [];
   return { ficha: atual, resultado: julgado, efeitos };
 }

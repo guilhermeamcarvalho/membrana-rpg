@@ -13,9 +13,10 @@ export interface OpcoesDeRecursos {
 }
 
 /**
- * Ordem 2 (p. 10): PV = 4 + faces(Físico); PD = 24 - PV no nível 1, com ajuste opcional de ±2
- * entre PV e PD. A cada nível após o 1º, +2 pontos distribuídos (padrão +1 PV / +1 PD).
- * Ocultista começa com -2 PD.
+ * Ordem 2 · Livro de Regras da Mesa v1.1 (Cap. 1, p. 11):
+ * PV = 8 + face máxima do dado de Físico; PD = 28 − PV no nível 1, com ajuste opcional de ±2
+ * entre PV e PD. A cada nível após o 1º, +2 pontos em PV ou PD (padrão +1 PV / +1 PD; nível 2
+ * soma 30 entre PV e PD). Ocultista começa com −2 PD.
  */
 export function maximosDeRecursos(
   atributos: FichaOp2['atributos'],
@@ -30,8 +31,8 @@ export function maximosDeRecursos(
   const bonusPdNivel = Math.ceil(niveisExtras);
   const ocultista = idDoTexto(ocupacao) === 'ocultista' ? 2 : 0;
 
-  const pvBase = 4 + faces(atributos.fisico) + ajuste;
-  const pdBase = 24 - (4 + faces(atributos.fisico)) - ajuste;
+  const pvBase = 8 + faces(atributos.fisico) + ajuste;
+  const pdBase = 28 - (8 + faces(atributos.fisico)) - ajuste;
 
   return {
     pvMax: Math.max(1, pvBase + bonusPvNivel),

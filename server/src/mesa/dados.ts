@@ -857,7 +857,12 @@ export function julgarTeste(
     >;
     if (gravado.resultado.veredito !== 'pendente') return 'ja-julgado';
 
-    const julgado = julgarTesteLivre(migrarFicha(linha.ficha), gravado.resultado, dt);
+    const julgado = julgarTesteLivre(
+      migrarFicha(linha.ficha),
+      gravado.resultado,
+      dt,
+      gravado.atributo,
+    );
     const { ficha, efeitos } = julgado;
     const registro = {
       ...gravado,

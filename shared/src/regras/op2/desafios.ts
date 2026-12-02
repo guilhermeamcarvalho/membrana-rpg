@@ -1,11 +1,47 @@
-// Regras dos desafios de acesso (#84): destrancar, arrombar, hack social e alcançar.
-// O número máximo de tentativas fica centralizado aqui (4 por padrão) para mesa e escudo.
+// Regras dos desafios de acesso (Cap. 4, pp. 26–27): destrancar, arrombar, hack (técnico e
+// social), alcançar e sustentar.
 import { ErroDeRegra, type Dado } from '../dados.ts';
 
-export const TENTATIVAS_MAXIMAS_PADRAO = 4;
+/** Padrão de porta comum no livro v1.1 (Cap. 4, p. 26). */
+export const TENTATIVAS_MAXIMAS_PADRAO = 6;
+/** PA padrão de porta comum no livro v1.1 (Cap. 4, p. 26). */
+export const PA_ARROMBAR_PADRAO = 10;
 
-export const TIPOS_DE_DESAFIO = ['destrancar', 'arrombar', 'hack', 'alcancar'] as const;
+export const TIPOS_DE_DESAFIO = [
+  'destrancar',
+  'arrombar',
+  'hack',
+  'alcancar',
+  'sustentar',
+] as const;
 export type TipoDeDesafio = (typeof TIPOS_DE_DESAFIO)[number];
+
+/** Fechaduras e obstáculos prontos (Cap. 4, p. 26). */
+export const OBSTACULOS_OP2 = [
+  {
+    nome: 'Gaveta, cadeado barato',
+    destrancar: '2d4',
+    tentativasMaximas: 6,
+    arrombarDt: 6,
+    pa: 6,
+  },
+  { nome: 'Porta comum', destrancar: '2d6', tentativasMaximas: 6, arrombarDt: 7, pa: 10 },
+  {
+    nome: 'Porta reforçada, baú de ferro',
+    destrancar: '3d6',
+    tentativasMaximas: 8,
+    arrombarDt: 8,
+    pa: 16,
+  },
+  { nome: 'Cofre', destrancar: '3d8', tentativasMaximas: 10, arrombarDt: 10, pa: 25 },
+  {
+    nome: 'Porta de cofre de banco',
+    destrancar: '4d8',
+    tentativasMaximas: 12,
+    arrombarDt: 13,
+    pa: 40,
+  },
+] as const;
 
 export interface EstadoDoDesafio {
   tipo: TipoDeDesafio;
@@ -36,7 +72,7 @@ export function criarEstadoDoDesafio(
   opcoes: { tentativasMaximas?: number; meta?: number } = {},
 ): EstadoDoDesafio {
   const tentativasMaximas = Math.max(1, opcoes.tentativasMaximas ?? TENTATIVAS_MAXIMAS_PADRAO);
-  const meta = Math.max(1, opcoes.meta ?? (tipo === 'arrombar' ? 12 : 1));
+  const meta = Math.max(1, opcoes.meta ?? (tipo === 'arrombar' ? PA_ARROMBAR_PADRAO : 1));
   return {
     tipo,
     tentativasUsadas: 0,
@@ -53,6 +89,7 @@ export function aplicarTentativaDeDesafio(
   atual: EstadoDoDesafio,
   resultado: {
     sucesso: boolean;
+    /** No arrombar, deve receber a RA do teste bem-sucedido. */
     valorObtido?: number;
     dica?: 'baixo' | 'alto' | 'exato';
   },

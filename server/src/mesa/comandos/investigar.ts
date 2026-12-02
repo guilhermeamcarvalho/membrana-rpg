@@ -2,9 +2,12 @@
 import {
   aplicarTentativaDeDesafio,
   criarEstadoDoDesafio,
+  dadoEfetivo,
   ErroDeRegra,
+  faces,
   liberarDesafio,
   migrarFicha,
+  ocupacaoConhecida,
   PERICIAS_OP2,
   podeConduzirMesa,
   sobBreu,
@@ -143,15 +146,22 @@ export const tratadoresDeInvestigacao: Tratadores = {
       });
       saida.push({ type: 'test.resolved', registro });
 
-      if (desafioAtual.tipo === 'arrombar') {
+      // Força bruta (Trabalhador braçal, p. 9): não gasta 1 PV ao Arrombar.
+      if (
+        desafioAtual.tipo === 'arrombar' &&
+        ocupacaoConhecida(ficha.ocupacao)?.id !== 'trabalhador bracal'
+      ) {
         ctx.ajustarRecurso?.(personagemId, 'pv', -1);
       }
       try {
         const passou =
           teste.resultado.veredito === 'sucesso' || teste.resultado.veredito === 'critico';
+        // Livro v1.1 (p. 26): ao Arrombar, soma-se o Resultado Alto (RA) até atingir os PA.
+        const valorObtido =
+          desafioAtual.tipo === 'arrombar' ? teste.resultado.ra : teste.resultado.total;
         poi.estadoDesafio = aplicarTentativaDeDesafio(desafioAtual, {
           sucesso: passou,
-          valorObtido: teste.resultado.total,
+          valorObtido,
         });
       } catch (erro) {
         if (erro instanceof ErroDeRegra) throw new Recusa(erro.message);
@@ -164,7 +174,29 @@ export const tratadoresDeInvestigacao: Tratadores = {
       return saida;
     }
 
-    // `investigar` (padrão) ou `examinar` (custa 1 PD se não achar nada novo).
+    // Livro v1.1 (p. 25): Investigar revela automaticamente toda informação com DT <= face máxima
+    // do dado da perícia escolhida, sem rolar dados.
+    if (modo !== 'examinar') {
+      const limite = faces(dadoEfetivo(ficha, periciaId));
+      const novas = revelarPorTotal(poi, limite);
+      if (novas.length > 0) {
+        saida.push(
+          { type: 'poi.changed', poiId: poi.id, poi },
+          {
+            type: 'poi.infoRevealed',
+            poiId: poi.id,
+            personagemIds: [personagemId],
+            infoIds: novas.map((n) => n.id),
+            autorId: ctx.quem.id,
+            texto: `${poi.nome}: ${novas.map((n) => n.texto).join(' · ')}`,
+          },
+        );
+      }
+      return saida;
+    }
+
+    // Examinar (p. 25): rola a perícia; revela DT <= total (+1 informação extra em crítico).
+    // Se não achar nada novo, perde 1 PD.
     const dt = menorDtPendente(poi);
     const teste = testarPericia(ficha, { periciaId, dt }, ctx.sorteio);
     const registro = ctx.gravarTeste({
@@ -177,6 +209,16 @@ export const tratadoresDeInvestigacao: Tratadores = {
     saida.push({ type: 'test.resolved', registro });
 
     const novas = revelarPorTotal(poi, teste.resultado.total);
+    if (teste.resultado.veredito === 'critico') {
+      const extra = [...poi.informacoes]
+        .filter((i) => !i.descoberta)
+        .sort((a, b) => a.nivel - b.nivel)[0];
+      if (extra) {
+        extra.descoberta = true;
+        novas.push({ id: extra.id, nivel: extra.nivel, texto: extra.texto });
+      }
+    }
+
     if (novas.length > 0) {
       saida.push(
         { type: 'poi.changed', poiId: poi.id, poi },
@@ -189,7 +231,7 @@ export const tratadoresDeInvestigacao: Tratadores = {
           texto: `${poi.nome}: ${novas.map((n) => n.texto).join(' · ')}`,
         },
       );
-    } else if (modo === 'examinar') {
+    } else {
       ctx.ajustarRecurso?.(personagemId, 'pd', -1);
     }
 

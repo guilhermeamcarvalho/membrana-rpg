@@ -91,7 +91,8 @@ function Perfil({
         <div className="col" style={{ gap: 2 }}>
           <span className="lab">Nível inicial</span>
           <span className="small muted">
-            +1 PV, +1 PD e +1 passo de perícia por nível acima do 1.
+            Nível 1 para campanha (7 passos, PV+PD = 28) ou nível 2 para one-shot (8 passos, PV+PD =
+            30). +2 PV/PD e +1 passo de perícia por nível acima do 1.
           </span>
         </div>
         <div className="criar-nivel-ctrl">
@@ -464,21 +465,22 @@ function Pronto({ personagem, caso }: { personagem: Personagem; caso: CampanhaDe
 const TITULOS = [
   {
     titulo: 'Que tipo de sobrevivente',
-    texto: 'O perfil define o seu estilo de jogo e traz uma habilidade.',
+    texto:
+      'O perfil define o seu estilo de jogo e a sua barra especial (Ímpeto, Plano ou Reflexo).',
   },
   {
     titulo: 'O que fazia antes disso',
-    texto: 'A ocupação traz uma habilidade e sobe um passo em duas perícias.',
+    texto: 'A ocupação traz uma habilidade, especialização futura e sugere duas perícias.',
   },
   {
     titulo: 'Do que é feito',
     texto:
-      'Cada atributo começa em d6. Você tem 2 passos para subir: d6 → d8 → d10. Pode baixar um atributo para d4 e ganhar mais um passo.',
+      'Os três atributos começam em d4. Distribua 5 passos entre eles (máx. d10 na criação). PV = 8 + Físico.',
   },
   {
     titulo: 'O que sabe fazer',
     texto:
-      'Todas as perícias começam em d4, e as da ocupação em d6. Distribua 8 passos: seis d6 e um d8, por exemplo.',
+      'Todas as perícias começam em d4. Distribua 7 passos no nível 1 ou 8 passos no nível 2 (máx. d8 na criação).',
   },
   {
     titulo: 'Os toques finais',

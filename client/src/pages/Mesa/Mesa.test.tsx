@@ -1084,7 +1084,7 @@ describe('layout recolhível, painel do jogador e quem está na mesa', () => {
   });
 
   it('mostra PV, PD, Ímpeto e testes rápidos do jogador, e atualiza PV ao receber character.changed', async () => {
-    let pvAtual = 12;
+    let pvAtual = 17;
     await naMesa(visao(), {
       'GET /api/campanhas/cmp_1': json(200, {
         campanha: detalhe({ meuPersonagem: { id: 'chr_davi', nome: 'Davi Rocha' } }),
@@ -1094,7 +1094,7 @@ describe('layout recolhível, painel do jogador e quem está na mesa', () => {
     });
 
     const esquerdo = await screen.findByRole('complementary', { name: 'Você e o grupo' });
-    expect(await within(esquerdo).findByText('12/12')).toBeDefined();
+    expect(await within(esquerdo).findByText('17/17')).toBeDefined();
     expect(within(esquerdo).getByText('Testes rápidos')).toBeDefined();
 
     // O mestre aplica dano e a mesa recebe `character.changed`: o PV muda na hora.
@@ -1106,7 +1106,7 @@ describe('layout recolhível, painel do jogador e quem está na mesa', () => {
       removido: false,
       seq: 2,
     });
-    expect(await within(esquerdo).findByText('8/12')).toBeDefined();
+    expect(await within(esquerdo).findByText('8/17')).toBeDefined();
 
     // Botão "Teste livre ou dados avulsos" abre o painel de dados.
     fireEvent.click(within(esquerdo).getByRole('button', { name: 'Teste livre ou dados avulsos' }));
@@ -1430,7 +1430,7 @@ describe('layout recolhível, painel do jogador e quem está na mesa', () => {
     });
 
     const cartao = await screen.findByRole('dialog', { name: 'Ponto 2: Mesa de som' });
-    expect(within(cartao).getByText(/no combate, gasta a ação do turno/)).toBeDefined();
+    expect(within(cartao).getByText(/recebe o que o dado alcança \(sem rolar\)/)).toBeDefined();
     expect(within(cartao).getByText(/custa 1 PD se não houver nada novo/)).toBeDefined();
     expect(within(cartao).getByText(/Descreva a ação; o mestre decide o teste/)).toBeDefined();
     expect(within(cartao).getByText('Fita marcada 33.')).toBeDefined();

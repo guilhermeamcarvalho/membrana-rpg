@@ -80,11 +80,12 @@ continua aqui.
 });
 
 describe('conteúdo do Arquivo', () => {
-  it('tem as seis seções, em ordem, com ícones que existem (os itens foram para o Escudo)', () => {
+  it('tem as sete seções, em ordem, com ícones que existem (os itens foram para o Escudo)', () => {
     expect(SECOES.map((s) => s.titulo)).toEqual([
       'Testes e dados',
       'Perfis e habilidades',
       'As 20 perícias',
+      'Evolução e Outro Lado',
       'Ameaças',
       'Falha crítica',
       'Regras da casa',

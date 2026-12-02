@@ -1,7 +1,7 @@
-// Criação de personagem de Ordem Paranormal II: perfis, ocupações, passos de atributo e de perícia
-// e os avisos de "fora da regra" (RF-09). Usado pela criação guiada e pela ficha em branco, que
-// assim geram a mesma ficha. Fora da regra é permitido: os avisos nunca bloqueiam o salvar.
-// Referência: docs/regras-do-jogo.md, "Perfis e ocupações" e "Criação de personagem".
+// Criação de personagem de Ordem Paranormal II · Livro de Regras da Mesa v1.1 (Cap. 1, pp. 7–12):
+// perfis, 17 ocupações, passos de atributo e de perícia e os avisos de "fora da regra" (RF-09).
+// Usado pela criação guiada e pela ficha em branco, que assim geram a mesma ficha. Fora da regra é
+// permitido: os avisos nunca bloqueiam o salvar.
 import { VERSAO_DA_FICHA_OP2, type FichaOp2, type PerfilOp2 } from '../../schemas/ficha-op2.ts';
 import { DADOS } from '../../sistemas.ts';
 import type { Dado } from '../dados.ts';
@@ -22,28 +22,28 @@ export interface PerfilInfo {
   regra: string;
 }
 
-/** Os três perfis oficiais de Ordem 2 e suas barras especiais. */
+/** Os três perfis de Ordem 2 · Livro de Regras da Mesa v1.1 (Cap. 1, pp. 7–8). */
 export const PERFIS_INFO_OP2: readonly PerfilInfo[] = [
   {
     id: 'executor',
     nome: 'Executor',
     habilidade: 'Ímpeto',
     regra:
-      'Barra com 3 espaços; cada teste que falha preenche 1. Gaste 1 para +d4 num teste, ou 3 para subir um atributo um passo até o fim da cena.',
+      'Barra com 3 espaços; enche 1 ao falhar em um teste de Físico. Gaste 1 para +d4 em um teste, ou 3 para subir um atributo 1 passo até o fim da cena.',
   },
   {
     id: 'analista',
     nome: 'Analista',
     habilidade: 'Plano',
     regra:
-      'Barra com 3 espaços; gastar ação importante observando ou planejando (sem testar) preenche 1. Gaste 1 para +d4 num teste, ou 3 para subir um atributo um passo até o fim da cena.',
+      'Barra com 3 espaços; enche 1 ao falhar em um teste de Mente. Gaste 1 para +d4 em um teste, ou 3 para o mestre revelar a próxima informação de um ponto já investigado, sem teste nem ação.',
   },
   {
     id: 'vigilante',
     nome: 'Vigilante',
     habilidade: 'Reflexo',
     regra:
-      'Barra com 3 espaços; ser atacado ou surpreendido preenche 1. Gaste 1 para +d4 em esquiva, ou 3 para realizar uma ação importante fora do seu turno.',
+      'Barra com 3 espaços; enche 1 quando é atacado ou surpreendido. Gaste 1 para +d4 em um teste de esquiva, ou 3 para uma ação importante fora do seu turno.',
   },
 ];
 
@@ -60,145 +60,253 @@ export interface Ocupacao {
   /** O nome sem acento, em minúsculas: casa com o texto da ficha por `idDoTexto`. */
   id: string;
   nome: string;
+  exemplos: string;
   habilidade: string;
   regra: string;
-  /** Sobem um passo de graça na criação: começam em d6. */
+  /** Versão melhorada (opção Especializar, a partir do nível 3 — Cap. 5, pp. 36–37). */
+  especializacao: { nome: string; regra: string };
+  /** Perícias sugeridas na criação (não dão passos grátis; são um norte para o passo 5). */
   pericias: readonly [PericiaOp2, PericiaOp2];
+  /** Texto exato das perícias sugeridas no livro (quando inclui campo de Aptidão ou escolha). */
+  periciasTexto?: string;
 }
 
-/** As 17 ocupações oficiais de Ordem 2 (pp. 6–9). As 2 perícias listadas são sugestões. */
+/** As 17 ocupações de Ordem 2 · Livro de Regras da Mesa v1.1 (Cap. 1, pp. 8–9; Cap. 5, pp. 36–37). */
 export const OCUPACOES_OP2: readonly Ocupacao[] = [
   {
     id: 'academico',
     nome: 'Acadêmico',
-    habilidade: 'Saber é poder',
-    regra:
-      'Uma vez por cena, em um teste de Mente, recebe +d4 se puder consultar ou recordar teoria.',
-    pericias: ['aptidao', 'pesquisa'],
+    exemplos: 'cientista, professor, pesquisador, estudante',
+    habilidade: 'Foco mental',
+    regra: 'Em um teste de Mente, gaste 2 PD para somar +d4.',
+    especializacao: { nome: 'Método', regra: 'O Foco mental custa 1 PD em vez de 2.' },
+    pericias: ['pesquisa', 'aptidao'],
+    periciasTexto: 'Pesquisa e Aptidão (Exatas ou Humanas)',
   },
   {
     id: 'agente de saude',
     nome: 'Agente de saúde',
-    habilidade: 'Técnica medicinal',
+    exemplos: 'médico, enfermeiro, socorrista, veterinário',
+    habilidade: 'Primeiros socorros',
     regra:
-      'Ao curar com Medicina, recupera +2 PV adicionais (ou estabiliza automaticamente em sucesso).',
+      'Gaste a ação e faça Medicina (DT 7) em um aliado ao seu lado: ele recupera PV igual à sua RB. Uma vez por cena em cada aliado.',
+    especializacao: {
+      nome: 'Cirurgião',
+      regra: 'O aliado recupera PV igual à sua RA, não à RB.',
+    },
     pericias: ['medicina', 'intuicao'],
   },
   {
     id: 'artista',
     nome: 'Artista',
-    habilidade: 'Magnum opus',
-    regra: 'Uma vez por cena, cria distração ou conexão emocional (+d4 em Persuasão ou Enganação).',
-    pericias: ['aptidao', 'persuasao'],
+    exemplos: 'músico, ator, escritor, golpista',
+    habilidade: 'Língua de prata',
+    regra: '+d4 em testes de Enganação.',
+    especializacao: {
+      nome: 'Plateia na mão',
+      regra: 'O +d4 também vale em Persuasão e Aptidão (Artes).',
+    },
+    pericias: ['aptidao', 'enganacao'],
+    periciasTexto: 'Aptidão (Artes) e Enganação',
   },
   {
     id: 'atleta',
     nome: 'Atleta',
-    habilidade: '110%',
-    regra: 'Uma vez por cena, gasta 2 PV para ganhar +d4 em Acrobacia, Atletismo ou Vigor.',
-    pericias: ['acrobacia', 'atletismo'],
+    exemplos: 'jogador, lutador, nadador, corredor',
+    habilidade: 'Fôlego',
+    regra: '+d4 em testes de Acrobacia e Atletismo que não sejam ataques nem esquivas.',
+    especializacao: { nome: 'Alto rendimento', regra: 'O +d4 também vale na esquiva.' },
+    pericias: ['atletismo', 'acrobacia'],
   },
   {
     id: 'criminoso',
     nome: 'Criminoso',
-    habilidade: 'O crime compensa',
-    regra: 'Recebe +1 passo em Crime para arrombamento, furto ou disfarce.',
+    exemplos: 'ladrão, contrabandista, receptador',
+    habilidade: 'Mão leve',
+    regra:
+      '+d4 em testes de Crime. Você começa com um item pequeno escondido que nunca é achado em revistas.',
+    especializacao: {
+      nome: 'Profissional',
+      regra:
+        'O +d4 também vale em Furtividade, e no destrancar você tem 1 tentativa a mais por rodada.',
+    },
     pericias: ['crime', 'furtividade'],
   },
   {
     id: 'explorador',
     nome: 'Explorador',
-    habilidade: 'Desbravador',
-    regra: 'Ignora penalidades leves de terreno e recebe +d4 em Sobrevivência para rastrear.',
-    pericias: ['percepcao', 'sobrevivencia'],
+    exemplos: 'batedor, guia, caçador',
+    habilidade: 'Golpe furtivo',
+    regra:
+      'Ao atacar um alvo que não te viu ou que está lutando com outra pessoa, some +d6 ao dano.',
+    especializacao: {
+      nome: 'Golpe certeiro',
+      regra: 'O bônus vira +d8 e também vale contra alvos Caídos ou Agarrados.',
+    },
+    pericias: ['furtividade', 'sobrevivencia'],
   },
   {
     id: 'gente do campo',
     nome: 'Gente do campo',
-    habilidade: 'Calejado',
-    regra: 'Recebe +2 espaços de carga e +d4 para resistir a exaustão ou veneno.',
-    pericias: ['sobrevivencia', 'vigor'],
+    exemplos: 'agricultor, pescador, sertanejo',
+    habilidade: 'Trilhas e rumos',
+    regra:
+      'Terreno difícil natural não te atrasa, e você recebe +d4 em Sobrevivência para rastrear e se orientar.',
+    especializacao: {
+      nome: 'Conhece a terra',
+      regra:
+        'O +d4 vale em toda Sobrevivência, e quem te segue também ignora terreno difícil natural.',
+    },
+    pericias: ['sobrevivencia', 'atletismo'],
   },
   {
     id: 'hacker',
     nome: 'Hacker',
-    habilidade: 'Invasão silenciosa',
-    regra: 'Uma vez por cena, recebe +d4 ao invadir ou manipular sistemas eletrônicos.',
-    pericias: ['crime', 'tecnologia'],
+    exemplos: 'analista de sistemas, programador, técnico de TI',
+    habilidade: 'Motor de busca',
+    regra:
+      'Uma vez por cena, com um aparelho conectado, use Tecnologia no lugar de Pesquisa ou de uma Aptidão ao examinar um ponto de interesse.',
+    especializacao: {
+      nome: 'Acesso remoto',
+      regra:
+        'Duas vezes por cena, e o hack técnico funciona sem tocar no aparelho, se ele estiver na mesma rede.',
+    },
+    pericias: ['tecnologia', 'pesquisa'],
   },
   {
     id: 'herdeiro',
     nome: 'Herdeiro',
-    habilidade: 'Patrimônio',
-    regra: 'Começa o caso com +2 itens comuns extras e acesso facilitado a recursos.',
-    pericias: ['aptidao', 'persuasao'],
+    exemplos: 'empresário, filho de família rica, colecionador',
+    habilidade: 'Patrocínio',
+    regra:
+      'Comece com 2 itens comuns a mais. Uma vez por sessão, resolva sem teste um problema que dinheiro resolve: transporte, hospedagem, um suborno pequeno, um item comum.',
+    especializacao: {
+      nome: 'Portas abertas',
+      regra:
+        'Duas vezes por sessão, e +d4 em Persuasão com quem se impressiona com dinheiro ou status.',
+    },
+    pericias: ['persuasao', 'aptidao'],
+    periciasTexto: 'Persuasão e Aptidão (Burocracia)',
   },
   {
     id: 'investigador',
     nome: 'Investigador',
-    habilidade: 'Faro para pistas',
-    regra: 'Uma vez por cena, recebe +d4 em Percepção ou Pesquisa ao examinar uma cena de crime.',
+    exemplos: 'detetive, jornalista, perito',
+    habilidade: 'Faro',
+    regra:
+      'Uma vez por cena, ao examinar um ponto de interesse, some +d4. Se mesmo assim não receber informação nova, não perde o 1 PD.',
+    especializacao: { nome: 'Fonte segura', regra: 'Funciona duas vezes por cena.' },
     pericias: ['percepcao', 'pesquisa'],
   },
   {
     id: 'lider',
     nome: 'Líder',
-    habilidade: 'Voz de comando',
-    regra: 'Uma vez por cena, gasta ação para conceder +d4 no próximo teste de um aliado próximo.',
-    pericias: ['intimidacao', 'persuasao'],
+    exemplos: 'oficial, treinador, chefe de equipe',
+    habilidade: 'Comando',
+    regra:
+      'Gaste a ação para ajudar (Cap. 4) com Aptidão (Tática) um aliado que possa te ouvir, a qualquer distância.',
+    especializacao: {
+      nome: 'Leitura de batalha',
+      regra:
+        'Mantém o Comando e acrescenta: uma vez por cena, faça Mente + Aptidão (Tática) DT 7: se passar, faça 1 pergunta ao mestre sobre um inimigo, +1 a cada 3 pontos acima da DT. Se falhar, perde 1 PD.',
+    },
+    pericias: ['aptidao', 'persuasao'],
+    periciasTexto: 'Aptidão (Tática) e Persuasão',
   },
   {
     id: 'ocultista',
     nome: 'Ocultista',
-    habilidade: 'Contato paranormal',
-    regra: 'Começa com NEX 1 e 1 ritual de 1º círculo, mas inicia com −2 PD máximos.',
+    exemplos: 'estudioso do oculto, médium, sobrevivente de um ritual',
+    habilidade: 'Iniciado',
+    regra: 'Comece com NEX 1 e um ritual de 1º círculo (Cap. 6), mas com 2 PD a menos.',
+    especializacao: {
+      nome: 'Estudo dirigido',
+      regra: 'Aprenda um segundo ritual de 1º círculo, do mesmo elemento do primeiro.',
+    },
     pericias: ['ocultismo', 'disciplina'],
   },
   {
     id: 'policial',
     nome: 'Policial',
+    exemplos: 'policial, guarda, agente de segurança',
     habilidade: 'Patrulha',
-    regra: 'Uma vez por cena, age com prioridade ao sacar arma ou responder a emboscada.',
+    regra:
+      '+d4 em Percepção para notar uma emboscada, e tiros contra você precisam de DT 8 em vez de 7.',
+    especializacao: { nome: 'Treinamento tático', regra: 'Também +d4 na esquiva.' },
     pericias: ['percepcao', 'pontaria'],
   },
   {
     id: 'religioso',
     nome: 'Religioso',
-    habilidade: 'Acalmar',
-    regra: 'Uma vez por cena, pode testar Disciplina ou Persuasão para acalmar aliado Perturbado.',
-    pericias: ['disciplina', 'intuicao'],
+    exemplos: 'padre, pastor, exorcista, líder espiritual',
+    habilidade: 'Palavra de conforto',
+    regra: 'Gaste a ação: um aliado que possa te ouvir recupera d4 PD. Uma vez por cena.',
+    especializacao: {
+      nome: 'Fé que sustenta',
+      regra: 'O aliado recupera d6 PD, e você pode usar em si mesmo.',
+    },
+    pericias: ['disciplina', 'aptidao'],
+    periciasTexto: 'Disciplina e Aptidão (Humanas)',
   },
   {
     id: 'soldado',
     nome: 'Soldado',
-    habilidade: 'Treinamento tático',
-    regra: 'Sabe usar proteções sem penalidade leve e recebe +d4 no primeiro ataque da cena.',
-    pericias: ['luta', 'pontaria'],
+    exemplos: 'militar, mercenário, ex-combatente',
+    habilidade: 'Em posição',
+    regra:
+      'Na primeira rodada de um combate, mover-se e sacar uma arma não gastam ação, e seu primeiro ataque recebe +d4.',
+    especializacao: {
+      nome: 'Veterano',
+      regra:
+        'O +d4 vale para todos os seus ataques da primeira rodada, e você nunca fica Abalado no início de um combate.',
+    },
+    pericias: ['luta', 'aptidao'],
+    periciasTexto: 'Luta ou Pontaria e Aptidão (Tática)',
   },
   {
     id: 'tecnico',
     nome: 'Técnico',
-    habilidade: 'Improvisação',
-    regra: 'Uma vez por cena, repara ou adapta equipamento sem precisar de oficina completa.',
+    exemplos: 'mecânico, eletricista, engenheiro, inventor',
+    habilidade: 'Gambiarra',
+    regra: '+d4 em testes de Máquinas e Tecnologia. No hack técnico, você tem 5 segundos a mais.',
+    especializacao: {
+      nome: 'Tudo tem um jeito',
+      regra:
+        'O +d4 também vale para destrancar com ferramentas, e no destrancar você tem 1 tentativa a mais por rodada.',
+    },
     pericias: ['maquinas', 'tecnologia'],
   },
   {
     id: 'trabalhador bracal',
     nome: 'Trabalhador braçal',
-    habilidade: 'Mão pesada',
-    regra: 'Soma +2 espaços de carga e +d4 em esforços prolongados de força.',
+    exemplos: 'operário, estivador, pedreiro',
+    habilidade: 'Força bruta',
+    regra: 'Em testes para sustentar ou arrombar, +d4 no teste e você não gasta o PV de esforço.',
+    especializacao: {
+      nome: 'Braço de ferro',
+      regra:
+        'Também vale para agarrar, empurrar e se soltar, e o primeiro teste para continuar sustentando não perde passo.',
+    },
     pericias: ['atletismo', 'vigor'],
   },
 ];
 
+/** Sinônimos de profissões antigas ou exemplos do livro que correspondem a uma ocupação oficial. */
+const ALIAS_DE_OCUPACAO: Readonly<Record<string, string>> = {
+  mecanico: 'tecnico',
+  cientista: 'academico',
+};
+
 /** A ocupação conhecida pelo texto da ficha ("Agente de saúde", "agente de saude"), ou nenhuma. */
 export function ocupacaoConhecida(texto: string): Ocupacao | null {
-  const id = idDoTexto(texto);
+  const bruto = idDoTexto(texto);
+  const id = ALIAS_DE_OCUPACAO[bruto] ?? bruto;
   return OCUPACOES_OP2.find((o) => o.id === id) ?? null;
 }
 
-/** "Sugeridas: Pesquisa e Persuasão". */
+/** "Sugeridas: Percepção e Pesquisa". */
 export function textoDoBonus(ocupacao: Ocupacao): string {
+  if (ocupacao.periciasTexto) return `Sugeridas: ${ocupacao.periciasTexto}`;
   const [a, b] = ocupacao.pericias.map(nomeDaPericia);
   return `Sugeridas: ${String(a)} e ${String(b)}`;
 }
@@ -324,7 +432,7 @@ export interface InicioDaFicha {
 
 /**
  * A ficha de partida, igual na criação guiada e na ficha em branco: atributos em d4, perícias em d4,
- * PV e PD cheios e calculados pela regra de Ordem 2.
+ * PV e PD cheios e calculados pela regra de Ordem 2 v1.1 (PV = 8 + Físico, PD = 28 − PV no nível 1).
  */
 export function fichaNova({
   nome = '',
@@ -333,7 +441,7 @@ export function fichaNova({
   ocupacao = '',
 }: InicioDaFicha = {}): FichaOp2 {
   const atributos = { fisico: ATRIBUTO_INICIAL, mente: ATRIBUTO_INICIAL, emocao: ATRIBUTO_INICIAL };
-  const ehOcultista = ocupacao.trim().toLowerCase() === 'ocultista';
+  const ehOcultista = idDoTexto(ocupacao) === 'ocultista';
   return comRecursosCheios({
     versao: VERSAO_DA_FICHA_OP2,
     nome,

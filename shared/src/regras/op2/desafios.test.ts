@@ -10,7 +10,7 @@ import {
 
 describe('desafios de acesso (#84)', () => {
   it('define tentativas por dado de Crime e usa o mesmo teto padrão', () => {
-    expect(TENTATIVAS_MAXIMAS_PADRAO).toBe(4);
+    expect(TENTATIVAS_MAXIMAS_PADRAO).toBe(6);
     expect(tentativasDeDestrancar('d4')).toBe(1);
     expect(tentativasDeDestrancar('d8')).toBe(3);
     expect(tentativasDeDestrancar('d12')).toBe(5);
@@ -38,7 +38,7 @@ describe('desafios de acesso (#84)', () => {
   });
 
   it('arrombar soma progresso até atingir a meta', () => {
-    expect(criarEstadoDoDesafio('arrombar').meta).toBe(12);
+    expect(criarEstadoDoDesafio('arrombar').meta).toBe(10);
 
     let estado = criarEstadoDoDesafio('arrombar', { meta: 15 });
     estado = aplicarTentativaDeDesafio(estado, { sucesso: false });

@@ -4,7 +4,7 @@ import { linhaDaFicha, textoDeSalva } from './formatos.ts';
 
 describe('linhaDaFicha', () => {
   it('junta ocupação, nível, idade e origem, pulando o que está vazio', () => {
-    expect(linhaDaFicha(fichaDoDavi())).toBe('Mecânico · nível 2 · 34 anos · Santa Ermida');
+    expect(linhaDaFicha(fichaDoDavi())).toBe('Técnico · nível 2 · 34 anos · Santa Ermida');
     expect(linhaDaFicha({ ocupacao: ' ', nivel: 1, idade: null, origem: '' })).toBe('nível 1');
   });
 });

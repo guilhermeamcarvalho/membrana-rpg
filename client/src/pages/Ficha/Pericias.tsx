@@ -4,6 +4,7 @@
 import { useId } from 'react';
 import {
   ATRIBUTOS_OP2,
+  ESCALA_DT_OP2,
   PERICIAS_OP2,
   faces,
   type AtributoOp2,
@@ -24,9 +25,9 @@ export const PERICIAS_EM_ORDEM = [...PERICIAS_OP2].sort((a, b) =>
   a.nome.localeCompare(b.nome, 'pt-BR'),
 );
 
-/** DTs do seletor: as comuns e a padrão do caso. */
+/** DTs do seletor: a escala oficial v1.1 (4 a 16) e a padrão do caso. */
 export function opcoesDeDt(padrao: number): number[] {
-  return [...new Set([5, 7, 10, 12, 15, 20, padrao])].sort((a, b) => a - b);
+  return [...new Set([...ESCALA_DT_OP2.map((e) => e.dt), padrao])].sort((a, b) => a - b);
 }
 
 /** O dado desenhado com o número de faces dentro (não é um valor rolado). */

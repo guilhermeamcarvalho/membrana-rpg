@@ -4,57 +4,59 @@ import { DADOS, type BlocoDoEscudo, type Dado, type FichaDeAmeaca } from '@membr
 import { Button, Checkbox, Field, Icon, Input, Modal, Select, Textarea } from '../../ui/index.ts';
 import { RoladorDeAmeaca } from './Ameacas.tsx';
 
+// Patamares de ameaça conforme Ordem 2 · Livro de Regras da Mesa v1.1 (Cap. 8, p. 53).
+// NPCs e criaturas não usam PD nem barra de perfil (usam Disciplina).
 const PRESETS_PATAMAR: Record<'capanga' | 'tenente' | 'chefe', FichaDeAmeaca> = {
   capanga: {
     patamar: 'capanga',
-    fisico: 'd6',
+    fisico: 'd8',
     mente: 'd4',
-    emocao: 'd4',
+    emocao: 'd6',
     acrobacia: 'd6',
     luta: 'd6',
     pontaria: 'd6',
     percepcao: 'd6',
-    furtividade: 'd4',
+    furtividade: 'd6',
     vigor: 'd6',
     disciplina: 'd4',
-    pvMax: 10,
-    pdMax: 8,
+    pvMax: 8,
+    pdMax: 0,
     rd: 0,
-    ataques: '',
+    ataques: 'Luta d6 · dano RA+1 ou RA+2 · Presença DT 5 (1 mental)',
   },
   tenente: {
     patamar: 'tenente',
-    fisico: 'd8',
+    fisico: 'd10',
     mente: 'd6',
     emocao: 'd6',
     acrobacia: 'd8',
     luta: 'd8',
     pontaria: 'd8',
     percepcao: 'd8',
-    furtividade: 'd6',
+    furtividade: 'd8',
     vigor: 'd8',
     disciplina: 'd6',
-    pvMax: 24,
-    pdMax: 16,
+    pvMax: 14,
+    pdMax: 0,
     rd: 1,
-    ataques: '',
+    ataques: 'Luta d8 · dano RA+2 · Presença DT 7 (2 mental)',
   },
   chefe: {
     patamar: 'chefe',
     fisico: 'd10',
     mente: 'd8',
-    emocao: 'd8',
-    acrobacia: 'd10',
+    emocao: 'd10',
+    acrobacia: 'd8',
     luta: 'd10',
     pontaria: 'd10',
     percepcao: 'd10',
     furtividade: 'd8',
     vigor: 'd10',
-    disciplina: 'd8',
-    pvMax: 45,
-    pdMax: 24,
+    disciplina: 'd10',
+    pvMax: 22,
+    pdMax: 0,
     rd: 2,
-    ataques: '',
+    ataques: 'Luta d10 · dano RA+2 (alcance) · Presença DT 10 (d4 mental)',
   },
 };
 
@@ -88,10 +90,10 @@ function CamposDeFicha({
             ['fisico', 'Físico'],
             ['mente', 'Mente'],
             ['emocao', 'Emoção'],
-            ['acrobacia', 'Acrobacia (Inic.)'],
+            ['acrobacia', 'Acrobacia'],
             ['luta', 'Luta'],
             ['pontaria', 'Pontaria'],
-            ['percepcao', 'Percepção'],
+            ['percepcao', 'Percepção (Inic.)'],
             ['furtividade', 'Furtividade'],
             ['vigor', 'Vigor'],
             ['disciplina', 'Disciplina'],
@@ -153,7 +155,7 @@ function CamposDeFicha({
       <Field label="Ataques e habilidades">
         <Textarea
           rows={2}
-          placeholder="Ex.: Garras (Luta · dano 6), Grito estático (Disciplina DT 10)…"
+          placeholder="Ex.: Garras (Luta d8 · dano RA+2), Presença (Disciplina DT 7 · 2 mental)…"
           value={ficha.ataques ?? ''}
           onChange={(e) => {
             aoMudar({ ...ficha, ataques: e.target.value });
@@ -254,7 +256,7 @@ export function BlocosEditaveis({
                     <b className="small">{bloco.titulo}</b>
                     {comFicha && bloco.ficha && !aberto && (
                       <span className="small gold">
-                        Ficha: FÍS {bloco.ficha.fisico} · ACR {bloco.ficha.acrobacia} · PV{' '}
+                        Ficha: FÍS {bloco.ficha.fisico} · PER {bloco.ficha.percepcao ?? 'd4'} · PV{' '}
                         {bloco.ficha.pvMax}
                       </span>
                     )}
@@ -327,7 +329,7 @@ export function BlocosEditaveis({
                       <div className="row between wrapx" style={{ gap: 8 }}>
                         <span className="small muted">
                           {bloco.ficha
-                            ? `Ficha: FÍS ${bloco.ficha.fisico} · ACR ${bloco.ficha.acrobacia} · PV ${String(bloco.ficha.pvMax)}`
+                            ? `Ficha: FÍS ${bloco.ficha.fisico} · PER ${bloco.ficha.percepcao ?? 'd4'} · PV ${String(bloco.ficha.pvMax)}`
                             : 'Sem ficha montada (não entra no combate)'}
                         </span>
                         <Button

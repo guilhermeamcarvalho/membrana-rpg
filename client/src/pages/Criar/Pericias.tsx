@@ -1,5 +1,5 @@
-// Passo 4 da criação: perícias. Todas começam em d4, e as da ocupação em d6 (bônus já aplicado);
-// 8 passos para distribuir ("seis d6 e um d8"). Fora da regra é permitido, com aviso.
+// Passo 4 da criação: perícias. Todas começam em d4; 7 passos no nível 1 (8 no nível 2),
+// máximo d8 na criação. A ocupação sugere duas perícias. Fora da regra é permitido, com aviso.
 import {
   ATRIBUTOS_OP2,
   PERICIAS_OP2,

@@ -4,6 +4,8 @@ import { fichaDoDavi } from './exemplos.ts';
 import { maximosDeRecursos, montarTeste } from './ficha.ts';
 import {
   aplicarModificador,
+  FARO,
+  FOCO_MENTAL,
   GAMBIARRA,
   habilidadesDaFicha,
   type Habilidade,
@@ -22,28 +24,33 @@ function erroDe(fn: () => unknown): ErroDeRegra {
 
 const maquinas = () => montarTeste(fichaDoDavi(), 'maquinas');
 
-describe('Gambiarra (Mecânico)', () => {
-  it('é a habilidade do Davi, pela ocupação (com ou sem acento)', () => {
+describe('Gambiarra (Técnico)', () => {
+  it('é a habilidade do Davi, pela ocupação (Técnico ou alias Mecânico)', () => {
     expect(habilidadesDaFicha(fichaDoDavi()).map((h) => h.id)).toEqual(['gambiarra']);
+    expect(habilidadesDaFicha({ ...fichaDoDavi(), ocupacao: ' tecnico ' })).toHaveLength(1);
     expect(habilidadesDaFicha({ ...fichaDoDavi(), ocupacao: ' mecanico ' })).toHaveLength(1);
     expect(habilidadesDaFicha({ ...fichaDoDavi(), ocupacao: 'Jornalista' })).toEqual([]);
   });
 
-  it('soma um d4 dourado e desconta 2 PV', () => {
-    const { ficha, teste } = aplicarModificador(fichaDoDavi(), maquinas(), GAMBIARRA);
-    expect(ficha.pv).toBe(10);
-    expect(ficha.usadasNaCena).toEqual(['gambiarra']);
+  it('soma um d4 dourado sem gastar PV nem limite por cena', () => {
+    const davi = fichaDoDavi();
+    const { ficha, teste } = aplicarModificador(davi, maquinas(), GAMBIARRA);
+    expect(ficha.pv).toBe(davi.pv);
+    expect(ficha.usadasNaCena).toEqual([]);
     expect(teste.extras).toEqual([{ tipo: 'd4', origem: 'Gambiarra' }]);
   });
 
-  it('vale em Crime também, mas Gambiarra em Luta é recusada', () => {
+  it('vale em Tecnologia também, mas Gambiarra em Luta é recusada', () => {
     expect(() =>
-      aplicarModificador(fichaDoDavi(), montarTeste(fichaDoDavi(), 'crime'), GAMBIARRA),
+      aplicarModificador(fichaDoDavi(), montarTeste(fichaDoDavi(), 'tecnologia'), GAMBIARRA),
     ).not.toThrow();
     const e = erroDe(() =>
       aplicarModificador(fichaDoDavi(), montarTeste(fichaDoDavi(), 'luta'), GAMBIARRA),
     );
-    expect([e.campo, e.message]).toEqual(['periciaId', 'Gambiarra só vale em Máquinas ou Crime.']);
+    expect([e.campo, e.message]).toEqual([
+      'periciaId',
+      'Gambiarra só vale em Máquinas ou Tecnologia.',
+    ]);
   });
 
   it('teste sem perícia (como uma rolagem solta) também é recusado', () => {
@@ -54,24 +61,28 @@ describe('Gambiarra (Mecânico)', () => {
     );
   });
 
-  it('segunda Gambiarra na mesma cena é recusada; depois do fim da cena, pode de novo', () => {
-    const primeira = aplicarModificador(fichaDoDavi(), maquinas(), GAMBIARRA);
-    const e = erroDe(() => aplicarModificador(primeira.ficha, maquinas(), GAMBIARRA));
-    expect(e.message).toBe('Gambiarra já foi usada nesta cena.');
-    expect(() =>
-      aplicarModificador(fimDaCena(primeira.ficha), maquinas(), GAMBIARRA),
-    ).not.toThrow();
+  it('habilidade 1 por cena (Faro do Investigador) recusa segunda vez até o fim da cena', () => {
+    const investigador = { ...fichaDoDavi(), ocupacao: 'Investigador' };
+    const percepcao = montarTeste(investigador, 'percepcao');
+    const primeira = aplicarModificador(investigador, percepcao, FARO);
+    expect(primeira.ficha.usadasNaCena).toEqual(['faro']);
+    const e = erroDe(() => aplicarModificador(primeira.ficha, percepcao, FARO));
+    expect(e.message).toBe('Faro já foi usada nesta cena.');
+    expect(() => aplicarModificador(fimDaCena(primeira.ficha), percepcao, FARO)).not.toThrow();
   });
 
-  it('sem 2 PV, não dá para pagar', () => {
-    const e = erroDe(() => aplicarModificador({ ...fichaDoDavi(), pv: 1 }, maquinas(), GAMBIARRA));
-    expect([e.campo, e.message]).toEqual(['pv', 'Gambiarra custa 2 PV, e só há 1.']);
+  it('custo em PD (Foco mental do Acadêmico) recusa sem saldo suficiente', () => {
+    const academico = { ...fichaDoDavi(), ocupacao: 'Acadêmico', pd: 1 };
+    const e = erroDe(() =>
+      aplicarModificador(academico, montarTeste(academico, 'pesquisa'), FOCO_MENTAL),
+    );
+    expect([e.campo, e.message]).toEqual(['pd', 'Foco mental custa 2 PD, e só há 1.']);
   });
 
-  it('quem não é Mecânico não usa', () => {
+  it('quem não é Técnico não usa Gambiarra', () => {
     const jornalista = { ...fichaDoDavi(), ocupacao: 'Jornalista' };
     expect(erroDe(() => aplicarModificador(jornalista, maquinas(), GAMBIARRA)).message).toBe(
-      'Gambiarra é uma habilidade de Mecânico.',
+      'Gambiarra é uma habilidade de Técnico.',
     );
   });
 
@@ -102,9 +113,10 @@ describe('a mesma estrutura serve para outras habilidades', () => {
   const pesquisa = () => montarTeste(analista(), 'pesquisa');
 
   it('habilidade de perfil, paga em PD e sem limite por cena', () => {
-    const uma = aplicarModificador(analista(), pesquisa(), focoMental);
+    const base = analista();
+    const uma = aplicarModificador(base, pesquisa(), focoMental);
     const duas = aplicarModificador(uma.ficha, pesquisa(), focoMental);
-    expect([uma.ficha.pd, duas.ficha.pd]).toEqual([8, 6]);
+    expect([uma.ficha.pd, duas.ficha.pd]).toEqual([base.pd - 2, base.pd - 4]);
     expect(duas.ficha.usadasNaCena).toEqual([]);
   });
 
@@ -119,6 +131,11 @@ describe('a mesma estrutura serve para outras habilidades', () => {
     expect(
       erroDe(() => aplicarModificador({ ...analista(), pd: 1 }, pesquisa(), focoMental)).campo,
     ).toBe('pd');
+
+    const esforco: Habilidade = { ...focoMental, nome: 'Esforço', custo: { pv: 2 } };
+    expect(
+      erroDe(() => aplicarModificador({ ...analista(), pv: 1 }, pesquisa(), esforco)).message,
+    ).toBe('Esforço custa 2 PV, e só há 1.');
   });
 });
 
@@ -150,14 +167,14 @@ describe('montarTeste e recursos (exemplos das regras)', () => {
     expect(montarTeste(machucado, 'luta').atributo).toBe('d6');
   });
 
-  it('PV = 4 + máximo de Físico; PD = 24 - PV no nível 1', () => {
-    expect(maximosDeRecursos(fichaDoDavi().atributos)).toEqual({ pvMax: 12, pdMax: 12 });
+  it('PV = 8 + máximo de Físico; PD = 28 - PV no nível 1', () => {
+    expect(maximosDeRecursos(fichaDoDavi().atributos)).toEqual({ pvMax: 16, pdMax: 12 });
     expect(maximosDeRecursos({ fisico: 'd6', mente: 'd8', emocao: 'd8' })).toEqual({
-      pvMax: 10,
+      pvMax: 14,
       pdMax: 14,
     });
     expect(maximosDeRecursos({ fisico: 'd12', mente: 'd4', emocao: 'd4' })).toEqual({
-      pvMax: 16,
+      pvMax: 20,
       pdMax: 8,
     });
   });

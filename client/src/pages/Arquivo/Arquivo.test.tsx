@@ -25,10 +25,10 @@ const lista = () => screen.getByRole('list', { name: /^Entradas de/ });
 const busca = () => screen.getByRole('searchbox', { name: 'Buscar no Arquivo' });
 
 describe('Arquivo (#55)', () => {
-  it('abre em Testes e dados, com as seis seções e o detalhe da primeira entrada', async () => {
+  it('abre em Testes e dados, com as sete seções e o detalhe da primeira entrada', async () => {
     montar();
     expect(await screen.findByRole('heading', { name: 'Arquivo', level: 1 })).toBeDefined();
-    expect(within(secoes()).getAllByRole('button')).toHaveLength(6);
+    expect(within(secoes()).getAllByRole('button')).toHaveLength(7);
     expect(
       within(secoes())
         .getByRole('button', { name: /Testes e dados/ })
@@ -47,10 +47,10 @@ describe('Arquivo (#55)', () => {
   it('escolher uma entrada mostra o detalhe em papel', async () => {
     montar();
     fireEvent.change(await screen.findByRole('searchbox'), {
-      target: { value: 'sombra rastejante' },
+      target: { value: 'rastejador sombrio' },
     });
-    fireEvent.click(within(lista()).getByRole('button', { name: /Sombra rastejante/ }));
-    expect(screen.getByRole('article', { name: 'Sombra rastejante' })).toBeDefined();
+    fireEvent.click(within(lista()).getByRole('button', { name: /Rastejador sombrio/ }));
+    expect(screen.getByRole('article', { name: 'Rastejador sombrio' })).toBeDefined();
   });
 
   it('os filtros são as categorias da seção', async () => {
@@ -62,7 +62,7 @@ describe('Arquivo (#55)', () => {
       within(filtros)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Todos', 'Pessoa', 'Criatura', 'Fenômeno']);
+    ).toEqual(['Todos', 'Patamar', 'Criatura', 'Pessoa', 'Perigo']);
 
     fireEvent.click(within(filtros).getByRole('button', { name: 'Criatura' }));
     expect(
@@ -71,8 +71,8 @@ describe('Arquivo (#55)', () => {
     const nomes = within(lista())
       .getAllByRole('button')
       .map((b) => b.querySelector('b')?.textContent);
-    expect(nomes).toContain('Sombra rastejante');
-    expect(nomes).not.toContain('Vigia do culto');
+    expect(nomes).toContain('Rastejador sombrio');
+    expect(nomes).not.toContain('Cultista');
   });
 
   it('busca sem resultado avisa', async () => {

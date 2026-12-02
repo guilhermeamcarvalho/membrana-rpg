@@ -49,14 +49,16 @@ describe('tabela da falha crítica (d8)', () => {
   });
 
   it('5 · Acidente: perde d4 PV', () => {
-    const { ficha, efeito } = aplicarFalhaCritica(fichaDoDavi(), 5, { d4: 3 });
-    expect(ficha.pv).toBe(9);
+    const davi = fichaDoDavi();
+    const { ficha, efeito } = aplicarFalhaCritica(davi, 5, { d4: 3 });
+    expect(ficha.pv).toBe(davi.pv - 3);
     expect(efeito.descricao).toBe('Perde 3 PV.');
   });
 
   it('6 · Frustração: perde d4 PD', () => {
-    const { ficha, efeito } = aplicarFalhaCritica(fichaDoDavi(), 6, { d4: 4 });
-    expect(ficha.pd).toBe(6);
+    const davi = fichaDoDavi();
+    const { ficha, efeito } = aplicarFalhaCritica(davi, 6, { d4: 4 });
+    expect(ficha.pd).toBe(davi.pd - 4);
     expect(efeito.descricao).toBe('Perde 4 PD.');
   });
 

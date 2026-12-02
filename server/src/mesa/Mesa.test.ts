@@ -767,7 +767,7 @@ describe('dados avulsos, testes da ficha e chat', () => {
           atributo: 'mente',
           // Sem pedido do mestre, a jogadora rola sem DT: o veredito espera o mestre.
           resultado: { total: 17, dt: null, veredito: 'pendente' },
-          efeitos: ['Ímpeto gasto: +d4.', 'Gambiarra usada: −2 PV.'],
+          efeitos: ['Ímpeto gasto: +d4.', 'Gambiarra usada.'],
         },
       },
       { type: 'character.changed', campanhaId: m.caso, personagemId: m.davi, removido: false },
@@ -797,8 +797,8 @@ describe('dados avulsos, testes da ficha e chat', () => {
     });
 
     const salvo = m.db.select().from(characters).where(eq(characters.id, m.davi)).get();
-    // O julgamento como falha devolveu 1 de Ímpeto ao Executor (gastou 1 no teste).
-    expect(salvo?.ficha).toMatchObject({ impeto: 1, pv: 10, usadasNaCena: ['gambiarra'] });
+    // Máquinas é Mente: falha do Executor não devolve Ímpeto; Gambiarra não gasta PV nem entra em usadasNaCena.
+    expect(salvo?.ficha).toMatchObject({ impeto: 0, pv: fichaDoDavi().pv, usadasNaCena: [] });
     expect(m.db.select().from(testLog).all()).toHaveLength(1);
     // Só test.resolved entra em session_log (character.changed não repete lá).
     expect(
@@ -853,7 +853,7 @@ describe('dados avulsos, testes da ficha e chat', () => {
       m.mesa.aplicar(m.bia, {
         type: 'test.report',
         personagemId: m.davi,
-        periciaId: 'maquinas',
+        periciaId: 'luta',
         impeto: true,
         resultado: { modo: 'veredito', veredito: 'falhaCritica' },
         falhaCritica: { d8: 5, d4: 3 },
@@ -867,7 +867,8 @@ describe('dados avulsos, testes da ficha e chat', () => {
       },
     });
     const salvo = m.db.select().from(characters).where(eq(characters.id, m.davi)).get();
-    expect(salvo?.ficha).toMatchObject({ pv: 9, impeto: 1 });
+    // Falha em Luta (Físico) enche 1 de Ímpeto de volta; Acidente tira 3 PV de 17 -> 14.
+    expect(salvo?.ficha).toMatchObject({ pv: fichaDoDavi().pv - 3, impeto: 1 });
 
     m.db.update(campaigns).set({ dadosFisicos: false }).where(eq(campaigns.id, m.caso)).run();
     expect(
@@ -1128,8 +1129,8 @@ describe('salas e pontos de interesse (#82, #83)', () => {
       { type: 'chat.message', texto: '[Armário de fitas] Lanço luz por baixo da fresta' },
     ]);
 
-    // 4. Esgotar tentativas no desafio trava o ponto até o mestre liberar.
-    for (let i = 0; i < 4; i++) {
+    // 4. Esgotar tentativas no desafio (6 padrão na v1.1) trava o ponto até o mestre liberar.
+    for (let i = 0; i < 6; i++) {
       eventos(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId, modo: 'desafio' }));
     }
     expect(m.mesa.estado.pois[0]?.estadoDesafio?.travado).toBe(true);

@@ -176,4 +176,41 @@ describe('Modo de combate na mesa', () => {
     expect(fim.depois.combate).toBeNull();
     expect(fim.eventos.map((e) => e.type)).toEqual(['combat.updated', 'combat.ended']);
   });
+
+  it('em empate de iniciativa, personagem de jogador age antes de NPC (v1.1)', () => {
+    const { mesa, ana, bia } = montar();
+    const empatados: ParticipanteDoCombate[] = [
+      {
+        id: 'p_zumbi',
+        tipo: 'npc',
+        nome: 'Zumbi de sangue',
+        tokenId: null,
+        donoId: null,
+        personagemId: null,
+        iniciativa: 10,
+        oculto: false,
+        incapacitado: false,
+        condicoes: [],
+      },
+      {
+        id: 'p_bia',
+        tipo: 'jogador',
+        nome: 'Bia',
+        tokenId: null,
+        donoId: bia.id,
+        personagemId: 'chr_bia',
+        iniciativa: 10,
+        oculto: false,
+        incapacitado: false,
+        condicoes: [],
+      },
+    ];
+    const inicio = mesa.aplicar(ana, { type: 'combat.start', participantes: empatados });
+    expect(inicio.ok).toBe(true);
+    if (!inicio.ok) return;
+    expect(inicio.depois.combate?.participantes.map((p) => p.nome)).toEqual([
+      'Bia',
+      'Zumbi de sangue',
+    ]);
+  });
 });

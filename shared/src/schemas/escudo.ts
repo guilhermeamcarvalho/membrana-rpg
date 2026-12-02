@@ -135,12 +135,13 @@ export function modeloPadraoDoEscudo(): NotasDoEscudo {
         id: 'reg_dt',
         titulo: 'Dificuldades de referência',
         texto:
-          'Fácil 5 · Padrão 7 · Difícil 10 · Muito difícil 13. Sucesso crítico com 3+ acima da DT.',
+          'Trivial 4 · Fácil 6 · Padrão 7 · Atenção 8 · Difícil 10 · Muito difícil 13 · Quase impossível 16. Crítico: dois dados iguais com 6+. Falha crítica: todos em 1 (+ d8).',
       },
       {
         id: 'reg_impeto',
-        titulo: 'Ímpeto e Gambiarra',
-        texto: 'Ímpeto soma +1d6 antes de rolar. Gambiarra troca o atributo ou pede esforço extra.',
+        titulo: 'Barras de perfil',
+        texto:
+          'Executor (Ímpeto, falha em Físico): 1 = +d4, 3 = atributo +1 passo na cena. Analista (Plano, falha em Mente): 1 = +d4, 3 = revela próxima pista do ponto. Vigilante (Reflexo, atacado/surpreendido): 1 = +d4 esquiva, 3 = ação importante fora do turno.',
       },
     ],
     ameacas: [

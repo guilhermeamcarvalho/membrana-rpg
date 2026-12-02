@@ -79,7 +79,7 @@ export const esquemaFichaOp2 = z
     // Identidade
     nome: z.string().trim().min(1, { error: 'Dê um nome ao personagem.' }).max(60),
     nivel: inteiro(1, NIVEL_MAXIMO, 'O nível'),
-    /** Texto livre na ficha em branco; as conhecidas (Mecânico...) trazem uma habilidade. */
+    /** Texto livre na ficha em branco; as conhecidas (Técnico, Acadêmico...) trazem uma habilidade. */
     ocupacao: z.string().trim().max(40),
     perfil: z.enum(PERFIS_OP2, { error: 'Escolha Executor, Analista ou Vigilante.' }),
     idade: inteiro(0, 150, 'A idade').nullable(),
@@ -98,9 +98,9 @@ export const esquemaFichaOp2 = z
     ajustePvPd: inteiro(-2, 2, 'O ajuste entre PV e PD').default(0),
     xp: inteiro(0, 99999, 'O XP').default(0),
     nex: inteiro(0, 10, 'O NEX').default(0),
-    /** Barra do perfil (Ímpeto, Plano ou Reflexo): 0 a 3 (ou 4 com Ímpeto transbordante). */
+    /** Barra do perfil (Ímpeto, Plano ou Reflexo): 0 a 3 (ou 4 com caminho de nível alto). */
     impeto: inteiro(0, IMPETO_MAXIMO_TRANSBORDANTE, 'A barra de perfil'),
-    /** O atributo que Ímpeto/Plano subiu nesta cena (gastando 3), ou nenhum. */
+    /** O atributo que o Ímpeto (Executor) subiu nesta cena (gastando 3), ou nenhum. */
     impetoAtributo: z.enum(IDS_DOS_ATRIBUTOS_OP2).nullable(),
     /** Habilidades de "uma vez por cena" já usadas nesta cena, como "gambiarra". */
     usadasNaCena: z.array(z.string().min(1).max(40)).max(20),
@@ -120,11 +120,11 @@ export const esquemaFichaOp2 = z
     if (f.pd > f.pdMax) {
       ctx.addIssue({ code: 'custom', path: ['pd'], message: 'O PD não pode passar do máximo.' });
     }
-    if (f.impetoAtributo !== null && f.perfil === 'vigilante') {
+    if (f.impetoAtributo !== null && f.perfil !== 'executor') {
       ctx.addIssue({
         code: 'custom',
         path: ['impetoAtributo'],
-        message: 'Apenas Executor (Ímpeto) e Analista (Plano) sobem atributo com a barra.',
+        message: 'Apenas o Executor (Ímpeto) sobe atributo gastando 3 espaços da barra.',
       });
     }
     const ids = f.itens.map((i) => i.id);

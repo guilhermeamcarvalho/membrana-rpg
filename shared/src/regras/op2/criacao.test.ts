@@ -132,26 +132,27 @@ describe('avisos (RF-09)', () => {
 });
 
 describe('ficha nova', () => {
-  it('é válida pelo schema, com PV e PD cheios e calculados (PV + PD = 24 no nível 1)', () => {
+  it('é válida pelo schema, com PV e PD cheios e calculados (PV + PD = 28 no nível 1)', () => {
     const ficha = fichaNova({
       nome: 'Bianca Moreira',
       ocupacao: 'Investigador',
       perfil: 'analista',
     });
     expect(esquemaFichaOp2.parse(ficha)).toEqual(ficha);
-    // Físico d4 -> PV = 4 + 4 = 8; PD = 24 - 8 = 16.
-    expect(ficha).toMatchObject({ pv: 8, pvMax: 8, pd: 16, pdMax: 16, nex: 0 });
+    // Físico d4 -> PV = 8 + 4 = 12; PD = 28 - 12 = 16.
+    expect(ficha).toMatchObject({ pv: 12, pvMax: 12, pd: 16, pdMax: 16, nex: 0 });
     expect(ficha.pericias.pesquisa).toBe('d4');
   });
 
   it('Ocultista começa com NEX 1 e −2 PD', () => {
     const ficha = fichaNova({ nome: 'Arthur', ocupacao: 'Ocultista', perfil: 'analista' });
-    expect(ficha).toMatchObject({ pvMax: 8, pdMax: 14, nex: 1 });
+    expect(ficha).toMatchObject({ pvMax: 12, pdMax: 14, nex: 1 });
   });
 
   it('recalcula os recursos quando os atributos mudam', () => {
+    // Físico d8 -> PV = 8 + 8 = 16; PD = 28 - 16 = 12.
     const ficha = comRecursosCheios({ ...fichaNova(), atributos: atributos('d8', 'd8', 'd8') });
-    expect(ficha).toMatchObject({ pv: 12, pvMax: 12, pd: 12, pdMax: 12 });
+    expect(ficha).toMatchObject({ pv: 16, pvMax: 16, pd: 12, pdMax: 12 });
   });
 });
 

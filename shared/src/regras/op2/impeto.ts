@@ -1,8 +1,13 @@
-// Barra de perfil de Ordem 2:
-// - Executor: Ímpeto (falhar em teste enche 1; 1 = +d4 no teste, 3 = +1 passo em atributo na cena).
-// - Analista: Plano (observar/planejar sem testar enche 1; 1 = +d4 no teste, 3 = +1 passo em atributo).
-// - Vigilante: Reflexo (ser atacado/surpreendido enche 1; 1 = +d4 em esquiva, 3 = ação fora do turno).
-import { IMPETO_MAXIMO, type FichaOp2, type PerfilOp2 } from '../../schemas/ficha-op2.ts';
+// Barra de perfil de Ordem 2 · Livro de Regras da Mesa v1.1 (Cap. 1, pp. 7–8; Cap. 5, pp. 34–36):
+// - Executor: Ímpeto (falhar em teste de Físico enche 1; 1 = +d4 num teste, 3 = +1 passo em um atributo até o fim da cena; máx. 4 no nível 7 com Insistente).
+// - Analista: Plano (falhar em teste de Mente enche 1; 1 = +d4 num teste, 3 = revelar próxima informação de um ponto de interesse já investigado, sem teste e sem ação).
+// - Vigilante: Reflexo (ser atacado ou surpreendido enche 1; 1 = +d4 em esquiva, 3 = uma ação importante fora do seu turno; máx. 4 no nível 10 com Sentinela, ação fora do turno por 2).
+import {
+  IMPETO_MAXIMO,
+  IMPETO_MAXIMO_TRANSBORDANTE,
+  type FichaOp2,
+  type PerfilOp2,
+} from '../../schemas/ficha-op2.ts';
 import { ErroDeRegra } from '../dados.ts';
 import { adicionarModificador } from './passos.ts';
 import type { AtributoOp2 } from './pericias.ts';
@@ -10,40 +15,62 @@ import { falhou, type ExtraDeTeste, type Veredito } from './teste.ts';
 
 export interface RecursoDoPerfilInfo {
   nome: 'Ímpeto' | 'Plano' | 'Reflexo';
+  /** Atributo cuja falha enche a barra automaticamente, ou nulo (Vigilante enche quando atacado/surpreendido). */
+  atributoQueEnche: AtributoOp2 | null;
   podeSubirAtributo: boolean;
   rotuloTeste: string;
+  rotuloEspecial: string;
   descricao: string;
+  descricaoEspecial: string;
 }
 
 const RECURSOS_POR_PERFIL: Record<PerfilOp2, RecursoDoPerfilInfo> = {
   executor: {
     nome: 'Ímpeto',
+    atributoQueEnche: 'fisico',
     podeSubirAtributo: true,
     rotuloTeste: 'Ímpeto',
+    rotuloEspecial: 'Gastar 3 · +1 passo',
     descricao:
-      'Cada falha enche um espaço. Gaste 1 para somar +d4 num teste, ou 3 para subir um atributo um passo até o fim da cena.',
+      'Enche 1 espaço ao falhar em um teste de Físico. Gaste 1 para +d4 em um teste, ou 3 para subir um atributo 1 passo até o fim da cena.',
+    descricaoEspecial: 'Um atributo sobe 1 passo até o fim da cena.',
   },
   analista: {
     nome: 'Plano',
-    podeSubirAtributo: true,
+    atributoQueEnche: 'mente',
+    podeSubirAtributo: false,
     rotuloTeste: 'Plano',
+    rotuloEspecial: 'Gastar 3 · revelar pista',
     descricao:
-      'Gastar ação importante observando ou planejando (sem testar) enche 1 espaço. Gaste 1 para somar +d4 num teste, ou 3 para subir um atributo um passo até o fim da cena.',
+      'Enche 1 espaço ao falhar em um teste de Mente. Gaste 1 para +d4 em um teste, ou 3 para revelar a próxima informação de um ponto já investigado, sem teste nem ação.',
+    descricaoEspecial:
+      'Escolha um ponto de interesse já investigado: o mestre revela a próxima informação do quadro, sem teste e sem gastar ação.',
   },
   vigilante: {
     nome: 'Reflexo',
+    atributoQueEnche: null,
     podeSubirAtributo: false,
     rotuloTeste: 'Reflexo (esquiva)',
+    rotuloEspecial: 'Gastar 3 · agir fora do turno',
     descricao:
-      'Ser atacado ou surpreendido enche 1 espaço. Gaste 1 para somar +d4 em esquiva, ou 3 para realizar uma ação importante fora do seu turno.',
+      'Enche 1 espaço quando é atacado ou surpreendido. Gaste 1 para +d4 em um teste de esquiva, ou 3 para fazer uma ação importante fora do seu turno.',
+    descricaoEspecial:
+      'Faz uma ação importante fora do seu turno, logo depois da ação que a provocou.',
   },
 };
 
 export const recursoDoPerfil = (perfil: PerfilOp2): RecursoDoPerfilInfo =>
   RECURSOS_POR_PERFIL[perfil];
 
-export const maximoDaBarraDePerfil = (ficha: Pick<FichaOp2, 'perfil' | 'nivel'>): number =>
-  ficha.perfil === 'executor' && ficha.nivel >= 7 ? 4 : IMPETO_MAXIMO;
+export const maximoDaBarraDePerfil = (ficha: Pick<FichaOp2, 'perfil' | 'nivel'>): number => {
+  if (ficha.perfil === 'executor' && ficha.nivel >= 7) return IMPETO_MAXIMO_TRANSBORDANTE;
+  if (ficha.perfil === 'vigilante' && ficha.nivel >= 10) return IMPETO_MAXIMO_TRANSBORDANTE;
+  return IMPETO_MAXIMO;
+};
+
+/** Custo do efeito grande da barra (3 espaços por padrão; Vigilante nível 10 com Sentinela paga 2). */
+export const custoEspecialDaBarra = (ficha: Pick<FichaOp2, 'perfil' | 'nivel'>): number =>
+  ficha.perfil === 'vigilante' && ficha.nivel >= 10 ? 2 : IMPETO_MAXIMO;
 
 /** Mantido para compatibilidade: indica se o perfil usa a barra (todos os 3 perfis usam). */
 export const temImpeto = (ficha: FichaOp2): boolean => ficha.perfil.length > 0;
@@ -58,9 +85,20 @@ function exigirSaldo(ficha: FichaOp2, quanto: number) {
   }
 }
 
-/** Depois de um teste: se falhou, apenas o Executor enche um espaço automaticamente. */
-export function registrarResultadoNoImpeto(ficha: FichaOp2, veredito: Veredito): FichaOp2 {
-  if (ficha.perfil !== 'executor' || !falhou(veredito)) return ficha;
+/**
+ * Depois de um teste: se falhou, Executor enche Ímpeto em testes de Físico e Analista enche Plano
+ * em testes de Mente (Cap. 1, pp. 7–8). Sem `atributo` informado, mantém o preenchimento só para o
+ * atributo padrão do perfil (não enche se o atributo não corresponder).
+ */
+export function registrarResultadoNoImpeto(
+  ficha: FichaOp2,
+  veredito: Veredito,
+  atributo?: AtributoOp2,
+): FichaOp2 {
+  if (!falhou(veredito)) return ficha;
+  const alvo = recursoDoPerfil(ficha.perfil).atributoQueEnche;
+  if (!alvo) return ficha;
+  if (atributo !== undefined && atributo !== alvo) return ficha;
   const max = maximoDaBarraDePerfil(ficha);
   return { ...ficha, impeto: Math.min(max, ficha.impeto + 1) };
 }
@@ -75,14 +113,15 @@ export function gastarImpetoNoTeste(ficha: FichaOp2): { ficha: FichaOp2; extra: 
   };
 }
 
-/** Gasta 3 (Executor ou Analista): o atributo sobe um passo até o fim da cena. */
+/** Gasta 3 (somente Executor): o atributo sobe 1 passo até o fim da cena. */
 export function gastarImpetoNoAtributo(ficha: FichaOp2, atributo: AtributoOp2): FichaOp2 {
   const info = recursoDoPerfil(ficha.perfil);
   if (!info.podeSubirAtributo) {
-    throw new ErroDeRegra(
-      'impeto',
-      'O Vigilante gasta 3 de Reflexo para agir fora do turno, não para subir atributo.',
-    );
+    const motivo =
+      ficha.perfil === 'analista'
+        ? 'O Analista gasta 3 de Plano para revelar a próxima informação de um ponto de interesse, não para subir atributo.'
+        : 'O Vigilante gasta Reflexo para agir fora do turno, não para subir atributo.';
+    throw new ErroDeRegra('impeto', motivo);
   }
   exigirSaldo(ficha, IMPETO_MAXIMO);
   const comMod = adicionarModificador(ficha, {
@@ -92,4 +131,22 @@ export function gastarImpetoNoAtributo(ficha: FichaOp2, atributo: AtributoOp2): 
     duracao: 'cena',
   });
   return { ...comMod, impeto: ficha.impeto - IMPETO_MAXIMO, impetoAtributo: atributo };
+}
+
+/**
+ * Gasta o efeito especial da barra para Analista (3 de Plano: revela a próxima informação de um
+ * ponto de interesse já investigado) ou Vigilante (3 de Reflexo, ou 2 no nível 10: ação importante
+ * fora do turno).
+ */
+export function gastarBarraEspecial(ficha: FichaOp2): FichaOp2 {
+  const info = recursoDoPerfil(ficha.perfil);
+  if (info.podeSubirAtributo) {
+    throw new ErroDeRegra(
+      'impeto',
+      'Para o Executor, escolha qual atributo subir com 3 de Ímpeto.',
+    );
+  }
+  const custo = custoEspecialDaBarra(ficha);
+  exigirSaldo(ficha, custo);
+  return { ...ficha, impeto: ficha.impeto - custo };
 }

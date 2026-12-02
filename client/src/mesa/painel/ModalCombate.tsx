@@ -1,6 +1,6 @@
 // Modal rápido para o mestre iniciar o combate:
 // Inclui apenas personagens de jogadores com ficha e ameaças/NPCs do mestre que tenham ficha montada no Escudo.
-// Todos rolam Físico + Acrobacia da própria ficha.
+// Todos rolam Físico + Percepção da própria ficha (Ordem 2 v1.1, p. 27).
 import { useEffect, useRef, useState } from 'react';
 import {
   dadoEfetivo,
@@ -85,7 +85,7 @@ function montarLinhasIniciais(
       condicoes: [],
       incluido: true,
       dadoA: a.ficha.fisico,
-      dadoB: a.ficha.acrobacia,
+      dadoB: a.ficha.percepcao ?? 'd4',
       rolagemDetalhe: null,
     });
   }
@@ -155,7 +155,7 @@ export function ModalCombate({
           return {
             ...l,
             dadoA: dadoEfetivo(pers.ficha, 'fisico'),
-            dadoB: dadoEfetivo(pers.ficha, 'acrobacia'),
+            dadoB: dadoEfetivo(pers.ficha, 'percepcao'),
           };
         }),
       );
@@ -175,7 +175,12 @@ export function ModalCombate({
           const { total, detalhe } = rolarPar(l.dadoA, l.dadoB);
           return { ...l, iniciativa: total, rolagemDetalhe: detalhe };
         })
-        .sort((a, b) => (b.iniciativa ?? -999) - (a.iniciativa ?? -999)),
+        .sort((a, b) => {
+          const diff = (b.iniciativa ?? -999) - (a.iniciativa ?? -999);
+          if (diff !== 0) return diff;
+          if (a.tipo !== b.tipo) return a.tipo === 'jogador' ? -1 : 1;
+          return 0;
+        }),
     );
   }
 
@@ -210,7 +215,11 @@ export function ModalCombate({
           iniciativa: iniciativa ?? rolarPar(dadoA, dadoB).total,
         };
       })
-      .sort((a, b) => b.iniciativa - a.iniciativa);
+      .sort((a, b) => {
+        if (b.iniciativa !== a.iniciativa) return b.iniciativa - a.iniciativa;
+        if (a.tipo !== b.tipo) return a.tipo === 'jogador' ? -1 : 1;
+        return 0;
+      });
     if (selecionados.length === 0) return;
     setEnviando(true);
     const r = await enviar({ type: 'combat.start', participantes: selecionados });
@@ -230,7 +239,7 @@ export function ModalCombate({
       <div className="col" style={{ gap: 14 }}>
         <div className="row between wrapx" style={{ gap: 8 }}>
           <p className="small muted">
-            Entram apenas personagens e ameaças com ficha montada (<b>Físico + Acrobacia</b>).
+            Entram apenas personagens e ameaças com ficha montada (<b>Físico + Percepção</b>).
           </p>
           <Button
             size="sm"
@@ -274,7 +283,7 @@ export function ModalCombate({
                   }}
                 />
                 <span className="small muted" style={{ paddingLeft: 24 }}>
-                  Físico {l.dadoA} + Acrobacia {l.dadoB}
+                  Físico {l.dadoA} + Percepção {l.dadoB}
                   {l.rolagemDetalhe ? ` (${l.rolagemDetalhe})` : ''}
                 </span>
               </div>
