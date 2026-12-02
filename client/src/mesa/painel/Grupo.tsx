@@ -266,8 +266,8 @@ export function Grupo({
         </div>
       </section>
 
-      <section className="col mesa-bloco" aria-label="Dano emocional e descanso" style={{ gap: 6 }}>
-        <span className="lab">Dano emocional e descanso</span>
+      <section className="col mesa-bloco" aria-label="Dano mental e descanso" style={{ gap: 6 }}>
+        <span className="lab">Dano mental e descanso</span>
         <div className="grupo-acoes-pd">
           <Button
             size="sm"

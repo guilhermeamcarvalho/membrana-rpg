@@ -5,144 +5,144 @@
 icone: log
 ordem: 3
 
-Cada perícia é um dado, de d4 a d12, ligada a um atributo. No teste, rola o dado do atributo junto.
+Cada perícia é um dado de d4 a d12 ligado a um atributo. **Resistências:** ao corpo → Vigor; reação rápida → Acrobacia; à mente → Disciplina; mentira/ilusão → Intuição; força bruta → Atletismo.
 
 ## Acrobacia
 
 categoria: Físico
-resumo: equilíbrio, saltos e alcançar
+resumo: equilíbrio, esquiva, saltos e alcançar
 
-Equilíbrio, saltos, quedas e passagens apertadas. É a perícia de **alcançar**, seguro ou arriscado.
+Equilíbrio, saltos, quedas, esquivas em combate e resistência de reação rápida (como áreas e eletricidade). É a perícia de **Alcançar**, seguro ou arriscado.
 
 ## Atletismo
 
 categoria: Físico
-resumo: correr, escalar, nadar e arrombar
+resumo: correr, escalar, nadar, arrombar e sustentar
 
-Força e fôlego: correr, escalar, nadar, empurrar. É a perícia de **arrombar**.
+Força e fôlego: correr, escalar, nadar, empurrar e resistir a força bruta. É a perícia dos desafios de **Arrombar** e **Sustentar**.
 
 ## Crime
 
 categoria: Físico
 resumo: fechaduras, furtos e destrancar
 
-Abrir fechaduras, bater carteiras, mexer no que não é seu. O dado de Crime define as tentativas por rodada para **destrancar**.
+Abrir fechaduras, bater carteiras, sabotar trancas e mexer no que não é seu. O dado de Crime define quantas tentativas por rodada você tem ao **Destrancar** (`d4 = 1` até `d12 = 5`).
 
 ## Furtividade
 
 categoria: Físico
 resumo: passar sem ser visto ou ouvido
 
-Esconder-se, seguir alguém, atravessar uma sala sem fazer barulho.
+Esconder-se, emboscar, seguir alguém e atravessar um lugar sem fazer barulho.
 
 ## Luta
 
 categoria: Físico
-resumo: ataque e defesa corpo a corpo
+resumo: ataque, revide e manobras corpo a corpo
 
-Atacar e se defender de perto, com as mãos ou com o que estiver à mão.
+Atacar, **Revidar** e executar manobras corpo a corpo (agarrar, derrubar, desarmar), desarmado ou com armas brancas.
 
 ## Pontaria
 
 categoria: Físico
 resumo: armas de fogo e arremesso
 
-Acertar à distância: armas de fogo, arcos, arremessos.
+Acertar alvos à distância com armas de fogo, arcos ou arremessos (DT 7 padrão; DT 10 com cobertura parcial).
 
 ## Vigor
 
 categoria: Físico
-resumo: resistir a dor, veneno e cansaço
+resumo: resistir a veneno, fumaça, frio e cansaço
 
-Aguentar ferimentos, venenos, frio e noites sem dormir. A 0 PV, o teste de Vigor decide se o personagem sobrevive.
+Resistência física do corpo: suportar venenos, fumaça, frio/calor extremo, afogamento (rodadas de fôlego iguais à face de Vigor) e doenças.
 
 ## Aptidão
 
 categoria: Mente
-resumo: cálculo, lógica e conhecimento técnico
+resumo: área específica de conhecimento (6 campos)
 
-Raciocínio, cálculo, idiomas e conhecimento acadêmico de uma área.
+Conhecimento especializado dividido em seis campos independentes: **Artes**, **Atualidades**, **Burocracia**, **Exatas**, **Humanas** e **Tática**. Cada campo é tratado como uma perícia própria na mesa.
 
 ## Máquinas
 
 categoria: Mente
-resumo: consertar, montar e sabotar
+resumo: pilotar, consertar, montar e sabotar
 
-Motores, fechaduras mecânicas, geradores, armadilhas: entender e consertar o que tem engrenagem.
+Conduzir veículos, operar motores, geradores, fechaduras mecânicas e fazer manutenção de equipamentos.
 
 ## Medicina
 
 categoria: Mente
-resumo: primeiros socorros e diagnóstico
+resumo: estabilizar morrendo (DT 10), primeiros socorros e diagnóstico
 
-Tratar ferimentos, estabilizar quem caiu, reconhecer causas de morte.
+Tratar ferimentos, **estabilizar aliados a 0 PV (DT 10)**, cuidar de feridos no interlúdio (DT 7 → 2d6 PV) e reconhecer causas de morte.
 
 ## Ocultismo
 
 categoria: Mente
-resumo: símbolos, rituais e o paranormal
+resumo: símbolos, rituais e o Outro Lado
 
-Reconhecer símbolos, rituais e entidades; saber o que não se deve tocar.
+Reconhecer símbolos, criaturas, elementos e conjurar ou compreender **rituais paranormais**.
 
 ## Percepção
 
 categoria: Mente
-resumo: notar detalhes, sons e cheiros
+resumo: notar detalhes e definir iniciativa (Físico + Percepção)
 
-Notar o que está fora do lugar: uma pegada, um ruído atrás da porta, um cheiro de queimado.
+Notar o que está fora do lugar, perceber emboscadas e rolar **Iniciativa** (sempre somada com **Físico + Percepção**).
 
 ## Pesquisa
 
 categoria: Mente
 resumo: arquivos, jornais e compartilhar pistas
 
-Achar o que interessa em arquivos, bibliotecas e jornais velhos. É a perícia de **compartilhar** pistas.
+Achar informações em arquivos, bibliotecas, registros e jornais. Usada para **Compartilhar** pistas (DT 10).
 
 ## Sobrevivência
 
 categoria: Mente
-resumo: rastrear, se orientar e acampar
+resumo: rastrear, orientar-se, animais e acampar
 
-Seguir rastros, se orientar no mato, achar água e abrigo.
+Seguir rastros, orientar-se no mato, lidar com animais, encontrar água e montar abrigo.
 
 ## Tecnologia
 
 categoria: Mente
-resumo: computadores, redes e eletrônicos
+resumo: computadores, redes, eletrônicos e hack técnico
 
-Computadores, celulares, câmeras e rádios: invadir, recuperar e consertar.
+Computadores, celulares, câmeras, rádios e redes: invadir, recuperar dados, consertar e realizar **Hack técnico**.
 
 ## Disciplina
 
 categoria: Emoção
-resumo: manter a calma e a sanidade
+resumo: resistir ao medo, presença paranormal e 0 PD
 
-Manter o controle diante do horror. A 0 PD, o teste de Disciplina decide o que resta da sanidade.
+Manter a calma diante do horror. Usada para resistir à **Presença** de criaturas, efeitos mentais e ao teste de colapso a **0 PD** (DT 7, +3 por teste anterior).
 
 ## Enganação
 
 categoria: Emoção
-resumo: mentir, disfarçar e blefar
+resumo: mentir, disfarçar, blefar e fintar
 
-Mentir com convicção, fingir ser outra pessoa, esconder uma intenção.
+Mentir com convicção, disfarçar-se, esconder intenções e executar a manobra **Fintar** em combate (oposta a Intuição → Exposto).
 
 ## Intimidação
 
 categoria: Emoção
-resumo: assustar e pressionar
+resumo: assustar, pressionar e coagir
 
-Fazer alguém recuar ou falar com uma ameaça, dita ou não.
+Fazer alguém recuar, ceder ou falar sob pressão ou ameaça.
 
 ## Intuição
 
 categoria: Emoção
-resumo: ler pessoas, recapitular e hack social
+resumo: ler intenções, recapitular e hack social
 
-Perceber mentiras e intenções. É a perícia de **recapitular** e do **hack social**.
+Perceber mentiras, resistir a ilusões e ler pessoas. Usada para **Recapitular** (DT 10), **Compartilhar** (DT 10) e **Hack social**.
 
 ## Persuasão
 
 categoria: Emoção
 resumo: convencer, negociar e acalmar
 
-Convencer com argumentos, negociar um favor, acalmar quem está em pânico.
+Convencer com argumentos, negociar favores, acalmar pessoas e estabelecer confiança.

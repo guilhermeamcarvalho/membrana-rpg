@@ -36,13 +36,14 @@ describe('schema da ficha de Ordem Paranormal', () => {
   });
 
   it('PV acima do máximo e PD negativo são recusados, no campo certo', () => {
-    expect(erros({ ...fichaDoDavi(), pv: 13 })).toEqual([
+    const davi = fichaDoDavi();
+    expect(erros({ ...davi, pv: davi.pvMax + 1 })).toEqual([
       { campo: 'pv', msg: 'O PV não pode passar do máximo.' },
     ]);
-    expect(erros({ ...fichaDoDavi(), pd: 13 })).toEqual([
+    expect(erros({ ...davi, pd: davi.pdMax + 1 })).toEqual([
       { campo: 'pd', msg: 'O PD não pode passar do máximo.' },
     ]);
-    expect(erros({ ...fichaDoDavi(), pd: -1 })).toEqual([
+    expect(erros({ ...davi, pd: -1 })).toEqual([
       { campo: 'pd', msg: 'O PD não pode ser menor que 0.' },
     ]);
   });
@@ -60,8 +61,11 @@ describe('schema da ficha de Ordem Paranormal', () => {
     );
   });
 
-  it('atributo do recurso precisa ser válido e Vigilante não sobe atributo; itens não repetem o id', () => {
-    expect(erros({ ...fichaDoDavi(), perfil: 'analista', impetoAtributo: 'forca' })[0]?.campo).toBe(
+  it('só o Executor sobe atributo com a barra; itens não repetem o id', () => {
+    expect(erros({ ...fichaDoDavi(), perfil: 'executor', impetoAtributo: 'forca' })[0]?.campo).toBe(
+      'impetoAtributo',
+    );
+    expect(erros({ ...fichaDoDavi(), perfil: 'analista', impetoAtributo: 'mente' })[0]?.campo).toBe(
       'impetoAtributo',
     );
     expect(

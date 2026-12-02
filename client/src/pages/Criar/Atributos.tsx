@@ -1,5 +1,5 @@
 // Passo 3 da criação: atributos (artboard "07 · Criar" e "Celular · 07"), com os avisos RF-09.
-// Cada atributo começa em d6; 2 passos para subir; baixar um para d4 dá mais um passo.
+// Todos começam em d4; 5 passos para distribuir (máx. d10 na criação).
 // Fora da regra é permitido: o aviso dourado não bloqueia.
 import {
   ATRIBUTO_INICIAL,
@@ -16,9 +16,9 @@ import {
 import { Banner, Button, Card, Die, Icon, cx, type NomeDoIcone } from '../../ui/index.ts';
 
 const DESCRICAO: Record<AtributoOp2, { icone: NomeDoIcone; texto: string }> = {
-  fisico: { icone: 'sword', texto: 'Força, reflexo, resistência. Soma no PV.' },
-  mente: { icone: 'brain', texto: 'Raciocínio, memória, percepção.' },
-  emocao: { icone: 'heart', texto: 'Vontade, empatia, presença.' },
+  fisico: { icone: 'sword', texto: 'Força, coordenação, velocidade e fôlego. Define PV e carga.' },
+  mente: { icone: 'brain', texto: 'Raciocínio, estudo e percepção.' },
+  emocao: { icone: 'heart', texto: 'Força de vontade, carisma e instinto.' },
 };
 
 const faces = (dado: Dado) => Number(dado.slice(1));

@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import {
   PERICIAS_OP2,
+  TENTATIVAS_MAXIMAS_PADRAO,
   type ComandoDaMesa,
   type Papel,
   type PoiNaMesa,
@@ -30,8 +31,9 @@ const prefixoDt = (dt: number | undefined) => (dt === undefined ? '' : `DT ${Str
 const ROTULO_DESAFIO: Record<string, string> = {
   destrancar: 'Destrancar',
   arrombar: 'Arrombar',
-  hack: 'Hack social',
+  hack: 'Hack técnico / social',
   alcancar: 'Alcançar',
+  sustentar: 'Sustentar',
 };
 
 export function CartaoPoi({
@@ -150,8 +152,8 @@ export function CartaoPoi({
             <b>Investigar</b>
             <span>
               {periciaNome}
-              {dtPrincipal !== undefined ? ` · DT ${String(dtPrincipal)}` : ''} · no combate, gasta
-              a ação do turno
+              {dtPrincipal !== undefined ? ` · DT ${String(dtPrincipal)}` : ''} · recebe o que o
+              dado alcança (sem rolar)
             </span>
           </button>
 
@@ -242,7 +244,7 @@ export function CartaoPoi({
                   : `${prefixoDt(dtDe(poi.desafio))}${
                       poi.desafio.tipo === 'arrombar' ? '−1 PV por tentativa · ' : ''
                     }${String(estadoDesafio?.tentativasUsadas ?? 0)}/${String(
-                      estadoDesafio?.tentativasMaximas ?? 4,
+                      estadoDesafio?.tentativasMaximas ?? TENTATIVAS_MAXIMAS_PADRAO,
                     )} tentativas`}
               </span>
             </button>

@@ -5,19 +5,30 @@ import { bonusDaPericia, depoisDoTeste, NADA_ARMADO, previaDoTeste } from './ext
 const comGambiarra = { impeto: false, habilidades: ['gambiarra'] };
 
 describe('bônus da perícia', () => {
-  it('Gambiarra aparece só em Máquinas e Crime, e só enquanto dá para usar', () => {
+  it('Gambiarra aparece só em Máquinas e Tecnologia; habilidades com limite ou custo respeitam disponibilidade', () => {
     const davi = fichaDoDavi();
     expect(bonusDaPericia(davi, 'maquinas', NADA_ARMADO)).toEqual([
       { tipo: 'd4', origem: 'Gambiarra', armado: false, habilidade: 'gambiarra' },
     ]);
+    expect(bonusDaPericia(davi, 'tecnologia', comGambiarra)).toEqual([
+      { tipo: 'd4', origem: 'Gambiarra', armado: true, habilidade: 'gambiarra' },
+    ]);
     expect(bonusDaPericia(davi, 'luta', comGambiarra)).toEqual([]);
-    expect(bonusDaPericia({ ...davi, usadasNaCena: ['gambiarra'] }, 'crime', comGambiarra)).toEqual(
-      [],
-    );
-    expect(bonusDaPericia({ ...davi, pv: 1 }, 'crime', comGambiarra)).toEqual([]);
+    expect(
+      bonusDaPericia({ ...davi, ocupacao: 'Investigador', usadasNaCena: ['faro'] }, 'percepcao', {
+        impeto: false,
+        habilidades: ['faro'],
+      }),
+    ).toEqual([]);
+    expect(
+      bonusDaPericia({ ...davi, ocupacao: 'Acadêmico', pd: 1 }, 'pesquisa', {
+        impeto: false,
+        habilidades: ['foco-mental'],
+      }),
+    ).toEqual([]);
   });
 
-  it('Ímpeto ligado vale em qualquer perícia, se houver Ímpeto', () => {
+  it('barra de perfil ligada vale em qualquer perícia, com o nome do recurso do perfil', () => {
     const davi = fichaDoDavi();
     const ligado = { impeto: true, habilidades: [] };
     expect(bonusDaPericia(davi, 'luta', ligado)).toEqual([
@@ -25,7 +36,7 @@ describe('bônus da perícia', () => {
     ]);
     expect(bonusDaPericia({ ...davi, impeto: 0 }, 'luta', ligado)).toEqual([]);
     expect(bonusDaPericia({ ...davi, perfil: 'analista' }, 'luta', ligado)).toEqual([
-      { tipo: 'd4', origem: 'Ímpeto', armado: true },
+      { tipo: 'd4', origem: 'Plano', armado: true },
     ]);
   });
 });

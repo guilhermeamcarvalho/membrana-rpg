@@ -3,6 +3,8 @@ import { ErroDeRegra } from '../dados.ts';
 import { fichaDoDavi } from './exemplos.ts';
 import { montarTeste } from './ficha.ts';
 import {
+  custoEspecialDaBarra,
+  gastarBarraEspecial,
   gastarImpetoNoAtributo,
   gastarImpetoNoTeste,
   maximoDaBarraDePerfil,
@@ -38,10 +40,21 @@ describe('Ímpeto enche com as falhas', () => {
     expect(registrarResultadoNoImpeto({ ...fichaDoDavi(), impeto: 3 }, 'falha').impeto).toBe(3);
   });
 
-  it('só o Executor enche automaticamente na falha; todos os perfis têm barra', () => {
-    expect(temImpeto(fichaDoDavi())).toBe(true);
-    expect(temImpeto(analista())).toBe(true);
-    expect(registrarResultadoNoImpeto({ ...analista(), impeto: 0 }, 'falha').impeto).toBe(0);
+  it('Executor enche Ímpeto ao falhar em Físico; Analista enche Plano em Mente; Vigilante não enche sozinho', () => {
+    const exec = { ...fichaDoDavi(), impeto: 0 };
+    const ana = { ...analista(), impeto: 0 };
+    const vig = { ...fichaDoDavi(), perfil: 'vigilante' as const, impeto: 0 };
+
+    expect(temImpeto(exec)).toBe(true);
+    expect(temImpeto(ana)).toBe(true);
+    expect(temImpeto(vig)).toBe(true);
+
+    expect(registrarResultadoNoImpeto(exec, 'falha', 'fisico').impeto).toBe(1);
+    expect(registrarResultadoNoImpeto(exec, 'falha', 'mente').impeto).toBe(0);
+    expect(registrarResultadoNoImpeto(ana, 'falha', 'mente').impeto).toBe(1);
+    expect(registrarResultadoNoImpeto(ana, 'falha', 'fisico').impeto).toBe(0);
+    expect(registrarResultadoNoImpeto(vig, 'falha', 'fisico').impeto).toBe(0);
+    expect(registrarResultadoNoImpeto(vig, 'falha', 'mente').impeto).toBe(0);
   });
 });
 
@@ -68,16 +81,26 @@ describe('gastar Ímpeto', () => {
     expect(dadoEfetivo(fimDaCena(ficha), 'mente')).toBe('d6');
   });
 
-  it('Analista gasta Plano para +d4 ou +1 passo em atributo; Vigilante não sobe atributo', () => {
+  it('só o Executor sobe atributo; Analista e Vigilante gastam barra especial', () => {
     const a = gastarImpetoNoTeste({ ...analista(), impeto: 2 });
     expect(a.extra).toEqual({ tipo: 'd4', origem: 'Plano' });
-    const aAtr = gastarImpetoNoAtributo({ ...analista(), impeto: 3 }, 'mente');
-    expect(aAtr.impetoAtributo).toBe('mente');
+    expect(erroDe(() => gastarImpetoNoAtributo({ ...analista(), impeto: 3 }, 'mente')).campo).toBe(
+      'impeto',
+    );
+    expect(gastarBarraEspecial({ ...analista(), impeto: 3 }).impeto).toBe(0);
+
     const vigilante = { ...fichaDoDavi(), perfil: 'vigilante' as const, impeto: 3 };
     expect(erroDe(() => gastarImpetoNoAtributo(vigilante, 'fisico')).campo).toBe('impeto');
+    expect(gastarBarraEspecial(vigilante).impeto).toBe(0);
+
     expect(maximoDaBarraDePerfil({ perfil: 'executor', nivel: 6 })).toBe(3);
     expect(maximoDaBarraDePerfil({ perfil: 'executor', nivel: 7 })).toBe(4);
     expect(maximoDaBarraDePerfil({ perfil: 'analista', nivel: 10 })).toBe(3);
+    expect(maximoDaBarraDePerfil({ perfil: 'vigilante', nivel: 9 })).toBe(3);
+    expect(maximoDaBarraDePerfil({ perfil: 'vigilante', nivel: 10 })).toBe(4);
+    expect(custoEspecialDaBarra({ perfil: 'vigilante', nivel: 9 })).toBe(3);
+    expect(custoEspecialDaBarra({ perfil: 'vigilante', nivel: 10 })).toBe(2);
+    expect(gastarBarraEspecial({ ...vigilante, nivel: 10, impeto: 2 }).impeto).toBe(0);
   });
 });
 
@@ -90,7 +113,7 @@ describe('Ímpeto e Gambiarra no mesmo teste', () => {
     const { ficha, teste } = aplicarModificador(impeto.ficha, comImpeto, GAMBIARRA);
 
     expect(teste.extras.map((e) => e.origem)).toEqual(['Ímpeto', 'Gambiarra']);
-    expect([ficha.impeto, ficha.pv, ficha.usadasNaCena]).toEqual([0, 10, ['gambiarra']]);
+    expect([ficha.impeto, ficha.pv, ficha.usadasNaCena]).toEqual([0, inicio.pv, []]);
 
     const r = resolverTesteInformado(teste, [5, 9, 2, 4]);
     expect(r.total).toBe(18);

@@ -11,4 +11,6 @@ export * from './ficha.ts';
 export * from './teste-da-ficha.ts';
 export * from './desafios.ts';
 export * from './criacao.ts';
+export * from './evolucao.ts';
+export * from './paranormal.ts';
 export * from './exemplos.ts';

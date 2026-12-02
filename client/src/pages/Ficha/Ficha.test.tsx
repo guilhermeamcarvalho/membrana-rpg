@@ -45,7 +45,7 @@ describe('Ficha em branco', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Nível').value).toBe('3');
     expect(dadoDe('Físico')).toBe('d4');
     expect(dadoDe('Luta')).toBe('d4');
-    expect(screen.getByLabelText<HTMLInputElement>('PV máximo').value).toBe('10');
+    expect(screen.getByLabelText<HTMLInputElement>('PV máximo').value).toBe('14');
     expect(screen.getByText('O Sinal de Santa Ermida')).toBeDefined();
   });
 
@@ -140,7 +140,7 @@ describe('Edição de uma ficha salva', () => {
     });
     expect(await screen.findByText('Ficha salva')).toBeDefined();
     expect(screen.queryByText('Editando a ficha de Davi')).toBeNull();
-    expect(screen.getByRole('group', { name: 'PV: 7 de 12' })).toBeDefined();
+    expect(screen.getByRole('group', { name: 'PV: 7 de 17' })).toBeDefined();
   });
 
   it('Cancelar volta exatamente ao estado salvo, sem enviar nada', async () => {
@@ -155,9 +155,9 @@ describe('Edição de uma ficha salva', () => {
     expect(screen.getByText(/^2 mudanças/)).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
 
-    expect(await screen.findByRole('group', { name: 'PV: 12 de 12' })).toBeDefined();
+    expect(await screen.findByRole('group', { name: 'PV: 17 de 17' })).toBeDefined();
     await editarDavi();
-    expect(screen.getByLabelText<HTMLInputElement>('PV atual').value).toBe('12');
+    expect(screen.getByLabelText<HTMLInputElement>('PV atual').value).toBe('17');
     expect(dadoDe('Mente')).toBe('d6');
     expect(screen.getByText(/^0 mudanças/)).toBeDefined();
     expect(chamadas.some((c) => c.metodo === 'PUT')).toBe(false);

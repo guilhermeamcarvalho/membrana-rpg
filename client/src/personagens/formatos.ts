@@ -20,14 +20,14 @@ export function primeiroNome(nome: string): string {
   return nome.trim().split(/\s+/)[0] ?? '';
 }
 
-/** "Davi Rocha · Mecânico · nível 2". */
+/** "Davi Rocha · Técnico · nível 2". */
 export function descricaoDaFicha(ficha: Pick<FichaOp2, 'nome' | 'ocupacao' | 'nivel'>): string {
   return [ficha.nome.trim(), ficha.ocupacao.trim(), `nível ${String(ficha.nivel)}`]
     .filter(Boolean)
     .join(' · ');
 }
 
-/** "Mecânico · nível 2 · 34 anos · Santa Ermida": a linha abaixo do nome, na ficha. */
+/** "Técnico · nível 2 · 34 anos · Santa Ermida": a linha abaixo do nome, na ficha. */
 export function linhaDaFicha(
   ficha: Pick<FichaOp2, 'ocupacao' | 'nivel' | 'idade' | 'origem'>,
 ): string {

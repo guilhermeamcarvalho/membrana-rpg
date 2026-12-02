@@ -5,6 +5,8 @@ import { useState } from 'react';
 import {
   ATRIBUTOS_OP2,
   IMPETO_MAXIMO,
+  PERICIAS_OP2,
+  custoEspecialDaBarra,
   dadoEfetivo,
   faces,
   habilidadesDaFicha,
@@ -198,17 +200,22 @@ export function CartaoDoImpeto({
   podeMudar,
   aoArmar,
   aoSubirAtributo,
+  aoGastarEspecial,
+  aoMudarImpeto,
 }: {
   ficha: FichaOp2;
   armado: boolean;
   podeMudar: boolean;
   aoArmar: (armado: boolean) => void;
   aoSubirAtributo: (atributo: AtributoOp2) => void;
+  aoGastarEspecial?: () => void;
+  aoMudarImpeto?: (novo: number) => void;
 }) {
   const [escolhendo, setEscolhendo] = useState(false);
   if (!temImpeto(ficha)) return null;
   const info = recursoDoPerfil(ficha.perfil);
   const maxBarra = maximoDaBarraDePerfil(ficha);
+  const custoEspecial = custoEspecialDaBarra(ficha);
   const subiu = ficha.impetoAtributo;
   const nomePerfil =
     ficha.perfil === 'executor'
@@ -216,23 +223,55 @@ export function CartaoDoImpeto({
       : ficha.perfil === 'analista'
         ? 'Analista'
         : 'Vigilante';
+  const rotuloEspecial =
+    ficha.perfil === 'analista'
+      ? `Gastar ${String(custoEspecial)} · revelar pista`
+      : `Gastar ${String(custoEspecial)} · agir fora do turno`;
   return (
     <Card pad className="col ficha-impeto" style={{ gap: 12 }}>
       <div className="row between">
         <span className="lab gold">
           {info.nome} · {nomePerfil}
         </span>
-        <div
-          className="boxes imp ficha-impeto-barra"
-          role="meter"
-          aria-label={info.nome}
-          aria-valuemin={0}
-          aria-valuemax={maxBarra}
-          aria-valuenow={ficha.impeto}
-        >
-          {Array.from({ length: maxBarra }, (_, i) => (
-            <i key={i} className={cx(i >= ficha.impeto && 'o')} />
-          ))}
+        <div className="row" style={{ gap: 6, alignItems: 'center' }}>
+          <div
+            className="boxes imp ficha-impeto-barra"
+            role="meter"
+            aria-label={info.nome}
+            aria-valuemin={0}
+            aria-valuemax={maxBarra}
+            aria-valuenow={ficha.impeto}
+          >
+            {Array.from({ length: maxBarra }, (_, i) => (
+              <i key={i} className={cx(i >= ficha.impeto && 'o')} />
+            ))}
+          </div>
+          {podeMudar && aoMudarImpeto && (
+            <div className="row" style={{ gap: 2 }}>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={`Diminuir ${info.nome}`}
+                disabled={ficha.impeto <= 0}
+                onClick={() => {
+                  aoMudarImpeto(Math.max(0, ficha.impeto - 1));
+                }}
+              >
+                −
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={`Aumentar ${info.nome}`}
+                disabled={ficha.impeto >= maxBarra}
+                onClick={() => {
+                  aoMudarImpeto(Math.min(maxBarra, ficha.impeto + 1));
+                }}
+              >
+                +
+              </Button>
+            </div>
+          )}
         </div>
       </div>
       <p className="small muted">{info.descricao}</p>
@@ -253,7 +292,7 @@ export function CartaoDoImpeto({
           >
             {armado ? 'No próximo teste · +d4' : `Gastar 1 · +d4 (${info.rotuloTeste})`}
           </Button>
-          {info.podeSubirAtributo && (
+          {info.podeSubirAtributo ? (
             <Button
               size="sm"
               className="grow"
@@ -264,6 +303,17 @@ export function CartaoDoImpeto({
             >
               Gastar 3 · +1 passo
             </Button>
+          ) : (
+            aoGastarEspecial && (
+              <Button
+                size="sm"
+                className="grow"
+                disabled={ficha.impeto < custoEspecial}
+                onClick={aoGastarEspecial}
+              >
+                {rotuloEspecial}
+              </Button>
+            )
           )}
         </div>
       )}
@@ -295,18 +345,36 @@ export function CartaoDoImpeto({
   );
 }
 
-/** "+d4 em Máquinas ou Crime. Custa 2 PV." */
+/** "+d4 em Máquinas ou Tecnologia." / "+d4 em testes de Mente. Custa 2 PD." */
 export function textoDaHabilidade(hab: Habilidade): string {
-  const nomes = hab.pericias.map(nomeDaPericia);
-  const onde =
-    nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} ou ${String(nomes.at(-1))}` : nomes[0];
+  let onde: string;
+  if (hab.pericias.length === PERICIAS_OP2.length) {
+    onde = 'qualquer perícia';
+  } else {
+    const atributoTodo = ATRIBUTOS_OP2.find((a) => {
+      const doAtributo = PERICIAS_OP2.filter((p) => p.atributo === a.id).map((p) => p.id);
+      return (
+        doAtributo.length === hab.pericias.length &&
+        doAtributo.every((id) => hab.pericias.includes(id))
+      );
+    });
+    if (atributoTodo) {
+      onde = `testes de ${atributoTodo.nome}`;
+    } else {
+      const nomes = hab.pericias.map(nomeDaPericia);
+      onde =
+        nomes.length > 1
+          ? `${nomes.slice(0, -1).join(', ')} ou ${String(nomes.at(-1))}`
+          : String(nomes[0]);
+    }
+  }
   const custo = [
     hab.custo.pv ? `${String(hab.custo.pv)} PV` : '',
     hab.custo.pd ? `${String(hab.custo.pd)} PD` : '',
   ]
     .filter(Boolean)
     .join(' e ');
-  return `+${hab.dado} em ${String(onde)}.${custo ? ` Custa ${custo}.` : ''}`;
+  return `+${hab.dado} em ${onde}.${custo ? ` Custa ${custo}.` : ''}${hab.condicao ? ` ${hab.condicao}` : ''}`;
 }
 
 export function CartoesDeHabilidade({

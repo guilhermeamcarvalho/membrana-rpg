@@ -76,7 +76,7 @@ export const CONFIG_OP2: ConfigOp2 = {
   atributos: ATRIBUTOS_OP2.map(({ id, nome }) => ({ id, nome })),
   pericias: PERICIAS_OP2.map(({ id, nome, atributo }) => ({ id, nome, atributo })),
   recursos: {
-    pv: { nome: 'PV', base: 4, somaMaximoDe: ['fisico'] },
+    pv: { nome: 'PV', base: 8, somaMaximoDe: ['fisico'] },
     pd: { nome: 'PD', base: 0, somaMaximoDe: ['mente', 'emocao'] },
   },
   dtPadrao: 7,

@@ -70,7 +70,7 @@ describe('Criação guiada', () => {
     expect(within(painel).getByText('Analista')).toBeDefined();
     expect(within(painel).getByText('Investigador')).toBeDefined();
     expect(within(painel).getByRole('meter', { name: 'PV' }).getAttribute('aria-valuemax')).toBe(
-      '8',
+      '12',
     );
   });
 
@@ -86,7 +86,7 @@ describe('Criação guiada', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Subir Emoção' }));
     fireEvent.click(screen.getByRole('button', { name: 'Subir Emoção' }));
     expect(
-      screen.getByText('Todos os passos foram usados. PV 10 e PD 14 calculados.'),
+      screen.getByText('Todos os passos foram usados. PV 14 e PD 14 calculados.'),
     ).toBeDefined();
     expect(screen.getAllByText('d8 · +2 passos', { selector: '.lab' })).toHaveLength(2);
 
@@ -203,7 +203,7 @@ describe('Criação guiada', () => {
         ocupacao: 'Investigador',
         atributos: { fisico: 'd4', mente: 'd6', emocao: 'd6' },
         pericias: { pesquisa: 'd4', persuasao: 'd4', luta: 'd4' },
-        pvMax: 8,
+        pvMax: 12,
         pdMax: 16,
       },
     });

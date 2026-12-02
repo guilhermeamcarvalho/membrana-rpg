@@ -1,5 +1,5 @@
 // Fichas de exemplo, usadas pelos testes e pelas telas de desenvolvimento. Davi Rocha é o
-// personagem do protótipo (artboard "Ficha"): Executor e Mecânico, com Máquinas em d10.
+// personagem de exemplo: Executor e Técnico (nível 2, Físico d8 → PV 17, PD 13 pela v1.1).
 import type { FichaOp2 } from '../../schemas/ficha-op2.ts';
 
 export function fichaDoDavi(): FichaOp2 {
@@ -7,7 +7,7 @@ export function fichaDoDavi(): FichaOp2 {
     versao: 1,
     nome: 'Davi Rocha',
     nivel: 2,
-    ocupacao: 'Mecânico',
+    ocupacao: 'Técnico',
     perfil: 'executor',
     idade: 34,
     origem: 'Santa Ermida',
@@ -35,10 +35,10 @@ export function fichaDoDavi(): FichaOp2 {
       persuasao: 'd6',
     },
     modificadores: [],
-    pv: 12,
-    pvMax: 12,
-    pd: 10,
-    pdMax: 12,
+    pv: 17,
+    pvMax: 17,
+    pd: 11,
+    pdMax: 13,
     ajustePvPd: 0,
     xp: 0,
     nex: 0,
@@ -54,9 +54,9 @@ export function fichaDoDavi(): FichaOp2 {
         descricao: 'Chaves, alicate e fita isolante.',
         espacos: 1,
       },
-      { id: 'lanterna', nome: 'Lanterna', descricao: '', espacos: 1 },
+      { id: 'lanterna', nome: 'Lanterna', descricao: 'Ilumina até alcance curto.', espacos: 1 },
       { id: 'radio', nome: 'Rádio de pilha', descricao: 'Pega a frequência da rádio.', espacos: 1 },
-      { id: 'canivete', nome: 'Canivete', descricao: '', espacos: 1 },
+      { id: 'canivete', nome: 'Canivete', descricao: 'Arma leve (RA+1, Discreta).', espacos: 1 },
     ],
     anotacoes: 'Quem troca as fitas de madrugada?',
     modoDados: 'virtual',

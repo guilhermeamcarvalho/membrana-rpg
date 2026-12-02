@@ -54,8 +54,9 @@ describe('testarPericia', () => {
   });
 
   it('Ímpeto e Gambiarra: gastam, somam um d4 cada e contam os 3 maiores', () => {
+    const davi = fichaDoDavi();
     const r = testarPericia(
-      fichaDoDavi(),
+      davi,
       { periciaId: 'maquinas', impeto: true, habilidades: ['gambiarra'] },
       rolagens([5, 6], [9, 10], [3, 4], [2, 4]),
     );
@@ -66,18 +67,19 @@ describe('testarPericia', () => {
     ]);
     expect(r.resultado.total).toBe(17);
     expect(r.resultado.dados.map((d) => d.descartado)).toEqual([false, false, false, true]);
-    expect(r.ficha).toMatchObject({ impeto: 0, pv: 10, usadasNaCena: ['gambiarra'] });
-    expect(r.efeitos).toEqual(['Ímpeto gasto: +d4.', 'Gambiarra usada: −2 PV.']);
+    expect(r.ficha).toMatchObject({ impeto: 0, pv: davi.pv, usadasNaCena: [] });
+    expect(r.efeitos).toEqual(['Ímpeto gasto: +d4.', 'Gambiarra usada.']);
   });
 
   it('a mesma habilidade pedida duas vezes conta uma', () => {
+    const davi = fichaDoDavi();
     const r = testarPericia(
-      fichaDoDavi(),
-      { periciaId: 'crime', habilidades: ['gambiarra', 'gambiarra'] },
-      rolagens([4, 8], [4, 8], [2, 4]),
+      davi,
+      { periciaId: 'tecnologia', habilidades: ['gambiarra', 'gambiarra'] },
+      rolagens([4, 6], [4, 6], [2, 4]),
     );
     expect(r.teste.extras).toHaveLength(1);
-    expect(r.ficha.pv).toBe(10);
+    expect(r.ficha.pv).toBe(davi.pv);
   });
 
   it('DT e Ajuda vão para o teste: a perícia sobe um passo', () => {
@@ -90,33 +92,46 @@ describe('testarPericia', () => {
     expect(r.resultado.veredito).toBe('sucesso');
   });
 
-  it('falha do Executor enche um espaço de Ímpeto e conta no efeito', () => {
-    const r = testarPericia(
+  it('falha do Executor em Físico enche Ímpeto (Mente não); Analista enche Plano em Mente', () => {
+    const rFisico = testarPericia(
+      fichaDoDavi(),
+      { periciaId: 'luta', dt: 7 },
+      rolagens([1, 8], [2, 8]),
+    );
+    expect(rFisico.resultado.veredito).toBe('falha');
+    expect(rFisico.ficha.impeto).toBe(2);
+    expect(rFisico.efeitos).toEqual(['Ímpeto +1 (2/3).']);
+
+    const rMente = testarPericia(
       fichaDoDavi(),
       { periciaId: 'maquinas', dt: 7 },
       rolagens([1, 6], [2, 10]),
     );
-    expect(r.resultado.veredito).toBe('falha');
-    expect(r.ficha.impeto).toBe(2);
-    expect(r.efeitos).toEqual(['Ímpeto +1 (2/3).']);
+    expect(rMente.ficha.impeto).toBe(1);
+    expect(rMente.efeitos).toEqual([]);
+
+    const analista = { ...fichaDoDavi(), perfil: 'analista' as const, impeto: 0 };
+    const rPlano = testarPericia(
+      analista,
+      { periciaId: 'maquinas', dt: 7 },
+      rolagens([1, 6], [2, 10]),
+    );
+    expect(rPlano.ficha.impeto).toBe(1);
+    expect(rPlano.efeitos).toEqual(['Plano +1 (1/3).']);
   });
 
   it('com o Ímpeto cheio, a falha não acrescenta efeito', () => {
     const r = testarPericia(
       { ...fichaDoDavi(), impeto: 3 },
-      { periciaId: 'maquinas' },
-      rolagens([1, 6], [2, 10]),
+      { periciaId: 'luta', dt: 7 },
+      rolagens([1, 8], [2, 8]),
     );
     expect(r.ficha.impeto).toBe(3);
     expect(r.efeitos).toEqual([]);
   });
 
   it('falha crítica rola o d8 e aplica o efeito (Machucado)', () => {
-    const r = testarPericia(
-      fichaDoDavi(),
-      { periciaId: 'maquinas' },
-      rolagens(...tudoEm1(), [2, 8]),
-    );
+    const r = testarPericia(fichaDoDavi(), { periciaId: 'luta' }, rolagens([1, 8], [1, 8], [2, 8]));
     expect(r.resultado.veredito).toBe('falhaCritica');
     expect(r.falhaCritica).toMatchObject({ d8: 2, nome: 'Machucado' });
     expect(r.ficha.modificadores).toEqual([
@@ -129,8 +144,9 @@ describe('testarPericia', () => {
   });
 
   it('Acidente rola o d4 da perda e tira PV', () => {
+    const davi = fichaDoDavi();
     const r = testarPericia(
-      fichaDoDavi(),
+      davi,
       { periciaId: 'maquinas' },
       rolagens(...tudoEm1(), [5, 8], [3, 4]),
     );
@@ -140,7 +156,7 @@ describe('testarPericia', () => {
       nome: 'Acidente',
       descricao: 'Perde 3 PV.',
     });
-    expect(r.ficha.pv).toBe(9);
+    expect(r.ficha.pv).toBe(davi.pv - 3);
   });
 
   it('Perda com itens: a ficha fica e a pessoa escolhe o item', () => {
@@ -227,19 +243,24 @@ describe('registrarTesteInformado (dados físicos)', () => {
     expect(r.falhaCritica).toBeNull();
   });
 
-  it('gasta o Ímpeto e a Gambiarra e enche o Ímpeto na falha (RF-87)', () => {
+  it('gasta o Ímpeto e a Gambiarra; falha em Físico enche o Ímpeto (RF-87)', () => {
+    const davi = fichaDoDavi();
     const r = registrarTesteInformado(
-      fichaDoDavi(),
+      davi,
       { ...maquinas, dt: 20, impeto: true, habilidades: ['gambiarra'] },
       dados(5, 9, 3, 2),
     );
     expect(r.resultado).toMatchObject({ total: 17, veredito: 'falha' });
-    expect(r.ficha).toMatchObject({ impeto: 1, pv: 10, usadasNaCena: ['gambiarra'] });
-    expect(r.efeitos).toEqual([
-      'Ímpeto gasto: +d4.',
-      'Gambiarra usada: −2 PV.',
-      'Ímpeto +1 (1/3).',
-    ]);
+    expect(r.ficha).toMatchObject({ impeto: 0, pv: davi.pv, usadasNaCena: [] });
+    expect(r.efeitos).toEqual(['Ímpeto gasto: +d4.', 'Gambiarra usada.']);
+
+    const rLuta = registrarTesteInformado(
+      davi,
+      { periciaId: 'luta', dt: 20, impeto: true },
+      dados(5, 6, 3),
+    );
+    expect(rLuta.ficha.impeto).toBe(1);
+    expect(rLuta.efeitos).toEqual(['Ímpeto gasto: +d4.', 'Ímpeto +1 (1/3).']);
   });
 
   it('valor fora do dado é recusado no campo do dado', () => {
@@ -259,12 +280,17 @@ describe('registrarTesteInformado (dados físicos)', () => {
   });
 
   it('falha crítica com o d8 e o d4 informados aplica o efeito', () => {
-    const r = registrarTesteInformado(fichaDoDavi(), maquinas, {
-      ...dados(1, 1),
-      falhaCritica: { d8: 5, d4: 3 },
-    });
+    const davi = fichaDoDavi();
+    const r = registrarTesteInformado(
+      davi,
+      { periciaId: 'luta' },
+      {
+        ...dados(1, 1),
+        falhaCritica: { d8: 5, d4: 3 },
+      },
+    );
     expect(r.falhaCritica).toEqual({ d8: 5, d4: 3, nome: 'Acidente', descricao: 'Perde 3 PV.' });
-    expect(r.ficha).toMatchObject({ pv: 9, impeto: 2 });
+    expect(r.ficha).toMatchObject({ pv: davi.pv - 3, impeto: 2 });
   });
 
   it('o d4 a mais num efeito que não pede fica de fora', () => {
@@ -352,9 +378,9 @@ describe('o mestre define a DT de um teste rolado sem ela', () => {
     expect(r.ficha.impeto).toBe(1);
   });
 
-  it('total abaixo da DT é falha: o Executor enche o Ímpeto', () => {
+  it('total abaixo da DT em Físico é falha: o Executor enche o Ímpeto', () => {
     const ficha = { ...fichaDoDavi(), impeto: 1 };
-    const j = julgarTesteLivre(ficha, pendente(7), 12);
+    const j = julgarTesteLivre(ficha, pendente(7), 12, 'fisico');
     expect(j.resultado).toMatchObject({ dt: 12, veredito: 'falha' });
     expect(j.ficha.impeto).toBe(2);
     expect(j.efeitos).toEqual(['Ímpeto +1 (2/3).']);

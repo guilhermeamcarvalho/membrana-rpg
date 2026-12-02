@@ -1,4 +1,4 @@
-// Ações de grupo do mestre na mesa (#96): pedir teste a todos, dano emocional em todos (-d4/-d6 PD)
+// Ações de grupo do mestre na mesa (#96): pedir teste a todos, dano mental em todos (-d4/-d6 PD)
 // e descanso (+2 PD). Só o mestre pode disparar.
 import { podeConduzirMesa, rolar, type EventoDaMesaSemSeq } from '@membrana/shared';
 import { novoId } from '../../db/ids.ts';
@@ -49,7 +49,7 @@ export const tratadoresDeGrupo: Tratadores = {
     const texto =
       cmd.modo === 'descanso'
         ? 'Descanso do grupo: +2 PD para todos.'
-        : `Dano emocional no grupo: −${String(Math.abs(delta))} PD (${cmd.modo}).`;
+        : `Dano mental no grupo: −${String(Math.abs(delta))} PD (${cmd.modo}).`;
 
     eventos.push({
       type: 'chat.message',

@@ -24,7 +24,12 @@ function exigirCombateAtivo(ctx: Contexto): EstadoDoCombate {
 }
 
 function ordenarPorIniciativa(lista: ParticipanteDoCombate[]): ParticipanteDoCombate[] {
-  return [...lista].sort((a, b) => b.iniciativa - a.iniciativa);
+  return [...lista].sort((a, b) => {
+    if (b.iniciativa !== a.iniciativa) return b.iniciativa - a.iniciativa;
+    // Livro v1.1 (p. 27): em empate, personagem de jogador age antes de NPC.
+    if (a.tipo !== b.tipo) return a.tipo === 'jogador' ? -1 : 1;
+    return 0;
+  });
 }
 
 /**

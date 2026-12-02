@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { io, type Socket } from 'socket.io-client';
 import {
+  ESCALA_DT_OP2,
   fichaNova,
   modeloPadraoDoEscudo,
   tituloDaPagina,
@@ -867,22 +868,12 @@ export function Escudo() {
                   <SecaoEscudo id="escudo-regras" titulo="Regras na mão">
                     <div className="card col escudo-bloco">
                       <span className="lab">Dificuldade (DT)</span>
-                      <div className="kv">
-                        <span>Fácil</span>
-                        <b>5</b>
-                      </div>
-                      <div className="kv">
-                        <span>Padrão</span>
-                        <b>7</b>
-                      </div>
-                      <div className="kv">
-                        <span>Difícil</span>
-                        <b>10</b>
-                      </div>
-                      <div className="kv">
-                        <span>Muito difícil</span>
-                        <b>13</b>
-                      </div>
+                      {ESCALA_DT_OP2.map((item) => (
+                        <div key={item.dt} className="kv">
+                          <span>{item.nome}</span>
+                          <b>{item.dt}</b>
+                        </div>
+                      ))}
                     </div>
                   </SecaoEscudo>
                 </div>
@@ -995,22 +986,12 @@ export function Escudo() {
                   <SecaoEscudo id="escudo-regras" titulo="Regras na mão">
                     <div className="card col escudo-bloco">
                       <span className="lab">Dificuldade (DT)</span>
-                      <div className="kv">
-                        <span>Fácil</span>
-                        <b>5</b>
-                      </div>
-                      <div className="kv">
-                        <span>Padrão</span>
-                        <b>7</b>
-                      </div>
-                      <div className="kv">
-                        <span>Difícil</span>
-                        <b>10</b>
-                      </div>
-                      <div className="kv">
-                        <span>Muito difícil</span>
-                        <b>13</b>
-                      </div>
+                      {ESCALA_DT_OP2.map((item) => (
+                        <div key={item.dt} className="kv">
+                          <span>{item.nome}</span>
+                          <b>{item.dt}</b>
+                        </div>
+                      ))}
                     </div>
                     <div className="card col" style={{ padding: 16, gap: 12 }}>
                       <BlocosEditaveis

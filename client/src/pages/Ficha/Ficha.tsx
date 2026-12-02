@@ -6,10 +6,12 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import {
   DT_PADRAO,
+  gastarBarraEspecial,
   gastarImpetoNoAtributo,
   ErroDeRegra,
   nomeDaPericia,
   nomeDoAtributo,
+  recursoDoPerfil,
   tituloDaPagina,
   type AtributoOp2,
   type CampanhaDetalhe,
@@ -245,6 +247,28 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
     vivo.mudar((f) => gastarImpetoNoAtributo(f, atributo));
   }
 
+  function gastarEspecial() {
+    try {
+      gastarBarraEspecial(ficha);
+    } catch (e) {
+      if (e instanceof ErroDeRegra) {
+        falhar(e.message);
+        return;
+      }
+      throw e;
+    }
+    const info = recursoDoPerfil(ficha.perfil);
+    vivo.mudar((f) => gastarBarraEspecial(f));
+    avisos.show({
+      type: 'ok',
+      title: `${info.nome} gasto`,
+      text:
+        ficha.perfil === 'analista'
+          ? 'Uma informação do próximo ponto de interesse é revelada.'
+          : 'Você age fora do turno com uma ação menor ou importante.',
+    });
+  }
+
   const etiquetas = (
     <div className="row wrapx" style={{ gap: 6 }}>
       {caso && <Tag>{caso.nome}</Tag>}
@@ -364,6 +388,10 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
                 setArmados((a) => ({ ...a, impeto }));
               }}
               aoSubirAtributo={subirAtributo}
+              aoGastarEspecial={gastarEspecial}
+              aoMudarImpeto={(impeto) => {
+                vivo.mudar((f) => ({ ...f, impeto }));
+              }}
             />
             <CartoesDeHabilidade
               ficha={ficha}

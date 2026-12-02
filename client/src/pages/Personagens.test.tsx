@@ -74,13 +74,13 @@ describe('Personagens', () => {
 
     const davi = await screen.findByRole('article', { name: 'Davi' });
     expect(within(davi).getByText('Em uso')).toBeDefined();
-    expect(within(davi).getByText('Davi Rocha · Mecânico · nível 2')).toBeDefined();
+    expect(within(davi).getByText('Davi Rocha · Técnico · nível 2')).toBeDefined();
     expect(within(davi).getByText('O Sinal de Santa Ermida')).toBeDefined();
     expect(within(davi).getByText('Ordem Paranormal II')).toBeDefined();
     expect(within(davi).getByText('Executor')).toBeDefined();
     expect(within(davi).getByRole('img', { name: 'd8 de atributo: 8' })).toBeDefined();
     expect(within(davi).getByRole('meter', { name: 'PV' }).getAttribute('aria-valuenow')).toBe(
-      '12',
+      '17',
     );
   });
 

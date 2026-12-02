@@ -94,7 +94,8 @@ function Premissa({ r, mudar, erro }: PropsDoPasso) {
             <span className="col" style={{ gap: 4 }}>
               <b className="h3">Ordem Paranormal II</b>
               <span className="small muted">
-                Ficha, perícias, testes, Ímpeto e Gambiarra prontos. Falha crítica com d8.
+                Ficha, 20 perícias, 3 perfis, 17 ocupações, testes, falha crítica com d8 e regras da
+                v1.1.
               </span>
             </span>
           </label>

@@ -22,8 +22,8 @@ describe('Ordem Paranormal II', () => {
     expect(ids.every((id) => /^[a-z]+$/.test(id))).toBe(true);
   });
 
-  it('PV = 4 + máximo de Físico; PD = máximo de Mente + máximo de Emoção', () => {
-    expect(CONFIG_OP2.recursos.pv).toMatchObject({ base: 4, somaMaximoDe: ['fisico'] });
+  it('PV = 8 + máximo de Físico; PD = 28 − PV no nível 1', () => {
+    expect(CONFIG_OP2.recursos.pv).toMatchObject({ base: 8, somaMaximoDe: ['fisico'] });
     expect(CONFIG_OP2.recursos.pd).toMatchObject({ base: 0, somaMaximoDe: ['mente', 'emocao'] });
   });
 });

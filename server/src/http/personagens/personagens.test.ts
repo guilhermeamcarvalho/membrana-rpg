@@ -380,7 +380,7 @@ describe('PUT /api/personagens/:id', () => {
     expect(r.statusCode).toBe(403);
     expect(r.json()).toMatchObject({ erro: { codigo: 'SO_O_DONO_OU_MESTRE' } });
     const guardada = a.db.select().from(characters).where(eq(characters.id, davi.id)).get();
-    expect(guardada?.ficha).toMatchObject({ pv: 12 });
+    expect(guardada?.ficha).toMatchObject({ pv: fichaDoDavi().pv });
     expect(eventos).toEqual([]);
   });
 
