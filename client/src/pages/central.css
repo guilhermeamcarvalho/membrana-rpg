@@ -79,3 +79,25 @@
     width: 100%;
   }
 }
+
+/* "Desde a última sessão" (4.08): um bloco por caso, com o resumo do mestre e as linhas do registro. */
+.desde-caso {
+  align-items: stretch;
+  gap: 6px;
+}
+
+.desde-resumo {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 2px solid var(--red-hi);
+  background: var(--panel-2);
+  white-space: pre-line;
+}
+
+.desde-linhas {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0 0 0 16px;
+}

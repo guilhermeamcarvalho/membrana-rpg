@@ -2,7 +2,7 @@
 // Lista com chips e busca à esquerda; o dossiê do caso aberto à direita.
 // O caso aberto fica na URL (/casos/:id) e os filtros também (?situacao=em-curso&q=...), então
 // voltar, recarregar e mandar o link mantêm o que a pessoa estava vendo.
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import {
   confirmaExclusao,
@@ -12,9 +12,12 @@ import {
   type CampanhaDetalhe,
   type CampanhaNaLista,
   type ConviteDoMestre,
+  type ObjetivoDoCaso,
+  type RespostaDoQuadro,
   type SituacaoDoCaso,
 } from '@membrana/shared';
 import { ErroDaApi, pedir } from '../auth/api.ts';
+import { useMe } from '../auth/sessao.tsx';
 import {
   PAPEL,
   agendaEmTexto,
@@ -38,6 +41,8 @@ import {
   Modal,
   Note,
   Skeleton,
+  TabPanel,
+  Tabs,
   Tag,
   cx,
   useCarga,
@@ -45,7 +50,12 @@ import {
   useToast,
   type UsoDaCarga,
 } from '../ui/index.ts';
+import { Diario } from './Casos/Diario.tsx';
+import { LinhaDoTempo } from './Casos/LinhaDoTempo.tsx';
+import { Objetivos } from './Casos/Objetivos.tsx';
+import { Quadro } from './Casos/Quadro.tsx';
 import { EditarCaso } from './EditarCaso.tsx';
+import './Casos/dossie.css';
 import './casos.css';
 
 /* ---------- Filtros ---------- */
@@ -545,6 +555,111 @@ function ConteudoDoDossie({
 
       {caso.gancho && <Note className="type dossie-gancho">{caso.gancho}</Note>}
 
+      <AbasDoDossie caso={caso}>
+        <ResumoDoDossie uso={uso} caso={caso} ficha={ficha} regras={regras} aoExcluir={aoExcluir} />
+      </AbasDoDossie>
+    </>
+  );
+}
+
+/* ---------- Abas do dossiê (RF-06) ---------- */
+
+const ABAS_DO_DOSSIE = ['resumo', 'quadro', 'diario', 'objetivos', 'linha-do-tempo'] as const;
+type AbaDoDossie = (typeof ABAS_DO_DOSSIE)[number];
+
+const ehAbaDoDossie = (v: string | null): v is AbaDoDossie =>
+  v !== null && (ABAS_DO_DOSSIE as readonly string[]).includes(v);
+
+/** Resumo, Quadro de pistas, Diário, Objetivos e Linha do tempo. A aba aberta fica na URL. */
+function AbasDoDossie({ caso, children }: { caso: CampanhaDetalhe; children: ReactNode }) {
+  const idAbas = useId();
+  const { sessao } = useMe();
+  const meuId = sessao.estado === 'logado' ? sessao.usuario.id : '';
+  const mestre = caso.papel === 'mestre';
+  const [params, setParams] = useSearchParams();
+  const pedida = params.get('aba');
+  const aba: AbaDoDossie = ehAbaDoDossie(pedida) ? pedida : 'resumo';
+  const base = `/api/campanhas/${encodeURIComponent(caso.id)}`;
+  // Quadro e objetivos carregam junto com o dossiê: o número de cada um vai na aba.
+  const quadro = useCarga(`${base}/quadro`, (signal) =>
+    pedir<RespostaDoQuadro>(`${base}/quadro`, { signal }),
+  );
+  const objetivos = useCarga(`${base}/objetivos`, (signal) =>
+    pedir<{ objetivos: ObjetivoDoCaso[] }>(`${base}/objetivos`, { signal }).then(
+      (r) => r.objetivos,
+    ),
+  );
+  const nomes = Object.fromEntries(caso.membros.map((m) => [m.id, m.nome]));
+  const pistas = quadro.carga.estado === 'pronto' ? quadro.carga.dados.pistas.length : 0;
+  const abertos =
+    objetivos.carga.estado === 'pronto' ? objetivos.carga.dados.filter((o) => !o.feito).length : 0;
+
+  function trocar(nova: AbaDoDossie) {
+    const proximos = new URLSearchParams(params);
+    if (nova === 'resumo') proximos.delete('aba');
+    else proximos.set('aba', nova);
+    setParams(proximos, { replace: true });
+  }
+
+  return (
+    <div className="col dossie-abas">
+      <Tabs
+        idBase={idAbas}
+        label="Partes do dossiê"
+        value={aba}
+        onChange={trocar}
+        items={[
+          { id: 'resumo', label: 'Resumo' },
+          { id: 'quadro', label: 'Quadro de pistas', ...(pistas > 0 && { count: pistas }) },
+          { id: 'diario', label: 'Diário' },
+          { id: 'objetivos', label: 'Objetivos', ...(abertos > 0 && { count: abertos }) },
+          { id: 'linha-do-tempo', label: 'Linha do tempo' },
+        ]}
+      />
+      <TabPanel idBase={idAbas} id={aba} className="col dossie-aba">
+        {aba === 'resumo' && children}
+        {aba === 'quadro' && (
+          <Async uso={quadro} falha="O quadro não carregou." esqueleto={<Skeleton variant="h" />}>
+            {(dados) => (
+              <Quadro campanhaId={caso.id} uso={quadro} dados={dados} meuId={meuId} nomes={nomes} />
+            )}
+          </Async>
+        )}
+        {aba === 'diario' && <Diario campanhaId={caso.id} mestre={mestre} />}
+        {aba === 'objetivos' && (
+          <Async
+            uso={objetivos}
+            falha="Os objetivos não carregaram."
+            esqueleto={<Skeleton variant="h" />}
+          >
+            {(lista) => (
+              <Objetivos campanhaId={caso.id} mestre={mestre} uso={objetivos} objetivos={lista} />
+            )}
+          </Async>
+        )}
+        {aba === 'linha-do-tempo' && <LinhaDoTempo campanhaId={caso.id} />}
+      </TabPanel>
+    </div>
+  );
+}
+
+/** A aba Resumo: premissa e regras, convites (mestre) e gerenciar o caso (mestre). */
+function ResumoDoDossie({
+  uso,
+  caso,
+  ficha,
+  regras,
+  aoExcluir,
+}: {
+  uso: UsoDaCarga<CampanhaDetalhe>;
+  caso: CampanhaDetalhe;
+  ficha: [string, string][];
+  regras: string[];
+  aoExcluir: () => void;
+}) {
+  const mestra = caso.papel === 'mestre';
+  return (
+    <>
       <section className="col dossie-secao" aria-labelledby="dossie-premissa">
         <h3 id="dossie-premissa" className="h3">
           Premissa e regras
@@ -567,10 +682,6 @@ function ConteudoDoDossie({
       </section>
 
       {mestra && <ConvitesDoCaso uso={uso} caso={caso} />}
-
-      <p className="small muted">
-        Resumo, quadro de pistas, diário, objetivos e linha do tempo entram aqui com as sessões.
-      </p>
 
       {mestra && (
         <section className="col dossie-secao dossie-risco" aria-labelledby="dossie-gerenciar">

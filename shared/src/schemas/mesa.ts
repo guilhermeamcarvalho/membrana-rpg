@@ -403,6 +403,11 @@ const groupAdjustPd = comando('group.adjustPd', {
   modo: z.enum(['d4', 'd6', 'descanso']),
 });
 
+// Sessão de jogo (4.05, 4.07, 4.08): o mestre abre e encerra. Diário, linha do tempo e resumo
+// contam por ela.
+const sessionStart = comando('session.start', {});
+const sessionEnd = comando('session.end', {});
+
 export const esquemaComando = z.discriminatedUnion(
   'type',
   [
@@ -459,6 +464,8 @@ export const esquemaComando = z.discriminatedUnion(
     boardPing,
     groupRequestTest,
     groupAdjustPd,
+    sessionStart,
+    sessionEnd,
   ],
   { error: 'Comando desconhecido.' },
 );
@@ -759,6 +766,17 @@ export interface EstadoDaMesa {
    * e não a que o cliente mandar. Nunca vai para o jogador.
    */
   pedidoDeTeste?: { periciaId: PericiaOp2; dt: number } | null;
+  /** A sessão de jogo aberta agora; nula entre sessões. Ausente em mesas salvas antes dela. */
+  sessao?: SessaoDeJogo | null;
+  /** Quantas sessões o caso já teve: a próxima é a seguinte. */
+  sessoes?: number;
+}
+
+/** Uma sessão de jogo aberta pelo mestre (4.05): a numeração conta a partir de 1. */
+export interface SessaoDeJogo {
+  numero: number;
+  /** ISO, no relógio do servidor. */
+  iniciadaEm: string;
 }
 
 export function estadoVazioDaMesa(): EstadoDaMesa {
@@ -778,6 +796,8 @@ export function estadoVazioDaMesa(): EstadoDaMesa {
     guia: '',
     escudo: '',
     pedidoDeTeste: null,
+    sessao: null,
+    sessoes: 0,
   };
 }
 
@@ -819,6 +839,8 @@ export interface VisaoDaMesa {
   inventario: ItemDoInventario[];
   combate?: EstadoDoCombate | null;
   trilha: TrilhaTocando | null;
+  /** A sessão de jogo aberta agora (todos veem). */
+  sessao?: SessaoDeJogo | null;
   /** Só o mestre. */
   salas?: SalaNaMesa[];
   guia?: string;
@@ -906,6 +928,9 @@ export type EventoDaMesaSemSeq =
   | { type: 'combat.roundChanged'; rodada: number }
   | { type: 'combat.ended'; rodada: number }
   | { type: 'board.pinged'; autorId: string; x: number; y: number }
+  /** O mestre abriu ou encerrou uma sessão de jogo: vão para o registro e para a linha do tempo. */
+  | { type: 'session.started'; sessao: SessaoDeJogo }
+  | { type: 'session.ended'; numero: number; em: string }
   | {
       type: 'group.testRequested';
       autorId: string;

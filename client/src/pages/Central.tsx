@@ -27,6 +27,7 @@ import {
   sessaoFutura,
 } from '../casos/formatos.ts';
 import { esquecerConvitePendente, useConvitesPendentes } from '../convites/pendentes.ts';
+import { DesdeAUltimaSessao } from './DesdeAUltimaSessao.tsx';
 import {
   NOME_DO_PERFIL,
   TOM_DO_PERFIL,
@@ -639,9 +640,14 @@ export function Central() {
           <Inicio casos={casos} />
           <Sobreviventes personagens={personagens} />
         </div>
-        <aside className="side col" style={{ gap: 24 }} aria-label="Convites e agenda">
+        <aside
+          className="side col"
+          style={{ gap: 24 }}
+          aria-label="Convites, agenda e o que houve na última sessão"
+        >
           <ConvitesPendentes aoEntrar={casos.recarregar} />
           <Agenda casos={casos} />
+          <DesdeAUltimaSessao />
         </aside>
       </div>
     </div>

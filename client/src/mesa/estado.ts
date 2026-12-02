@@ -270,6 +270,10 @@ export function aplicarEvento(mesa: MesaNoCliente, evento: EventoDaMesa): MesaNo
     case 'combat.roundChanged':
     case 'combat.ended':
       return { ...mesa, seq, eventos };
+    case 'session.started':
+      return { ...mesa, seq, eventos, visao: { ...visao, sessao: evento.sessao } };
+    case 'session.ended':
+      return { ...mesa, seq, eventos, visao: { ...visao, sessao: null } };
     case 'room.updated':
       return {
         ...mesa,

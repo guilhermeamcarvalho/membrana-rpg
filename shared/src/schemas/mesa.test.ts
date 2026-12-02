@@ -164,6 +164,8 @@ describe('validarComando', () => {
         'board.ping',
         'group.requestTest',
         'group.adjustPd',
+        'session.start',
+        'session.end',
       ].sort(),
     );
   });

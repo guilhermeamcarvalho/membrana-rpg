@@ -29,6 +29,7 @@ import {
   type NotasDoEscudo,
   type PericiaDoPoi,
   type Ponto,
+  type QuadroDePistas,
   type Tom,
 } from '@membrana/shared';
 import { novoId } from './ids.ts';
@@ -597,4 +598,57 @@ export const gmNotes = sqliteTable('gm_notes', {
   atualizadoEm: integer('atualizado_em', { mode: 'timestamp_ms' })
     .notNull()
     .default(sql`(unixepoch('subsec') * 1000)`),
+});
+
+/**
+ * Diário do caso (4.05): por sessão, a anotação de cada pessoa (`nota`, só ela vê) e o resumo do
+ * mestre (`resumo`, que todos veem depois de publicado). Uma linha por sessão, autor e tipo.
+ */
+export const sessionDiary = sqliteTable(
+  'session_diary',
+  {
+    campaignId: text('campaign_id')
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    /** O número da sessão (session.started no registro). */
+    sessao: integer('sessao').notNull(),
+    autorId: text('autor_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tipo: text('tipo', { enum: ['nota', 'resumo'] }).notNull(),
+    texto: text('texto').notNull().default(''),
+    /** Só no resumo: nulo é rascunho. */
+    publicadoEm: integer('publicado_em', { mode: 'timestamp_ms' }),
+    atualizadoEm: integer('atualizado_em', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.campaignId, t.sessao, t.autorId, t.tipo] }),
+    check('session_diary_tipo', sql`${t.tipo} in ('nota', 'resumo')`),
+  ],
+);
+
+/** Objetivos do caso (4.07): o mestre escreve e marca; todos veem. */
+export const caseObjectives = sqliteTable(
+  'case_objectives',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => novoId('obj')),
+    campaignId: text('campaign_id')
+      .notNull()
+      .references(() => campaigns.id, { onDelete: 'cascade' }),
+    texto: text('texto').notNull(),
+    feito: integer('feito', { mode: 'boolean' }).notNull().default(false),
+    criadoEm: criadoEm(),
+  },
+  (t) => [index('case_objectives_campaign').on(t.campaignId)],
+);
+
+/** Quadro de pistas do grupo (4.06): posições, barbantes e anotações, um por caso. */
+export const clueBoards = sqliteTable('clue_boards', {
+  campaignId: text('campaign_id')
+    .primaryKey()
+    .references(() => campaigns.id, { onDelete: 'cascade' }),
+  quadro: text('quadro', { mode: 'json' }).$type<QuadroDePistas>().notNull(),
+  atualizadoEm: integer('atualizado_em', { mode: 'timestamp_ms' }).notNull(),
 });

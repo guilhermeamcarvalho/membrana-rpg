@@ -1,0 +1,259 @@
+/* Abas do dossiê (RF-06): Quadro de pistas (4.06), Diário (4.05), Objetivos e Linha do tempo (4.07). */
+
+.dossie-abas,
+.dossie-aba {
+  gap: var(--s4);
+}
+
+/* ---------- Quadro de pistas ---------- */
+.quadro-aba {
+  gap: var(--s3);
+}
+
+.quadro-aba > .row > p {
+  margin: 0;
+}
+
+/* A cortiça: um retângulo escuro com o pontilhado do artboard; as notas ficam por cima. */
+.quadro {
+  position: relative;
+  min-height: 520px;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 10px solid var(--map-wall);
+  border-radius: var(--r);
+  background-color: var(--map-prop);
+  background-image: radial-gradient(var(--map-prop-line) 1px, transparent 1px);
+  background-size: 8px 8px;
+  touch-action: none;
+}
+
+.quadro-barbantes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.quadro-barbantes line {
+  stroke: var(--red-hi);
+  stroke-width: 2;
+}
+
+.quadro-vazio {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--s6);
+  pointer-events: none;
+}
+
+/* A nota fica centrada na posição salva. */
+.quadro-nota {
+  position: absolute;
+  z-index: 1;
+  width: min(220px, 30%);
+  transform: translate(-50%, -50%) rotate(-1deg);
+}
+
+.quadro-nota:nth-child(even) {
+  transform: translate(-50%, -50%) rotate(1.2deg);
+}
+
+.quadro-nota.arrastando {
+  z-index: 3;
+  transform: translate(-50%, -50%) scale(1.03);
+}
+
+.quadro-nota-corpo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 2px solid transparent;
+  border-radius: 2px;
+  background: var(--paper-2);
+  box-shadow: var(--shadow-md);
+  color: var(--ink);
+  text-align: left;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.quadro-nota.arrastando .quadro-nota-corpo {
+  cursor: grabbing;
+}
+
+.quadro-nota.escolhida .quadro-nota-corpo {
+  border-color: var(--gold);
+}
+
+.quadro-nota-corpo:focus-visible {
+  outline: 2px solid var(--red-hi);
+  outline-offset: 2px;
+}
+
+.quadro-nota.anotacao .quadro-nota-corpo,
+.quadro-item.anotacao {
+  background: var(--paper);
+}
+
+.quadro-nota-titulo {
+  color: var(--red);
+}
+
+.anotacao .quadro-nota-titulo {
+  color: var(--ink-3);
+}
+
+.quadro-nota-por {
+  color: var(--ink-3);
+}
+
+.quadro-nota-acoes {
+  position: absolute;
+  top: -14px;
+  right: -8px;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--r);
+  background: var(--panel);
+}
+
+.quadro-anotar {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 2;
+}
+
+/* ---------- Quadro no celular: lista ---------- */
+.quadro-lista {
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quadro-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-left: 3px solid transparent;
+  background: var(--paper-2);
+  color: var(--ink);
+}
+
+.quadro-item.central {
+  border-left-color: var(--gold);
+}
+
+/* ---------- Diário ---------- */
+.diario {
+  gap: var(--s5);
+}
+
+.diario-sessao {
+  gap: var(--s3);
+  padding-bottom: var(--s4);
+  border-bottom: 1px solid var(--line);
+}
+
+.diario-sessao:last-child {
+  border-bottom: 0;
+}
+
+.diario-sessao h3 {
+  margin: 0;
+}
+
+.diario-campo,
+.diario-resumo-mestre {
+  gap: 6px;
+}
+
+.diario-resumo {
+  margin: 0;
+  white-space: pre-line;
+}
+
+/* ---------- Objetivos ---------- */
+.objetivos {
+  gap: var(--s3);
+}
+
+.objetivos-lista {
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.objetivo {
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+
+.objetivo.feito {
+  color: var(--muted);
+}
+
+.objetivo.feito .objetivo-leitura span:not(.sr-only) {
+  text-decoration: line-through;
+}
+
+.objetivo-leitura {
+  gap: 8px;
+}
+
+.objetivos-novo {
+  gap: 8px;
+}
+
+.objetivos-novo .fld {
+  flex: 1;
+}
+
+/* ---------- Linha do tempo ---------- */
+.linha-do-tempo {
+  gap: var(--s5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linha-trecho {
+  gap: var(--s2);
+  padding-left: 14px;
+  border-left: 2px solid var(--red-hi);
+}
+
+.linha-trecho h3 {
+  margin: 0;
+}
+
+.linha-eventos {
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.linha-evento {
+  gap: 8px;
+  align-items: flex-start;
+}
+
+@media (max-width: 720px) {
+  .quadro-nota {
+    width: 44%;
+  }
+}
