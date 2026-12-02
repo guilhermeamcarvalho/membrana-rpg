@@ -9,6 +9,7 @@ import {
   type CampanhaDetalhe,
   type FormaDoBreu,
   type MapaNaMesa,
+  type PoiNaMesa,
   type RespostaDoRegistro,
   type VisaoDaMesa,
 } from '@membrana/shared';
@@ -57,6 +58,7 @@ import {
   type NomeDoIcone,
 } from '../../ui/index.ts';
 import './mesa.css';
+import '../../mesa/celular/celular.css';
 import { BarraDeFerramentas } from './BarraDeFerramentas.tsx';
 import { CombateNoTopo } from './CombateNoTopo.tsx';
 import { FERRAMENTAS, type Ferramenta } from './ferramentas.ts';
@@ -66,6 +68,14 @@ import { PainelLateral, type AbaLateral } from './PainelLateral.tsx';
 import { TrilhaNoTopo } from '../../mesa/trilha/TrilhaNoTopo.tsx';
 import { ehMinhaVez, turnoAtual } from '../../mesa/turno.ts';
 import { useAmeacasDoEscudo } from '../../mesa/ameacas.ts';
+import { AvisoSoNoComputador } from '../../mesa/celular/Aviso.tsx';
+import { BarraDaMesa, type AbaDoCelular } from '../../mesa/celular/BarraDaMesa.tsx';
+import { ConversaNoCelular } from '../../mesa/celular/ConversaNoCelular.tsx';
+import { Gaveta } from '../../mesa/celular/Gaveta.tsx';
+import { PistasNoCelular } from '../../mesa/celular/PistasNoCelular.tsx';
+import { useAlturaVisivel, useCelular } from '../../mesa/celular/useCelular.ts';
+import { Guia } from '../../mesa/painel/Guia.tsx';
+
 interface PaineisSalvos {
   esquerdo: boolean;
   direito: boolean;
@@ -149,6 +159,10 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const [conversaMovel, setConversaMovel] = useState(false);
   const [controleMovel, setControleMovel] = useState(false);
   const [vendoComo, setVendoComo] = useState<AlvoVerComo | null>(null);
+  // Celular (4.15): barra de baixo com cinco abas; fora do Mapa, a aba abre numa gaveta.
+  const celular = useCelular();
+  const alturaVisivel = useAlturaVisivel(celular);
+  const [abaCelular, setAbaCelular] = useState<AbaDoCelular>('mapa');
   const [mapasDoCaso, setMapasDoCaso] = useState<{ id: string; nome: string }[]>([]);
   const [seqVistoChat, setSeqVistoChat] = useState<number | null>(null);
   const [seqVistoRegistro, setSeqVistoRegistro] = useState<number | null>(null);
@@ -244,12 +258,14 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const maxSeqInicial = historico.eventos.at(-1)?.seq ?? 0;
   const baseChat = seqVistoChat ?? maxSeqInicial;
   const baseRegistro = seqVistoRegistro ?? maxSeqInicial;
+  // No celular, o chat só está à vista com a gaveta Chat aberta.
+  const conversaAberta = !celular || abaCelular === 'chat';
   const novosNoChat =
-    aba === 'chat'
+    conversaAberta && aba === 'chat'
       ? 0
       : filtrarEventosDoChat(eventosRegistrados).filter((e) => e.seq > baseChat).length;
   const novosNoRegistro =
-    aba === 'registro'
+    conversaAberta && aba === 'registro'
       ? 0
       : filtrarAcontecimentos(eventosRegistrados).filter((e) => e.seq > baseRegistro).length;
 
@@ -266,6 +282,16 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     setSeqVistoChat(topoSeq);
     setSeqVistoRegistro(topoSeq);
     setAba(nova);
+  }
+
+  /** Celular: tocar numa aba abre a gaveta dela; tocar de novo na aba aberta volta ao mapa. */
+  function trocarAbaCelular(nova: AbaDoCelular) {
+    const proxima = nova === abaCelular ? 'mapa' : nova;
+    if (abaCelular === 'chat' || proxima === 'chat') {
+      // Entrar ou sair do chat conta como ter visto o que chegou até agora.
+      trocarAba(aba === 'registro' ? 'registro' : 'chat');
+    }
+    setAbaCelular(proxima);
   }
 
   useEffect(() => {
@@ -304,7 +330,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           return Boolean(campo);
         };
         if (!focar()) {
-          setConversaMovel(true);
+          if (celular) setAbaCelular('chat');
+          else setConversaMovel(true);
           requestAnimationFrame(() => requestAnimationFrame(focar));
         }
         return;
@@ -350,6 +377,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     modo,
     enviar,
     avisos,
+    celular,
   ]);
 
   /** RF-24: imagem solta sobre o mapa vira token ali (mestre) ou a imagem do próprio token. */
@@ -486,8 +514,9 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const comMapaPalco = visaoNoPalco?.mapa
     ? (visaoNoPalco as VisaoDaMesa & { mapa: MapaNaMesa })
     : null;
+  // No celular, as ferramentas do mestre não abrem: são só do computador (4.17).
   const aberta = FERRAMENTAS.find(
-    (f) => f.id === painel && (!f.soMestre || mestre) && (!f.comMapa || comMapa),
+    (f) => f.id === painel && (!f.soMestre || (mestre && !celular)) && (!f.comMapa || comMapa),
   );
   const modoEfetivo: ModoDoPalco | null =
     !comMapa ||
@@ -536,6 +565,10 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
       ameacas={ameacasDoEscudo}
       enviar={enviar}
       aoAbrirDadosAvulsos={() => {
+        if (celular && !mestre) {
+          setAbaCelular('teste');
+          return;
+        }
         setPainel('dados');
         setEsquerdaMovel(false);
       }}
@@ -591,8 +624,126 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     setHoverId: setSalaHoverId,
   };
 
+  /** O que a gaveta do celular mostra em cada aba (fora do Mapa, que é o próprio palco). */
+  function conteudoDaGaveta(atual: VisaoDaMesa): { titulo: string; corpo: ReactNode } | null {
+    const meuPersonagem = detalhe?.meuPersonagem ?? null;
+    switch (abaCelular) {
+      case 'mapa':
+        return null;
+      case 'ficha':
+        return {
+          titulo: 'Ficha',
+          corpo: (
+            <div className="col mesa-gaveta-ficha">
+              {painelEsquerdo}
+              {meuPersonagem && (
+                <Link className="btn sm" to={linkDaFicha(meuPersonagem.id)}>
+                  <Icon name="user" size="sm" />
+                  Abrir a ficha completa
+                </Link>
+              )}
+            </div>
+          ),
+        };
+      case 'teste':
+        return {
+          titulo: 'Teste',
+          corpo: (
+            <DadosETestes
+              papel={atual.papel}
+              meuPersonagemId={meuPersonagem?.id ?? null}
+              personagens={personagens}
+              versaoPersonagens={mesa.versaoPersonagens}
+              dtPadrao={detalhe?.dtPadrao}
+              permitirFisico={detalhe?.dadosFisicos !== false}
+              compacto
+              enviar={enviar}
+            />
+          ),
+        };
+      case 'controle':
+        return {
+          titulo: 'Controle',
+          corpo: (
+            <ControleCelular
+              campanhaId={campanhaId}
+              trilha={atual.trilha}
+              tokens={atual.tokens}
+              pistas={atual.pistas.filter((p) => 'notaMestre' in p)}
+              inventario={atual.inventario}
+              membros={detalhe?.membros ?? []}
+              personagens={personagens}
+              online={mesa.online}
+              versaoPersonagens={mesa.versaoPersonagens}
+              {...(detalhe?.dtPadrao !== undefined && { dtPadrao: detalhe.dtPadrao })}
+              enviar={enviar}
+            />
+          ),
+        };
+      case 'guia':
+        return {
+          titulo: 'Guia',
+          corpo: (
+            <Guia
+              campanhaId={campanhaId}
+              salas={atual.salas ?? []}
+              pois={atual.pois.filter((p): p is PoiNaMesa => 'contextoMestre' in p)}
+              enviar={enviar}
+              aoFocarSala={(salaId) => {
+                mostrarSalaNoMapa(salaId);
+                setAbaCelular('mapa');
+              }}
+              aoAbrirPoi={(poiId) => {
+                setPistaAbertaId(null);
+                setPoiAbertoId(poiId);
+                setAbaCelular('mapa');
+              }}
+            />
+          ),
+        };
+      case 'pistas':
+        return {
+          titulo: 'Pistas',
+          corpo: (
+            <PistasNoCelular
+              inventario={atual.inventario}
+              papel={atual.papel}
+              meuPersonagemId={meuPersonagem?.id ?? null}
+              versaoDoPersonagem={
+                meuPersonagem ? (mesa.versaoPersonagens[meuPersonagem.id] ?? 0) : 0
+              }
+              nomesDePersonagens={nomesDePersonagens}
+              enviar={enviar}
+            />
+          ),
+        };
+      case 'chat':
+        return {
+          titulo: 'Chat',
+          corpo: (
+            <ConversaNoCelular
+              aba={aba === 'registro' ? 'registro' : 'chat'}
+              aoTrocarAba={trocarAba}
+              novosNoRegistro={novosNoRegistro}
+              eventos={eventosRegistrados}
+              meuId={meuId}
+              papel={atual.papel}
+              membros={detalhe?.membros ?? []}
+              personagens={personagens}
+              meuPersonagemNome={meuPersonagem?.nome ?? null}
+              enviar={enviar}
+            />
+          ),
+        };
+    }
+  }
+  const gaveta = celular && visao ? conteudoDaGaveta(visao) : null;
+
   return (
-    <div className="mesa">
+    <div
+      className={cx('mesa', celular && 'celular')}
+      {...(alturaVisivel !== null && { style: { height: alturaVisivel } })}
+    >
       <header className="mesa-topo">
         <Link
           className="btn ghost sm"
@@ -631,7 +782,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
 
           <span className="grow" />
 
-          {visao && (
+          {visao && !celular && (
             <Button
               variant="ghost"
               size="sm"
@@ -647,7 +798,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               {mestre ? 'Grupo' : 'Você'}
             </Button>
           )}
-          {visao && mestre && (
+          {visao && mestre && !celular && (
             <Button
               variant="ghost"
               size="sm"
@@ -663,7 +814,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               Controle
             </Button>
           )}
-          {visao && (
+          {visao && !celular && (
             <Button
               variant="ghost"
               size="sm"
@@ -677,7 +828,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               Dados
             </Button>
           )}
-          {visao && (
+          {visao && !celular && (
             <Button
               variant="ghost"
               size="sm"
@@ -721,6 +872,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
         <TextoDaSituacao situacao={situacao} />
       </header>
 
+      {celular && mestre && <AvisoSoNoComputador />}
+
       {situacao.estado === 'caiu' && visao && (
         <FaixaSemConexao
           tentativa={situacao.tentativa}
@@ -731,6 +884,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
 
       <div className="mesa-corpo">
         {visao &&
+          !celular &&
           (paineis.esquerdo ? (
             <aside
               className={cx('pnl mesa-esquerda', esquerdaMovel && 'aberta')}
@@ -861,10 +1015,12 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                 }
                 setPistaAbertaId(null);
                 setPoiAbertoId(id);
+                setAbaCelular('mapa');
               }}
               aoAbrirPista={(id) => {
                 setPoiAbertoId(null);
                 setPistaAbertaId(id);
+                setAbaCelular('mapa');
               }}
               turnoTokenId={turnoTokenId}
               salaFocada={salaFocada}
@@ -1043,9 +1199,10 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               </div>
             )}
 
-          {mostrarBarra && (
+          {mostrarBarra && (!celular || abaCelular === 'mapa') && (
             <BarraDeFerramentas
               mestre={mestre}
+              celular={celular}
               temMapa={Boolean(comMapa)}
               modoEfetivo={modoEfetivo}
               painel={painel}
@@ -1125,6 +1282,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
         </section>
 
         {visao &&
+          !celular &&
           (paineis.direito ? (
             painelLateral(
               conversaMovel,
@@ -1169,9 +1327,29 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                 )}
             </>
           ))}
+
+        {gaveta && (
+          <Gaveta
+            titulo={gaveta.titulo}
+            aoRecolher={() => {
+              trocarAbaCelular('mapa');
+            }}
+          >
+            {gaveta.corpo}
+          </Gaveta>
+        )}
       </div>
 
-      {visao && mestre && controleMovel && (
+      {celular && visao && (
+        <BarraDaMesa
+          mestre={mestre}
+          aba={abaCelular}
+          aoTrocar={trocarAbaCelular}
+          novosNoChat={novosNoChat}
+        />
+      )}
+
+      {visao && mestre && controleMovel && !celular && (
         <aside className="pnl l mesa-esquerda aberta" aria-label="Controle do mestre">
           <div className="mesa-lateral-topo">
             <span className="lab">Controle</span>

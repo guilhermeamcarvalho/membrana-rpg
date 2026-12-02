@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 import { BarreiraDeErro, iniciarObservabilidade } from './observabilidade.ts';
+import { registrarServiceWorker } from './pwa/registrar.ts';
 import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/base.css';
@@ -11,6 +12,7 @@ import './styles/atmosfera.css';
 import { Dicas, ToastProvider } from './ui/index.ts';
 
 iniciarObservabilidade();
+registrarServiceWorker();
 
 const raiz = document.getElementById('root');
 if (!raiz) throw new Error('Elemento #root não encontrado no index.html');

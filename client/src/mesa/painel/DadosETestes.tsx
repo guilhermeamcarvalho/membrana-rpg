@@ -102,6 +102,8 @@ interface SecaoDaFichaProps {
   avulsos: (modo: ModoDeDados) => ReactNode;
   /** O seletor de personagem do mestre, no topo dos testes. */
   seletor?: ReactNode;
+  /** Celular (4.16): a perícia num seletor e um botão, no lugar da lista com busca. */
+  compacto?: boolean;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
 }
 
@@ -113,6 +115,7 @@ function TestesDoPersonagem({
   dadosDoMestre,
   avulsos,
   seletor,
+  compacto = false,
   enviar,
 }: SecaoDaFichaProps) {
   const avisos = useToast();
@@ -129,6 +132,7 @@ function TestesDoPersonagem({
   const [fisico, setFisico] = useState<PericiaOp2 | null>(null);
   const [erroFisico, setErroFisico] = useState<string | null>(null);
   const [busca, setBusca] = useState('');
+  const [escolhida, setEscolhida] = useState<PericiaOp2>(PERICIAS_OP2[0].id);
 
   async function trocarModo(personagem: Personagem, modoDados: 'virtual' | 'fisico') {
     const nova = { ...personagem.ficha, modoDados };
@@ -304,52 +308,89 @@ function TestesDoPersonagem({
                 </div>
               )}
 
-              <Input
-                className="sm"
-                type="search"
-                aria-label="Buscar perícia"
-                placeholder="Buscar perícia…"
-                value={busca}
-                onChange={(e) => {
-                  setBusca(e.target.value);
-                }}
-              />
+              {compacto ? (
+                <div className="col dados-compacto">
+                  <Select
+                    aria-label="Perícia para testar"
+                    value={escolhida}
+                    onChange={(e) => {
+                      setEscolhida(e.target.value as PericiaOp2);
+                    }}
+                  >
+                    {PERICIAS_OP2.map((p) => {
+                      const { teste } = previaDoTeste(ficha, p.id, { dt, ajuda, armados });
+                      return (
+                        <option key={p.id} value={p.id}>
+                          {`${p.nome} · ${teste.atributo} + ${teste.pericia}`}
+                        </option>
+                      );
+                    })}
+                  </Select>
+                  <Button
+                    variant="primary"
+                    icon={<Icon name="dice" size="sm" />}
+                    loading={testando}
+                    aria-label={previaDoTeste(ficha, escolhida, { dt, ajuda, armados }).descricao}
+                    onClick={() => void rolarPericia(personagem, escolhida)}
+                  >
+                    {modoDe(personagem) === 'fisico' ? 'Informar os dados' : 'Rolar o teste'}
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <Input
+                    className="sm"
+                    type="search"
+                    aria-label="Buscar perícia"
+                    placeholder="Buscar perícia…"
+                    value={busca}
+                    onChange={(e) => {
+                      setBusca(e.target.value);
+                    }}
+                  />
 
-              <div className="dados-pericias" role="group" aria-label="Perícias para testar">
-                {pericias.length === 0 && (
-                  <p className="small muted">Nenhuma perícia com “{busca.trim()}”.</p>
-                )}
-                {pericias.map((p) => {
-                  const previa = previaDoTeste(ficha, p.id, { dt, ajuda, armados });
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      className="dados-pericia"
-                      aria-label={previa.descricao}
-                      disabled={testando}
-                      onClick={() => void rolarPericia(personagem, p.id)}
-                    >
-                      <span className="small">{p.nome}</span>
-                      <span className="row dados-pericia-dados">
-                        <Die
-                          type={previa.teste.atributo}
-                          value={Number(previa.teste.atributo.slice(1))}
-                          role="atributo"
-                        />
-                        <Die
-                          type={previa.teste.pericia}
-                          value={Number(previa.teste.pericia.slice(1))}
-                          role="pericia"
-                        />
-                        {previa.armados.map((b, i) => (
-                          <Die key={i} type={b.tipo} value={Number(b.tipo.slice(1))} role="bonus" />
-                        ))}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                  <div className="dados-pericias" role="group" aria-label="Perícias para testar">
+                    {pericias.length === 0 && (
+                      <p className="small muted">Nenhuma perícia com “{busca.trim()}”.</p>
+                    )}
+                    {pericias.map((p) => {
+                      const previa = previaDoTeste(ficha, p.id, { dt, ajuda, armados });
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          className="dados-pericia"
+                          aria-label={previa.descricao}
+                          disabled={testando}
+                          onClick={() => void rolarPericia(personagem, p.id)}
+                        >
+                          <span className="small">{p.nome}</span>
+                          <span className="row dados-pericia-dados">
+                            <Die
+                              type={previa.teste.atributo}
+                              value={Number(previa.teste.atributo.slice(1))}
+                              role="atributo"
+                            />
+                            <Die
+                              type={previa.teste.pericia}
+                              value={Number(previa.teste.pericia.slice(1))}
+                              role="pericia"
+                            />
+                            {previa.armados.map((b, i) => (
+                              <Die
+                                key={i}
+                                type={b.tipo}
+                                value={Number(b.tipo.slice(1))}
+                                role="bonus"
+                              />
+                            ))}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
             </section>
 
             {previaFisica && fisico && (
@@ -360,6 +401,7 @@ function TestesDoPersonagem({
                 enviando={testando}
                 erro={erroFisico}
                 ocultarVeredito={!dadosDoMestre}
+                telaCheia={compacto}
                 aoEnviar={(relato) => void informarPericia(personagem, previaFisica.pedido, relato)}
                 aoCancelar={() => {
                   setFisico(null);
@@ -380,6 +422,8 @@ export interface DadosETestesProps {
   versaoPersonagens: Readonly<Record<string, number>>;
   dtPadrao: number | undefined;
   permitirFisico: boolean;
+  /** Celular (4.16): perícia num seletor e o modal dos dados físicos em tela cheia. */
+  compacto?: boolean;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
 }
 
@@ -390,6 +434,7 @@ export function DadosETestes({
   versaoPersonagens,
   dtPadrao = DT_PADRAO,
   permitirFisico,
+  compacto = false,
   enviar,
 }: DadosETestesProps) {
   const [expressao, setExpressao] = useState('2d6');
@@ -533,6 +578,7 @@ export function DadosETestes({
         }
         avulsos={avulsos}
         seletor={seletor}
+        compacto={compacto}
         enviar={enviar}
       />
     );

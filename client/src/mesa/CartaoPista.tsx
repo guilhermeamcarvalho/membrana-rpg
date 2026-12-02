@@ -202,7 +202,7 @@ export function CartaoPista({
   );
 }
 
-type FiltroDePistaNaMesa = 'todas' | 'minhas' | 'apresentadas';
+export type FiltroDePistaNaMesa = 'todas' | 'minhas' | 'apresentadas';
 
 export function AbaPistasNaMesa({
   inventario,
@@ -210,17 +210,21 @@ export function AbaPistasNaMesa({
   meuPersonagemId,
   nomesDePersonagens,
   enviar,
+  filtroFixo,
 }: {
   inventario: readonly ItemDoInventario[];
   papel: Papel;
   meuPersonagemId: string | null;
   nomesDePersonagens: Readonly<Record<string, string>>;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
+  /** No celular, Minhas e Do grupo são abas (PistasNoCelular): o filtro vem de fora, sem os botões. */
+  filtroFixo?: FiltroDePistaNaMesa;
 }) {
   const avisos = useToast();
   const [apresentandoId, setApresentandoId] = useState<string | null>(null);
   const [busca, setBusca] = useState('');
-  const [filtro, setFiltro] = useState<FiltroDePistaNaMesa>('todas');
+  const [filtroEscolhido, setFiltro] = useState<FiltroDePistaNaMesa>('todas');
+  const filtro = filtroFixo ?? filtroEscolhido;
 
   async function apresentar(pistaId: string) {
     if (apresentandoId) return;
@@ -272,32 +276,40 @@ export function AbaPistasNaMesa({
                 }}
               />
             )}
-            <div className="prontos-categorias" role="group" aria-label="Filtrar pistas">
-              {(
-                [
-                  { id: 'todas', rotulo: 'Todas' },
-                  { id: 'minhas', rotulo: 'Minhas' },
-                  { id: 'apresentadas', rotulo: 'Do grupo' },
-                ] as const
-              ).map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  className={cx('chip', filtro === f.id && 'on')}
-                  aria-pressed={filtro === f.id}
-                  onClick={() => {
-                    setFiltro(f.id);
-                  }}
-                >
-                  {f.rotulo}
-                </button>
-              ))}
-            </div>
+            {!filtroFixo && (
+              <div className="prontos-categorias" role="group" aria-label="Filtrar pistas">
+                {(
+                  [
+                    { id: 'todas', rotulo: 'Todas' },
+                    { id: 'minhas', rotulo: 'Minhas' },
+                    { id: 'apresentadas', rotulo: 'Do grupo' },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    className={cx('chip', filtro === f.id && 'on')}
+                    aria-pressed={filtro === f.id}
+                    onClick={() => {
+                      setFiltro(f.id);
+                    }}
+                  >
+                    {f.rotulo}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
         {visiveis.length === 0 ? (
-          <p className="small muted">Nenhuma pista encontrada com esse filtro.</p>
+          <p className="small muted">
+            {filtroFixo === 'minhas'
+              ? 'Nenhuma pista com você agora.'
+              : filtroFixo === 'apresentadas'
+                ? 'Ninguém apresentou uma pista ao grupo ainda.'
+                : 'Nenhuma pista encontrada com esse filtro.'}
+          </p>
         ) : (
           visiveis.map((item) => {
             const ehMinha = meuPersonagemId !== null && item.personagemId === meuPersonagemId;

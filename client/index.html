@@ -2,13 +2,23 @@
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- interactive-widget: no Android, o teclado encolhe a página e não cobre o campo do chat. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <meta name="color-scheme" content="dark" />
     <title>MEMBRANA</title>
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#0a0909" />
+    <!-- PWA (#114): instalar no celular como app. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MEMBRANA" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <!-- As duas fontes de toda tela chegam antes; as do mundo do jogo, só quando usadas. -->
     <link
       rel="preload"

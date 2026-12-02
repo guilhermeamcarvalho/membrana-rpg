@@ -1,6 +1,7 @@
 // Aba Controle do mestre no celular (#98): controla a sessão sem desenhar — pedir teste,
 // grupo com ajuste rápido, trilha, NPCs (ocultar/mostrar) e pistas (revelar/revogar),
-// com aviso fixo de que névoa, salas, props e mapa ficam no computador.
+// dentro da gaveta da mesa no celular. O aviso de que névoa, salas, props e mapa ficam no
+// computador é a faixa fixa abaixo do cabeçalho (mesa/celular/Aviso.tsx, 4.17).
 import { Link } from 'react-router';
 import type {
   ComandoDaMesa,
@@ -15,7 +16,7 @@ import type {
 } from '@membrana/shared';
 import { linkDaCampanha } from '../../casos/formatos.ts';
 import { Grupo } from '../../mesa/painel/Grupo.tsx';
-import { Button, Icon, Note, useToast } from '../../ui/index.ts';
+import { Button, Icon, useToast } from '../../ui/index.ts';
 
 export interface ControleCelularProps {
   campanhaId: string;
@@ -53,9 +54,7 @@ export function ControleCelular({
   }
 
   return (
-    <div className="col mestre-controle-celular" style={{ gap: 12, padding: '8px 12px 20px' }}>
-      <Note role="note">Névoa, salas, props e mapa só no computador.</Note>
-
+    <div className="col mestre-controle-celular" style={{ gap: 12 }}>
       {/* Trilha */}
       <section className="col" aria-label="Trilha" style={{ gap: 8 }}>
         <div

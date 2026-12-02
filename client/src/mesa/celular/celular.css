@@ -1,0 +1,232 @@
+/* A mesa no celular (4.15, 4.16, 4.17): artboards Celular · 10, 10b, 12 e M-Mesa-Mestre.
+   Só vale com a classe .celular na .mesa (useCelular, até 720 px). A coluna da página fica:
+   cabeçalho, (faixa do mestre), palco com o mapa e a gaveta por cima, e a barra de baixo. */
+
+.mesa.celular {
+  --barra-a: 64px;
+  /* No Safari, `height` vem do useAlturaVisivel (a área acima do teclado). */
+  overflow: hidden;
+}
+
+/* Cabeçalho de uma linha só: título, a vez e a conexão. As ações moram na barra de baixo. */
+.mesa.celular .mesa-topo {
+  flex-wrap: nowrap;
+  padding: 8px 10px;
+  padding-top: max(8px, env(safe-area-inset-top));
+}
+
+.mesa.celular .mesa-topo-acoes {
+  flex: 0 1 auto;
+  order: 0;
+  margin: 0;
+  padding: 0;
+  mask-image: none;
+}
+
+.mesa-aviso-celular {
+  padding: 8px 10px 0;
+  background: var(--panel);
+}
+
+/* O resultado do teste fica no topo do mapa: embaixo, a gaveta e a barra o cobririam. */
+.mesa.celular .mesa-resultado {
+  top: 8px;
+  bottom: auto;
+  left: 8px;
+  z-index: var(--z-res);
+  width: calc(100% - 16px);
+}
+
+/* A barra de ferramentas (Mover, Medir, Marcar) fica no pé do mapa, menor que a do tablet. */
+.mesa.celular .tool {
+  right: auto;
+  max-width: calc(100% - 72px);
+}
+
+.mesa.celular .tool .tbtn {
+  width: 56px;
+}
+
+/* O cartão do ponto de interesse e o da pista sobem de baixo, como uma gaveta, sem cobrir a barra:
+   o palco termina onde a barra começa, e o cartão mora dentro do palco. */
+.mesa.celular .cartao-poi {
+  top: auto;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 9;
+  width: 100%;
+  max-height: 62%;
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+}
+
+/* ---------- Gaveta ---------- */
+.mesa-gaveta {
+  position: absolute;
+  inset: 72px 0 0;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-top: 2px solid var(--red-hi);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: var(--panel);
+  box-shadow: var(--shadow-lg);
+  animation: mesa-gaveta-sobe var(--dur-ui) var(--ease-out);
+}
+
+@keyframes mesa-gaveta-sobe {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mesa-gaveta {
+    animation: none;
+  }
+}
+
+.mesa-gaveta-alca {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 100%;
+  min-height: 28px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.mesa-gaveta-alca i {
+  width: 44px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line-3);
+}
+
+.mesa-gaveta-alca:focus-visible {
+  outline: 2px solid var(--red-hi);
+  outline-offset: -2px;
+}
+
+.mesa-gaveta-corpo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 14px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* O chat ocupa a gaveta inteira: a lista rola e o campo fica no pé, acima da barra. */
+.mesa-gaveta-corpo:has(> .mesa-conversa-celular) {
+  padding: 0;
+  overflow: hidden;
+}
+
+.mesa-conversa-celular {
+  flex: 1;
+  min-height: 0;
+  gap: 0;
+}
+
+.mesa-conversa-celular > .tabs {
+  padding: 0 14px;
+}
+
+.mesa-gaveta-ficha,
+.mesa-pistas-celular,
+.mesa-pistas-celular-corpo {
+  gap: 12px;
+}
+
+.mesa-pistas-dica {
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+}
+
+/* O painel de Dados e testes, compacto: perícia num seletor e o botão de rolar logo abaixo. */
+.dados-compacto {
+  gap: 10px;
+}
+
+.dados-compacto > .btn {
+  width: 100%;
+  min-height: 48px;
+}
+
+/* ---------- Barra de baixo ---------- */
+.mesa-barra-celular {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(5, 1fr);
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.mesa-barra-celular button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--barra-a);
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 700 var(--t-2xs) / 1 var(--f-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.mesa-barra-celular button.on {
+  color: var(--white);
+}
+
+/* A aba aberta ganha o traço vermelho em cima, como no artboard. */
+.mesa-barra-celular button.on::before {
+  position: absolute;
+  top: -1px;
+  left: 25%;
+  width: 50%;
+  height: 3px;
+  background: var(--red-hi);
+  content: '';
+}
+
+.mesa-barra-celular button:focus-visible {
+  outline: 2px solid var(--red-hi);
+  outline-offset: -2px;
+}
+
+.mesa-barra-icone {
+  position: relative;
+  display: inline-flex;
+}
+
+.mesa-barra-contagem {
+  position: absolute;
+  top: -6px;
+  right: -12px;
+  min-width: 18px;
+  padding: 2px 4px;
+  border-radius: var(--r-full);
+  background: var(--red-hi);
+  color: var(--white);
+  font-size: 10px;
+  letter-spacing: 0;
+  text-align: center;
+}

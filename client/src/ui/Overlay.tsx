@@ -107,21 +107,25 @@ export function Modal({
   footer,
   closeLabel = 'Fechar',
   size = 'md',
-}: JanelaProps & { footer?: ReactNode; size?: 'md' | 'lg' }) {
+}: JanelaProps & {
+  footer?: ReactNode;
+  /** `cheia`: no celular, ocupa a tela toda (o modal dos dados físicos na mesa, 4.16). */
+  size?: 'md' | 'lg' | 'cheia';
+}) {
   const { ref, aoTeclar } = useJanela(open, onClose);
   const idTitulo = useId();
   if (!open) return null;
 
   return createPortal(
     <div
-      className="scrim"
+      className={size === 'cheia' ? 'scrim cheia' : 'scrim'}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
         ref={ref}
-        className={size === 'lg' ? 'modal lg' : 'modal'}
+        className={size === 'md' ? 'modal' : `modal ${size}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={idTitulo}
