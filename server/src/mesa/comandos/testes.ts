@@ -17,9 +17,6 @@ import { gastarAcaoDoTeste } from './turno.ts';
 function carregarAlvo(ctx: Contexto, personagemId: string) {
   const alvo = ctx.fichaNoCaso(personagemId);
   if (!alvo) throw new Recusa('Esse personagem não está neste caso.');
-  if (alvo.tipo !== 'op2') {
-    throw new Recusa('Este sistema ainda não tem testes pela ficha.');
-  }
   return {
     ...alvo,
     ficha: migrarFicha(alvo.ficha),

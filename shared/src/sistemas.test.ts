@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  CONFIG_OP2,
-  esquemaConfigInventado,
-  esquemaConfigOp2,
-  esquemaDoConfig,
-  type ConfigOp2,
-} from './sistemas.ts';
+import { CONFIG_OP2, esquemaConfigOp2, type ConfigOp2 } from './sistemas.ts';
 
 describe('Ordem Paranormal II', () => {
   it('o config passa no schema', () => {
@@ -63,30 +57,5 @@ describe('esquemaConfigOp2', () => {
       recursos: { ...CONFIG_OP2.recursos, pv: { nome: 'PV', base: 4, somaMaximoDe: ['forca'] } },
     };
     expect(esquemaConfigOp2.safeParse(config).success).toBe(false);
-  });
-});
-
-describe('RPG inventado', () => {
-  it('aceita os quatro campos do formulário', () => {
-    const config = {
-      versao: 1,
-      dadoPrincipal: '1d20',
-      atributos: ['Força', 'Astúcia', 'Espírito'],
-      regrasDaCasa: 'Crítico no 20 natural.',
-    };
-    expect(esquemaConfigInventado.safeParse(config).success).toBe(true);
-    expect(esquemaDoConfig('inventado').safeParse(config).success).toBe(true);
-    expect(esquemaDoConfig('op2').safeParse(config).success).toBe(false);
-  });
-
-  it('recusa dado principal desconhecido', () => {
-    expect(
-      esquemaConfigInventado.safeParse({
-        versao: 1,
-        dadoPrincipal: '3d8',
-        atributos: ['Força'],
-        regrasDaCasa: '',
-      }).success,
-    ).toBe(false);
   });
 });

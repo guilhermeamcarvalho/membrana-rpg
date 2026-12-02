@@ -5,7 +5,7 @@
 icone: book
 ordem: 7
 
-Decisões do grupo para o protótipo: o que o manual não diz e o app precisou decidir. As regras de um RPG inventado ficam no próprio caso, no escudo do mestre.
+Decisões do grupo para o protótipo: o que o manual não diz e o app precisou decidir.
 
 ## Habilidades provisórias
 

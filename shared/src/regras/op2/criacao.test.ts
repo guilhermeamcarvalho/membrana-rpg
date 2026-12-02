@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { esquemaFichaOp2, type FichaOp2 } from '../../schemas/ficha-op2.ts';
-import { esquemaDaFicha } from '../../schemas/personagem.ts';
 import {
   OCUPACOES_OP2,
   PASSOS_DE_PERICIA,
@@ -161,10 +160,5 @@ describe('perfis e sistemas', () => {
     expect(infoDoPerfil('executor').habilidade).toBe('Ímpeto');
     expect(infoDoPerfil('analista').habilidade).toBe('Plano');
     expect(infoDoPerfil('vigilante').habilidade).toBe('Reflexo');
-  });
-
-  it('só Ordem Paranormal II tem ficha por enquanto', () => {
-    expect(esquemaDaFicha('op2')).toBe(esquemaFichaOp2);
-    expect(esquemaDaFicha('inventado')).toBeNull();
   });
 });

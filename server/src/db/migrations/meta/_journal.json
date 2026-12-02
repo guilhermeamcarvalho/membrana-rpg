@@ -176,6 +176,13 @@
       "when": 1796149149467,
       "tag": "0024_itens_prontos_recebidos",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1796178368786,
+      "tag": "0025_so_ordem_paranormal",
+      "breakpoints": true
     }
   ]
 }

@@ -2,7 +2,8 @@
 // sistema (hoje só Ordem Paranormal II); aqui ela entra como `unknown` para o servidor responder
 // 422 com o campo errado da ficha, separado de um pedido mal montado (400).
 import { z } from 'zod';
-import { esquemaFichaOp2, type FichaOp2 } from './ficha-op2.ts';
+import type { TipoDeSistema } from '../sistemas.ts';
+import type { FichaOp2 } from './ficha-op2.ts';
 
 const id = z.string().trim().min(1).max(40);
 
@@ -25,11 +26,6 @@ export type EdicaoDePersonagem = z.input<typeof esquemaEdicaoDePersonagem>;
 /** PUT /campanhas/:id/meu-personagem. `null` deixa a pessoa sem personagem neste caso. */
 export const esquemaMeuPersonagem = z.object({ personagemId: id.nullable() }).strict();
 export type MeuPersonagem = z.input<typeof esquemaMeuPersonagem>;
-
-/** O schema da ficha de cada tipo de sistema. RPG inventado ainda não tem ficha. */
-export function esquemaDaFicha(tipo: 'op2' | 'inventado') {
-  return tipo === 'op2' ? esquemaFichaOp2 : null;
-}
 
 /* ---------- Foto e token (RF-10) ---------- */
 
@@ -74,7 +70,7 @@ export interface Personagem {
 
 /** Um personagem na página Personagens: com o caso, o sistema e se está em uso no caso. */
 export interface PersonagemNaLista extends Personagem {
-  sistema: { id: string; nome: string; tipo: 'op2' | 'inventado' };
+  sistema: { id: string; nome: string; tipo: TipoDeSistema };
   campanha: { id: string; nome: string; encerrado: boolean } | null;
   /** É o personagem que o dono escolheu para jogar no caso dele (meu-personagem). */
   emUso: boolean;

@@ -1,6 +1,6 @@
 // Casos: artboards "03 · Casos" e "Celular · 03" (RF-03).
-// Lista com filtro por sistema, chips e busca à esquerda; o dossiê do caso aberto à direita.
-// O caso aberto fica na URL (/casos/:id) e os filtros também (?sistema=ordem&q=...), então
+// Lista com chips e busca à esquerda; o dossiê do caso aberto à direita.
+// O caso aberto fica na URL (/casos/:id) e os filtros também (?situacao=em-curso&q=...), então
 // voltar, recarregar e mandar o link mantêm o que a pessoa estava vendo.
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -18,6 +18,7 @@ import { ErroDaApi, pedir } from '../auth/api.ts';
 import {
   PAPEL,
   agendaEmTexto,
+  etiquetaDoSistema,
   linkDaCampanha,
   linkDoConvite,
   linkDoDossie,
@@ -36,7 +37,6 @@ import {
   Input,
   Modal,
   Note,
-  Segmented,
   Skeleton,
   Tag,
   cx,
@@ -50,32 +50,23 @@ import './casos.css';
 
 /* ---------- Filtros ---------- */
 
-export type FiltroDeSistema = 'todos' | 'ordem' | 'inventados';
-
 export interface Filtros {
-  sistema: FiltroDeSistema;
   situacao: SituacaoDoCaso | null;
   soMestre: boolean;
   busca: string;
 }
 
 function lerFiltros(params: URLSearchParams): Filtros {
-  const sistema = params.get('sistema');
   const situacao = params.get('situacao');
   return {
-    sistema: sistema === 'ordem' || sistema === 'inventados' ? sistema : 'todos',
     situacao: situacao === 'em-curso' || situacao === 'encerrado' ? situacao : null,
     soMestre: params.get('papel') === 'mestre',
     busca: params.get('q') ?? '',
   };
 }
 
-const doSistema = (caso: CampanhaNaLista, sistema: FiltroDeSistema) =>
-  sistema === 'todos' ||
-  (sistema === 'ordem' ? caso.sistema.tipo === 'op2' : caso.sistema.tipo === 'inventado');
-
-/** Chips e busca, sem o filtro de sistema: é sobre isto que as abas contam. */
-function pelosChipsEBusca(lista: readonly CampanhaNaLista[], f: Omit<Filtros, 'sistema'>) {
+/** Chips e busca, tudo junto. A busca olha o nome do caso e o do mestre. */
+export function filtrarCasos(lista: readonly CampanhaNaLista[], f: Filtros) {
   const termo = paraBusca(f.busca);
   return lista.filter(
     (c) =>
@@ -85,11 +76,6 @@ function pelosChipsEBusca(lista: readonly CampanhaNaLista[], f: Omit<Filtros, 's
         paraBusca(c.nome).includes(termo) ||
         paraBusca(c.mestre?.nome ?? '').includes(termo)),
   );
-}
-
-/** Sistema, chips e busca, tudo junto. A busca olha o nome do caso e o do mestre. */
-export function filtrarCasos(lista: readonly CampanhaNaLista[], filtros: Filtros) {
-  return pelosChipsEBusca(lista, filtros).filter((c) => doSistema(c, filtros.sistema));
 }
 
 const ROTULO_DA_SITUACAO = { 'em-curso': 'Em curso', encerrado: 'Encerrado' } as const;
@@ -119,8 +105,7 @@ function ItemDaLista({
         </span>
         <b className="h3">{caso.nome}</b>
         <span className="small muted">
-          {ROTULO_DA_SITUACAO[caso.situacao]} ·{' '}
-          {caso.sistema.tipo === 'op2' ? 'Ordem' : caso.sistema.nome}
+          {ROTULO_DA_SITUACAO[caso.situacao]} · {etiquetaDoSistema(caso.sistema)}
         </span>
       </div>
     </Link>
@@ -139,32 +124,17 @@ function Lista({
   mudar: (m: Partial<Filtros>) => void;
 }) {
   const [params] = useSearchParams();
-  const semSistema = pelosChipsEBusca(casos, filtros);
-  const visiveis = semSistema.filter((c) => doSistema(c, filtros.sistema));
-  const conta = (s: FiltroDeSistema) => semSistema.filter((c) => doSistema(c, s)).length;
+  const visiveis = filtrarCasos(casos, filtros);
   const chip = (rotulo: string, ligado: boolean, alternar: () => void) => (
     <button type="button" className="chip" aria-pressed={ligado} onClick={alternar}>
       {rotulo}
     </button>
   );
   const busca = params.toString() ? `?${params.toString()}` : '';
-  const algumFiltro =
-    filtros.sistema !== 'todos' || filtros.situacao !== null || filtros.soMestre || filtros.busca;
+  const algumFiltro = filtros.situacao !== null || filtros.soMestre || filtros.busca;
 
   return (
     <aside className="col casos-lado" aria-label="Lista de casos">
-      <Segmented
-        label="Filtrar por sistema"
-        value={filtros.sistema}
-        onChange={(sistema) => {
-          mudar({ sistema });
-        }}
-        options={[
-          { value: 'todos', label: `Todos ${String(conta('todos'))}` },
-          { value: 'ordem', label: `Ordem ${String(conta('ordem'))}` },
-          { value: 'inventados', label: `Inventados ${String(conta('inventados'))}` },
-        ]}
-      />
       <div className="casos-filtros" role="group" aria-label="Filtrar casos">
         {chip('Em curso', filtros.situacao === 'em-curso', () => {
           mudar({ situacao: filtros.situacao === 'em-curso' ? null : 'em-curso' });
@@ -192,7 +162,7 @@ function Lista({
                 <Button
                   size="sm"
                   onClick={() => {
-                    mudar({ sistema: 'todos', situacao: null, soMestre: false, busca: '' });
+                    mudar({ situacao: null, soMestre: false, busca: '' });
                   }}
                 >
                   Limpar filtros
@@ -637,7 +607,6 @@ export function Casos() {
   function mudar(m: Partial<Filtros>) {
     const f = { ...filtros, ...m };
     const novos = new URLSearchParams();
-    if (f.sistema !== 'todos') novos.set('sistema', f.sistema);
     if (f.situacao) novos.set('situacao', f.situacao);
     if (f.soMestre) novos.set('papel', 'mestre');
     if (f.busca) novos.set('q', f.busca);

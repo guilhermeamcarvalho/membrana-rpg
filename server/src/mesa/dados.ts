@@ -34,7 +34,6 @@ import {
   characters,
   clueHolders,
   clues,
-  gameSystems,
   maps,
   memberships,
   poiChallenges,
@@ -694,7 +693,6 @@ export interface FichaNoCaso {
   donoId: string;
   /** O caso salvo no próprio personagem (pode ser nulo se veio da lista do dono). */
   campanhaDoPersonagem: string | null;
-  tipo: 'op2' | 'inventado';
   ficha: unknown;
   dtPadrao: number;
   dadosFisicos: boolean;
@@ -717,11 +715,9 @@ export function lerFichaNoCaso(
       personagemId: characters.id,
       donoId: characters.ownerId,
       campanhaDoPersonagem: characters.campaignId,
-      tipo: gameSystems.tipo,
       ficha: characters.ficha,
     })
     .from(characters)
-    .innerJoin(gameSystems, eq(gameSystems.id, characters.systemId))
     .leftJoin(
       memberships,
       and(eq(memberships.characterId, characters.id), eq(memberships.campaignId, campanhaId)),

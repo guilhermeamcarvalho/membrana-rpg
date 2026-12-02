@@ -56,7 +56,7 @@ function montar(lista = [DAVI, KAEL, RUI, LIA], extra: Respostas = {}) {
         caso({
           id: 'cmp_4',
           nome: 'Cripta',
-          sistema: { id: 'sys_x', nome: 'Cripta d20', tipo: 'inventado' },
+          sistema: { id: 'sys_x', nome: 'Cripta d20', tipo: 'op2' },
         }),
       ],
     }),

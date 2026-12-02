@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { eq } from 'drizzle-orm';
 import {
+  CONFIG_OP2,
   fichaDoDavi,
   type CampanhaDetalhe,
   type Personagem,
@@ -538,8 +539,8 @@ describe('PUT /api/campanhas/:id/meu-personagem', () => {
       .values({
         id: 'sys_cripta',
         nome: 'Cripta',
-        tipo: 'inventado',
-        config: { versao: 1, dadoPrincipal: '1d20', atributos: ['Força'], regrasDaCasa: '' },
+        tipo: 'op2',
+        config: CONFIG_OP2,
       })
       .run();
     const cripta = await novoCaso(a, ana, { nome: 'Cripta', sistemaId: 'sys_cripta' });

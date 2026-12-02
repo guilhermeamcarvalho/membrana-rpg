@@ -1,6 +1,7 @@
 // Campanha (caso): o que se pode enviar ao criar e ao editar, e o que a API devolve.
 import { z } from 'zod';
 import type { Papel } from '../permissoes.ts';
+import type { TipoDeSistema } from '../sistemas.ts';
 import { esquemaNovoConvite } from './convite.ts';
 import type { PersonagemEmUso } from './personagem.ts';
 
@@ -140,7 +141,7 @@ export interface CampanhaNaLista {
   nome: string;
   gancho: string | null;
   papel: Papel;
-  sistema: { id: string; nome: string; tipo: 'op2' | 'inventado' };
+  sistema: { id: string; nome: string; tipo: TipoDeSistema };
   /** Quem mestra. Nulo só se o mestre apagou a conta. */
   mestre: { id: string; nome: string } | null;
   situacao: SituacaoDoCaso;

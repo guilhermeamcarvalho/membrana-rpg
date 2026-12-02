@@ -25,9 +25,27 @@ export function abrirBanco(caminho: string) {
 
 export type Banco = ReturnType<typeof abrirBanco>['db'];
 
-/** Aplica as migrações que ainda não rodaram neste banco. */
+/**
+ * Aplica as migrações que ainda não rodaram neste banco.
+ *
+ * As chaves estrangeiras ficam desligadas durante a migração: o drizzle reconstrói uma tabela
+ * (CREATE nova, copia, DROP, RENAME) para mudar um CHECK, e o DROP falharia com tabelas que
+ * apontam para ela. O `PRAGMA foreign_keys` dentro do arquivo .sql não adianta, porque roda
+ * dentro da transação da migração, onde o SQLite o ignora. No fim, `foreign_key_check` garante
+ * que nenhuma referência ficou quebrada antes de religar.
+ */
 export function migrar(db: Banco) {
-  migrate(db, { migrationsFolder: PASTA_DAS_MIGRACOES });
+  const sqlite = db.$client;
+  sqlite.pragma('foreign_keys = OFF');
+  try {
+    migrate(db, { migrationsFolder: PASTA_DAS_MIGRACOES });
+    const quebradas = sqlite.pragma('foreign_key_check') as unknown[];
+    if (quebradas.length > 0) {
+      throw new Error(`Migração deixou ${String(quebradas.length)} referência(s) quebrada(s).`);
+    }
+  } finally {
+    sqlite.pragma('foreign_keys = ON');
+  }
 }
 
 export { schema };

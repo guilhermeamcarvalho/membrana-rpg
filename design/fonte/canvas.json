@@ -69,15 +69,6 @@
    "page": "desk",
    "expand": "fill"
   },
-  "NovoCaso-Inventado.dc.html": {
-   "x": 1520,
-   "y": 1520,
-   "w": 1440,
-   "h": 1250,
-   "title": "05 · Novo caso · RPG inventado",
-   "page": "desk",
-   "expand": "fill"
-  },
   "Personagens.dc.html": {
    "x": 3040,
    "y": 1520,
@@ -102,15 +93,6 @@
    "w": 1440,
    "h": 1250,
    "title": "08 · Ficha · Ordem Paranormal",
-   "page": "desk",
-   "expand": "fill"
-  },
-  "Ficha-Inventado.dc.html": {
-   "x": 3040,
-   "y": 2890,
-   "w": 1440,
-   "h": 1150,
-   "title": "09 · Ficha · sistema próprio em edição",
    "page": "desk",
    "expand": "fill"
   },
@@ -372,11 +354,9 @@
   "Central.dc.html",
   "Casos.dc.html",
   "NovoCaso.dc.html",
-  "NovoCaso-Inventado.dc.html",
   "Personagens.dc.html",
   "Criar.dc.html",
   "Ficha.dc.html",
-  "Ficha-Inventado.dc.html",
   "Mesa.dc.html",
   "Mesa-Mestre.dc.html",
   "Mesa-Teste.dc.html",

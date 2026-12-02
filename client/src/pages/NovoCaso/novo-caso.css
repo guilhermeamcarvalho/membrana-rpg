@@ -44,10 +44,6 @@
   accent-color: var(--red);
   flex: none;
 }
-.novo-sistema.desligado {
-  cursor: not-allowed;
-  opacity: 0.6;
-}
 .novo-nome {
   font: 400 var(--t-h2) var(--f-disp);
 }

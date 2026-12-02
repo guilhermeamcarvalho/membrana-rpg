@@ -224,9 +224,7 @@ function CartaoDoCaso({ caso }: { caso: CampanhaNaLista }) {
         <span className={`lab ${papel.tom}`}>
           Nº {numeroDoCaso(caso.numero)} · {papel.rotulo}
         </span>
-        <Tag {...(caso.sistema.tipo === 'inventado' && { tone: 'gold' as const })}>
-          {etiquetaDoSistema(caso.sistema)}
-        </Tag>
+        <Tag>{etiquetaDoSistema(caso.sistema)}</Tag>
       </div>
       <b className="h3">{caso.nome}</b>
       <span className="small muted">{detalhes.join(' · ')}</span>

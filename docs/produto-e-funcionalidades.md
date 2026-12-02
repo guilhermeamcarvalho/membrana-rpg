@@ -4,13 +4,13 @@ Nov 18, 2026 · @Guilherme
 
 ## Visão do produto
 
-A MEMBRANA é uma mesa virtual para um grupo de amigos jogar RPG de mesa online: Ordem Paranormal II e sistemas inventados pelo próprio grupo. Ela reúne ficha, mapa, breu, pistas, dados, chat e trilha sonora num só lugar, com o visual de dossiê da marca MEMBRANA.
+A MEMBRANA é uma mesa virtual para um grupo de amigos jogar RPG de mesa online: Ordem Paranormal II. Ela reúne ficha, mapa, breu, pistas, dados, chat e trilha sonora num só lugar, com o visual de dossiê da marca MEMBRANA.
 
 Esta documentação tem três abas:
 
 - **Produto e funcionalidades** (esta): o que o sistema faz, para quem e com quais permissões.
 - **Arquitetura técnica:** como o sistema é construído, hospedado e testado.
-- **Regras do jogo:** as regras que o motor implementa e como um sistema inventado é configurado.
+- **Regras do jogo:** as regras que o motor implementa.
 
 ### Papéis
 
@@ -49,7 +49,7 @@ São 10 telas. A Mesa é onde o jogo acontece; as outras preparam ou registram o
 | Tela | Para que serve | Quem usa | Arquivo no protótipo |
 | --- | --- | --- | --- |
 | Central | Início: caso em andamento, convites, próximas sessões | Todos | `OPCentral` |
-| Casos | Lista de casos com abas Ordem Paranormal e RPGs inventados; diário, quadro de pistas, objetivos | Todos | `OPCasos` |
+| Casos | Lista de casos com filtros e busca; diário, quadro de pistas, objetivos | Todos | `OPCasos` |
 | Novo caso | Criar um caso: sistema de jogo, premissa, regras, agenda e convites | Mestre | `OPNovoCaso` |
 | Criar personagem | Passo a passo ou ficha em branco | Jogador | `OPCriar` |
 | Ficha | Atributos, perícias, testes, PV/PD, foto, token, itens e pistas | Jogador (mestre consulta) | `OPFicha` |
@@ -61,13 +61,12 @@ São 10 telas. A Mesa é onde o jogo acontece; as outras preparam ou registram o
 
 ## Casos, campanhas e sistemas de jogo
 
-Cada caso pertence a um sistema de jogo. A tela Casos separa os casos em duas abas, Ordem Paranormal e RPGs inventados, além de uma aba com todos.
+Todo caso é de Ordem Paranormal II. A tela Casos filtra por situação, papel e busca.
 
 | Código | Requisito |
 | --- | --- |
-| RF-01 | O mestre cria um caso escolhendo o sistema: Ordem Paranormal II ou RPG inventado |
-| RF-02 | Num RPG inventado, o mestre informa nome do sistema, dado principal (1d20, 2d6, 1d100 ou parada de d6), atributos e regras da casa |
-| RF-03 | A lista de casos filtra por Todos, Ordem Paranormal e RPGs inventados, com a contagem de cada aba e uma etiqueta no cartão do caso |
+| RF-01 | O mestre cria um caso de Ordem Paranormal II |
+| RF-03 | A lista de casos filtra por situação (em curso ou encerrado), por papel (mestre) e por busca no nome do caso ou do mestre |
 | RF-04 | O mestre define premissa, capa, tipo de personagens, nível inicial, DT padrão, vagas, agenda e convites |
 | RF-05 | Jogadores entram no caso por código ou link de convite |
 | RF-06 | Cada caso tem diário, quadro de pistas com ligações, objetivos e linha do tempo |
@@ -262,7 +261,6 @@ Todas as funcionalidades pedidas estão no protótipo navegável do Claude Desig
 | Escudo do mestre | Sim | Mestre |
 | Guia lateral para narrar cenas com pontos de interesse e pistas | Sim | Mesa: aba Guia |
 | Trilha sonora para todos | Sim | Mesa: aba Mestre e topo da mesa |
-| Abas Ordem Paranormal e RPGs inventados | Sim | Casos e Novo caso |
 | Ficha manual com dados físicos e modal de sucesso ou fracasso | Sim | Ficha, Mesa, Mesa no celular e Criar personagem |
 
 ### Limitações conhecidas do protótipo
@@ -271,7 +269,6 @@ Todas as funcionalidades pedidas estão no protótipo navegável do Claude Desig
 - **Dados no navegador:** mapas, breu, tokens, props, pistas, salas e o escudo ficam salvos no navegador de quem usa, não num servidor. Imagens grandes podem não caber e valem só na sessão.
 - **Músicas enviadas:** tocam só até recarregar a página; os ambientes prontos sempre funcionam.
 - **Celular:** a mesa no celular move o token e investiga, mas ainda não tem props, pistas no mapa, breu editável nem controles de trilha.
-- **RPGs inventados:** o caso guarda o sistema configurado e aparece na aba própria, mas a ficha ainda é a de Ordem Paranormal; a ficha com os atributos configurados fica para a versão real.
 - **Dados físicos:** o app confia no resultado que o jogador informa. No celular, a falha crítica é registrada, mas ainda não pede o d8 da tabela.
 - **Regras provisórias:** as habilidades de Analista, Vigilante e das ocupações foram criadas para o protótipo e devem ser trocadas pelas do manual completo.
 - **Propriedade intelectual:** Ordem Paranormal pertence a terceiros. Uso privado entre amigos tem risco baixo; publicar ou cobrar exige licença.

@@ -1,6 +1,5 @@
 // Edição da ficha de Ordem Paranormal II, com todos os campos numa página (RF-08) e os avisos
-// RF-09. Usada pela ficha em branco (#44) e pelo modo de edição da tela Ficha (#47, artboard
-// Ficha-Inventado). Erros (como PV acima do máximo) bloqueiam salvar, aparecem no campo e levam o
+// RF-09. Usada pela ficha em branco (#44) e pelo modo de edição da tela Ficha (#47). Erros (como PV acima do máximo) bloqueiam salvar, aparecem no campo e levam o
 // foco até ele; avisos da regra de criação não bloqueiam. O rascunho é separado do estado salvo:
 // Cancelar descarta.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';

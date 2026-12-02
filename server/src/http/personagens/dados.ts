@@ -3,7 +3,7 @@
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
-  esquemaDaFicha,
+  esquemaFichaOp2,
   migrarFicha,
   podeEditarFicha,
   podeVerFicha,
@@ -26,22 +26,12 @@ export const PERSONAGEM_NAO_ENCONTRADO = new ErroDaApi(
   'Não encontramos este personagem.',
 );
 
-export type TipoDeSistema = 'op2' | 'inventado';
-
 /**
- * Valida a ficha com o schema do sistema. Ficha errada é 422, com cada campo como `ficha.pv`,
- * para a tela marcar o lugar certo.
+ * Valida a ficha com o schema de Ordem Paranormal II. Ficha errada é 422, com cada campo como
+ * `ficha.pv`, para a tela marcar o lugar certo.
  */
-export function validarFicha(tipo: TipoDeSistema, ficha: unknown): FichaOp2 {
-  const esquema = esquemaDaFicha(tipo);
-  if (!esquema) {
-    throw new ErroDaApi(
-      422,
-      'SISTEMA_SEM_FICHA',
-      'Este sistema ainda não tem ficha. Por enquanto, só Ordem Paranormal II.',
-    );
-  }
-  const resultado = esquema.safeParse(ficha);
+export function validarFicha(ficha: unknown): FichaOp2 {
+  const resultado = esquemaFichaOp2.safeParse(ficha);
   if (resultado.success) return resultado.data;
   const campos: ErrosPorCampo = {};
   for (const problema of resultado.error.issues) {
@@ -66,8 +56,7 @@ export function carregar(db: Banco, id: string) {
 export type LinhaDePersonagem = ReturnType<typeof carregar>;
 
 /** Para a resposta: a ficha guardada passa de novo pelo schema (validada também na saída). */
-export function paraApi({ personagem: p, tipo }: LinhaDePersonagem): Personagem {
-  if (tipo !== 'op2') throw new Error(`Sistema sem ficha: ${tipo}`);
+export function paraApi({ personagem: p }: LinhaDePersonagem): Personagem {
   return {
     id: p.id,
     donoId: p.ownerId,

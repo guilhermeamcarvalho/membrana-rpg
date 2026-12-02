@@ -13,11 +13,12 @@ import {
 } from 'drizzle-orm/sqlite-core';
 import {
   DT_PADRAO,
+  TIPOS_DE_SISTEMA,
   type Agenda,
   type AreaDoBreu,
   type AreaDeNevoa,
   type DadoDoItem,
-  type ConfigDeSistema,
+  type ConfigOp2,
   type DesafioDoPoi,
   type EstadoDaMesa,
   type EstadoDoDesafio,
@@ -121,7 +122,7 @@ export const sessions = sqliteTable(
   (t) => [index('sessions_user').on(t.userId)],
 );
 
-/** Ordem Paranormal II e cada RPG inventado do grupo. O config é validado pelo schema do shared. */
+/** Os sistemas de jogo (hoje só Ordem Paranormal II). O config é validado pelo schema do shared. */
 export const gameSystems = sqliteTable(
   'game_systems',
   {
@@ -129,10 +130,10 @@ export const gameSystems = sqliteTable(
       .primaryKey()
       .$defaultFn(() => novoId('sys')),
     nome: text('nome').notNull(),
-    tipo: text('tipo', { enum: ['op2', 'inventado'] }).notNull(),
-    config: text('config', { mode: 'json' }).$type<ConfigDeSistema>().notNull(),
+    tipo: text('tipo', { enum: TIPOS_DE_SISTEMA }).notNull(),
+    config: text('config', { mode: 'json' }).$type<ConfigOp2>().notNull(),
   },
-  (t) => [check('game_systems_tipo', sql`${t.tipo} in ('op2', 'inventado')`)],
+  (t) => [check('game_systems_tipo', sql`${t.tipo} in ('op2')`)],
 );
 
 export const campaigns = sqliteTable(

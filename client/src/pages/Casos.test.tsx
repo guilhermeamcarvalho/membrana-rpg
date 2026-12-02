@@ -21,24 +21,22 @@ const LISTA: CampanhaNaLista[] = [
   caso({
     id: 'c3',
     numero: 31,
-    nome: 'As Cinzas de Vel’Kar',
-    sistema: { id: 'sys_9', nome: 'Cinzas d20', tipo: 'inventado' },
+    nome: 'A Casa da Rua Augusta',
     mestre: { id: 'usr_7', nome: 'Diego Moreira' },
   }),
   caso({ id: 'c4', numero: 9, nome: 'Ala 13', situacao: 'encerrado' }),
 ];
 
-const TODOS: Filtros = { sistema: 'todos', situacao: null, soMestre: false, busca: '' };
+const TODOS: Filtros = { situacao: null, soMestre: false, busca: '' };
 const nomes = (l: CampanhaNaLista[]) => l.map((c) => c.nome);
 
 describe('filtrarCasos', () => {
-  it('sistema, chips e busca funcionam juntos', () => {
-    expect(nomes(filtrarCasos(LISTA, { ...TODOS, sistema: 'inventados' }))).toEqual([
-      'As Cinzas de Vel’Kar',
+  it('chips e busca funcionam juntos', () => {
+    expect(nomes(filtrarCasos(LISTA, { ...TODOS, situacao: 'em-curso' }))).toEqual([
+      'O Sinal de Santa Ermida',
+      'Maré de Concreto',
+      'A Casa da Rua Augusta',
     ]);
-    expect(
-      nomes(filtrarCasos(LISTA, { ...TODOS, sistema: 'ordem', situacao: 'em-curso' })),
-    ).toEqual(['O Sinal de Santa Ermida', 'Maré de Concreto']);
     expect(nomes(filtrarCasos(LISTA, { ...TODOS, soMestre: true, busca: 'mare' }))).toEqual([
       'Maré de Concreto',
     ]);
@@ -47,7 +45,7 @@ describe('filtrarCasos', () => {
 
   it('a busca acha pelo nome do mestre, sem ligar para acento e maiúscula', () => {
     expect(nomes(filtrarCasos(LISTA, { ...TODOS, busca: 'DIÉGO' }))).toEqual([
-      'As Cinzas de Vel’Kar',
+      'A Casa da Rua Augusta',
     ]);
   });
 });
@@ -88,7 +86,7 @@ function servidorDeCasos(extra: Respostas = {}) {
 const listaDeCasos = () => screen.findByRole('navigation', { name: 'Casos' });
 
 describe('página Casos', () => {
-  it('mostra os casos com número, papel e situação; contagem em cada aba', async () => {
+  it('mostra os casos com número, papel, situação e sistema', async () => {
     servidorDeCasos();
     abrir('/casos');
 
@@ -96,17 +94,14 @@ describe('página Casos', () => {
     expect(within(lista).getAllByRole('link')).toHaveLength(4);
     expect(within(lista).getByText('Nº 022 · Mestre')).toBeDefined();
     expect(within(lista).getByText(/Encerrado · Ordem/)).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Todos 4' })).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Ordem 3' })).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Inventados 1' })).toBeDefined();
+    expect(screen.queryByRole('group', { name: 'Filtrar por sistema' })).toBeNull();
   });
 
-  it('filtro, chip e busca juntos, guardados na URL', async () => {
+  it('chip e busca juntos, guardados na URL', async () => {
     servidorDeCasos();
     abrir('/casos');
     await listaDeCasos();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ordem 3' }));
     fireEvent.click(screen.getByRole('button', { name: 'Em curso' }));
     fireEvent.change(screen.getByLabelText('Buscar caso ou mestre'), {
       target: { value: 'marta' },
@@ -121,7 +116,7 @@ describe('página Casos', () => {
     expect(screen.getByRole('button', { name: 'Em curso' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
-    expect(endereco()).toBe('/casos?sistema=ordem&situacao=em-curso&q=marta');
+    expect(endereco()).toBe('/casos?situacao=em-curso&q=marta');
   });
 
   it('busca sem resultado mostra o estado vazio e "Limpar filtros" volta tudo', async () => {
@@ -137,7 +132,7 @@ describe('página Casos', () => {
 
   it('/casos/:id abre o dossiê; clicar noutro caso troca a URL e mantém os filtros', async () => {
     servidorDeCasos();
-    abrir('/casos/c1?sistema=ordem');
+    abrir('/casos/c1');
 
     const dossie = await screen.findByRole('region', { name: 'Dossiê do caso' });
     expect(
@@ -152,7 +147,7 @@ describe('página Casos', () => {
     fireEvent.click(within(await listaDeCasos()).getByRole('link', { name: /Maré de Concreto/ }));
 
     await waitFor(() => {
-      expect(endereco()).toBe('/casos/c2?sistema=ordem');
+      expect(endereco()).toBe('/casos/c2');
     });
     expect(
       await screen.findByRole('heading', { name: 'Maré de Concreto', level: 2 }),
@@ -200,7 +195,7 @@ describe('excluir caso', () => {
 
   it('só libera com o nome digitado; exclui, tira da lista e volta para Casos', async () => {
     const chamadas = servidorDeCasos({ 'DELETE /api/campanhas/c2': json(204) });
-    abrir('/casos/c2?sistema=ordem');
+    abrir('/casos/c2');
     const janela = await abrirExclusao();
     const botao = within(janela).getByRole('button', { name: 'Excluir para sempre' });
     const campo = within(janela).getByLabelText('Digite o nome do caso para confirmar');
@@ -212,7 +207,7 @@ describe('excluir caso', () => {
     fireEvent.click(botao);
 
     await waitFor(() => {
-      expect(endereco()).toBe('/casos?sistema=ordem');
+      expect(endereco()).toBe('/casos');
     });
     expect(await screen.findByText('Caso excluído')).toBeDefined();
     expect(chamadas.find((c) => c.metodo === 'DELETE')?.corpo).toEqual({

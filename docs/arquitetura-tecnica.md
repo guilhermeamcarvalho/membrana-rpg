@@ -33,7 +33,7 @@ O catálogo completo, com códigos de RF-01 a RF-82, está na aba Produto e func
 - **Mestre:** guia de cena na mesa e escudo editável, com as mesmas salas nos dois.
 - **Mídia:** mapas, props, tokens, fotos e músicas enviados pelo grupo.
 - **Trilha sonora:** o mestre toca e todos ouvem, cada um no próprio volume.
-- **Sistemas:** Ordem Paranormal II completo e RPGs inventados por configuração.
+- **Sistema:** Ordem Paranormal II completo.
 
 ### Não funcionais
 
@@ -78,7 +78,6 @@ membrana/
     src/db/            Drizzle + SQLite, migrações
   shared/
     regras/op2/        Ordem Paranormal II: testes, críticos, perfis, desafios
-    regras/inventado/  sistemas da casa resolvidos por configuração
     schemas/           Zod: comandos, eventos, ficha, pista, prop
     permissoes.ts      quem pode o quê
   data/                membrana.db e uploads/ (fora do Git)
@@ -104,7 +103,6 @@ export function resolverTeste(
 - **Dados rolados no servidor:** a ficha pode mostrar uma prévia, mas o resultado oficial vem do servidor e fica no registro da sessão.
 - **Ficha validada:** a ficha é guardada como JSON com `versao` e validada por um schema Zod na entrada e na saída.
 - **Habilidades como dados:** a Gambiarra (+d4 em Máquinas ou Crime, custa 2 PV, uma vez por cena) é um modificador com custo e limite, não um caso especial na tela.
-- **RPGs inventados:** `shared/regras/inventado` lê a configuração do caso (dado principal, atributos) e resolve os testes. Um sistema novo do grupo não exige código novo; as regras ficam na aba Regras do jogo.
 
 ## Mesa ao vivo
 
@@ -320,7 +318,7 @@ erDiagram
 - **Modo WAL ligado:** leituras e escritas não se bloqueiam, e o backup pode copiar o banco com o app rodando.
 - **Notas do mestre separadas:** `rooms.notas_mestre`, `clues.nota_mestre` e `gm_notes` nunca entram nas respostas para jogadores.
 - **Pistas:** `clues` guarda a pista no mapa; `clue_holders` diz quem a tem e se ela já foi apresentada ao grupo. Enviar, revogar e apresentar mexem só nessa tabela.
-- **Sistemas:** `game_systems` tem uma linha para Ordem Paranormal II e uma para cada RPG inventado. O campo `config` guarda dado principal, atributos e regras da casa; a ficha valida contra ele.
+- **Sistemas:** `game_systems` tem uma linha só, a de Ordem Paranormal II (`tipo = 'op2'`). O campo `config` guarda dados, atributos, perícias, recursos e a DT padrão.
 - **Registro da sessão:** `session_log` guarda rolagens, pistas apresentadas e eventos importantes para a aba Acontecimentos e o resumo da sessão.
 - **Migrações:** feitas com Drizzle e versionadas no Git; nunca altere o banco à mão.
 
@@ -415,7 +413,6 @@ Nove decisões definem o projeto. Todas puxam para o mais simples que ainda func
 | 6 | Konva para o mapa | PixiJS, ou DOM como no protótipo | Mais simples de usar com React; aguenta mapas e tokens de um grupo |
 | 7 | VPS com systemd e Caddy | Plataforma gerenciada | Custo mínimo e prática de Linux; Fly.io fica como alternativa |
 | 8 | Trilha por comando; cada navegador toca o próprio áudio | Transmitir o áudio do mestre ao vivo | Sem servidor de mídia, sem atraso acumulado e com volume individual |
-| 9 | RPGs inventados por configuração | Um módulo de código por sistema | Criar um sistema da casa vira preencher um formulário, sem deploy |
 
 ## Plano
 
