@@ -131,6 +131,11 @@ describe('a mesma estrutura serve para outras habilidades', () => {
     expect(
       erroDe(() => aplicarModificador({ ...analista(), pd: 1 }, pesquisa(), focoMental)).campo,
     ).toBe('pd');
+
+    const esforco: Habilidade = { ...focoMental, nome: 'Esforço', custo: { pv: 2 } };
+    expect(
+      erroDe(() => aplicarModificador({ ...analista(), pv: 1 }, pesquisa(), esforco)).message,
+    ).toBe('Esforço custa 2 PV, e só há 1.');
   });
 });
 

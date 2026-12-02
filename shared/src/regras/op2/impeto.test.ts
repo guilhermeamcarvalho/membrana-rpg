@@ -88,6 +88,7 @@ describe('gastar Ímpeto', () => {
       'impeto',
     );
     expect(gastarBarraEspecial({ ...analista(), impeto: 3 }).impeto).toBe(0);
+    expect(erroDe(() => gastarBarraEspecial({ ...fichaDoDavi(), impeto: 3 })).campo).toBe('impeto');
 
     const vigilante = { ...fichaDoDavi(), perfil: 'vigilante' as const, impeto: 3 };
     expect(erroDe(() => gastarImpetoNoAtributo(vigilante, 'fisico')).campo).toBe('impeto');

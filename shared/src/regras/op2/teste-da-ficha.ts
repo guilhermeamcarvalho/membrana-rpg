@@ -111,6 +111,7 @@ export const pedeD4 = (d8: number): boolean => d8 === 5 || d8 === 6;
  */
 function concluirTeste(
   { ficha, teste, efeitos }: TestePreparado,
+  periciaId: PericiaOp2,
   resultado: ResultadoDeTeste,
   dadosDaFalha: () => { d8: number; d4?: number | undefined },
 ): TesteDaFicha {
@@ -131,8 +132,7 @@ function concluirTeste(
   }
 
   const impetoAntes = atual.impeto;
-  const atributo = teste.periciaId ? atributoDaPericia(teste.periciaId) : undefined;
-  atual = registrarResultadoNoImpeto(atual, resultado.veredito, atributo);
+  atual = registrarResultadoNoImpeto(atual, resultado.veredito, atributoDaPericia(periciaId));
   if (atual.impeto > impetoAntes) {
     const nomeBarra = recursoDoPerfil(atual.perfil).nome;
     const maxBarra = maximoDaBarraDePerfil(atual);
@@ -145,7 +145,7 @@ function concluirTeste(
 export function testarPericia(ficha: FichaOp2, pedido: PedidoDeTesteOp2, rng: Rng): TesteDaFicha {
   const preparado = prepararTeste(ficha, pedido);
   const resultado = resolverTeste(preparado.teste, rng);
-  return concluirTeste(preparado, resultado, () => {
+  return concluirTeste(preparado, pedido.periciaId, resultado, () => {
     const d8 = rolar('d8', rng);
     return pedeD4(d8) ? { d8, d4: rolar('d4', rng) } : { d8 };
   });
@@ -195,7 +195,12 @@ export function registrarTesteInformado(
       }
     }
   }
-  return concluirTeste(preparado, resultado, () => falha as NonNullable<typeof falha>);
+  return concluirTeste(
+    preparado,
+    pedido.periciaId,
+    resultado,
+    () => falha as NonNullable<typeof falha>,
+  );
 }
 
 /**
