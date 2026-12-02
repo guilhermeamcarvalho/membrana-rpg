@@ -1,5 +1,11 @@
 // Como um caso aparece em texto: número, papel, datas, agenda e os links que levam a ele.
-import { DIAS_DA_SEMANA, type Agenda, type CampanhaNaLista, type Papel } from '@membrana/shared';
+import {
+  DIAS_DA_SEMANA,
+  type Agenda,
+  type CampanhaNaLista,
+  type Papel,
+  type TipoDeSistema,
+} from '@membrana/shared';
 
 /** 17 → "017". Sem número (caso antigo), "—". */
 export function numeroDoCaso(numero: number | null): string {
@@ -11,9 +17,11 @@ export const PAPEL = {
   jogador: { rotulo: 'Jogador', voce: 'você joga', tom: 'red' },
 } as const satisfies Record<Papel, { rotulo: string; voce: string; tom: 'gold' | 'red' }>;
 
-/** "Ordem" ou "Inventado", para a etiqueta do cartão. */
+const ETIQUETA_DO_SISTEMA = { op2: 'Ordem' } as const satisfies Record<TipoDeSistema, string>;
+
+/** "Ordem", para a etiqueta do cartão. */
 export function etiquetaDoSistema(sistema: CampanhaNaLista['sistema']): string {
-  return sistema.tipo === 'op2' ? 'Ordem' : 'Inventado';
+  return ETIQUETA_DO_SISTEMA[sistema.tipo];
 }
 
 /** "21h" ou "21h30". */

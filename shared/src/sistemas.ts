@@ -1,8 +1,12 @@
 // Configuração de um sistema de jogo, guardada em game_systems.config.
-// Ordem Paranormal II tem regras em código (shared/regras/op2); RPG inventado é só configuração.
+// Por enquanto só Ordem Paranormal II, com regras em código (shared/regras/op2).
 // Referência: docs/regras-do-jogo.md.
 import { z } from 'zod';
 import { ATRIBUTOS_OP2, PERICIAS_OP2 } from './regras/op2/pericias.ts';
+
+/** Os tipos de sistema que o app conhece. */
+export const TIPOS_DE_SISTEMA = ['op2'] as const;
+export type TipoDeSistema = (typeof TIPOS_DE_SISTEMA)[number];
 
 export const DADOS = ['d4', 'd6', 'd8', 'd10', 'd12'] as const;
 export const esquemaDado = z.enum(DADOS);
@@ -59,22 +63,7 @@ export const esquemaConfigOp2 = z
     }
   });
 
-/** RPG inventado: os quatro campos que o mestre preenche ao criar o caso. */
-export const esquemaConfigInventado = z.object({
-  versao: z.literal(1),
-  dadoPrincipal: z.enum(['1d20', '2d6', '1d100', 'parada-d6']),
-  atributos: z.array(z.string().min(1)).min(1),
-  regrasDaCasa: z.string(),
-});
-
 export type ConfigOp2 = z.infer<typeof esquemaConfigOp2>;
-export type ConfigInventado = z.infer<typeof esquemaConfigInventado>;
-export type ConfigDeSistema = ConfigOp2 | ConfigInventado;
-
-/** Valida o config conforme o tipo do sistema. */
-export function esquemaDoConfig(tipo: 'op2' | 'inventado') {
-  return tipo === 'op2' ? esquemaConfigOp2 : esquemaConfigInventado;
-}
 
 /* ---------- Ordem Paranormal II ---------- */
 

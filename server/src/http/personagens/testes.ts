@@ -99,9 +99,6 @@ function paraTestar(app: FastifyInstance, request: FastifyRequest<{ Params: { id
       'Só quem joga com este personagem ou o mestre do caso pode testar por ele.',
     );
   }
-  if (linha.tipo !== 'op2') {
-    throw new ErroDaApi(422, 'SISTEMA_SEM_FICHA', 'Este sistema ainda não tem testes pela ficha.');
-  }
   return {
     usuario,
     linha,
@@ -135,7 +132,7 @@ function gravarTeste(
   origem: OrigemDoTeste,
 ) {
   // A ficha nova passa pelo schema antes de ir para o banco, como numa edição.
-  const fichaNova = validarFicha(linha.tipo, teste.ficha);
+  const fichaNova = validarFicha(teste.ficha);
   const registro: Registro = {
     periciaId,
     atributo: atributoDaPericia(periciaId),

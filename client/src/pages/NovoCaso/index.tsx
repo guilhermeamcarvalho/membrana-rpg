@@ -98,15 +98,6 @@ function Premissa({ r, mudar, erro }: PropsDoPasso) {
               </span>
             </span>
           </label>
-          <label className="card novo-sistema desligado">
-            <input type="radio" name="sistema" disabled aria-describedby="inventado-em-breve" />
-            <span className="col" style={{ gap: 4 }}>
-              <b className="h3">RPG inventado</b>
-              <span id="inventado-em-breve" className="small muted">
-                Vocês definem o dado, os atributos e os recursos. Chega numa próxima versão.
-              </span>
-            </span>
-          </label>
         </div>
       </fieldset>
 

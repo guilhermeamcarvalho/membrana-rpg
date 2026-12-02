@@ -497,7 +497,6 @@ export function Criar() {
   );
   const caso = usoDoCaso.carga.estado === 'pronto' ? usoDoCaso.carga.dados : null;
   const casoFalhou = usoDoCaso.carga.estado === 'erro';
-  const outroSistema = caso !== null && caso.sistema.tipo !== 'op2';
   const [r, setR] = useState<Rascunho>(() => lerRascunho(userId, casoId));
   const nivel = r.nivel ?? caso?.nivelInicial ?? 1;
   const [tentados, setTentados] = useState<ReadonlySet<number>>(() => new Set());
@@ -604,7 +603,7 @@ export function Criar() {
   const props: PropsDoPasso = { r, mudar, erro, permitirFisico };
   const titulo = TITULOS[passo] ?? TITULOS[0];
   // Veio de um caso que ainda não carregou (ou falhou): criar agora salvaria o personagem sem caso.
-  const bloqueado = (casoId !== null && caso === null) || outroSistema;
+  const bloqueado = casoId !== null && caso === null;
 
   const passoAtual = PASSOS[passo];
   return (
@@ -706,12 +705,6 @@ export function Criar() {
         {casoFalhou && (
           <Banner tone="err">
             Não encontramos este caso. <Link to="/personagens">Voltar para Personagens</Link>
-          </Banner>
-        )}
-        {outroSistema && (
-          <Banner tone="warn">
-            {caso.nome} usa {caso.sistema.nome}. A criação guiada é de Ordem Paranormal II; peça ao
-            mestre a ficha do sistema do caso.
           </Banner>
         )}
 

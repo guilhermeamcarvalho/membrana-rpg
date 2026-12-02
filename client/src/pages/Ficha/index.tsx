@@ -10,7 +10,7 @@ import {
   type Personagem,
 } from '@membrana/shared';
 import { pedir } from '../../auth/api.ts';
-import { Async, Banner, Tag, useCarga, useToast } from '../../ui/index.ts';
+import { Async, Tag, useCarga, useToast } from '../../ui/index.ts';
 import { Esqueleto, useSalvar } from './comum.tsx';
 import { EdicaoDaFicha } from './Edicao.tsx';
 import { FichaCompleta } from './Ficha.tsx';
@@ -58,36 +58,27 @@ export function FichaEmBranco() {
 
   return (
     <Async uso={uso} falha="O caso não carregou." esqueleto={<Esqueleto />}>
-      {(caso) =>
-        caso && caso.sistema.tipo !== 'op2' ? (
-          <div className="wrap" style={{ paddingTop: 40 }}>
-            <Banner tone="warn">
-              {caso.nome} usa {caso.sistema.nome}. A ficha em branco, por enquanto, é de Ordem
-              Paranormal II.
-            </Banner>
-          </div>
-        ) : (
-          <EdicaoDaFicha
-            inicial={fichaNova({ nivel: caso?.nivelInicial ?? 1 })}
-            titulo="Ficha em branco"
-            contexto={
-              <div className="row wrapx" style={{ gap: 6 }}>
-                <Tag>{caso ? caso.nome : 'Sem caso'}</Tag>
-                <Tag>Ordem Paranormal II</Tag>
-              </div>
-            }
-            rotuloDeSalvar="Criar personagem"
-            permitirFisico={caso?.dadosFisicos !== false}
-            salvando={envio.salvando}
-            errosDoServidor={envio.erros}
-            falha={envio.falha}
-            aoCancelar={() => {
-              void navegar('/personagens');
-            }}
-            aoSalvar={(ficha) => void envio.salvar(ficha)}
-          />
-        )
-      }
+      {(caso) => (
+        <EdicaoDaFicha
+          inicial={fichaNova({ nivel: caso?.nivelInicial ?? 1 })}
+          titulo="Ficha em branco"
+          contexto={
+            <div className="row wrapx" style={{ gap: 6 }}>
+              <Tag>{caso ? caso.nome : 'Sem caso'}</Tag>
+              <Tag>Ordem Paranormal II</Tag>
+            </div>
+          }
+          rotuloDeSalvar="Criar personagem"
+          permitirFisico={caso?.dadosFisicos !== false}
+          salvando={envio.salvando}
+          errosDoServidor={envio.erros}
+          falha={envio.falha}
+          aoCancelar={() => {
+            void navegar('/personagens');
+          }}
+          aoSalvar={(ficha) => void envio.salvar(ficha)}
+        />
+      )}
     </Async>
   );
 }

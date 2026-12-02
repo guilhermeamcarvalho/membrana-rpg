@@ -36,7 +36,7 @@ const FISICO_DESLIGADO = new ErroDaApi(422, 'FICHA_INVALIDA', 'A ficha tem campo
 /** O sistema escolhido, ou 400 no campo. */
 function sistema(app: FastifyInstance, id: string) {
   const linha = app.db
-    .select({ id: gameSystems.id, tipo: gameSystems.tipo })
+    .select({ id: gameSystems.id })
     .from(gameSystems)
     .where(eq(gameSystems.id, id))
     .get();
@@ -69,8 +69,8 @@ export const rotas: FastifyPluginAsync = (app) => {
       }
       sistemaId = campanha.systemId;
     }
-    const { tipo } = sistema(app, sistemaId);
-    const ficha = validarFicha(tipo, dados.ficha);
+    sistema(app, sistemaId);
+    const ficha = validarFicha(dados.ficha);
     if (ficha.modoDados === 'fisico' && !casoPermiteFisico(app.db, campanhaId))
       throw FISICO_DESLIGADO;
 
@@ -118,7 +118,7 @@ export const rotas: FastifyPluginAsync = (app) => {
       );
     }
     const dados = validar(esquemaEdicaoDePersonagem, request.body);
-    const ficha = validarFicha(linha.tipo, dados.ficha);
+    const ficha = validarFicha(dados.ficha);
     // Ficha que já estava no modo físico (o caso mudou depois) pode ser salva como está.
     const virouFisica =
       ficha.modoDados === 'fisico' &&

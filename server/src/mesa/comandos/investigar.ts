@@ -120,9 +120,7 @@ export const tratadoresDeInvestigacao: Tratadores = {
 
     const personagemId = resolverPersonagemId(ctx, pidPedido);
     const alvo = ctx.fichaNoCaso(personagemId);
-    if (!alvo || alvo.tipo !== 'op2') {
-      throw new Recusa('Este sistema ainda não tem testes de investigação.');
-    }
+    if (!alvo) throw new Recusa('Esse personagem não está neste caso.');
     const ficha = migrarFicha(alvo.ficha);
     const periciaId = resolverPericia(periciaPedida, poi);
     const saida: EventoDaMesaSemSeq[] = [...eventosDoTurno];
