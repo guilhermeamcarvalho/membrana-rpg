@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from './Button.tsx';
+import { tocarSom } from '../preferencias.ts';
 import { cx } from './cx.ts';
 import { Icon, type NomeDoIcone } from './Icon.tsx';
 
@@ -312,6 +313,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const show = useCallback((aviso: AvisoNovo) => {
     const id = proximoId.current++;
+    // Com "Som dos dados e avisos" ligado no Perfil, um tom curto.
+    tocarSom('aviso');
     setAvisos((lista) => [...lista, { ...aviso, id }].slice(-MAX_AVISOS));
     return id;
   }, []);

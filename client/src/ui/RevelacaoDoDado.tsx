@@ -11,6 +11,7 @@ import {
   type RegistroDeTeste,
   type Veredito,
 } from '@membrana/shared';
+import { dadosAnimados, tocarSom } from '../preferencias.ts';
 import { cx } from './cx.ts';
 import { Die, type TipoDeDado } from './Display.tsx';
 import { textoDaDt, textoDoTotal, textoDoVeredito } from './ResultadoTeste.tsx';
@@ -109,13 +110,6 @@ const COR_DO_VEREDITO = {
 const GIRO_MS = 650;
 const VISIVEL_MS = 4500;
 
-function querMenosMovimento() {
-  return (
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-}
-
 export function RevelacaoDoDado({
   revelacao,
   aoFechar,
@@ -123,13 +117,19 @@ export function RevelacaoDoDado({
   revelacao: Revelacao;
   aoFechar: () => void;
 }) {
-  const girar = revelacao.girar && !querMenosMovimento();
+  // Sem giro com "Animação dos dados" desligada no Perfil ou "menos movimento" no sistema.
+  const girar = revelacao.girar && dadosAnimados();
   const [girando, setGirando] = useState(girar);
   const [sorteado, setSorteado] = useState<number | undefined>(revelacao.total);
   const fechar = useRef(aoFechar);
   useEffect(() => {
     fechar.current = aoFechar;
   }, [aoFechar]);
+
+  // Com "Som dos dados" ligado no Perfil, um estalo a cada rolagem.
+  useEffect(() => {
+    tocarSom('dado');
+  }, [revelacao.chave]);
 
   // O giro: números ao acaso até parar no total.
   useEffect(() => {

@@ -28,6 +28,7 @@ import {
   type InformacaoDoPoi,
   type NotasDoEscudo,
   type PericiaDoPoi,
+  type Preferencias,
   type Ponto,
   type QuadroDePistas,
   type Tom,
@@ -58,6 +59,11 @@ export const users = sqliteTable('users', {
   itensProntosRecebidos: integer('itens_prontos_recebidos', { mode: 'boolean' })
     .notNull()
     .default(false),
+  /** Preferências do Perfil (4.18). Lidas com `lerPreferencias`: o que faltar vale o padrão. */
+  preferencias: text('preferencias', { mode: 'json' })
+    .$type<Partial<Preferencias>>()
+    .notNull()
+    .default(sql`'{}'`),
   criadoEm: criadoEm(),
 });
 
@@ -101,6 +107,25 @@ export const emailTokens = sqliteTable(
     criadoEm: criadoEm(),
   },
   (t) => [index('email_tokens_user').on(t.userId)],
+);
+
+/**
+ * Links de "esqueci a senha" (4.21). O link leva um código aleatório; aqui fica só o SHA-256
+ * dele. Vale 30 minutos e uma vez só: `usadoEm` marca o uso.
+ */
+export const passwordResets = sqliteTable(
+  'password_resets',
+  {
+    /** SHA-256 (hex) do código que está no link. */
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    expiraEm: integer('expira_em', { mode: 'timestamp_ms' }).notNull(),
+    usadoEm: integer('usado_em', { mode: 'timestamp_ms' }),
+    criadoEm: criadoEm(),
+  },
+  (t) => [index('password_resets_user').on(t.userId)],
 );
 
 /**

@@ -3,6 +3,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gt, lt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { lerPreferencias, type Preferencias } from '@membrana/shared';
 import type { Config } from '../../config.ts';
 import type { Banco } from '../../db/index.ts';
 import { sessions, users } from '../../db/schema.ts';
@@ -22,6 +23,8 @@ export interface Usuario {
   email: string | null;
   /** Se o e-mail foi confirmado (pelo link do cadastro ou pelo Discord). */
   emailConfirmado: boolean;
+  /** Preferências do Perfil (4.18), já com os padrões no que faltar. */
+  preferencias: Preferencias;
 }
 
 declare module 'fastify' {
@@ -61,6 +64,7 @@ export function buscarSessao(db: Banco, token: string, agora = Date.now()): Usua
         nome: users.nome,
         email: users.email,
         emailConfirmadoEm: users.emailConfirmadoEm,
+        preferencias: users.preferencias,
       },
       expiraEm: sessions.expiraEm,
       manter: sessions.manter,
@@ -77,8 +81,34 @@ export function buscarSessao(db: Banco, token: string, agora = Date.now()): Usua
       .where(eq(sessions.id, id))
       .run();
   }
-  const { emailConfirmadoEm, ...usuario } = achada.usuario;
-  return { ...usuario, emailConfirmado: emailConfirmadoEm !== null };
+  const { emailConfirmadoEm, preferencias, ...usuario } = achada.usuario;
+  return {
+    ...usuario,
+    emailConfirmado: emailConfirmadoEm !== null,
+    preferencias: lerPreferencias(preferencias),
+  };
+}
+
+/** A conta como /api/me a devolve, lida de novo do banco (depois de mudar o perfil). */
+export function buscarUsuario(db: Banco, id: string): Usuario | null {
+  const linha = db
+    .select({
+      id: users.id,
+      nome: users.nome,
+      email: users.email,
+      emailConfirmadoEm: users.emailConfirmadoEm,
+      preferencias: users.preferencias,
+    })
+    .from(users)
+    .where(eq(users.id, id))
+    .get();
+  if (!linha) return null;
+  const { emailConfirmadoEm, preferencias, ...usuario } = linha;
+  return {
+    ...usuario,
+    emailConfirmado: emailConfirmadoEm !== null,
+    preferencias: lerPreferencias(preferencias),
+  };
 }
 
 export function apagarSessao(db: Banco, token: string) {

@@ -2,7 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ConvitePublico } from '@membrana/shared';
 import { reiniciarConvitesPendentes } from '../convites/pendentes.ts';
-import { abrir, caso, json, personagem, semRede, servidor } from '../teste/apoio.tsx';
+import {
+  abrir,
+  caso,
+  endereco,
+  json,
+  MARTA,
+  personagem,
+  semRede,
+  servidor,
+} from '../teste/apoio.tsx';
 
 const CHAVE = 'membrana.convites-pendentes.v1';
 const AMANHA = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
@@ -276,5 +285,45 @@ describe('desde a última sessão', () => {
     expect(
       within(bloco).getByRole('link', { name: 'Ver a linha do tempo' }).getAttribute('href'),
     ).toMatch(/cmp_1\?aba=linha-do-tempo$/);
+  });
+});
+
+describe('abrir o celular direto na mesa (Perfil)', () => {
+  const celular = () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: q.includes('width'),
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+  };
+  const comMesaAberta = (preferencias?: object) =>
+    servidor({
+      ...(preferencias && {
+        'GET /api/me': json(200, { usuario: { ...MARTA, preferencias } }),
+      }),
+      'GET /api/campanhas': json(200, {
+        campanhas: [caso({ id: 'cmp_1', mesaAbertaDesde: new Date().toISOString() })],
+      }),
+    });
+
+  beforeEach(() => {
+    sessionStorage.clear();
+  });
+
+  it('no celular, com o mestre na mesa, a Central leva até ela uma vez', async () => {
+    celular();
+    comMesaAberta();
+    abrir('/');
+    await waitFor(() => {
+      expect(endereco()).toBe('/campanhas/cmp_1/mesa');
+    });
+  });
+
+  it('desligado no Perfil, fica na Central', async () => {
+    celular();
+    comMesaAberta({ abrirNaMesa: false });
+    abrir('/');
+    await continuar();
+    expect(endereco()).toBe('/');
   });
 });

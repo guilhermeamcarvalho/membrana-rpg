@@ -6,6 +6,7 @@ import {
   type Papel,
   type TipoDeSistema,
 } from '@membrana/shared';
+import { partesNoFuso } from '../preferencias.ts';
 
 /** 17 → "017". Sem número (caso antigo), "—". */
 export function numeroDoCaso(numero: number | null): string {
@@ -24,10 +25,10 @@ export function etiquetaDoSistema(sistema: CampanhaNaLista['sistema']): string {
   return ETIQUETA_DO_SISTEMA[sistema.tipo];
 }
 
-/** "21h" ou "21h30". */
+/** "21h" ou "21h30", no fuso escolhido no Perfil. */
 export function hora(d: Date): string {
-  const m = d.getMinutes();
-  return `${String(d.getHours())}h${m ? String(m).padStart(2, '0') : ''}`;
+  const { horas, minutos: m } = partesNoFuso(d);
+  return `${String(horas)}h${m ? String(m).padStart(2, '0') : ''}`;
 }
 
 /** O chip da Central quando o mestre está na mesa: "Mesa aberta há 5 min". */
@@ -41,8 +42,9 @@ export function mesaAbertaHa(desde: string, agora = Date.now()): string {
 /** "sex 21/11, 21h". */
 export function quandoCurto(iso: string): string {
   const d = new Date(iso);
-  const dia = DIAS_DA_SEMANA[d.getDay()]?.slice(0, 3).toLowerCase() ?? '';
-  const data = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' }).format(d);
+  const p = partesNoFuso(d);
+  const dia = DIAS_DA_SEMANA[p.diaDaSemana]?.slice(0, 3).toLowerCase() ?? '';
+  const data = `${String(p.dia).padStart(2, '0')}/${String(p.mes).padStart(2, '0')}`;
   return `${dia} ${data}, ${hora(d)}`;
 }
 

@@ -23,12 +23,16 @@ function servidor(rotas: Record<string, Resposta[]>) {
           : new Response(JSON.stringify({ erro: { codigo: 'NAO_AUTENTICADO' } }), { status: 401 }),
       );
     }
-    if (url === '/api/auth/opcoes') return Promise.resolve(new Response('{"discord":true}'));
+    if (url === '/api/auth/opcoes' && !rotas[url]) {
+      return Promise.resolve(new Response('{"discord":true}'));
+    }
     const fila = rotas[url];
     const proxima = fila && fila.length > 1 ? fila.shift() : fila?.[0];
     if (!proxima) return Promise.resolve(new Response('{}', { status: 404 }));
     if (proxima === 'sem-rede') return Promise.reject(new TypeError('Failed to fetch'));
-    if (proxima.status < 300) logado = true;
+    if (proxima.status < 300 && url !== '/api/auth/opcoes' && url !== '/api/auth/esqueci') {
+      logado = true;
+    }
     return Promise.resolve(
       new Response(JSON.stringify(proxima.corpo ?? {}), { status: proxima.status }),
     );
@@ -145,6 +149,27 @@ describe('Entrar', () => {
     expect(screen.getByText(/Peça ao mestre/)).toBeDefined();
   });
 
+  it('com SMTP, "Esqueci a senha" manda o link para o e-mail digitado', async () => {
+    const chamadas = servidor({
+      '/api/auth/opcoes': [{ status: 200, corpo: { discord: false, recuperarSenha: true } }],
+      '/api/auth/esqueci': [{ status: 200 }],
+    });
+    abrir('/entrar');
+
+    digitar('E-mail', 'marta@exemplo.com');
+    fireEvent.click(await screen.findByRole('button', { name: /Esqueci/ }));
+    expect(screen.queryByText(/Peça ao mestre/)).toBeNull();
+    expect(screen.getByLabelText<HTMLInputElement>('E-mail da conta').value).toBe(
+      'marta@exemplo.com',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Mandar link' }));
+
+    expect(await screen.findByText(/mandamos um link para criar uma senha nova/)).toBeDefined();
+    expect(chamadas.find((c) => c.url === '/api/auth/esqueci')?.corpo).toEqual({
+      email: 'marta@exemplo.com',
+    });
+  });
+
   it('leva para Criar conta', async () => {
     servidor({});
     abrir('/entrar');
@@ -236,5 +261,61 @@ describe('Criar conta', () => {
       nome: 'Marta Quintela',
       aceite: true,
     });
+  });
+});
+
+describe('Redefinir senha', () => {
+  it('confere as duas senhas, troca e entra na Central', async () => {
+    const chamadas = servidor({
+      '/api/auth/redefinir': [{ status: 200, corpo: { usuario: { id: 'usr_1', nome: 'Marta' } } }],
+    });
+    abrir('/redefinir-senha?token=codigo-do-link');
+
+    const salvar = await screen.findByRole('button', { name: 'Salvar e entrar' });
+    digitar('Senha nova', 'torre-de-radio-77');
+    digitar('Repita a senha nova', 'torre-de-radio-7');
+    expect(screen.getByText('As duas senhas não são iguais.')).toBeDefined();
+    expect((salvar as HTMLButtonElement).disabled).toBe(true);
+
+    digitar('Repita a senha nova', 'torre-de-radio-77');
+    fireEvent.click(salvar);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('endereco').textContent).toBe('/');
+    });
+    expect(chamadas.find((c) => c.url === '/api/auth/redefinir')?.corpo).toEqual({
+      token: 'codigo-do-link',
+      senha: 'torre-de-radio-77',
+    });
+  });
+
+  it('link vencido ou usado: diz o que fazer', async () => {
+    servidor({
+      '/api/auth/redefinir': [
+        {
+          status: 400,
+          corpo: {
+            erro: {
+              codigo: 'LINK_INVALIDO',
+              mensagem: 'Este link venceu ou já foi usado. Peça outro em "Esqueci a senha".',
+            },
+          },
+        },
+      ],
+    });
+    abrir('/redefinir-senha?token=velho');
+
+    digitar('Senha nova', 'torre-de-radio-77');
+    digitar('Repita a senha nova', 'torre-de-radio-77');
+    fireEvent.click(await screen.findByRole('button', { name: 'Salvar e entrar' }));
+
+    expect(await screen.findByText(/Este link venceu ou já foi usado/)).toBeDefined();
+  });
+
+  it('sem o código no endereço, nem mostra o formulário', async () => {
+    servidor({});
+    abrir('/redefinir-senha');
+    expect(await screen.findByText(/Este endereço está incompleto/)).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Salvar e entrar' })).toBeNull();
   });
 });

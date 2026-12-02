@@ -1,9 +1,10 @@
 // Toca a trilha da mesa no navegador (RF-70 a RF-73): o ambiente pronto, gerado com Web Audio, ou
 // a música do caso, em repetição e a partir do ponto certo para quem chega no meio. O volume é o
-// da mesa (do mestre) vezes o de cada um, que fica salvo neste navegador. Navegador que bloqueia
-// som sem um clique antes: `bloqueada` fica verdadeiro até a pessoa chamar `liberar`.
+// da mesa (do mestre) vezes o de cada um, que fica no Perfil (silenciar vale só neste navegador).
+// Navegador que bloqueia som sem um clique antes: `bloqueada` fica verdadeiro até a pessoa chamar `liberar`.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ehAmbientePronto, urlDoArquivo, type TrilhaTocando } from '@membrana/shared';
+import { usePreferencias } from '../../auth/preferencias.ts';
 import { tocarAmbiente } from './ambientes.ts';
 
 const CHAVE = 'membrana:volume-da-trilha';
@@ -37,21 +38,47 @@ export function volumeFinal(trilha: Pick<TrilhaTocando, 'volume'>, local: Volume
   return local.mudo ? 0 : Math.min(1, Math.max(0, trilha.volume * local.volume));
 }
 
+/** Espera o controle parar antes de gravar o volume no Perfil. */
+const ESPERA_PARA_SALVAR_MS = 600;
+
 export function useTrilha(trilha: TrilhaTocando | null) {
-  const [local, setLocal] = useState<VolumeLocal>(lerVolumeLocal);
+  // O volume de cada um é do Perfil (4.18), vale em todo aparelho; silenciar é só deste navegador.
+  const { preferencias, salvar } = usePreferencias();
+  const [local, setLocal] = useState<VolumeLocal>(() => ({
+    ...lerVolumeLocal(),
+    volume: preferencias.volumeDaTrilha,
+  }));
+  const salvarVolume = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (salvarVolume.current !== null) window.clearTimeout(salvarVolume.current);
+    },
+    [],
+  );
   const [bloqueada, setBloqueada] = useState(false);
   const contexto = useRef<AudioContext | null>(null);
   const ganho = useRef<GainNode | null>(null);
   const elemento = useRef<HTMLAudioElement | null>(null);
 
-  const mudarLocal = useCallback((novo: VolumeLocal) => {
-    setLocal(novo);
-    try {
-      localStorage.setItem(CHAVE, JSON.stringify(novo));
-    } catch {
-      // Sem armazenamento: vale só nesta aba.
-    }
-  }, []);
+  const mudarLocal = useCallback(
+    (novo: VolumeLocal) => {
+      setLocal(novo);
+      if (novo.volume !== preferencias.volumeDaTrilha) {
+        if (salvarVolume.current !== null) window.clearTimeout(salvarVolume.current);
+        salvarVolume.current = window.setTimeout(() => {
+          salvarVolume.current = null;
+          // Falhou (sem rede): o volume continua valendo nesta aba.
+          salvar({ volumeDaTrilha: novo.volume }).catch(() => undefined);
+        }, ESPERA_PARA_SALVAR_MS);
+      }
+      try {
+        localStorage.setItem(CHAVE, JSON.stringify(novo));
+      } catch {
+        // Sem armazenamento: vale só nesta aba.
+      }
+    },
+    [preferencias.volumeDaTrilha, salvar],
+  );
 
   // Troca de faixa: para o que tocava e começa o novo. O volume é ajustado no efeito de baixo.
   const faixaId = trilha?.faixaId ?? null;

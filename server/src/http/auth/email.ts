@@ -41,7 +41,7 @@ function contaPorEmail(db: Banco, email: string) {
     .get();
 }
 
-function emailEmUso(db: Banco, email: string): boolean {
+export function emailEmUso(db: Banco, email: string): boolean {
   const naConta = db.select({ id: users.id }).from(users).where(eq(users.email, email)).get();
   return Boolean(naConta) || Boolean(contaPorEmail(db, email));
 }

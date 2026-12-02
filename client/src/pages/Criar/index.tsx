@@ -14,6 +14,7 @@ import {
   avisosDaCriacao,
   infoDoPerfil,
   ocupacaoConhecida,
+  lerPreferencias,
   passosDePericiaParaNivel,
   textoDoBonus,
   tituloDaPagina,
@@ -497,7 +498,10 @@ export function Criar() {
   );
   const caso = usoDoCaso.carga.estado === 'pronto' ? usoDoCaso.carga.dados : null;
   const casoFalhou = usoDoCaso.carga.estado === 'erro';
-  const [r, setR] = useState<Rascunho>(() => lerRascunho(userId, casoId));
+  const modoPadrao = lerPreferencias(
+    sessao.estado === 'logado' ? sessao.usuario.preferencias : undefined,
+  ).modoDados;
+  const [r, setR] = useState<Rascunho>(() => lerRascunho(userId, casoId, modoPadrao));
   const nivel = r.nivel ?? caso?.nivelInicial ?? 1;
   const [tentados, setTentados] = useState<ReadonlySet<number>>(() => new Set());
   const [doServidor, setDoServidor] = useState<Record<string, string>>({});

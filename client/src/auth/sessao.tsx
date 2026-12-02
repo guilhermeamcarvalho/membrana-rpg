@@ -8,6 +8,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { lerPreferencias, type Preferencias } from '@membrana/shared';
+import { aplicarPreferencias } from '../preferencias.ts';
 import { ErroDaApi, pedir } from './api.ts';
 
 export interface Usuario {
@@ -16,6 +18,8 @@ export interface Usuario {
   email: string | null;
   /** Se o e-mail foi confirmado (pelo link do cadastro ou pelo Discord). */
   emailConfirmado?: boolean;
+  /** Preferências do Perfil (4.18). Servidor antigo ou teste sem elas: valem os padrões. */
+  preferencias?: Preferencias;
 }
 
 export type EstadoDaSessao =
@@ -32,6 +36,8 @@ interface Sessao {
   recarregar: () => Promise<void>;
   /** Apaga a sessão no servidor e volta a anônimo. */
   sair: () => Promise<void>;
+  /** Troca o usuário guardado (depois de salvar o perfil), sem perguntar ao servidor. */
+  atualizarUsuario: (usuario: Usuario) => void;
 }
 
 const SessaoContexto = createContext<Sessao | null>(null);
@@ -68,7 +74,20 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     setSessao({ estado: 'anonimo', saiu: true });
   }, []);
 
-  const valor = useMemo(() => ({ sessao, recarregar, sair }), [sessao, recarregar, sair]);
+  const atualizarUsuario = useCallback((usuario: Usuario) => {
+    setSessao({ estado: 'logado', usuario });
+  }, []);
+
+  // As preferências valem no app inteiro: fuso, animação e som dos dados (preferencias.ts).
+  const preferencias = sessao.estado === 'logado' ? sessao.usuario.preferencias : undefined;
+  useEffect(() => {
+    aplicarPreferencias(lerPreferencias(preferencias));
+  }, [preferencias]);
+
+  const valor = useMemo(
+    () => ({ sessao, recarregar, sair, atualizarUsuario }),
+    [sessao, recarregar, sair, atualizarUsuario],
+  );
   return <SessaoContexto value={valor}>{children}</SessaoContexto>;
 }
 

@@ -2,7 +2,7 @@
 // O caso em andamento, os convites, a agenda e a lista curta de casos e de sobreviventes.
 // Cada bloco carrega e falha sozinho: se a agenda cair, o resto da página continua de pé.
 import { useEffect } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import {
   tituloDaPagina,
   urlDoArquivo,
@@ -11,7 +11,9 @@ import {
   type PersonagemNaLista,
 } from '@membrana/shared';
 import { ErroDaApi, pedir } from '../auth/api.ts';
+import { usePreferencias } from '../auth/preferencias.ts';
 import { useMe } from '../auth/sessao.tsx';
+import { useCelular } from '../mesa/celular/useCelular.ts';
 import {
   PAPEL,
   agendaEmTexto,
@@ -51,12 +53,13 @@ import {
   useToast,
   type UsoDaCarga,
 } from '../ui/index.ts';
+import { opcoesDoFuso, partesNoFuso } from '../preferencias.ts';
 import './central.css';
 
 type Casos = UsoDaCarga<CampanhaNaLista[]>;
 
 function saudacao(agora: Date): string {
-  const h = agora.getHours();
+  const h = partesNoFuso(agora).horas;
   if (h >= 5 && h < 12) return 'Bom dia';
   if (h >= 12 && h < 18) return 'Boa tarde';
   return 'Boa noite';
@@ -80,9 +83,13 @@ function sussurro(agora: Date): string {
 
 /** "Quinta, 19 nov". */
 function hoje(agora: Date): string {
-  const dia = new Intl.DateTimeFormat('pt-BR', { weekday: 'long' }).format(agora).split('-')[0];
-  const mes = new Intl.DateTimeFormat('pt-BR', { month: 'short' }).format(agora).replace('.', '');
-  return `${(dia ?? '').charAt(0).toUpperCase()}${(dia ?? '').slice(1)}, ${String(agora.getDate())} ${mes}`;
+  const dia = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', ...opcoesDoFuso() })
+    .format(agora)
+    .split('-')[0];
+  const mes = new Intl.DateTimeFormat('pt-BR', { month: 'short', ...opcoesDoFuso() })
+    .format(agora)
+    .replace('.', '');
+  return `${(dia ?? '').charAt(0).toUpperCase()}${(dia ?? '').slice(1)}, ${String(partesNoFuso(agora).dia)} ${mes}`;
 }
 
 /* ---------- Continuar investigação ---------- */
@@ -551,16 +558,22 @@ function Agenda({ casos }: { casos: Casos }) {
               <ul className="list lista-no-cartao">
                 {marcadas.map((caso) => {
                   const d = new Date(caso.proximaSessao ?? '');
-                  const dia = new Intl.DateTimeFormat('pt-BR', { weekday: 'long' })
+                  const dia = new Intl.DateTimeFormat('pt-BR', {
+                    weekday: 'long',
+                    ...opcoesDoFuso(),
+                  })
                     .format(d)
                     .split('-')[0];
-                  const mes = new Intl.DateTimeFormat('pt-BR', { month: 'short' })
+                  const mes = new Intl.DateTimeFormat('pt-BR', {
+                    month: 'short',
+                    ...opcoesDoFuso(),
+                  })
                     .format(d)
                     .replace('.', '');
                   return (
                     <li key={caso.id} className="li">
                       <div className="col central-dia">
-                        <b className="h3">{d.getDate()}</b>
+                        <b className="h3">{partesNoFuso(d).dia}</b>
                         <span className="lab">{mes}</span>
                       </div>
                       <div className="grow">
@@ -589,6 +602,41 @@ function Agenda({ casos }: { casos: Casos }) {
 
 /* ---------- Página ---------- */
 
+const ABRIU_NA_MESA = 'membrana.abriu-na-mesa';
+
+/** O caso cuja mesa está aberta agora (a aberta há menos tempo, se houver mais de uma). */
+export function mesaAbertaAgora(casos: readonly CampanhaNaLista[]): CampanhaNaLista | null {
+  let escolhido: CampanhaNaLista | null = null;
+  for (const caso of casos) {
+    if (caso.situacao !== 'em-curso' || !caso.mesaAbertaDesde) continue;
+    if (!escolhido || caso.mesaAbertaDesde > (escolhido.mesaAbertaDesde ?? '')) escolhido = caso;
+  }
+  return escolhido;
+}
+
+/**
+ * "Abrir o celular direto na mesa" (Perfil, 4.18): no celular, com o mestre na mesa, a Central
+ * leva até ela. Uma vez por aba: voltar para a Central depois não leva de novo.
+ */
+function useAbrirNaMesa(casos: UsoDaCarga<CampanhaNaLista[]>) {
+  const { preferencias } = usePreferencias();
+  const celular = useCelular();
+  const navegar = useNavigate();
+  const aberta = casos.carga.estado === 'pronto' ? mesaAbertaAgora(casos.carga.dados) : null;
+  const ligado = preferencias.abrirNaMesa && celular;
+  useEffect(() => {
+    if (!ligado || !aberta) return;
+    try {
+      if (sessionStorage.getItem(ABRIU_NA_MESA)) return;
+      sessionStorage.setItem(ABRIU_NA_MESA, '1');
+    } catch {
+      // Sem armazenamento: melhor não levar sempre.
+      return;
+    }
+    void navegar(linkDaCampanha(aberta.id, 'mesa'));
+  }, [ligado, aberta, navegar]);
+}
+
 export function Central() {
   const { sessao } = useMe();
   const local = useLocation();
@@ -600,6 +648,7 @@ export function Central() {
       (r) => r.personagens,
     ),
   );
+  useAbrirNaMesa(casos);
 
   useEffect(() => {
     document.title = tituloDaPagina('Central');

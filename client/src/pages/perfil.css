@@ -1,0 +1,78 @@
+/* Perfil (artboard "15 · Perfil e preferências"): seções à esquerda, cartões à direita. */
+
+.perfil {
+  gap: 24px;
+  padding-top: 40px;
+  padding-bottom: 64px;
+  max-width: 1080px;
+}
+
+.perfil-topo {
+  gap: 24px;
+}
+
+.perfil-corpo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+  align-items: flex-start;
+}
+
+.perfil-secoes {
+  position: sticky;
+  top: 80px;
+  flex: 0 1 220px;
+  min-width: 200px;
+}
+
+.perfil-secoes .step {
+  text-decoration: none;
+}
+
+.perfil-cartoes {
+  flex: 999 1 520px;
+  gap: 20px;
+  min-width: 0;
+}
+
+.perfil-secao {
+  gap: 16px;
+  scroll-margin-top: 80px;
+}
+
+.perfil-secao h2 {
+  margin: 0;
+}
+
+.perfil-linha {
+  gap: 12px 20px;
+}
+
+.perfil-linha-texto {
+  flex: 1 1 240px;
+  gap: 2px;
+}
+
+.perfil-controle {
+  flex: 0 1 320px;
+  min-width: 0;
+}
+
+.perfil-volume {
+  accent-color: var(--red);
+}
+
+.perfil-volume-valor {
+  min-width: 4ch;
+  text-align: right;
+}
+
+@media (max-width: 720px) {
+  .perfil-secoes {
+    display: none;
+  }
+
+  .perfil-controle {
+    flex-basis: 100%;
+  }
+}

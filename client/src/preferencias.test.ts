@@ -1,0 +1,62 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { caso } from './teste/apoio.tsx';
+import { PREFERENCIAS_PADRAO } from '@membrana/shared';
+import { hora, quandoCurto } from './casos/formatos.ts';
+import { mesaAbertaAgora } from './pages/Central.tsx';
+import { aplicarPreferencias, dadosAnimados, partesNoFuso } from './preferencias.ts';
+
+afterEach(() => {
+  aplicarPreferencias(PREFERENCIAS_PADRAO);
+  vi.unstubAllGlobals();
+});
+
+describe('fuso horário do Perfil', () => {
+  // 21/11/2026 (sábado), 00:30 em UTC.
+  const MEIA_NOITE_UTC = new Date('2026-11-21T00:30:00.000Z');
+
+  it('com fuso escolhido, a hora e o dia são os de lá', () => {
+    aplicarPreferencias({ ...PREFERENCIAS_PADRAO, fuso: 'America/Sao_Paulo' });
+    expect(partesNoFuso(MEIA_NOITE_UTC)).toEqual({
+      diaDaSemana: 5,
+      dia: 20,
+      mes: 11,
+      horas: 21,
+      minutos: 30,
+    });
+    expect(hora(MEIA_NOITE_UTC)).toBe('21h30');
+    expect(quandoCurto(MEIA_NOITE_UTC.toISOString())).toBe('sex 20/11, 21h30');
+
+    aplicarPreferencias({ ...PREFERENCIAS_PADRAO, fuso: 'Europe/Lisbon' });
+    expect(quandoCurto(MEIA_NOITE_UTC.toISOString())).toBe('sáb 21/11, 0h30');
+  });
+
+  it('sem fuso, vale o do aparelho', () => {
+    const local = new Date(2026, 10, 20, 21, 5);
+    expect(hora(local)).toBe('21h05');
+  });
+});
+
+describe('animação dos dados', () => {
+  it('liga e desliga pelo Perfil; "menos movimento" sempre desliga', () => {
+    expect(dadosAnimados()).toBe(true);
+    aplicarPreferencias({ ...PREFERENCIAS_PADRAO, animacaoDosDados: false });
+    expect(dadosAnimados()).toBe(false);
+
+    aplicarPreferencias(PREFERENCIAS_PADRAO);
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduced-motion') }));
+    expect(dadosAnimados()).toBe(false);
+  });
+});
+
+describe('abrir direto na mesa', () => {
+  it('escolhe o caso em curso com a mesa aberta mais recente', () => {
+    const casos = [
+      caso({ id: 'a', mesaAbertaDesde: '2026-12-02T20:00:00.000Z' }),
+      caso({ id: 'b', mesaAbertaDesde: '2026-12-02T21:00:00.000Z' }),
+      caso({ id: 'c', mesaAbertaDesde: '2026-12-02T22:00:00.000Z', situacao: 'encerrado' }),
+      caso({ id: 'd' }),
+    ];
+    expect(mesaAbertaAgora(casos)?.id).toBe('b');
+    expect(mesaAbertaAgora([caso({ id: 'd' })])).toBeNull();
+  });
+});

@@ -1,4 +1,4 @@
-// Redefine a senha de alguém à mão, enquanto não existe "esqueci a senha" por e-mail (#13).
+// Redefine a senha de alguém à mão. Com SMTP, a própria pessoa usa "Esqueci a senha" (4.21).
 //
 //   pnpm --filter @membrana/server reset-senha marta@exemplo.com
 //

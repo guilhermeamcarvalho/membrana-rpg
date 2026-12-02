@@ -69,11 +69,19 @@ const chave = (userId: string, caso: string | null) =>
 const ehDado = (v: unknown): v is Dado => (DADOS as readonly unknown[]).includes(v);
 const ehTexto = (v: unknown): v is string => typeof v === 'string';
 
-/** Lê o rascunho guardado, campo a campo: o que estiver estragado volta ao padrão. */
-export function lerRascunho(userId: string, caso: string | null): Rascunho {
+/**
+ * Lê o rascunho guardado, campo a campo: o que estiver estragado volta ao padrão. Sem rascunho, o
+ * modo de dados é o padrão do Perfil (4.18).
+ */
+export function lerRascunho(
+  userId: string,
+  caso: string | null,
+  modoPadrao: Rascunho['modoDados'] = 'virtual',
+): Rascunho {
+  const vazio = { ...RASCUNHO_VAZIO, modoDados: modoPadrao };
   try {
     const bruto: unknown = JSON.parse(localStorage.getItem(chave(userId, caso)) ?? 'null');
-    if (!bruto || typeof bruto !== 'object') return RASCUNHO_VAZIO;
+    if (!bruto || typeof bruto !== 'object') return vazio;
     const l = bruto as Record<string, unknown>;
     const atributos = { ...RASCUNHO_VAZIO.atributos };
     if (l['atributos'] && typeof l['atributos'] === 'object') {
@@ -111,10 +119,11 @@ export function lerRascunho(userId: string, caso: string | null): Rascunho {
       nome: ehTexto(l['nome']) ? l['nome'] : '',
       idade: ehTexto(l['idade']) ? l['idade'] : '',
       origem: ehTexto(l['origem']) ? l['origem'] : '',
-      modoDados: l['modoDados'] === 'fisico' ? 'fisico' : 'virtual',
+      modoDados:
+        l['modoDados'] === 'fisico' || l['modoDados'] === 'virtual' ? l['modoDados'] : modoPadrao,
     };
   } catch {
-    return RASCUNHO_VAZIO;
+    return vazio;
   }
 }
 

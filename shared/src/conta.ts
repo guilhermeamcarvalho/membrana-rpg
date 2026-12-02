@@ -47,3 +47,17 @@ export function caminhoSeguro(voltar: unknown): string {
     ? voltar
     : '/';
 }
+
+/* ---------- Recuperar a senha (4.21) ---------- */
+
+/** POST /api/auth/esqueci: só o e-mail. A resposta é a mesma exista a conta ou não. */
+export const esquemaEsqueci = z.object({ email });
+
+/** POST /api/auth/redefinir: o código do link e a senha nova. */
+export const esquemaRedefinir = z.object({
+  token: z.string().min(1).max(200),
+  senha: z
+    .string()
+    .min(MIN_SENHA, { error: `Use pelo menos ${String(MIN_SENHA)} caracteres.` })
+    .max(MAX_SENHA, { error: `Use até ${String(MAX_SENHA)} caracteres.` }),
+});

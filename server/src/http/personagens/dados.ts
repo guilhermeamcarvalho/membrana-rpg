@@ -3,6 +3,7 @@
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
+  lerPreferencias,
   esquemaFichaOp2,
   migrarFicha,
   podeEditarFicha,
@@ -14,7 +15,7 @@ import {
   type Quem,
 } from '@membrana/shared';
 import type { Banco } from '../../db/index.ts';
-import { campaigns, characters, gameSystems, memberships } from '../../db/schema.ts';
+import { campaigns, characters, gameSystems, memberships, users } from '../../db/schema.ts';
 import { membrosDe } from '../campanhas/dados.ts';
 import { ErroDaApi, type ErrosPorCampo } from '../erros.ts';
 import { apagarSeLivre } from '../uploads/imagens.ts';
@@ -139,10 +140,18 @@ export function acessoAo(db: Banco, quem: Quem, { personagem }: LinhaDePersonage
     fichasVisiveis: campanha?.fichasVisiveis ?? false,
   };
   const minimo = { donoId: personagem.ownerId, campanhaId: personagem.campaignId };
+  // O dono pode esconder as fichas dele dos outros jogadores (Perfil, 4.18); o mestre sempre vê.
+  const dono = db
+    .select({ preferencias: users.preferencias })
+    .from(users)
+    .where(eq(users.id, personagem.ownerId))
+    .get();
+  const donoMostra = lerPreferencias(dono?.preferencias).fichasVisiveis;
+  const podeEditar = podeEditarFicha(quem, minimo, comMembros);
   return {
     conhece: comMembros.membros.some((m) => m.userId === quem?.id),
-    podeVer: podeVerFicha(quem, minimo, comMembros),
-    podeEditar: podeEditarFicha(quem, minimo, comMembros),
+    podeVer: podeEditar || (donoMostra && podeVerFicha(quem, minimo, comMembros)),
+    podeEditar,
     ehDono,
   };
 }
