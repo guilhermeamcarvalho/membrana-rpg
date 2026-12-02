@@ -694,7 +694,6 @@ export interface FichaNoCaso {
   /** O caso salvo no próprio personagem (pode ser nulo se veio da lista do dono). */
   campanhaDoPersonagem: string | null;
   ficha: unknown;
-  dtPadrao: number;
   dadosFisicos: boolean;
 }
 
@@ -705,7 +704,7 @@ export function lerFichaNoCaso(
   personagemId: string,
 ): FichaNoCaso | null {
   const caso = db
-    .select({ dtPadrao: campaigns.dtPadrao, dadosFisicos: campaigns.dadosFisicos })
+    .select({ dadosFisicos: campaigns.dadosFisicos })
     .from(campaigns)
     .where(eq(campaigns.id, campanhaId))
     .get();

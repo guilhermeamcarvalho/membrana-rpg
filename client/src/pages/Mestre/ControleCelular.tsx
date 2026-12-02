@@ -28,7 +28,6 @@ export interface ControleCelularProps {
   personagens: readonly PersonagemNaMesa[];
   online: readonly PresencaNaMesa[];
   versaoPersonagens: Readonly<Record<string, number>>;
-  dtPadrao?: number;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
 }
 
@@ -42,7 +41,6 @@ export function ControleCelular({
   personagens,
   online,
   versaoPersonagens,
-  dtPadrao,
   enviar,
 }: ControleCelularProps) {
   const avisos = useToast();
@@ -90,7 +88,6 @@ export function ControleCelular({
         personagens={personagens}
         online={online.map((o) => o.id)}
         versaoPersonagens={versaoPersonagens}
-        {...(dtPadrao !== undefined && { dtPadrao })}
         enviar={enviar}
       />
 

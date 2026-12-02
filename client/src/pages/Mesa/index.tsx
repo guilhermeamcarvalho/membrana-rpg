@@ -557,7 +557,6 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
       papel={visao.papel}
       meuPersonagemId={detalhe?.meuPersonagem?.id ?? null}
       versaoPersonagens={mesa.versaoPersonagens}
-      dtPadrao={detalhe?.dtPadrao}
       combate={combate}
       meuId={meuId}
       membros={detalhe?.membros ?? []}
@@ -655,7 +654,6 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               meuPersonagemId={meuPersonagem?.id ?? null}
               personagens={personagens}
               versaoPersonagens={mesa.versaoPersonagens}
-              dtPadrao={detalhe?.dtPadrao}
               permitirFisico={detalhe?.dadosFisicos !== false}
               compacto
               enviar={enviar}
@@ -676,7 +674,6 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               personagens={personagens}
               online={mesa.online}
               versaoPersonagens={mesa.versaoPersonagens}
-              {...(detalhe?.dtPadrao !== undefined && { dtPadrao: detalhe.dtPadrao })}
               enviar={enviar}
             />
           ),
@@ -1247,7 +1244,6 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                   meuPersonagemId={detalhe?.meuPersonagem?.id ?? null}
                   personagens={personagens}
                   versaoPersonagens={mesa.versaoPersonagens}
-                  dtPadrao={detalhe?.dtPadrao}
                   permitirFisico={detalhe?.dadosFisicos !== false}
                   enviar={enviar}
                 />
@@ -1375,7 +1371,6 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
             personagens={personagens}
             online={mesa.online}
             versaoPersonagens={mesa.versaoPersonagens}
-            {...(detalhe?.dtPadrao !== undefined && { dtPadrao: detalhe.dtPadrao })}
             enviar={enviar}
           />
         </aside>

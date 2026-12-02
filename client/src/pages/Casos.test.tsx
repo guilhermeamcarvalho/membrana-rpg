@@ -256,7 +256,7 @@ describe('editar caso', () => {
     expect(within(dossie).queryByRole('button', { name: 'Editar caso' })).toBeNull();
   });
 
-  it('o mestre muda nome e DT; o dossiê mostra o caso novo e a agenda não vai junto', async () => {
+  it('o mestre muda o nome; o dossiê mostra o caso novo e a agenda não vai junto', async () => {
     const chamadas = servidorDeCasos({
       'PATCH /api/campanhas/c2': (c) =>
         json(200, {
@@ -269,14 +269,15 @@ describe('editar caso', () => {
     const nome = within(janela).getByLabelText<HTMLInputElement>('Nome do caso');
     expect(nome.value).toBe('Maré de Concreto');
     fireEvent.change(nome, { target: { value: 'Maré Alta' } });
-    fireEvent.change(within(janela).getByLabelText('DT padrão'), { target: { value: '9' } });
+    expect(within(janela).queryByLabelText('DT padrão')).toBeNull();
     fireEvent.click(within(janela).getByRole('button', { name: 'Salvar' }));
 
     const dossie = screen.getByRole('region', { name: 'Dossiê do caso' });
     expect(await within(dossie).findByRole('heading', { name: 'Maré Alta' })).toBeDefined();
     expect(await screen.findByText('Caso atualizado')).toBeDefined();
     const corpo = chamadas.find((c) => c.metodo === 'PATCH')?.corpo as Record<string, unknown>;
-    expect(corpo).toMatchObject({ nome: 'Maré Alta', dtPadrao: 9 });
+    expect(corpo).toMatchObject({ nome: 'Maré Alta' });
+    expect(corpo).not.toHaveProperty('dtPadrao');
     expect(corpo).not.toHaveProperty('agenda');
     expect(screen.queryByRole('dialog', { name: 'Editar caso' })).toBeNull();
   });

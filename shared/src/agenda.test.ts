@@ -42,7 +42,6 @@ describe('esquemas de campanha', () => {
       tom: 'horror-investigativo',
       formato: 'campanha-curta',
       nivelInicial: 1,
-      dtPadrao: 7,
       dadosFisicos: true,
       fichasVisiveis: false,
     });

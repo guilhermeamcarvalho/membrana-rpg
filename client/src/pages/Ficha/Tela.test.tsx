@@ -209,6 +209,35 @@ describe('Ficha: 20 perícias com prévia de teste (#46)', () => {
     expect(screen.queryByRole('combobox', { name: 'DT' })).toBeNull();
   });
 
+  it('o mestre escolhe a DT antes de testar: nenhuma vem escolhida', async () => {
+    const { chamadas } = await abrirDavi(
+      {},
+      {
+        'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe({ papel: 'mestre' }) }),
+        'POST /api/personagens/chr_davi/testes': json(201, {
+          teste: registro(),
+          personagem: personagem(),
+        }),
+      },
+    );
+
+    const dt = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'DT' });
+    expect(dt.value).toBe('');
+    expect(screen.getByText('Perícias · escolha a DT para testar')).toBeDefined();
+    const luta = screen.getByRole('button', { name: /^Testar Luta/ });
+    expect(luta.hasAttribute('disabled')).toBe(true);
+
+    fireEvent.change(dt, { target: { value: '10' } });
+    expect(luta.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(luta);
+
+    await screen.findByRole('region', { name: 'Resultado do teste' });
+    expect(chamadas.find((c) => c.metodo === 'POST')?.corpo).toEqual({
+      periciaId: 'luta',
+      dt: 10,
+    });
+  });
+
   it('em dados virtuais, clicar pede o resultado oficial ao servidor e mostra o cartão', async () => {
     const depois = personagem({}, { pv: 15 });
     const { chamadas } = await abrirDavi(
@@ -231,7 +260,6 @@ describe('Ficha: 20 perícias com prévia de teste (#46)', () => {
     const resultado = await screen.findByRole('region', { name: 'Resultado do teste' });
     expect(chamadas.find((c) => c.metodo === 'POST')?.corpo).toEqual({
       periciaId: 'maquinas',
-      dt: 7,
       habilidades: ['gambiarra'],
     });
     expect(within(resultado).getByText('17')).toBeDefined();
@@ -263,7 +291,6 @@ describe('Ficha: 20 perícias com prévia de teste (#46)', () => {
     await screen.findByRole('region', { name: 'Resultado do teste' });
     expect(chamadas.find((c) => c.metodo === 'POST')?.corpo).toEqual({
       periciaId: 'luta',
-      dt: 7,
       impeto: true,
     });
     expect(screen.getByRole('button', { name: /Gastar 1 · \+d4/ })).toHaveProperty(
@@ -355,7 +382,6 @@ describe('Ficha: modal de dados físicos (#50, #51)', () => {
     });
     expect(informados(chamadas)[0]?.corpo).toEqual({
       periciaId: 'maquinas',
-      dt: 7,
       resultado: { modo: 'dados', valores: [5, 9] },
     });
     const cartao = screen.getByRole('region', { name: 'Resultado do teste' });

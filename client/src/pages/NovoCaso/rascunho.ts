@@ -2,7 +2,6 @@
 // fechar a página e voltar mantém o que já foi escrito. Só o rascunho mora aqui; o caso de
 // verdade nasce no servidor ao abrir.
 import {
-  DT_PADRAO,
   FORMATOS,
   FREQUENCIAS,
   ID_OP2,
@@ -31,7 +30,6 @@ export interface Rascunho {
   tom: Tom;
   formato: Formato;
   nivelInicial: string;
-  dtPadrao: string;
   dadosFisicos: boolean;
   fichasVisiveis: boolean;
   temAgenda: boolean;
@@ -49,7 +47,6 @@ export const RASCUNHO_VAZIO: Rascunho = {
   tom: 'horror-investigativo',
   formato: 'campanha-curta',
   nivelInicial: '1',
-  dtPadrao: String(DT_PADRAO),
   dadosFisicos: true,
   fichasVisiveis: false,
   temAgenda: true,
@@ -124,7 +121,6 @@ export function montarPedido(r: Rascunho, agora: Date) {
     tom: r.tom,
     formato: r.formato,
     nivelInicial: numero(r.nivelInicial),
-    dtPadrao: numero(r.dtPadrao),
     dadosFisicos: r.dadosFisicos,
     fichasVisiveis: r.fichasVisiveis,
     agenda,
@@ -137,7 +133,7 @@ export function montarPedido(r: Rascunho, agora: Date) {
 export function passoDoCampo(campo: string): number {
   const raiz = campo.split('.')[0] ?? '';
   if (['nome', 'gancho', 'tom', 'formato', 'sistemaId'].includes(raiz)) return 0;
-  if (['nivelInicial', 'dtPadrao', 'dadosFisicos', 'fichasVisiveis'].includes(raiz)) return 1;
+  if (['nivelInicial', 'dadosFisicos', 'fichasVisiveis'].includes(raiz)) return 1;
   if (['agenda', 'proximaSessao'].includes(raiz)) return 2;
   if (raiz === 'convite') return 3;
   return 4;

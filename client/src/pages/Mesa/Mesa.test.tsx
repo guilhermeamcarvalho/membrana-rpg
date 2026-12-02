@@ -946,7 +946,6 @@ describe('dados, testes, chat e registro na página da Mesa', () => {
         type: 'test.resolve',
         personagemId: 'chr_davi',
         periciaId: 'maquinas',
-        dt: 7,
       });
     });
 
@@ -1008,8 +1007,8 @@ describe('dados, testes, chat e registro na página da Mesa', () => {
     fireEvent.click(within(painel).getByRole('button', { name: /Testar Percepção/ }));
 
     const modal = await screen.findByRole('dialog');
-    // O mestre conhece a DT: no modal dele, ela aparece.
-    expect(within(modal).getByText('DT 7')).toBeDefined();
+    // A DT nunca entra sozinha: o teste do mestre sai sem ela, e ele a define depois do total.
+    expect(within(modal).queryByText(/^DT \d/)).toBeNull();
     const campos = within(modal).getAllByLabelText(/^Valor do /);
     for (const campo of campos) {
       fireEvent.change(campo, { target: { value: '4' } });
@@ -1021,7 +1020,6 @@ describe('dados, testes, chat e registro na página da Mesa', () => {
         type: 'test.report',
         personagemId: 'chr_davi',
         periciaId: 'percepcao',
-        dt: 7,
         resultado: { modo: 'dados', valores: campos.map(() => 4) },
       });
     });
@@ -1173,7 +1171,7 @@ describe('layout recolhível, painel do jogador e quem está na mesa', () => {
     await waitFor(() => {
       expect(
         socket().comandos.some(
-          (c) => c.type === 'test.resolve' && c.personagemId === 'chr_davi' && c.dt === 7,
+          (c) => c.type === 'test.resolve' && c.personagemId === 'chr_davi' && c.dt === undefined,
         ),
       ).toBe(true);
     });

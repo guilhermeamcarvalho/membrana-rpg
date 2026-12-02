@@ -4,7 +4,6 @@
 // Os dois veem a Ordem da rodada (OrdemDaRodada.tsx).
 import { Link } from 'react-router';
 import {
-  DT_PADRAO,
   type BlocoDoEscudo,
   type CampanhaDetalhe,
   type ComandoDaMesa,
@@ -27,7 +26,6 @@ export interface PainelEsquerdoProps {
   papel: Papel;
   meuPersonagemId: string | null;
   versaoPersonagens: Readonly<Record<string, number>>;
-  dtPadrao?: number | undefined;
   combate?: EstadoDoCombate | null;
   meuId?: string;
   membros: readonly Membro[];
@@ -76,7 +74,6 @@ export function Jogador({
   papel,
   meuPersonagemId,
   versaoPersonagens,
-  dtPadrao = DT_PADRAO,
   combate = null,
   meuId = '',
   membros,
@@ -103,7 +100,6 @@ export function Jogador({
           personagens={personagens}
           online={online}
           versaoPersonagens={versaoPersonagens}
-          dtPadrao={dtPadrao}
           ameacas={ameacas}
           enviar={enviar}
           aoAbrirDadosAvulsos={aoAbrirDadosAvulsos}

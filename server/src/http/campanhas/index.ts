@@ -62,7 +62,6 @@ export const rotas: FastifyPluginAsync = (app) => {
           tom: dados.tom,
           formato: dados.formato,
           nivelInicial: dados.nivelInicial,
-          dtPadrao: dados.dtPadrao,
           dadosFisicos: dados.dadosFisicos,
           fichasVisiveis: dados.fichasVisiveis,
           agenda: dados.agenda ?? null,

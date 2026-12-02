@@ -510,7 +510,6 @@ function ConteudoDoDossie({
   ].filter(Boolean);
   const regras = [
     `Nível ${String(caso.nivelInicial)}`,
-    `DT ${String(caso.dtPadrao)}`,
     caso.dadosFisicos ? 'dados físicos permitidos' : 'só dados virtuais',
     caso.fichasVisiveis ? 'fichas visíveis ao grupo' : 'cada um vê só a própria ficha',
   ];

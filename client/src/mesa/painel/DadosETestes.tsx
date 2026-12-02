@@ -8,7 +8,6 @@
 // Os avulsos são sempre rolados pelo app; no modo físico, o painel diz isso.
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import {
-  DT_PADRAO,
   habilidadesDaFicha,
   maximoDaBarraDePerfil,
   PERICIAS_OP2,
@@ -94,7 +93,6 @@ function CabecalhoDoModo({
 interface SecaoDaFichaProps {
   personagemId: string;
   versao: number;
-  dtPadrao: number;
   permitirFisico: boolean;
   /** Só para o mestre: os dados dele, que valem no lugar do modo gravado na ficha. */
   dadosDoMestre?: { modo: ModoDeDados; trocar: (modo: ModoDeDados) => void } | undefined;
@@ -110,7 +108,6 @@ interface SecaoDaFichaProps {
 function TestesDoPersonagem({
   personagemId,
   versao,
-  dtPadrao,
   permitirFisico,
   dadosDoMestre,
   avulsos,
@@ -124,8 +121,9 @@ function TestesDoPersonagem({
     pedir<{ personagem: Personagem }>(url, { signal }).then((r) => r.personagem),
   );
 
-  // Só o mestre manda DT; o teste do jogador sai sem ela e o mestre a define depois.
-  const dt = dadosDoMestre ? dtPadrao : null;
+  // A DT nunca entra sozinha: o teste sai sem ela, e o mestre a define depois de ver o total
+  // ("Definir DT" no resultado e no registro), seja o teste dele ou o do jogador.
+  const dt = null;
   const [ajuda, setAjuda] = useState(false);
   const [armados, setArmados] = useState<Armados>(NADA_ARMADO);
   const [testando, setTestando] = useState(false);
@@ -420,7 +418,6 @@ export interface DadosETestesProps {
   meuPersonagemId: string | null;
   personagens: readonly PersonagemNaMesa[];
   versaoPersonagens: Readonly<Record<string, number>>;
-  dtPadrao: number | undefined;
   permitirFisico: boolean;
   /** Celular (4.16): perícia num seletor e o modal dos dados físicos em tela cheia. */
   compacto?: boolean;
@@ -432,7 +429,6 @@ export function DadosETestes({
   meuPersonagemId,
   personagens,
   versaoPersonagens,
-  dtPadrao = DT_PADRAO,
   permitirFisico,
   compacto = false,
   enviar,
@@ -571,7 +567,6 @@ export function DadosETestes({
         key={personagemAtivo}
         personagemId={personagemAtivo}
         versao={versaoPersonagens[personagemAtivo] ?? 0}
-        dtPadrao={dtPadrao}
         permitirFisico={permitirFisico && papel !== 'mestre'}
         dadosDoMestre={
           papel === 'mestre' ? { modo: modoDoMestre, trocar: trocarModoDoMestre } : undefined

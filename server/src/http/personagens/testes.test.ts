@@ -33,7 +33,7 @@ const rolar = (...pares: [number, number][]) => {
 
 type Pessoa = ReturnType<typeof pessoaLogada>;
 
-/** Mestre Ana, jogadoras Bia e Caio no Sinal (DT padrão 9); Bia tem a Davi no caso. */
+/** Mestre Ana, jogadoras Bia e Caio no Sinal; Bia tem a Davi no caso. */
 async function mesaPronta(ficha: FichaOp2 = fichaDoDavi()) {
   app = await appDeTeste({ discord: null, sorteio });
   await app.ready();
@@ -49,7 +49,7 @@ async function mesaPronta(ficha: FichaOp2 = fichaDoDavi()) {
     method: 'POST',
     url: '/api/campanhas',
     cookies: ana.cookies,
-    payload: { nome: 'O Sinal de Santa Ermida', dtPadrao: 9 },
+    payload: { nome: 'O Sinal de Santa Ermida' },
   });
   const caso = r.json<{ campanha: CampanhaDetalhe }>().campanha.id;
   for (const jogador of [bia, caio]) {
@@ -467,7 +467,7 @@ describe('DT e veredito: só o mestre escolhe e vê', () => {
     await testar(a, bia, davi.id, { periciaId: 'maquinas' });
     expect(ultimoGravado(a).resultado.dt).toBe(15);
 
-    // Outra perícia não é o pedido: sai sem DT (nunca a padrão do caso).
+    // Outra perícia não é o pedido: sai sem DT (nunca uma DT automática).
     rolar([2, 6], [2, 10]);
     await testar(a, bia, davi.id, { periciaId: 'percepcao' });
     expect(ultimoGravado(a).resultado.dt).toBeNull();

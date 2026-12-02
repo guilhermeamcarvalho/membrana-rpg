@@ -82,7 +82,7 @@ São 12 rotas principais autenticadas (além das telas de acesso `/entrar`, `/cr
 | --- | --- | --- | --- | --- |
 | RF-01 | Mestre | Criar um caso de Ordem Paranormal II | Assistente `/casos/novo` cria campanha vinculada a `game_systems` (`op2`) e abre o dossiê `/casos/:id` | **Feito** |
 | RF-03 | Todos | Filtrar a lista de casos por situação (em curso ou encerrado), por papel e por busca | Filtros e campo de busca em `/casos` exibem somente os casos correspondentes | **Feito** |
-| RF-04 | Mestre | Definir premissa (gancho), tom, formato, nível inicial, DT padrão, regras de dados/fichas, agenda e convites | Assistente `/casos/novo` grava os campos em `campaigns` e gera o convite inicial (capa personalizada e tipo livre de personagens ficaram fora do escopo) | **Parcial** |
+| RF-04 | Mestre | Definir premissa (gancho), tom, formato, nível inicial, regras de dados/fichas, agenda e convites (a DT não é do caso: o mestre escolhe a de cada teste) | Assistente `/casos/novo` grava os campos em `campaigns` e gera o convite inicial (capa personalizada e tipo livre de personagens ficaram fora do escopo) | **Parcial** |
 | RF-05 | Jogador | Entrar no caso por código ou link de convite | Abrir `/c/:codigo` ou digitar o código em `/convite` valida o convite e cria `memberships` como jogador | **Feito** |
 | RF-06 | Todos | Dossiê do caso com diário, quadro de pistas com ligações (barbantes), objetivos e linha do tempo | Abas de `/casos/:id` carregam e persistem `session_diary`, `clue_boards`, `case_objectives` e eventos de `session_log` | **Feito** |
 

@@ -67,10 +67,13 @@ describe('Ameaças com a mesma regra dos jogadores (#94)', () => {
     fireEvent.change(screen.getByLabelText('Perícia da ameaça Vulto'), {
       target: { value: 'percepcao' },
     });
-    fireEvent.change(screen.getByLabelText('DT da rolagem de Vulto'), {
-      target: { value: '10' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Rolar em segredo' }));
+    // A DT começa vazia: sem ela, não rola.
+    const dt = screen.getByLabelText<HTMLSelectElement>('DT da rolagem de Vulto');
+    expect(dt.value).toBe('');
+    const rolar = screen.getByRole('button', { name: 'Rolar em segredo' });
+    expect(rolar.hasAttribute('disabled')).toBe(true);
+    fireEvent.change(dt, { target: { value: '10' } });
+    fireEvent.click(rolar);
 
     const status = screen.getByRole('status', { name: 'Resultado secreto de Vulto' });
     expect(within(status).getByText('Segredo')).toBeDefined();

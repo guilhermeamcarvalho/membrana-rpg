@@ -73,9 +73,13 @@ describe('Ações de grupo do mestre (#96)', () => {
     fireEvent.change(screen.getByLabelText('Perícia do teste em grupo'), {
       target: { value: 'ocultismo' },
     });
-    fireEvent.change(screen.getByLabelText('DT do teste em grupo'), {
-      target: { value: '10' },
-    });
+    // A DT começa vazia: sem ela, não dá para pedir.
+    const dtDoGrupo = screen.getByLabelText<HTMLSelectElement>('DT do teste em grupo');
+    expect(dtDoGrupo.value).toBe('');
+    expect(screen.getByRole('button', { name: 'Pedir a todos' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+    fireEvent.change(dtDoGrupo, { target: { value: '10' } });
     fireEvent.click(screen.getByRole('button', { name: 'Pedir a todos' }));
     await waitFor(() => {
       expect(enviar).toHaveBeenCalledWith({
