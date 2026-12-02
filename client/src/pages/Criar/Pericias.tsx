@@ -1,7 +1,9 @@
 // Passo 4 da criação: perícias. Todas começam em d4; 7 passos no nível 1 (8 no nível 2),
-// máximo d8 na criação. A ocupação sugere duas perícias. Fora da regra é permitido, com aviso.
+// sem passar do limite da criação (d8) nem dos passos do nível. A ocupação sugere duas perícias.
 import {
   ATRIBUTOS_OP2,
+  DADOS,
+  LIMITE_DE_PERICIA,
   PERICIAS_OP2,
   avisosDaCriacao,
   ocupacaoConhecida,
@@ -50,6 +52,8 @@ export function Pericias({
                 const dado = ficha.pericias[p.id];
                 const n = passos[p.id] ?? 0;
                 const daOcupacao = sugeridas.includes(p.id);
+                const noLimiteDoDado = DADOS.indexOf(dado) >= DADOS.indexOf(LIMITE_DE_PERICIA);
+                const podeSubir = !noLimiteDoDado && restantes > 0;
                 return (
                   <li key={p.id} className="criar-pericia">
                     <span className="grow">
@@ -75,8 +79,9 @@ export function Pericias({
                       size="sm"
                       icon={<span aria-hidden="true">+</span>}
                       aria-label={`Subir ${p.nome}`}
-                      disabled={dado === 'd12'}
+                      disabled={!podeSubir}
                       onClick={() => {
+                        if (!podeSubir) return;
                         mudar({ ...passos, [p.id]: n + 1 });
                       }}
                     />

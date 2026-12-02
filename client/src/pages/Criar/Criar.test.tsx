@@ -163,7 +163,7 @@ describe('Criação guiada', () => {
     });
   });
 
-  it('perícias: todas começam em d4 e os 7 passos são contados', async () => {
+  it('perícias: todas começam em d4, conta os 7 passos e trava no limite de d8 e de passos', async () => {
     montar();
     abrir('/personagens/novo');
     await ateAtributos();
@@ -172,8 +172,33 @@ describe('Criação guiada', () => {
 
     expect(screen.getByText('0 de 7 passos usados.')).toBeDefined();
     expect(screen.getAllByText('sugerida')).toHaveLength(2);
+
+    // Subir Luta até d8 (2 passos): trava Luta em d8, mas Crime continua liberada.
     fireEvent.click(screen.getByRole('button', { name: 'Subir Luta' }));
     expect(screen.getByText('1 de 7 passos usados.')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Subir Luta' }));
+    expect(screen.getByText('2 de 7 passos usados.')).toBeDefined();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Subir Luta' }).disabled).toBe(
+      true,
+    );
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Subir Crime' }).disabled).toBe(
+      false,
+    );
+
+    // Usar os 5 passos restantes (total 7): trava todos os botões de subir.
+    fireEvent.click(screen.getByRole('button', { name: 'Subir Crime' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Subir Crime' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Subir Pontaria' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Subir Pontaria' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Subir Vigor' }));
+    expect(screen.getByText('7 de 7 passos usados.')).toBeDefined();
+    expect(screen.getByText('Todos os passos foram usados.')).toBeDefined();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Subir Vigor' }).disabled).toBe(
+      true,
+    );
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Subir Acrobacia' }).disabled,
+    ).toBe(true);
   });
 
   it('cria, põe em uso no caso e a tela final mostra o nome certo', async () => {
