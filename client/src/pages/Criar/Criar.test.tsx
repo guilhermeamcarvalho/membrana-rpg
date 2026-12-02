@@ -74,7 +74,7 @@ describe('Criação guiada', () => {
     );
   });
 
-  it('atributos: passos, PV e PD ao vivo, aviso verde e aviso dourado sem bloquear', async () => {
+  it('atributos: passos, PV e PD ao vivo, aviso verde e trava no limite de d10 e de passos', async () => {
     montar();
     abrir('/personagens/novo');
     await ateAtributos();
@@ -90,14 +90,26 @@ describe('Criação guiada', () => {
     ).toBeDefined();
     expect(screen.getAllByText('d8 · +2 passos', { selector: '.lab' })).toHaveLength(2);
 
+    // Todos os 5 passos usados: não deixa aumentar mais nenhum atributo.
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Subir Físico' }).disabled).toBe(
+      true,
+    );
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Subir Mente' }).disabled).toBe(
+      true,
+    );
+
+    // Mesmo com passo sobrando, nenhum atributo passa de d10 na criação.
+    fireEvent.click(screen.getByRole('button', { name: 'Baixar Emoção' }));
     fireEvent.click(screen.getByRole('button', { name: 'Subir Mente' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Subir Mente' }));
-    expect(
-      screen.getByText(
-        'Mente d12 passa do limite da criação (d10). Dá para salvar assim; o mestre verá o aviso na ficha.',
-      ),
-    ).toBeDefined();
-    // Fora da regra não bloqueia.
+    expect(screen.getByText('d10 · +3 passos', { selector: '.lab' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Baixar Emoção' }));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Subir Mente' }).disabled).toBe(
+      true,
+    );
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Subir Físico' }).disabled).toBe(
+      false,
+    );
+
     fireEvent.click(proximo());
     await titulo('O que sabe fazer');
   });

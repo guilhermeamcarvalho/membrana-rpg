@@ -1,10 +1,10 @@
-// Passo 3 da criação: atributos (artboard "07 · Criar" e "Celular · 07"), com os avisos RF-09.
-// Todos começam em d4; 5 passos para distribuir (máx. d10 na criação).
-// Fora da regra é permitido: o aviso dourado não bloqueia.
+// Passo 3 da criação: atributos (artboard "07 · Criar" e "Celular · 07").
+// Todos começam em d4; 5 passos para distribuir, sem passar do limite da criação (d10) nem dos passos.
 import {
   ATRIBUTO_INICIAL,
   ATRIBUTOS_OP2,
   DADOS,
+  LIMITE_DE_ATRIBUTO,
   PASSOS_DE_ATRIBUTO,
   avisosDaCriacao,
   mudarPasso,
@@ -61,7 +61,10 @@ export function Atributos({
         {ATRIBUTOS_OP2.map((a) => {
           const dado = ficha.atributos[a.id];
           const mudou = dado !== ATRIBUTO_INICIAL;
+          const noLimiteDoDado = DADOS.indexOf(dado) >= DADOS.indexOf(LIMITE_DE_ATRIBUTO);
+          const podeSubir = !noLimiteDoDado && restantes > 0;
           const trocar = (n: number) => {
+            if (n > 0 && !podeSubir) return;
             mudar({ ...ficha.atributos, [a.id]: mudarPasso(dado, n) });
           };
           return (
@@ -84,7 +87,7 @@ export function Atributos({
                 <Button
                   icon={<span aria-hidden="true">+</span>}
                   aria-label={`Subir ${a.nome}`}
-                  disabled={dado === 'd12'}
+                  disabled={!podeSubir}
                   onClick={() => {
                     trocar(1);
                   }}
