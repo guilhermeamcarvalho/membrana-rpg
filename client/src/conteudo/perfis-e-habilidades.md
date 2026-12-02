@@ -50,7 +50,7 @@ resumo: Foco mental · 2 PD por +d4 em Mente
 selo: Oficial
 etiquetas: Pesquisa; Aptidão (Exatas ou Humanas)
 
-*Exemplos:* cientista, professor, pesquisador, estudante.
+_Exemplos:_ cientista, professor, pesquisador, estudante.
 
 **Foco mental.** Em um teste de Mente, gaste **2 PD** para somar **+d4**.
 
@@ -63,7 +63,7 @@ resumo: Primeiros socorros · Medicina DT 7 cura RB
 selo: Oficial
 etiquetas: Medicina; Intuição
 
-*Exemplos:* médico, enfermeiro, socorrista, veterinário.
+_Exemplos:_ médico, enfermeiro, socorrista, veterinário.
 
 **Primeiros socorros.** Gaste a ação e faça Medicina (DT 7) em um aliado ao seu lado: ele recupera PV igual à sua **RB**. Uma vez por cena em cada aliado.
 
@@ -76,7 +76,7 @@ resumo: Língua de prata · +d4 em Enganação
 selo: Oficial
 etiquetas: Aptidão (Artes); Enganação
 
-*Exemplos:* músico, ator, escritor, golpista.
+_Exemplos:_ músico, ator, escritor, golpista.
 
 **Língua de prata.** **+d4** em testes de Enganação.
 
@@ -89,7 +89,7 @@ resumo: Fôlego · +d4 em Acrobacia e Atletismo
 selo: Oficial
 etiquetas: Atletismo; Acrobacia
 
-*Exemplos:* jogador, lutador, nadador, corredor.
+_Exemplos:_ jogador, lutador, nadador, corredor.
 
 **Fôlego.** **+d4** em testes de Acrobacia e Atletismo que não sejam ataques nem esquivas.
 
@@ -102,7 +102,7 @@ resumo: Mão leve · +d4 em Crime e item escondido
 selo: Oficial
 etiquetas: Crime; Furtividade
 
-*Exemplos:* ladrão, contrabandista, receptador.
+_Exemplos:_ ladrão, contrabandista, receptador.
 
 **Mão leve.** **+d4** em testes de Crime. Você começa com um item pequeno escondido que nunca é achado em revistas.
 
@@ -115,7 +115,7 @@ resumo: Golpe furtivo · +d6 no dano contra alvo distraído
 selo: Oficial
 etiquetas: Furtividade; Sobrevivência
 
-*Exemplos:* batedor, guia, caçador.
+_Exemplos:_ batedor, guia, caçador.
 
 **Golpe furtivo.** Ao atacar um alvo que não te viu ou que está lutando com outra pessoa, some **+d6** ao dano.
 
@@ -128,7 +128,7 @@ resumo: Trilhas e rumos · ignora terreno difícil natural e +d4
 selo: Oficial
 etiquetas: Sobrevivência; Atletismo
 
-*Exemplos:* agricultor, pescador, sertanejo.
+_Exemplos:_ agricultor, pescador, sertanejo.
 
 **Trilhas e rumos.** Terreno difícil natural não te atrasa, e você recebe **+d4** em Sobrevivência para rastrear e se orientar.
 
@@ -141,7 +141,7 @@ resumo: Motor de busca · usa Tecnologia ao examinar
 selo: Oficial
 etiquetas: Tecnologia; Pesquisa
 
-*Exemplos:* analista de sistemas, programador, técnico de TI.
+_Exemplos:_ analista de sistemas, programador, técnico de TI.
 
 **Motor de busca.** Uma vez por cena, com um aparelho conectado, use **Tecnologia** no lugar de Pesquisa ou de uma Aptidão ao examinar um ponto de interesse.
 
@@ -154,7 +154,7 @@ resumo: Patrocínio · +2 itens comuns e 1 problema resolvido/sessão
 selo: Oficial
 etiquetas: Persuasão; Aptidão (Burocracia)
 
-*Exemplos:* empresário, filho de família rica, colecionador.
+_Exemplos:_ empresário, filho de família rica, colecionador.
 
 **Patrocínio.** Comece com **2 itens comuns a mais**. Uma vez por sessão, resolva sem teste um problema que dinheiro resolve: transporte, hospedagem, um suborno pequeno, um item comum.
 
@@ -167,7 +167,7 @@ resumo: Faro · +d4 ao examinar sem perder PD (1×/cena)
 selo: Oficial
 etiquetas: Percepção; Pesquisa
 
-*Exemplos:* detetive, jornalista, perito.
+_Exemplos:_ detetive, jornalista, perito.
 
 **Faro.** Uma vez por cena, ao examinar um ponto de interesse, some **+d4**. Se mesmo assim não receber informação nova, não perde o 1 PD.
 
@@ -180,7 +180,7 @@ resumo: Comando · ajuda à distância com Aptidão (Tática)
 selo: Oficial
 etiquetas: Aptidão (Tática); Persuasão
 
-*Exemplos:* oficial, treinador, chefe de equipe.
+_Exemplos:_ oficial, treinador, chefe de equipe.
 
 **Comando.** Gaste a ação para ajudar com **Aptidão (Tática)** um aliado que possa te ouvir, a qualquer distância.
 
@@ -193,7 +193,7 @@ resumo: Iniciado · NEX 1, 1 ritual de 1º círculo e −2 PD
 selo: Oficial
 etiquetas: Ocultismo; Disciplina
 
-*Exemplos:* estudioso do oculto, médium, sobrevivente de um ritual.
+_Exemplos:_ estudioso do oculto, médium, sobrevivente de um ritual.
 
 **Iniciado.** Comece com **NEX 1** e um **ritual de 1º círculo**, mas com **2 PD a menos**.
 
@@ -206,7 +206,7 @@ resumo: Patrulha · +d4 contra emboscada e tiros contra você DT 8
 selo: Oficial
 etiquetas: Percepção; Pontaria
 
-*Exemplos:* policial, guarda, agente de segurança.
+_Exemplos:_ policial, guarda, agente de segurança.
 
 **Patrulha.** **+d4** em Percepção para notar uma emboscada, e tiros contra você precisam de **DT 8** em vez de 7.
 
@@ -219,7 +219,7 @@ resumo: Palavra de conforto · aliado recupera d4 PD (1×/cena)
 selo: Oficial
 etiquetas: Disciplina; Aptidão (Humanas)
 
-*Exemplos:* padre, pastor, exorcista, líder espiritual.
+_Exemplos:_ padre, pastor, exorcista, líder espiritual.
 
 **Palavra de conforto.** Gaste a ação: um aliado que possa te ouvir recupera **d4 PD**. Uma vez por cena.
 
@@ -232,7 +232,7 @@ resumo: Em posição · 1ª rodada move/saca grátis e +d4 no 1º ataque
 selo: Oficial
 etiquetas: Luta ou Pontaria; Aptidão (Tática)
 
-*Exemplos:* militar, mercenário, ex-combatente.
+_Exemplos:_ militar, mercenário, ex-combatente.
 
 **Em posição.** Na primeira rodada de um combate, mover-se e sacar uma arma não gastam ação, e seu primeiro ataque recebe **+d4**.
 
@@ -245,7 +245,7 @@ resumo: Gambiarra · +d4 em Máquinas/Tecnologia e +5s no hack técnico
 selo: Oficial
 etiquetas: Máquinas; Tecnologia
 
-*Exemplos:* mecânico, eletricista, engenheiro, inventor.
+_Exemplos:_ mecânico, eletricista, engenheiro, inventor.
 
 **Gambiarra.** **+d4** em testes de Máquinas e Tecnologia. No hack técnico, você tem **5 segundos a mais**.
 
@@ -258,7 +258,7 @@ resumo: Força bruta · +d4 em sustentar/arrombar sem gastar PV
 selo: Oficial
 etiquetas: Atletismo; Vigor
 
-*Exemplos:* operário, estivador, pedreiro.
+_Exemplos:_ operário, estivador, pedreiro.
 
 **Força bruta.** Em testes para sustentar ou arrombar, **+d4** no teste e você não gasta o PV de esforço.
 

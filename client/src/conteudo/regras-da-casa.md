@@ -13,21 +13,21 @@ categoria: Condições
 resumo: Abalado, Agarrado, Apavorado, Atordoado, Caído, Cego, Em chamas, Envenenado, Exposto, Inconsciente, Lento, Perturbado e Sangrando
 etiquetas: 13 condições
 
-| Condição | Efeito | Como sai |
-| --- | --- | --- |
-| Abalado | −1 passo em Mente e Emoção | Fim da cena ou ajuda (Persuasão/Disciplina DT 7) |
-| Agarrado | Movimento 0; −1 passo em ataques | Ação importante: Atletismo ou Acrobacia vs quem agarra |
-| Apavorado | −1 passo em tudo; não se aproxima da fonte | Disciplina DT 10 no início do turno ou fim da cena |
-| Atordoado | Perde a ação importante do próximo turno | Passa após perder a ação |
-| Caído | Corpo a corpo +1 passo contra você; tiro −1 passo; seus ataques −1 passo | Ação menor para levantar |
-| Cego | −2 passos em testes que dependem de visão | Quando o efeito acabar ou limpar os olhos |
-| Em chamas | d6 de dano no início de cada turno | Ação importante para apagar (ou cair e rolar) |
-| Envenenado | −1 passo em Físico; dano se o veneno disser | Medicina DT 7, antídoto ou fim da cena |
-| Exposto | Ataques contra você ganham +1 passo | Fim do próximo turno |
-| Inconsciente | Caído e sem ações; ataques acertam automático | Recebe cura ou termina a cena |
-| Lento | Metade do movimento; sem reação | Quando o efeito acabar |
-| Perturbado | PD abaixo da metade: rola 1d12 de insanidade | Recuperar PD até metade ou mais |
-| Sangrando | 1 PV de dano no início de cada turno | Medicina DT 7 ou qualquer cura |
+| Condição     | Efeito                                                                   | Como sai                                               |
+| ------------ | ------------------------------------------------------------------------ | ------------------------------------------------------ |
+| Abalado      | −1 passo em Mente e Emoção                                               | Fim da cena ou ajuda (Persuasão/Disciplina DT 7)       |
+| Agarrado     | Movimento 0; −1 passo em ataques                                         | Ação importante: Atletismo ou Acrobacia vs quem agarra |
+| Apavorado    | −1 passo em tudo; não se aproxima da fonte                               | Disciplina DT 10 no início do turno ou fim da cena     |
+| Atordoado    | Perde a ação importante do próximo turno                                 | Passa após perder a ação                               |
+| Caído        | Corpo a corpo +1 passo contra você; tiro −1 passo; seus ataques −1 passo | Ação menor para levantar                               |
+| Cego         | −2 passos em testes que dependem de visão                                | Quando o efeito acabar ou limpar os olhos              |
+| Em chamas    | d6 de dano no início de cada turno                                       | Ação importante para apagar (ou cair e rolar)          |
+| Envenenado   | −1 passo em Físico; dano se o veneno disser                              | Medicina DT 7, antídoto ou fim da cena                 |
+| Exposto      | Ataques contra você ganham +1 passo                                      | Fim do próximo turno                                   |
+| Inconsciente | Caído e sem ações; ataques acertam automático                            | Recebe cura ou termina a cena                          |
+| Lento        | Metade do movimento; sem reação                                          | Quando o efeito acabar                                 |
+| Perturbado   | PD abaixo da metade: rola 1d12 de insanidade                             | Recuperar PD até metade ou mais                        |
+| Sangrando    | 1 PV de dano no início de cada turno                                     | Medicina DT 7 ou qualquer cura                         |
 
 ## 0 PV e morrendo
 

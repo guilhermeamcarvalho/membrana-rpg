@@ -15,15 +15,15 @@ etiquetas: DT padrão 7; Escala 4–16
 
 Um teste soma o dado do **atributo** e o dado da **perícia**. Se o total for igual ou maior que a DT, deu certo. A DT padrão é **7**.
 
-| DT | Dificuldade |
-| --- | --- |
-| 4 | Trivial |
-| 6 | Fácil |
-| 7 | Padrão |
-| 8 | Exige atenção |
-| 10 | Difícil |
-| 13 | Muito difícil |
-| 16 | Quase impossível |
+| DT  | Dificuldade      |
+| --- | ---------------- |
+| 4   | Trivial          |
+| 6   | Fácil            |
+| 7   | Padrão           |
+| 8   | Exige atenção    |
+| 10  | Difícil          |
+| 13  | Muito difícil    |
+| 16  | Quase impossível |
 
 ## Teste oposto
 
@@ -145,7 +145,7 @@ categoria: Desafio
 resumo: Crime; adivinhar dados secretos do cadeado
 etiquetas: Crime; d4=1 até d12=5 por rodada
 
-O mestre rola em segredo os dados da fechadura (2d4 a 4d8). A cada tentativa o jogador propõe os valores e ouve **baixo**, **alto** ou **exato** (ou *tic / toc / click*). Tentativas por rodada pelo dado de Crime: `d4 = 1`, `d6 = 2`, `d8 = 3`, `d10 = 4`, `d12 = 5`. Passar do limite máximo trava a fechadura.
+O mestre rola em segredo os dados da fechadura (2d4 a 4d8). A cada tentativa o jogador propõe os valores e ouve **baixo**, **alto** ou **exato** (ou _tic / toc / click_). Tentativas por rodada pelo dado de Crime: `d4 = 1`, `d6 = 2`, `d8 = 3`, `d10 = 4`, `d12 = 5`. Passar do limite máximo trava a fechadura.
 
 ## Arrombar
 
@@ -155,13 +155,13 @@ etiquetas: Atletismo; −1 PV; Soma RA
 
 Cada tentativa custa **1 PV** (Trabalhador braçal não paga). Role Atletismo contra a DT; a cada sucesso, some a **RA** até atingir os **Pontos de Arrombamento (PA)**.
 
-| Obstáculo | Fechadura | Máx. tent. | Arrombar |
-| --- | --- | --- | --- |
-| Gaveta / caixa simples | 2d4 | 6 | DT 6 · PA 6 |
-| Porta comum | 2d6 | 6 | DT 7 · PA 10 |
-| Porta reforçada | 3d6 | 8 | DT 8 · PA 16 |
-| Cofre | 3d8 | 10 | DT 10 · PA 25 |
-| Cofre de banco | 4d8 | 12 | DT 13 · PA 40 |
+| Obstáculo              | Fechadura | Máx. tent. | Arrombar      |
+| ---------------------- | --------- | ---------- | ------------- |
+| Gaveta / caixa simples | 2d4       | 6          | DT 6 · PA 6   |
+| Porta comum            | 2d6       | 6          | DT 7 · PA 10  |
+| Porta reforçada        | 3d6       | 8          | DT 8 · PA 16  |
+| Cofre                  | 3d8       | 10         | DT 10 · PA 25 |
+| Cofre de banco         | 4d8       | 12         | DT 13 · PA 40 |
 
 ## Hack técnico e Hack social
 

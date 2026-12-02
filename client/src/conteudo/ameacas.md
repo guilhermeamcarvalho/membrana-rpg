@@ -14,11 +14,11 @@ resumo: Capanga (1 pt), Tenente (4 pts) e Chefe (8 pts)
 selo: Oficial
 etiquetas: Nível 2 base; Sem PD
 
-| Patamar | Pontos | FÍS / MEN / EMO | PV | Prot. | Ataque | Dano | Presença (DT / mental) |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Capanga | 1 | d8 / d4 / d6 | 6–8 | 0–1 | d6 | RA+1 ou +2 | DT 5 / 1 |
-| Tenente | 4 | d10 / d6–d8 / d6–d8 | 10–16 | 0–2 | d8 | RA+1 a +3 | DT 7 / 2 |
-| Chefe | 8 | d10 / d8–d10 / d10–d12 | 20–24 | 0–2 | d10 | RA+2 (alcance) | DT 10 / d4 |
+| Patamar | Pontos | FÍS / MEN / EMO        | PV    | Prot. | Ataque | Dano           | Presença (DT / mental) |
+| ------- | ------ | ---------------------- | ----- | ----- | ------ | -------------- | ---------------------- |
+| Capanga | 1      | d8 / d4 / d6           | 6–8   | 0–1   | d6     | RA+1 ou +2     | DT 5 / 1               |
+| Tenente | 4      | d10 / d6–d8 / d6–d8    | 10–16 | 0–2   | d8     | RA+1 a +3      | DT 7 / 2               |
+| Chefe   | 8      | d10 / d8–d10 / d10–d12 | 20–24 | 0–2   | d10    | RA+2 (alcance) | DT 10 / d4             |
 
 ## Zumbi de sangue
 

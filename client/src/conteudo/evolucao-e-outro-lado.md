@@ -15,18 +15,18 @@ etiquetas: Níveis 1–10; 1 XP por sessão
 
 Um personagem ganha em média **1 XP por sessão** (+1 ao encerrar um caso). A cada nível, recebe os benefícios da tabela:
 
-| Nível | XP | Benefícios |
-| --- | --- | --- |
-| 1 | 0 | Criação: 5 passos atrib., 7 perícia, PV+PD = 28 |
-| 2 | 2 | +1 passo perícia, +2 PV/PD (one-shot começa aqui) |
-| 3 | 5 | Escolha: Especializar, 1º passo Caminho de Perfil ou Paranormal |
-| 4 | 9 | +1 passo atributo (máx. d10), +1 passo perícia, +2 PV/PD |
-| 5 | 14 | 2º passo de Caminho (ou abrir novo), +1 passo perícia |
-| 6 | 20 | +1 passo perícia (máx. d12), +2 PV/PD |
-| 7 | 27 | 3º passo de Caminho; Executor: barra de Ímpeto vai para 4 |
-| 8 | 35 | +1 passo atributo (máx. d12), +1 passo perícia, +2 PV/PD |
-| 9 | 44 | 4º passo de Caminho, +1 passo perícia |
-| 10 | 54 | Marco final de Caminho; Vigilante: Reflexo 4 espaços e especial custa 2 |
+| Nível | XP  | Benefícios                                                              |
+| ----- | --- | ----------------------------------------------------------------------- |
+| 1     | 0   | Criação: 5 passos atrib., 7 perícia, PV+PD = 28                         |
+| 2     | 2   | +1 passo perícia, +2 PV/PD (one-shot começa aqui)                       |
+| 3     | 5   | Escolha: Especializar, 1º passo Caminho de Perfil ou Paranormal         |
+| 4     | 9   | +1 passo atributo (máx. d10), +1 passo perícia, +2 PV/PD                |
+| 5     | 14  | 2º passo de Caminho (ou abrir novo), +1 passo perícia                   |
+| 6     | 20  | +1 passo perícia (máx. d12), +2 PV/PD                                   |
+| 7     | 27  | 3º passo de Caminho; Executor: barra de Ímpeto vai para 4               |
+| 8     | 35  | +1 passo atributo (máx. d12), +1 passo perícia, +2 PV/PD                |
+| 9     | 44  | 4º passo de Caminho, +1 passo perícia                                   |
+| 10    | 54  | Marco final de Caminho; Vigilante: Reflexo 4 espaços e especial custa 2 |
 
 ## Caminhos de Executor
 
@@ -77,13 +77,13 @@ etiquetas: Ciclo de fraqueza
 
 Os quatro elementos formam um ciclo de opressão; o **Medo** está fora do ciclo e sustenta a Membrana.
 
-| Elemento | Tema | Oprime | Fraco contra |
-| --- | --- | --- | --- |
-| Sangue | Dor, carne, fúria, obsessão | Conhecimento | Morte |
-| Morte | Tempo, lodo, apatia, espiral | Sangue | Energia |
-| Conhecimento | Razão, sigilos, controle, silêncio | Energia | Sangue |
-| Energia | Caos, estática, fogo, acaso | Morte | Conhecimento |
-| Medo | O impossível, a própria Membrana | — | — |
+| Elemento     | Tema                               | Oprime       | Fraco contra |
+| ------------ | ---------------------------------- | ------------ | ------------ |
+| Sangue       | Dor, carne, fúria, obsessão        | Conhecimento | Morte        |
+| Morte        | Tempo, lodo, apatia, espiral       | Sangue       | Energia      |
+| Conhecimento | Razão, sigilos, controle, silêncio | Energia      | Sangue       |
+| Energia      | Caos, estática, fogo, acaso        | Morte        | Conhecimento |
+| Medo         | O impossível, a própria Membrana   | —            | —            |
 
 ## Poderes paranormais (12)
 
@@ -91,10 +91,10 @@ categoria: Outro Lado
 resumo: poderes ligados a Sangue, Morte, Conhecimento e Energia
 etiquetas: 3 poderes por elemento; Custo em NEX
 
-- **Sangue:** *Sangue de ferro* (+4 PV e +1 Proteção contra corte/impacto), *Anatomia insana* (ignora 1º dano extra de crítico), *Arma de sangue* (cria lâmina orgânica RA+2 gastando 2 PV).
-- **Morte:** *Potencial aprimorado* (+3 PD máximos), *Surto temporal* (1×/cena ganha +1 ação menor gastando 2 PD), *Escapar da morte* (1×/caso sobrevive a dano letal com 1 PV).
-- **Conhecimento:** *Expansão de conhecimento* (sobe 1 passo permanente em uma perícia de Mente), *Visão do oculto* (enxerga no escuro e através de ilusões leves), *Precognição* (+d4 em testes de resistência de Acrobacia ou Disciplina).
-- **Energia:** *Afortunado* (1×/cena rola novamente um dado que caiu 1), *Campo protetor* (gasta 2 PD na reação para +1 passo na esquiva), *Golpe de sorte* (crítico também ativa em par de 5+).
+- **Sangue:** _Sangue de ferro_ (+4 PV e +1 Proteção contra corte/impacto), _Anatomia insana_ (ignora 1º dano extra de crítico), _Arma de sangue_ (cria lâmina orgânica RA+2 gastando 2 PV).
+- **Morte:** _Potencial aprimorado_ (+3 PD máximos), _Surto temporal_ (1×/cena ganha +1 ação menor gastando 2 PD), _Escapar da morte_ (1×/caso sobrevive a dano letal com 1 PV).
+- **Conhecimento:** _Expansão de conhecimento_ (sobe 1 passo permanente em uma perícia de Mente), _Visão do oculto_ (enxerga no escuro e através de ilusões leves), _Precognição_ (+d4 em testes de resistência de Acrobacia ou Disciplina).
+- **Energia:** _Afortunado_ (1×/cena rola novamente um dado que caiu 1), _Campo protetor_ (gasta 2 PD na reação para +1 passo na esquiva), _Golpe de sorte_ (crítico também ativa em par de 5+).
 
 ## Rituais de 1º círculo
 
@@ -104,10 +104,10 @@ etiquetas: 1º círculo; 1 PD
 
 Para conjurar, gaste os PD e faça teste de **Ocultismo** (DT 7 no 1º círculo, +3 por círculo). Falhar ainda gasta os PD e pode gerar efeito colateral.
 
-- **Sangue:** *Armadura de sangue* (+2 Proteção na cena), *Decadência muscular* (alvo sofre −1 passo em Físico), *Ódio incontrolável* (+d4 em Luta e +2 dano corpo a corpo; precisa atacar).
-- **Morte:** *Cicatrização* (cura 2d6 PV; alvo envelhece 1 ano), *Decadência* (2d6 de dano de Morte por toque), *Espirais da perdição* (alvo sofre −1 passo em ataques na cena).
-- **Conhecimento:** *Compreensão paranormal* (entende qualquer língua ou escrita), *Ouvir os sussurros* (faz 1 pergunta sim/não ao mestre), *Perturbação* (comanda ação simples se alvo falhar em Disciplina).
-- **Energia:** *Amaldiçoar tecnologia* (+1 passo em arma de fogo ou aparelho), *Eletrocussão* (2d6 de dano de Energia em alcance curto), *Luz* (cria esfera luminosa que ilumina a sala inteira).
+- **Sangue:** _Armadura de sangue_ (+2 Proteção na cena), _Decadência muscular_ (alvo sofre −1 passo em Físico), _Ódio incontrolável_ (+d4 em Luta e +2 dano corpo a corpo; precisa atacar).
+- **Morte:** _Cicatrização_ (cura 2d6 PV; alvo envelhece 1 ano), _Decadência_ (2d6 de dano de Morte por toque), _Espirais da perdição_ (alvo sofre −1 passo em ataques na cena).
+- **Conhecimento:** _Compreensão paranormal_ (entende qualquer língua ou escrita), _Ouvir os sussurros_ (faz 1 pergunta sim/não ao mestre), _Perturbação_ (comanda ação simples se alvo falhar em Disciplina).
+- **Energia:** _Amaldiçoar tecnologia_ (+1 passo em arma de fogo ou aparelho), _Eletrocussão_ (2d6 de dano de Energia em alcance curto), _Luz_ (cria esfera luminosa que ilumina a sala inteira).
 
 ## Rituais de 2º a 4º círculo
 
@@ -115,9 +115,9 @@ categoria: Ritual
 resumo: 2º (3 PD · DT 10), 3º (6 PD · DT 13), 4º (10 PD · DT 16)
 etiquetas: 2º, 3º e 4º círculos
 
-- **2º círculo (3 PD · DT 10):** *Descarnar* (Sangue — 3d6 + Sangrando), *Hemofagia* (Sangue — 2d6 e cura metade), *Velocidade mortal* (Morte — +1 ação importante/turno), *Paradoxo* (Morte — 3d6 em área), *Esconder dos olhos* (Conhecimento — invisibilidade na cena), *Invadir mente* (Conhecimento — lê pensamentos ou 2d6 mental), *Tela de ruído* (Energia — reduz dano em 2d6 como reação), *Chamas do caos* (Energia — 3d6 + Em chamas).
-- **3º círculo (6 PD · DT 13):** *Forma monstruosa* (Sangue — +1 passo Físico, +8 PV temporários, garras RA+3), *Âncora temporal* (Morte — paralisa alvo no tempo), *Alterar memória* (Conhecimento — apaga ou reescreve memória recente), *Salto fantasma* (Energia — teletransporte até 18 m).
-- **4º círculo (10 PD · DT 16):** *Vínculo de sangue* (Sangue — divide todo dano sofrido com o alvo), *Fim inevitável* (Morte — 6d6 em área, ignora proteção), *Inexistir* (Conhecimento — apaga alvo da realidade; 6d6 mental/físico), *Deflagração de energia* (Energia — explosão 6d6 em área e apaga eletrônicos).
+- **2º círculo (3 PD · DT 10):** _Descarnar_ (Sangue — 3d6 + Sangrando), _Hemofagia_ (Sangue — 2d6 e cura metade), _Velocidade mortal_ (Morte — +1 ação importante/turno), _Paradoxo_ (Morte — 3d6 em área), _Esconder dos olhos_ (Conhecimento — invisibilidade na cena), _Invadir mente_ (Conhecimento — lê pensamentos ou 2d6 mental), _Tela de ruído_ (Energia — reduz dano em 2d6 como reação), _Chamas do caos_ (Energia — 3d6 + Em chamas).
+- **3º círculo (6 PD · DT 13):** _Forma monstruosa_ (Sangue — +1 passo Físico, +8 PV temporários, garras RA+3), _Âncora temporal_ (Morte — paralisa alvo no tempo), _Alterar memória_ (Conhecimento — apaga ou reescreve memória recente), _Salto fantasma_ (Energia — teletransporte até 18 m).
+- **4º círculo (10 PD · DT 16):** _Vínculo de sangue_ (Sangue — divide todo dano sofrido com o alvo), _Fim inevitável_ (Morte — 6d6 em área, ignora proteção), _Inexistir_ (Conhecimento — apaga alvo da realidade; 6d6 mental/físico), _Deflagração de energia_ (Energia — explosão 6d6 em área e apaga eletrônicos).
 
 ## Itens amaldiçoados (8)
 
