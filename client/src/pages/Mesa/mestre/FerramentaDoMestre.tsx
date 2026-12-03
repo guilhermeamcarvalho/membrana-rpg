@@ -37,7 +37,7 @@ export interface EdicaoDeSalas {
 }
 
 export interface FerramentaDoMestreProps {
-  ferramenta: Exclude<Ferramenta, 'dados'>;
+  ferramenta: Exclude<Ferramenta, 'dados' | 'testes'>;
   campanhaId: string;
   visao: VisaoDaMesa;
   /** A visão, se houver mapa na mesa. */

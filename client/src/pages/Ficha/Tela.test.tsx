@@ -150,7 +150,7 @@ describe('Ficha: topo, atributos, PV/PD, Ímpeto e Gambiarra (#45)', () => {
     expect(screen.getByText('Ímpeto · Executor')).toBeDefined();
     expect(screen.getByRole('meter', { name: 'Ímpeto' }).getAttribute('aria-valuenow')).toBe('1');
     expect(screen.getByText('Gambiarra')).toBeDefined();
-    expect(screen.getByText('disponível')).toBeDefined();
+    expect(screen.getByText('Sempre ativa')).toBeDefined();
     expect(screen.getByText('+d4 em Máquinas ou Tecnologia.')).toBeDefined();
     expect(screen.getByRole('button', { name: 'Gastar 3 · +1 passo' })).toHaveProperty(
       'disabled',
@@ -204,7 +204,9 @@ describe('Ficha: 20 perícias com prévia de teste (#46)', () => {
     const pericias = screen.getAllByRole('button', { name: /^Testar / });
     expect(pericias).toHaveLength(20);
     expect(
-      screen.getByRole('button', { name: 'Testar Máquinas: d6 de atributo e d10 de perícia' }),
+      screen.getByRole('button', {
+        name: 'Testar Máquinas: d6 de atributo, d10 de perícia e d4 de Gambiarra',
+      }),
     ).toBeDefined();
     expect(screen.queryByRole('combobox', { name: 'DT' })).toBeNull();
   });
@@ -250,7 +252,8 @@ describe('Ficha: 20 perícias com prévia de teste (#46)', () => {
       },
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Usar no próximo teste' }));
+    // Gambiarra é passiva incondicional: já aparece como "Sempre ativa" e entra direto no teste.
+    expect(screen.getByText('Sempre ativa')).toBeDefined();
     fireEvent.click(
       screen.getByRole('button', {
         name: 'Testar Máquinas: d6 de atributo, d10 de perícia e d4 de Gambiarra',
@@ -372,8 +375,9 @@ describe('Ficha: modal de dados físicos (#50, #51)', () => {
 
     valor(janela, 'Valor do d6 de Mente', '5');
     valor(janela, 'Valor do d10 de Máquinas', '9');
-    expect(within(janela).getByText('5 + 9')).toBeDefined();
-    expect(within(janela).getByText('Total 14')).toBeDefined();
+    valor(janela, 'Valor do d4 de Gambiarra', '3');
+    expect(within(janela).getByText('5 + 9 + 3')).toBeDefined();
+    expect(within(janela).getByText('Total 17')).toBeDefined();
     expect(within(janela).queryByText(/Sucesso/)).toBeNull();
     fireEvent.click(enviar(janela));
 
@@ -382,7 +386,8 @@ describe('Ficha: modal de dados físicos (#50, #51)', () => {
     });
     expect(informados(chamadas)[0]?.corpo).toEqual({
       periciaId: 'maquinas',
-      resultado: { modo: 'dados', valores: [5, 9] },
+      habilidades: ['gambiarra'],
+      resultado: { modo: 'dados', valores: [5, 9, 3] },
     });
     const cartao = screen.getByRole('region', { name: 'Resultado do teste' });
     expect(within(cartao).getByText('Dados físicos')).toBeDefined();
@@ -398,6 +403,7 @@ describe('Ficha: modal de dados físicos (#50, #51)', () => {
 
     valor(janela, 'Valor do d6 de Mente', '1');
     valor(janela, 'Valor do d10 de Máquinas', '1');
+    valor(janela, 'Valor do d4 de Gambiarra', '1');
     expect(within(janela).getByText('Passo 2')).toBeDefined();
     expect(enviar(janela).disabled).toBe(true);
 
@@ -411,7 +417,7 @@ describe('Ficha: modal de dados físicos (#50, #51)', () => {
       expect(informados(chamadas)).toHaveLength(1);
     });
     expect(informados(chamadas)[0]?.corpo).toMatchObject({
-      resultado: { modo: 'dados', valores: [1, 1] },
+      resultado: { modo: 'dados', valores: [1, 1, 1] },
       falhaCritica: { d8: 5, d4: 3 },
     });
   });
@@ -432,6 +438,7 @@ describe('Ficha: modal de dados físicos (#50, #51)', () => {
 
     valor(janela, 'Valor do d6 de Mente', '5');
     valor(janela, 'Valor do d10 de Máquinas', '9');
+    valor(janela, 'Valor do d4 de Gambiarra', '2');
     fireEvent.click(enviar(janela));
 
     expect(await within(janela).findByText('O mestre deste caso não permite.')).toBeDefined();

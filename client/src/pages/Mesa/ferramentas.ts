@@ -2,7 +2,17 @@
 import type { NomeDoIcone } from '../../ui/index.ts';
 
 export type Ferramenta =
-  'dados' | 'tokens' | 'props' | 'breu' | 'salas' | 'guia' | 'pistas' | 'nevoa' | 'trilha' | 'mapa';
+  | 'dados'
+  | 'testes'
+  | 'tokens'
+  | 'props'
+  | 'breu'
+  | 'salas'
+  | 'guia'
+  | 'pistas'
+  | 'nevoa'
+  | 'trilha'
+  | 'mapa';
 
 export interface DefinicaoDeFerramenta {
   id: Ferramenta;
@@ -23,10 +33,20 @@ export const FERRAMENTAS: DefinicaoDeFerramenta[] = [
   {
     id: 'dados',
     curto: 'Dados',
-    titulo: 'Dados e testes',
+    titulo: 'Dados avulsos',
     tecla: 'd',
     icone: 'dice',
     rotulo: 'Rolar dados',
+    soMestre: false,
+    comMapa: false,
+  },
+  {
+    id: 'testes',
+    curto: 'Testes',
+    titulo: 'Testes da ficha',
+    tecla: 'f',
+    icone: 'log',
+    rotulo: 'Abrir testes da ficha',
     soMestre: false,
     comMapa: false,
   },

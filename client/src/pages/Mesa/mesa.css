@@ -997,6 +997,10 @@
   gap: 6px;
 }
 
+.jogador-acao-larga {
+  grid-column: 1 / -1;
+}
+
 .jogador-ordem-item {
   min-height: 40px;
   padding: 6px 10px;
@@ -1754,12 +1758,17 @@
   background: var(--panel-2);
 }
 
-.cartao-poi-aviso {
+.cartao-poi-aviso,
+.cartao-poi-segredo {
   padding: 8px 10px;
   border: 1px solid var(--gold-dark);
   border-radius: var(--r);
   background: var(--gold-a08);
   color: var(--text);
+}
+
+.cartao-poi-segredo {
+  gap: 4px;
 }
 
 .poi-grupo {

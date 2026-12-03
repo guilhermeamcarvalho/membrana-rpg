@@ -4,10 +4,14 @@ import { fichaDoDavi } from './exemplos.ts';
 import { maximosDeRecursos, montarTeste } from './ficha.ts';
 import {
   aplicarModificador,
+  ehHabilidadePassiva,
   FARO,
   FOCO_MENTAL,
+  FOLEGO,
   GAMBIARRA,
   habilidadesDaFicha,
+  LINGUA_DE_PRATA,
+  MAO_LEVE,
   type Habilidade,
 } from './modificadores.ts';
 import { adicionarModificador, fimDaCena } from './passos.ts';
@@ -182,5 +186,15 @@ describe('montarTeste e recursos (exemplos das regras)', () => {
   it('Ajuda dá +1 passo em d4–d8 e +2 passos em d10–d12', () => {
     expect(montarTeste(fichaDoDavi(), 'luta', { ajuda: true }).pericia).toBe('d10');
     expect(montarTeste(fichaDoDavi(), 'maquinas', { ajuda: true }).pericia).toBe('d12');
+  });
+
+  it('ehHabilidadePassiva identifica apenas habilidades sem custo, sem limite e sem condição', () => {
+    expect(ehHabilidadePassiva(LINGUA_DE_PRATA)).toBe(true);
+    expect(ehHabilidadePassiva(MAO_LEVE)).toBe(true);
+    expect(ehHabilidadePassiva(GAMBIARRA)).toBe(true);
+    expect(ehHabilidadePassiva(FOCO_MENTAL)).toBe(false);
+    expect(ehHabilidadePassiva(FARO)).toBe(false);
+    expect(ehHabilidadePassiva(FOLEGO)).toBe(false);
+    expect(ehHabilidadePassiva({ ...GAMBIARRA, custo: { pv: 1 } })).toBe(false);
   });
 });

@@ -8,6 +8,7 @@
 // Os avulsos são sempre rolados pelo app; no modo físico, o painel diz isso.
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import {
+  ehHabilidadePassiva,
   habilidadesDaFicha,
   maximoDaBarraDePerfil,
   PERICIAS_OP2,
@@ -96,8 +97,8 @@ interface SecaoDaFichaProps {
   permitirFisico: boolean;
   /** Só para o mestre: os dados dele, que valem no lugar do modo gravado na ficha. */
   dadosDoMestre?: { modo: ModoDeDados; trocar: (modo: ModoDeDados) => void } | undefined;
-  /** O que vem entre o cabeçalho do modo e as perícias: os dados avulsos. */
-  avulsos: (modo: ModoDeDados) => ReactNode;
+  /** O que vem entre o cabeçalho do modo e as perícias: os dados avulsos (omitido no painel só de testes). */
+  avulsos?: ((modo: ModoDeDados) => ReactNode) | undefined;
   /** O seletor de personagem do mestre, no topo dos testes. */
   seletor?: ReactNode;
   /** Celular (4.16): a perícia num seletor e um botão, no lugar da lista com busca. */
@@ -241,9 +242,12 @@ function TestesDoPersonagem({
               />
             )}
 
-            {avulsos(modoDe(personagem))}
-
-            <hr className="hr" />
+            {avulsos && (
+              <>
+                {avulsos(modoDe(personagem))}
+                <hr className="hr" />
+              </>
+            )}
 
             <section className="col dados-bloco" aria-label="Testes de perícia">
               <div className="row between">
@@ -281,6 +285,13 @@ function TestesDoPersonagem({
                     </button>
                   )}
                   {habilidades.map((hab) => {
+                    if (ehHabilidadePassiva(hab)) {
+                      return (
+                        <span key={hab.id} className="chip on">
+                          {hab.nome} +{hab.dado} · sempre ativa
+                        </span>
+                      );
+                    }
                     const ligada = armados.habilidades.includes(hab.id);
                     const disponivel = habilidadeDisponivel(ficha, hab);
                     return (
@@ -419,6 +430,8 @@ export interface DadosETestesProps {
   personagens: readonly PersonagemNaMesa[];
   versaoPersonagens: Readonly<Record<string, number>>;
   permitirFisico: boolean;
+  /** Qual seção exibir: só dados avulsos, só testes da ficha, ou ambos (padrão, usado no celular). */
+  secao?: 'ambos' | 'dados' | 'testes';
   /** Celular (4.16): perícia num seletor e o modal dos dados físicos em tela cheia. */
   compacto?: boolean;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
@@ -430,6 +443,7 @@ export function DadosETestes({
   personagens,
   versaoPersonagens,
   permitirFisico,
+  secao = 'ambos',
   compacto = false,
   enviar,
 }: DadosETestesProps) {
@@ -477,10 +491,60 @@ export function DadosETestes({
     }
   }
 
+  function conteudoAvulsos(noApp: boolean) {
+    const dica = noApp ? 'O app rola: os avulsos não são informados na mão.' : undefined;
+    return (
+      <>
+        {noApp && (
+          <p className="small muted">
+            No modo físico, só os testes da ficha são informados na mão. Os dados avulsos continuam
+            rolando no app.
+          </p>
+        )}
+        <div className="dados-rapidos">
+          {DADOS_RAPIDOS.map((d) => (
+            <Button
+              key={d}
+              size="sm"
+              disabled={rolando}
+              title={dica}
+              onClick={() => void rolarLivre(d)}
+            >
+              {d}
+            </Button>
+          ))}
+        </div>
+
+        <form className="row dados-form" onSubmit={aoSubmeterLivre} noValidate>
+          <Field label="Expressão" error={erroLivre ?? undefined} className="grow">
+            <Input
+              value={expressao}
+              maxLength={40}
+              placeholder="2d6+1 ou d20"
+              onChange={(e) => {
+                setExpressao(e.target.value);
+                if (erroLivre) setErroLivre(null);
+              }}
+            />
+          </Field>
+          <Button
+            type="submit"
+            variant="primary"
+            icon={<Icon name="dice" size="sm" />}
+            disabled={rolando}
+            title={dica}
+          >
+            {noApp ? 'Rolar no app' : 'Rolar'}
+          </Button>
+        </form>
+
+        <Switch checked={secreta} onChange={setSecreta} label="Rolagem secreta" />
+      </>
+    );
+  }
+
   /** Os dados avulsos: sempre rolados pelo app, mesmo no modo físico (e o painel diz isso). */
   function avulsos(modo: ModoDeDados) {
-    const noApp = modo === 'fisico';
-    const dica = noApp ? 'O app rola: os avulsos não são informados na mão.' : undefined;
     return (
       <section className="col dados-bloco" aria-label="Dados avulsos">
         <button
@@ -492,55 +556,18 @@ export function DadosETestes({
           <span className="lab">Dados avulsos</span>
           <Icon name="down" size="sm" className={cx('dados-seta', avulsosAbertos && 'aberta')} />
         </button>
-        {avulsosAbertos && (
-          <>
-            {noApp && (
-              <p className="small muted">
-                No modo físico, só os testes da ficha são informados na mão. Os dados avulsos
-                continuam rolando no app.
-              </p>
-            )}
-            <div className="dados-rapidos">
-              {DADOS_RAPIDOS.map((d) => (
-                <Button
-                  key={d}
-                  size="sm"
-                  disabled={rolando}
-                  title={dica}
-                  onClick={() => void rolarLivre(d)}
-                >
-                  {d}
-                </Button>
-              ))}
-            </div>
-
-            <form className="row dados-form" onSubmit={aoSubmeterLivre} noValidate>
-              <Field label="Expressão" error={erroLivre ?? undefined} className="grow">
-                <Input
-                  value={expressao}
-                  maxLength={40}
-                  placeholder="2d6+1 ou d20"
-                  onChange={(e) => {
-                    setExpressao(e.target.value);
-                    if (erroLivre) setErroLivre(null);
-                  }}
-                />
-              </Field>
-              <Button
-                type="submit"
-                variant="primary"
-                icon={<Icon name="dice" size="sm" />}
-                disabled={rolando}
-                title={dica}
-              >
-                {noApp ? 'Rolar no app' : 'Rolar'}
-              </Button>
-            </form>
-
-            <Switch checked={secreta} onChange={setSecreta} label="Rolagem secreta" />
-          </>
-        )}
+        {avulsosAbertos && conteudoAvulsos(modo === 'fisico')}
       </section>
+    );
+  }
+
+  if (secao === 'dados') {
+    return (
+      <div className="col dados-painel">
+        <section className="col dados-bloco" aria-label="Dados avulsos">
+          {conteudoAvulsos(false)}
+        </section>
+      </div>
     );
   }
 
@@ -571,7 +598,7 @@ export function DadosETestes({
         dadosDoMestre={
           papel === 'mestre' ? { modo: modoDoMestre, trocar: trocarModoDoMestre } : undefined
         }
-        avulsos={avulsos}
+        avulsos={secao === 'ambos' ? avulsos : undefined}
         seletor={seletor}
         compacto={compacto}
         enviar={enviar}
@@ -579,7 +606,7 @@ export function DadosETestes({
     );
   }
 
-  // Sem personagem: o modo (só o do mestre, que não depende de ficha), os avulsos e o aviso.
+  // Sem personagem: o modo (só o do mestre, que não depende de ficha), os avulsos (se combinados) e o aviso.
   return (
     <div className="col dados-painel">
       {papel === 'mestre' && (
@@ -590,8 +617,12 @@ export function DadosETestes({
           legenda={LEGENDA_DO_MESTRE}
         />
       )}
-      {avulsos(papel === 'mestre' ? modoDoMestre : 'virtual')}
-      <hr className="hr" />
+      {secao === 'ambos' && (
+        <>
+          {avulsos(papel === 'mestre' ? modoDoMestre : 'virtual')}
+          <hr className="hr" />
+        </>
+      )}
       <section className="col dados-bloco" aria-label="Testes de perícia">
         <span className="lab">Testes da ficha</span>
         <p className="small muted">

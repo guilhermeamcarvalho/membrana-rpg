@@ -2,6 +2,7 @@
 // pessoa "arma" o bônus no cartão dele; o teste seguinte leva o bônus se ele valer para a perícia.
 // Quem decide de verdade é o servidor; aqui é a prévia e o pedido.
 import {
+  ehHabilidadePassiva,
   habilidadesDaFicha,
   montarTeste,
   nomeDaPericia,
@@ -54,7 +55,7 @@ export function bonusDaPericia(
     bonus.push({
       tipo: hab.dado,
       origem: hab.nome,
-      armado: armados.habilidades.includes(hab.id),
+      armado: ehHabilidadePassiva(hab) || armados.habilidades.includes(hab.id),
       habilidade: hab.id,
     });
   }

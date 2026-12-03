@@ -35,6 +35,7 @@ export interface PainelEsquerdoProps {
   ameacas?: readonly BlocoDoEscudo[];
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   aoAbrirDadosAvulsos: () => void;
+  aoAbrirTestesDaFicha: () => void;
 }
 
 /** O lado do jogador: o personagem em uso ou o convite para escolher um. */
@@ -44,9 +45,15 @@ function PainelDoJogador({
   versaoPersonagens,
   enviar,
   aoAbrirDadosAvulsos,
+  aoAbrirTestesDaFicha,
 }: Pick<
   PainelEsquerdoProps,
-  'caso' | 'meuPersonagemId' | 'versaoPersonagens' | 'enviar' | 'aoAbrirDadosAvulsos'
+  | 'caso'
+  | 'meuPersonagemId'
+  | 'versaoPersonagens'
+  | 'enviar'
+  | 'aoAbrirDadosAvulsos'
+  | 'aoAbrirTestesDaFicha'
 >) {
   if (!meuPersonagemId) {
     return (
@@ -64,6 +71,7 @@ function PainelDoJogador({
       caso={caso}
       enviar={enviar}
       aoAbrirDadosAvulsos={aoAbrirDadosAvulsos}
+      aoAbrirTestesDaFicha={aoAbrirTestesDaFicha}
     />
   );
 }
@@ -82,6 +90,7 @@ export function Jogador({
   ameacas = [],
   enviar,
   aoAbrirDadosAvulsos,
+  aoAbrirTestesDaFicha,
 }: PainelEsquerdoProps) {
   return (
     <div className="col jogador-painel">
@@ -92,6 +101,7 @@ export function Jogador({
           versaoPersonagens={versaoPersonagens}
           enviar={enviar}
           aoAbrirDadosAvulsos={aoAbrirDadosAvulsos}
+          aoAbrirTestesDaFicha={aoAbrirTestesDaFicha}
         />
       ) : (
         <FichasDoMestre
@@ -103,6 +113,7 @@ export function Jogador({
           ameacas={ameacas}
           enviar={enviar}
           aoAbrirDadosAvulsos={aoAbrirDadosAvulsos}
+          aoAbrirTestesDaFicha={aoAbrirTestesDaFicha}
         />
       )}
 
