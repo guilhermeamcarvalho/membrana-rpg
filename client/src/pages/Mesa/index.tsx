@@ -1115,6 +1115,11 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                   poi={poiAberto}
                   papel={visao.papel}
                   meuPersonagemId={detalhe?.meuPersonagem?.id ?? null}
+                  versaoPersonagem={
+                    detalhe?.meuPersonagem?.id
+                      ? (mesa.versaoPersonagens[detalhe.meuPersonagem.id] ?? 0)
+                      : 0
+                  }
                   novasInfoIds={novas}
                   enviar={enviar}
                   aoFechar={() => {

@@ -78,6 +78,11 @@ export function poiVisivel(quem: Espectador, poi: PoiNaMesa, estado: Pick<Estado
  * como tarjas.
  */
 export function poiParaJogador(poi: PoiNaMesa): PoiParaJogador {
+  const periciasEsgotadas = poi.pericias
+    .filter(
+      ({ periciaId }) => !poi.informacoes.some((i) => !i.descoberta && i.periciaId === periciaId),
+    )
+    .map(({ periciaId }) => periciaId);
   return {
     id: poi.id,
     numero: poi.numero,
@@ -87,6 +92,7 @@ export function poiParaJogador(poi: PoiNaMesa): PoiParaJogador {
     y: poi.y,
     // Nenhuma DT vai para o jogador: só o mestre sabe a dificuldade.
     pericias: poi.pericias.map(({ periciaId }) => ({ periciaId })),
+    periciasEsgotadas,
     informacoes: poi.informacoes.map((info) =>
       info.descoberta
         ? { id: info.id, descoberta: true, texto: info.texto, periciaId: info.periciaId }

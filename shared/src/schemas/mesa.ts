@@ -644,6 +644,8 @@ export interface PoiParaJogador {
   x: number;
   y: number;
   pericias: Pick<PericiaDoPoi, 'periciaId'>[];
+  /** Perícias do ponto que não têm mais informações pendentes (#194). */
+  periciasEsgotadas?: string[];
   informacoes: InformacaoParaJogador[];
   desafio: { tipo: string } | null;
   estadoDesafio?: EstadoDoDesafio | null;
