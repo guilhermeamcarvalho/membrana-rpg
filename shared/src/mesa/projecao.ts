@@ -4,10 +4,13 @@
 // Campo secreto novo? Trate aqui e acrescente o segredo em projecao.test.ts.
 import { sobBreu } from './breu.ts';
 import type { Papel } from '../permissoes.ts';
+import { ehEstadoDaTranca } from '../regras/op2/desafios.ts';
 import { registroParaJogador, type RegistroDeTeste } from '../schemas/teste-op2.ts';
 import type {
+  DesafioParaJogador,
   EstadoDaMesa,
   EstadoDoCombate,
+  EstadoDoDesafioParaJogador,
   EventoDaMesa,
   ItemDoInventario,
   PistaNaMesa,
@@ -83,6 +86,28 @@ export function poiParaJogador(poi: PoiNaMesa): PoiParaJogador {
       ({ periciaId }) => !poi.informacoes.some((i) => !i.descoberta && i.periciaId === periciaId),
     )
     .map(({ periciaId }) => periciaId);
+  const desafio: DesafioParaJogador | null = poi.desafio
+    ? poi.desafio.tipo === 'tranca' && 'tranca' in poi.desafio
+      ? {
+          tipo: 'tranca',
+          dados: { ...poi.desafio.tranca.dados },
+          tentativasMaximas: poi.desafio.tranca.tentativasMaximas,
+        }
+      : { tipo: poi.desafio.tipo }
+    : null;
+  const estadoDesafio: EstadoDoDesafioParaJogador | null | undefined =
+    poi.estadoDesafio === undefined
+      ? undefined
+      : poi.estadoDesafio && ehEstadoDaTranca(poi.estadoDesafio)
+        ? {
+            tipo: 'tranca',
+            tentativasUsadas: poi.estadoDesafio.tentativasUsadas,
+            emperrada: poi.estadoDesafio.emperrada,
+            progressoArrombar: poi.estadoDesafio.progressoArrombar,
+            aberta: poi.estadoDesafio.aberta,
+            historico: poi.estadoDesafio.historico,
+          }
+        : poi.estadoDesafio;
   return {
     id: poi.id,
     numero: poi.numero,
@@ -98,8 +123,8 @@ export function poiParaJogador(poi: PoiNaMesa): PoiParaJogador {
         ? { id: info.id, descoberta: true, texto: info.texto, periciaId: info.periciaId }
         : { id: info.id, descoberta: false },
     ),
-    desafio: poi.desafio ? { tipo: poi.desafio.tipo } : null,
-    ...(poi.estadoDesafio !== undefined && { estadoDesafio: poi.estadoDesafio }),
+    desafio,
+    ...(estadoDesafio !== undefined && { estadoDesafio }),
     tudoDescoberto:
       poi.informacoes.length > 0 && poi.informacoes.every((info) => info.descoberta === true),
   };
@@ -455,6 +480,15 @@ function projetarParaJogador(
         ? [evento]
         : [];
 
+    case 'poi.lockChanged': {
+      const poi =
+        depois.pois.find((p) => p.id === evento.poiId) ??
+        antes.pois.find((p) => p.id === evento.poiId);
+      if (!poi) return [];
+      const estado = depois.pois.some((p) => p.id === evento.poiId) ? depois : antes;
+      return poiVisivel(quem, poi, estado) ? [evento] : [];
+    }
+
     default: {
       // Evento novo sem regra de projeção não compila.
       const faltou: never = evento;
@@ -488,6 +522,7 @@ export function projetarRegistro(
       case 'round.started':
       case 'session.started':
       case 'session.ended':
+      case 'poi.lockChanged':
         return true;
       default:
         return false;

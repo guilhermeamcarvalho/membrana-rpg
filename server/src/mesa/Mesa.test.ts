@@ -1096,7 +1096,7 @@ describe('salas e pontos de interesse (#82, #83)', () => {
     );
     const poiId = m.mesa.estado.pois[0]?.id ?? '';
     eventos(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId, modo: 'desafio' }));
-    expect(m.mesa.estado.pois[0]?.estadoDesafio?.resolvido).toBe(true);
+    expect(m.mesa.estado.pois[0]?.estadoDesafio).toMatchObject({ resolvido: true });
 
     expect(motivo(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId, modo: 'desafio' }))).toBe(
       'Este desafio já foi superado.',
@@ -1173,14 +1173,14 @@ describe('salas e pontos de interesse (#82, #83)', () => {
     for (let i = 0; i < 6; i++) {
       eventos(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId, modo: 'desafio' }));
     }
-    expect(m.mesa.estado.pois[0]?.estadoDesafio?.travado).toBe(true);
+    expect(m.mesa.estado.pois[0]?.estadoDesafio).toMatchObject({ travado: true });
 
     expect(
       motivo(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId, modo: 'investigar' })),
     ).toBe('Este ponto está travado. Aguarde o mestre liberar.');
 
     eventos(m.mesa.aplicar(m.ana, { type: 'poi.investigate', poiId, modo: 'liberar' }));
-    expect(m.mesa.estado.pois[0]?.estadoDesafio?.travado).toBe(false);
+    expect(m.mesa.estado.pois[0]?.estadoDesafio).toMatchObject({ travado: false });
   });
 
   it('Investigar e Examinar filtram pela perícia escolhida, recusam perícia fora do ponto e tratam esgotamento (#194)', () => {
@@ -1419,6 +1419,129 @@ describe('salas e pontos de interesse (#82, #83)', () => {
       .map((i) => i.id);
     // Total 12 revela pesq_12 e o crítico revela a próxima de pesquisa (pesq_15), nunca perc_4.
     expect(descobertas).toEqual(['pesq_12', 'pesq_15']);
+  });
+
+  it('tranca sorteia senha ao criar e ao trocar dados; poi.lock sortear, abrirChave e reiniciar (#195)', () => {
+    let passo = 0;
+    const valores = [0.0, 0.5, 0.9, 0.2, 0.7, 0.1, 0.4, 0.8];
+    const m = montar({ sorteio: () => valores[passo++ % valores.length] ?? 0.5 });
+
+    eventos(
+      m.mesa.aplicar(m.ana, {
+        type: 'poi.create',
+        nome: 'Cofre da diretoria',
+        x: 160,
+        y: 390,
+        desafio: {
+          tipo: 'tranca',
+          tranca: {
+            dados: { quantidade: 2, faces: 6 },
+            tentativasMaximas: 6,
+            arrombar: { dt: 7, pa: 10 },
+          },
+        },
+      }),
+    );
+
+    const poi = m.mesa.estado.pois[0];
+    const poiId = poi?.id ?? '';
+    expect(poi?.estadoDesafio?.tipo).toBe('tranca');
+    if (poi?.estadoDesafio?.tipo !== 'tranca') throw new Error('Esperava tranca');
+    const senhaInicial = [...poi.estadoDesafio.senha];
+    expect(senhaInicial).toHaveLength(2);
+
+    // Jogador não pode mexer na tranca via poi.lock nem usar modo=desafio.
+    expect(motivo(m.mesa.aplicar(m.bia, { type: 'poi.lock', poiId, acao: 'sortear' }))).toBe(
+      'Só o mestre pode mexer na tranca.',
+    );
+    expect(motivo(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId, modo: 'desafio' }))).toBe(
+      'Use Destrancar ou Arrombar para abrir esta tranca.',
+    );
+
+    // Sortear de novo troca a senha.
+    eventos(m.mesa.aplicar(m.ana, { type: 'poi.lock', poiId, acao: 'sortear' }));
+    const depoisSortear = m.mesa.estado.pois[0]?.estadoDesafio;
+    expect(depoisSortear?.tipo).toBe('tranca');
+    if (depoisSortear?.tipo === 'tranca') {
+      expect(depoisSortear.senha).not.toEqual(senhaInicial);
+    }
+
+    // Trocar a configuração de dados da tranca (ex.: 3d8) sorteia nova senha no tamanho novo.
+    eventos(
+      m.mesa.aplicar(m.ana, {
+        type: 'poi.update',
+        poiId,
+        desafio: {
+          tipo: 'tranca',
+          tranca: {
+            dados: { quantidade: 3, faces: 8 },
+            tentativasMaximas: 10,
+            arrombar: { dt: 10, pa: 25 },
+          },
+        },
+      }),
+    );
+    const depoisTrocarDados = m.mesa.estado.pois[0]?.estadoDesafio;
+    if (depoisTrocarDados?.tipo === 'tranca') {
+      expect(depoisTrocarDados.senha).toHaveLength(3);
+    }
+
+    // Abrir com a chave marca aberta e registra poi.lockChanged na sessão.
+    const evsChave = eventos(
+      m.mesa.aplicar(m.ana, { type: 'poi.lock', poiId, acao: 'abrirChave' }),
+    );
+    expect(evsChave).toContainEqual(
+      expect.objectContaining({
+        type: 'poi.lockChanged',
+        poiId,
+        poiNome: 'Cofre da diretoria',
+        estado: 'aberta',
+        motivo: 'chave',
+      }),
+    );
+    const depoisAbrir = m.mesa.estado.pois[0]?.estadoDesafio;
+    if (depoisAbrir?.tipo === 'tranca') {
+      expect(depoisAbrir.aberta).toBe(true);
+    }
+
+    // Reiniciar desemperra, zera tentativas/progresso, fecha e sorteia senha nova.
+    if (m.mesa.estado.pois[0]?.estadoDesafio?.tipo === 'tranca') {
+      m.mesa.estado.pois[0].estadoDesafio.emperrada = true;
+      m.mesa.estado.pois[0].estadoDesafio.tentativasUsadas = 5;
+      m.mesa.estado.pois[0].estadoDesafio.progressoArrombar = 8;
+    }
+    eventos(m.mesa.aplicar(m.ana, { type: 'poi.lock', poiId, acao: 'reiniciar' }));
+    const reiniciada = m.mesa.estado.pois[0]?.estadoDesafio;
+    expect(reiniciada).toMatchObject({
+      tipo: 'tranca',
+      aberta: false,
+      emperrada: false,
+      tentativasUsadas: 0,
+      progressoArrombar: 0,
+      historico: [],
+    });
+
+    // Outros desafios (ex.: hack) continuam com travado e Liberar ponto.
+    eventos(
+      m.mesa.aplicar(m.ana, {
+        type: 'poi.update',
+        poiId,
+        desafio: { tipo: 'hack', descricao: 'Terminal', dt: 30 },
+      }),
+    );
+    expect(m.mesa.estado.pois[0]?.estadoDesafio).toBeNull();
+    for (let i = 0; i < 6; i++) {
+      eventos(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId, modo: 'desafio' }));
+    }
+    expect(m.mesa.estado.pois[0]?.estadoDesafio).toMatchObject({
+      tipo: 'hack',
+      travado: true,
+    });
+    eventos(m.mesa.aplicar(m.ana, { type: 'poi.investigate', poiId, modo: 'liberar' }));
+    expect(m.mesa.estado.pois[0]?.estadoDesafio).toMatchObject({
+      tipo: 'hack',
+      travado: false,
+    });
   });
 });
 

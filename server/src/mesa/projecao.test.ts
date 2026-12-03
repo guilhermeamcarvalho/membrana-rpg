@@ -104,7 +104,24 @@ function mesaCheiaDeSegredos(): EstadoDaMesa {
             descoberta: false,
           },
         ],
-        desafio: { tipo: 'tranca', descricao: SEGREDOS.desafioPoi, dt: 10 },
+        desafio: {
+          tipo: 'tranca',
+          descricao: SEGREDOS.desafioPoi,
+          tranca: {
+            dados: { quantidade: 2, faces: 6 },
+            tentativasMaximas: 6,
+            arrombar: { dt: 10, pa: 10 },
+          },
+        },
+        estadoDesafio: {
+          tipo: 'tranca',
+          senha: [3, 5],
+          tentativasUsadas: 0,
+          emperrada: false,
+          progressoArrombar: 0,
+          aberta: false,
+          historico: [],
+        },
         contextoMestre: SEGREDOS.contextoPoi,
       },
       {
@@ -692,6 +709,71 @@ describe('projetarRegistro (session_log)', () => {
         { id: 'inf_b', nivel: 10 },
       ],
       desafio: { tipo: 'destrancar', dt: 13 },
+    });
+  });
+
+  it('tranca: jogador não recebe senha, DT nem PA de arrombar; recebe quantidade, faces e tentativas (#195)', () => {
+    const poiTranca: PoiNaMesa = {
+      id: 'poi_cofre',
+      salaId: null,
+      numero: 3,
+      nome: 'Cofre',
+      descricao: 'Cofre de parede',
+      x: 30,
+      y: 40,
+      pericias: [],
+      informacoes: [],
+      desafio: {
+        tipo: 'tranca',
+        tranca: {
+          dados: { quantidade: 3, faces: 8 },
+          tentativasMaximas: 10,
+          arrombar: { dt: 10, pa: 25 },
+        },
+      },
+      estadoDesafio: {
+        tipo: 'tranca',
+        senha: [2, 7, 4],
+        tentativasUsadas: 1,
+        emperrada: false,
+        progressoArrombar: 4,
+        aberta: false,
+        historico: [],
+      },
+      contextoMestre: '',
+    };
+    const estado: EstadoDaMesa = { ...estadoVazioDaMesa(), pois: [poiTranca] };
+
+    const paraJogador = projetarEstado(BIA, estado).pois[0];
+    expect(paraJogador?.desafio).toEqual({
+      tipo: 'tranca',
+      dados: { quantidade: 3, faces: 8 },
+      tentativasMaximas: 10,
+    });
+    expect(paraJogador?.estadoDesafio).toEqual({
+      tipo: 'tranca',
+      tentativasUsadas: 1,
+      emperrada: false,
+      progressoArrombar: 4,
+      aberta: false,
+      historico: [],
+    });
+    const texto = JSON.stringify(paraJogador);
+    expect(texto).not.toMatch(/"senha"|"arrombar"|"dt"|"pa"/);
+
+    const eventosJogador = projetarEventos(
+      BIA,
+      [{ type: 'poi.changed', poiId: 'poi_cofre', poi: poiTranca, seq: 4 }],
+      estadoVazioDaMesa(),
+      estado,
+    );
+    expect(JSON.stringify(eventosJogador)).not.toMatch(/"senha"|"arrombar"|"dt"|"pa"/);
+
+    const paraMestre = projetarEstado(ANA, estado).pois[0];
+    expect(paraMestre?.estadoDesafio).toMatchObject({ senha: [2, 7, 4] });
+    expect(paraMestre?.desafio).toMatchObject({
+      tipo: 'tranca',
+      tranca: { arrombar: { dt: 10, pa: 25 } },
     });
   });
 

@@ -99,6 +99,16 @@
   min-width: 0;
 }
 
+.escudo-tranca-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: var(--s2);
+}
+
+.escudo-tranca-senha {
+  letter-spacing: 0.08em;
+}
+
 .escudo-minimapa {
   position: relative;
   width: 100%;

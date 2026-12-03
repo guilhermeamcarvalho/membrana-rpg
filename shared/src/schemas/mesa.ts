@@ -6,7 +6,13 @@ import { z } from 'zod';
 import type { Papel } from '../permissoes.ts';
 import { MAPAS_PRONTOS, NPCS_PRONTOS, PISTAS_PRONTAS, PROPS_PRONTOS } from '../mesa/prontos.ts';
 import type { PerfilOp2 } from './ficha-op2.ts';
-import type { EstadoDoDesafio } from '../regras/op2/desafios.ts';
+import type {
+  ConfigDaTranca,
+  EstadoDaTranca,
+  EstadoDoDesafio,
+  EstadoDoDesafioSimples,
+  FacesDaTranca,
+} from '../regras/op2/desafios.ts';
 import { IDS_DAS_PERICIAS_OP2, type PericiaOp2 } from '../regras/op2/pericias.ts';
 import { esquemaPedidoDeTeste, esquemaTesteInformado, type RegistroDeTeste } from './teste-op2.ts';
 
@@ -236,13 +242,43 @@ export const esquemaInformacaoDoPoi = z
     descoberta: z.boolean().optional(),
   })
   .strict();
-export const esquemaDesafioDoPoi = z
+export const esquemaConfigDaTranca = z
   .object({
-    tipo: nomeCurto,
-    descricao: textoLongo,
-    dt: z.int().min(1).max(30).optional(),
+    dados: z
+      .object({
+        quantidade: z.int().min(1).max(6),
+        faces: z.union([z.literal(4), z.literal(6), z.literal(8), z.literal(10), z.literal(12)]),
+      })
+      .strict(),
+    tentativasMaximas: z.int().min(1).max(30),
+    arrombar: z
+      .object({
+        dt: z.int().min(1).max(30),
+        pa: z.int().min(1).max(100),
+      })
+      .strict(),
   })
-  .strict()
+  .strict();
+
+export const esquemaDesafioDoPoi = z
+  .union([
+    z
+      .object({
+        tipo: z.literal('tranca'),
+        descricao: textoLongo.optional(),
+        tranca: esquemaConfigDaTranca,
+      })
+      .strict(),
+    z
+      .object({
+        tipo: nomeCurto.refine((t) => t !== 'tranca', {
+          error: 'Use a configuração de tranca para desafios do tipo tranca.',
+        }),
+        descricao: textoLongo,
+        dt: z.int().min(1).max(30).optional(),
+      })
+      .strict(),
+  ])
   .nullable();
 
 const poiCreate = comando('poi.create', {
@@ -338,6 +374,10 @@ const poiInvestigate = comando('poi.investigate', {
   personagemId: id.optional(),
   periciaId: z.string().trim().min(1).max(40).optional(),
   texto: textoLongo.optional(),
+});
+const poiLock = comando('poi.lock', {
+  poiId: id,
+  acao: z.enum(['sortear', 'abrirChave', 'reiniciar']),
 });
 
 const volume = z.number().min(0).max(1, { error: 'O volume vai de 0 a 1.' });
@@ -450,6 +490,7 @@ export const esquemaComando = z.discriminatedUnion(
     testReport,
     testJudge,
     poiInvestigate,
+    poiLock,
     audioPlay,
     audioStop,
     audioVolume,
@@ -604,6 +645,12 @@ export interface SalaNaMesa {
 export type PericiaDoPoi = z.infer<typeof esquemaPericiaDoPoi>;
 export type InformacaoDoPoi = z.infer<typeof esquemaInformacaoDoPoi>;
 export type DesafioDoPoi = z.infer<typeof esquemaDesafioDoPoi>;
+export type DesafioTranca = Extract<NonNullable<DesafioDoPoi>, { tipo: 'tranca' }>;
+export type DesafioSimples = Exclude<NonNullable<DesafioDoPoi>, { tipo: 'tranca' }>;
+
+export function ehDesafioTranca(desafio: DesafioDoPoi | undefined): desafio is DesafioTranca {
+  return Boolean(desafio && desafio.tipo === 'tranca' && 'tranca' in desafio);
+}
 
 /** Ponto de interesse (tabela única `pois` na mesa e no escudo, #83). */
 export interface PoiNaMesa {
@@ -632,9 +679,22 @@ export type InformacaoParaJogador =
   | { id: string; descoberta: true; texto: string; periciaId: string }
   | { id: string; descoberta: false };
 
+export type { ConfigDaTranca };
+
+export type DesafioParaJogador =
+  | {
+      tipo: 'tranca';
+      dados: { quantidade: number; faces: FacesDaTranca };
+      tentativasMaximas: number;
+    }
+  | { tipo: string };
+
+export type EstadoDaTrancaParaJogador = Omit<EstadoDaTranca, 'senha'>;
+export type EstadoDoDesafioParaJogador = EstadoDaTrancaParaJogador | EstadoDoDesafioSimples;
+
 /**
- * O que o jogador vê de um ponto de interesse no mapa: sem contextoMestre, sem segredos e sem
- * nenhuma DT (das perícias, das informações e do desafio), que só o mestre conhece.
+ * O que o jogador vê de um ponto de interesse no mapa: sem contextoMestre, sem segredos, sem
+ * senha da tranca e sem nenhuma DT/PA (das perícias, das informações e do desafio), que só o mestre conhece.
  */
 export interface PoiParaJogador {
   id: string;
@@ -647,8 +707,8 @@ export interface PoiParaJogador {
   /** Perícias do ponto que não têm mais informações pendentes (#194). */
   periciasEsgotadas?: string[];
   informacoes: InformacaoParaJogador[];
-  desafio: { tipo: string } | null;
-  estadoDesafio?: EstadoDoDesafio | null;
+  desafio: DesafioParaJogador | null;
+  estadoDesafio?: EstadoDoDesafioParaJogador | null;
   tudoDescoberto: boolean;
 }
 
@@ -912,6 +972,15 @@ export type EventoDaMesaSemSeq =
       texto: string;
       infoIds?: string[];
       autorId?: string;
+    }
+  | {
+      type: 'poi.lockChanged';
+      poiId: string;
+      poiNome: string;
+      estado: 'aberta' | 'emperrada';
+      motivo: 'chave' | 'destrancar' | 'arrombar' | 'tentativas';
+      autorId: string;
+      em: string;
     }
   /** Tocou outra faixa ou parou: vai para o registro (RF-74). */
   | { type: 'audio.changed'; trilha: TrilhaTocando | null }

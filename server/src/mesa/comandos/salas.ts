@@ -1,7 +1,16 @@
 // Salas e pontos de interesse (#82, #83): só o mestre cria, edita e apaga.
 // As salas são secretas (jogadores nunca recebem). Os POIs vão para os jogadores só com
 // número, nome, posição e se já foram totalmente descobertos.
-import { periciasDoPoi, podeConduzirMesa, type PoiNaMesa, type SalaNaMesa } from '@membrana/shared';
+import {
+  criarEstadoDaTranca,
+  ehDesafioTranca,
+  ehEstadoDaTranca,
+  periciasDoPoi,
+  podeConduzirMesa,
+  sortearNovaSenhaDaTranca,
+  type PoiNaMesa,
+  type SalaNaMesa,
+} from '@membrana/shared';
 import { novoId } from '../../db/ids.ts';
 import { exigirMapa, Recusa, type Contexto, type Tratadores } from './contexto.ts';
 
@@ -96,6 +105,9 @@ export const tratadoresDeSalas: Tratadores = {
       pericias: periciasDoPoi(pericias ?? [], informacoes ?? []),
       informacoes: informacoes ?? [],
       desafio: desafio ?? null,
+      ...(ehDesafioTranca(desafio) && {
+        estadoDesafio: criarEstadoDaTranca(desafio.tranca, ctx.sorteio),
+      }),
       contextoMestre: contextoMestre ?? '',
       destinoMapaId: destinoMapaId ?? null,
     };
@@ -143,7 +155,28 @@ export const tratadoresDeSalas: Tratadores = {
     if (pericias !== undefined || informacoes !== undefined) {
       poi.pericias = periciasDoPoi(pericias ?? poi.pericias, poi.informacoes);
     }
-    if (desafio !== undefined) poi.desafio = desafio;
+    if (desafio !== undefined) {
+      const antes = poi.desafio;
+      poi.desafio = desafio;
+      if (desafio === null) {
+        poi.estadoDesafio = null;
+      } else if (ehDesafioTranca(desafio)) {
+        if (!ehEstadoDaTranca(poi.estadoDesafio) || !ehDesafioTranca(antes)) {
+          poi.estadoDesafio = criarEstadoDaTranca(desafio.tranca, ctx.sorteio);
+        } else if (
+          antes.tranca.dados.quantidade !== desafio.tranca.dados.quantidade ||
+          antes.tranca.dados.faces !== desafio.tranca.dados.faces
+        ) {
+          poi.estadoDesafio = sortearNovaSenhaDaTranca(
+            poi.estadoDesafio,
+            desafio.tranca,
+            ctx.sorteio,
+          );
+        }
+      } else if (ehEstadoDaTranca(poi.estadoDesafio)) {
+        poi.estadoDesafio = null;
+      }
+    }
     if (contextoMestre !== undefined) poi.contextoMestre = contextoMestre;
     if (destinoMapaId !== undefined) poi.destinoMapaId = destinoMapaId;
     return [{ type: 'poi.changed', poiId: poi.id, poi }];

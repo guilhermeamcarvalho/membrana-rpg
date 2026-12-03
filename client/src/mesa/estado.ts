@@ -16,6 +16,7 @@ const TIPOS_REGISTRADOS: ReadonlySet<TipoDeEvento> = new Set([
   'dice.rolled',
   'test.resolved',
   'poi.infoRevealed',
+  'poi.lockChanged',
   'clue.presented',
   'map.activated',
   'audio.changed',

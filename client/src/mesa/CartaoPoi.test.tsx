@@ -200,4 +200,98 @@ describe('CartaoPoi (issue 194)', () => {
       narracao: true,
     });
   });
+
+  it('mostra tranca no cartão do mestre com senha e ações, e no do jogador sem segredos (issue 195)', async () => {
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    const poiTrancaMestre: PoiNaMesa = {
+      ...poiDoMestre(),
+      desafio: {
+        tipo: 'tranca',
+        tranca: {
+          dados: { quantidade: 3, faces: 8 },
+          tentativasMaximas: 10,
+          arrombar: { dt: 10, pa: 25 },
+        },
+      },
+      estadoDesafio: {
+        tipo: 'tranca',
+        senha: [2, 7, 4],
+        tentativasUsadas: 1,
+        emperrada: false,
+        progressoArrombar: 4,
+        aberta: false,
+        historico: [],
+      },
+    };
+
+    render(
+      <ToastProvider>
+        <CartaoPoi
+          poi={poiTrancaMestre}
+          papel="mestre"
+          meuPersonagemId={null}
+          novasInfoIds={[]}
+          enviar={enviar}
+          aoFechar={vi.fn()}
+        />
+      </ToastProvider>,
+    );
+
+    expect(screen.getByText(/3d8 · 1\/10 tentativas · Arrombar DT 10 · PA 4\/25/)).toBeTruthy();
+    expect(screen.getByText(/2 · 7 · 4/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sortear de novo' }));
+    expect(enviar).toHaveBeenCalledWith({ type: 'poi.lock', poiId: 'poi_1', acao: 'sortear' });
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Abrir com a chave' }).hasAttribute('disabled'),
+      ).toBe(false);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir com a chave' }));
+    expect(enviar).toHaveBeenCalledWith({ type: 'poi.lock', poiId: 'poi_1', acao: 'abrirChave' });
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Reiniciar tranca' }).hasAttribute('disabled'),
+      ).toBe(false);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Reiniciar tranca' }));
+    expect(enviar).toHaveBeenCalledWith({ type: 'poi.lock', poiId: 'poi_1', acao: 'reiniciar' });
+
+    cleanup();
+
+    const poiTrancaJogador = poiExemplo({
+      desafio: {
+        tipo: 'tranca',
+        dados: { quantidade: 3, faces: 8 },
+        tentativasMaximas: 10,
+      },
+      estadoDesafio: {
+        tipo: 'tranca',
+        tentativasUsadas: 1,
+        emperrada: false,
+        progressoArrombar: 4,
+        aberta: false,
+        historico: [],
+      },
+    });
+    render(
+      <ToastProvider>
+        <CartaoPoi
+          poi={poiTrancaJogador}
+          papel="jogador"
+          meuPersonagemId="chr_davi"
+          ficha={fichaDoDavi()}
+          novasInfoIds={[]}
+          enviar={enviar}
+          aoFechar={vi.fn()}
+        />
+      </ToastProvider>,
+    );
+
+    expect(screen.getByText('Trancada')).toBeTruthy();
+    expect(screen.getByText(/3d8 · 1\/10 tentativas/)).toBeTruthy();
+    expect(screen.queryByText(/DT 10|PA 4\/25|Senha/)).toBeNull();
+  });
 });
