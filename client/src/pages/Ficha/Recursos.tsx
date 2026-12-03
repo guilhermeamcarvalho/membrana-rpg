@@ -8,6 +8,7 @@ import {
   PERICIAS_OP2,
   custoEspecialDaBarra,
   dadoEfetivo,
+  ehHabilidadePassiva,
   faces,
   habilidadesDaFicha,
   maximoDaBarraDePerfil,
@@ -389,18 +390,23 @@ export function CartoesDeHabilidade({
   aoArmar: (habilidade: string, armada: boolean) => void;
 }) {
   return habilidadesDaFicha(ficha).map((hab) => {
+    const passiva = ehHabilidadePassiva(hab);
     const usada = hab.limite === 'cena' && ficha.usadasNaCena.includes(hab.id);
     const disponivel = habilidadeDisponivel(ficha, hab);
-    const armada = disponivel && armados.habilidades.includes(hab.id);
+    const armada = passiva || (disponivel && armados.habilidades.includes(hab.id));
     const situacao = usada ? 'usada' : disponivel ? 'disponível' : 'sem PV ou PD';
     return (
       <Card key={hab.id} pad className="col" style={{ gap: 10 }}>
         <div className="row between">
           <span className="lab">{hab.nome}</span>
-          <Chip>{hab.limite === 'cena' ? `1 por cena · ${situacao}` : situacao}</Chip>
+          {passiva ? (
+            <Chip status="online">Sempre ativa</Chip>
+          ) : (
+            <Chip>{hab.limite === 'cena' ? `1 por cena · ${situacao}` : situacao}</Chip>
+          )}
         </div>
         <p className="small muted">{textoDaHabilidade(hab)}</p>
-        {podeMudar && (
+        {podeMudar && !passiva && (
           <Button
             size="sm"
             aria-pressed={armada}

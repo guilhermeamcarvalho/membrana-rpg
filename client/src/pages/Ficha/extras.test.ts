@@ -5,15 +5,21 @@ import { bonusDaPericia, depoisDoTeste, NADA_ARMADO, previaDoTeste } from './ext
 const comGambiarra = { impeto: false, habilidades: ['gambiarra'] };
 
 describe('bônus da perícia', () => {
-  it('Gambiarra aparece só em Máquinas e Tecnologia; habilidades com limite ou custo respeitam disponibilidade', () => {
+  it('passivas incondicionais (Gambiarra, Língua de prata) já entram ativas; habilidades com limite ou custo exigem armar e respeitam disponibilidade', () => {
     const davi = fichaDoDavi();
     expect(bonusDaPericia(davi, 'maquinas', NADA_ARMADO)).toEqual([
-      { tipo: 'd4', origem: 'Gambiarra', armado: false, habilidade: 'gambiarra' },
+      { tipo: 'd4', origem: 'Gambiarra', armado: true, habilidade: 'gambiarra' },
+    ]);
+    expect(bonusDaPericia({ ...davi, ocupacao: 'Artista' }, 'enganacao', NADA_ARMADO)).toEqual([
+      { tipo: 'd4', origem: 'Língua de prata', armado: true, habilidade: 'lingua-de-prata' },
     ]);
     expect(bonusDaPericia(davi, 'tecnologia', comGambiarra)).toEqual([
       { tipo: 'd4', origem: 'Gambiarra', armado: true, habilidade: 'gambiarra' },
     ]);
     expect(bonusDaPericia(davi, 'luta', comGambiarra)).toEqual([]);
+    expect(bonusDaPericia({ ...davi, ocupacao: 'Acadêmico' }, 'pesquisa', NADA_ARMADO)).toEqual([
+      { tipo: 'd4', origem: 'Foco mental', armado: false, habilidade: 'foco-mental' },
+    ]);
     expect(
       bonusDaPericia({ ...davi, ocupacao: 'Investigador', usadasNaCena: ['faro'] }, 'percepcao', {
         impeto: false,
@@ -60,14 +66,28 @@ describe('prévia do teste', () => {
     });
   });
 
-  it('sem nada ligado, o pedido leva só a perícia e a DT', () => {
-    const p = previaDoTeste(fichaDoDavi(), 'maquinas', {
+  it('sem nada ligado, inclui só passivas da perícia (e nenhuma em perícias sem passiva)', () => {
+    const pMaquinas = previaDoTeste(fichaDoDavi(), 'maquinas', {
       dt: 7,
       ajuda: false,
       armados: NADA_ARMADO,
     });
-    expect(p.descricao).toBe('Testar Máquinas: d6 de atributo e d10 de perícia');
-    expect(p.pedido).toEqual({ periciaId: 'maquinas', dt: 7 });
+    expect(pMaquinas.descricao).toBe(
+      'Testar Máquinas: d6 de atributo, d10 de perícia e d4 de Gambiarra',
+    );
+    expect(pMaquinas.pedido).toEqual({
+      periciaId: 'maquinas',
+      dt: 7,
+      habilidades: ['gambiarra'],
+    });
+
+    const pLuta = previaDoTeste(fichaDoDavi(), 'luta', {
+      dt: 7,
+      ajuda: false,
+      armados: NADA_ARMADO,
+    });
+    expect(pLuta.descricao).toBe('Testar Luta: d8 de atributo e d8 de perícia');
+    expect(pLuta.pedido).toEqual({ periciaId: 'luta', dt: 7 });
   });
 });
 

@@ -68,6 +68,7 @@ interface CartaoDoPersonagemProps {
   dadosDoMestre?: { modo: ModoDeDados; trocar: (modo: ModoDeDados) => void } | undefined;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   aoAbrirDadosAvulsos: () => void;
+  aoAbrirTestesDaFicha: () => void;
 }
 
 function RecursoInline({
@@ -189,6 +190,7 @@ export function CartaoDoPersonagem({
   dadosDoMestre,
   enviar,
   aoAbrirDadosAvulsos,
+  aoAbrirTestesDaFicha,
 }: CartaoDoPersonagemProps) {
   const avisos = useToast();
   const [carregado, setCarregado] = useState<Personagem | null>(null);
@@ -430,6 +432,16 @@ export function CartaoDoPersonagem({
             }}
           >
             Ficha completa
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="jogador-acao-larga"
+            icon={<Icon name="log" size="sm" />}
+            title="Abrir painel de testes da ficha"
+            onClick={aoAbrirTestesDaFicha}
+          >
+            Testes da ficha
           </Button>
         </div>
 

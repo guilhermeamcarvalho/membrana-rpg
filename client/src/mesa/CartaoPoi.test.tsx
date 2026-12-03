@@ -1,8 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { fichaDoDavi, type PoiParaJogador } from '@membrana/shared';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fichaDoDavi, type PoiNaMesa, type PoiParaJogador } from '@membrana/shared';
 import { ToastProvider } from '../ui/index.ts';
 import { CartaoPoi } from './CartaoPoi.tsx';
+
+afterEach(cleanup);
 
 function poiExemplo(sobrepor: Partial<PoiParaJogador> = {}): PoiParaJogador {
   return {
@@ -25,8 +27,39 @@ function poiExemplo(sobrepor: Partial<PoiParaJogador> = {}): PoiParaJogador {
   };
 }
 
+function poiDoMestre(): PoiNaMesa {
+  return {
+    id: 'poi_1',
+    salaId: null,
+    numero: 1,
+    nome: 'Mesa do radialista',
+    descricao: 'Papéis espalhados e um microfone desligado.',
+    x: 200,
+    y: 200,
+    pericias: [{ periciaId: 'pesquisa' }, { periciaId: 'percepcao' }],
+    informacoes: [
+      {
+        id: 'inf_1',
+        periciaId: 'pesquisa',
+        nivel: 6,
+        texto: 'Registro de 1998.',
+        descoberta: true,
+      },
+      {
+        id: 'inf_2',
+        periciaId: 'percepcao',
+        nivel: 10,
+        texto: 'Gravador escondido sob o tampo.',
+        descoberta: false,
+      },
+    ],
+    desafio: null,
+    contextoMestre: 'Anselmo gravou a última fita aqui antes de sumir.',
+  };
+}
+
 describe('CartaoPoi (issue 194)', () => {
-  it('mostra o dado do jogador, avisa quando a perícia está esgotada e agrupa descobertas por perícia', () => {
+  it('mostra o dado do jogador, avisa quando a perícia está esgotada e agrupa descobertas por perícia', async () => {
     const enviar = vi.fn().mockResolvedValue({ ok: true });
     const davi = fichaDoDavi();
     const ficha = {
@@ -78,6 +111,13 @@ describe('CartaoPoi (issue 194)', () => {
       personagemId: 'chr_davi',
     });
 
+    // Quando Investigar não revela nada novo, mostra aviso orientando a tentar Examinar.
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Com Percepção \(d8\) nada novo se revelou de graça — tente Examinar/i),
+      ).toBeTruthy();
+    });
+
     // Informações descobertas aparecem agrupadas por perícia; a oculta fica como tarja.
     expect(screen.getByLabelText('Descobertas de Pesquisa').textContent).toContain(
       'Registro de 1998.',
@@ -88,5 +128,76 @@ describe('CartaoPoi (issue 194)', () => {
     expect(screen.getByLabelText('Informação oculta').textContent).toContain(
       'informação escondida',
     );
+  });
+
+  it('na visão do mestre mostra o segredo do mestre e todas as informações disponíveis, sem botões de teste do jogador', async () => {
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+
+    render(
+      <ToastProvider>
+        <CartaoPoi
+          poi={poiDoMestre()}
+          papel="mestre"
+          meuPersonagemId={null}
+          novasInfoIds={[]}
+          enviar={enviar}
+          aoFechar={vi.fn()}
+        />
+      </ToastProvider>,
+    );
+
+    // Não mostra botões de teste do jogador.
+    expect(screen.queryByRole('button', { name: /Investigar/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Examinar/ })).toBeNull();
+
+    // Mostra o segredo do mestre.
+    expect(screen.getByLabelText('Segredo do mestre').textContent).toContain(
+      'Anselmo gravou a última fita aqui antes de sumir.',
+    );
+
+    // Mostra TODAS as informações (reveladas e ocultas) com DT e texto completo, agrupadas por perícia.
+    expect(screen.getByLabelText('Informações de Pesquisa').textContent).toContain(
+      'Registro de 1998.',
+    );
+    expect(screen.getByLabelText('Informações de Percepção').textContent).toContain(
+      'Gravador escondido sob o tampo.',
+    );
+    expect(screen.getByLabelText('Informações de Percepção').textContent).toContain('DT 10');
+
+    // Mestre pode revelar uma informação oculta direto do cartão.
+    fireEvent.click(screen.getByRole('button', { name: 'Revelar' }));
+    expect(enviar).toHaveBeenCalledWith({
+      type: 'poi.update',
+      poiId: 'poi_1',
+      informacoes: [
+        {
+          id: 'inf_1',
+          periciaId: 'pesquisa',
+          nivel: 6,
+          texto: 'Registro de 1998.',
+          descoberta: true,
+        },
+        {
+          id: 'inf_2',
+          periciaId: 'percepcao',
+          nivel: 10,
+          texto: 'Gravador escondido sob o tampo.',
+          descoberta: true,
+        },
+      ],
+    });
+
+    // Mestre pode narrar a descrição direto no chat.
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Narrar descrição' }).hasAttribute('disabled'),
+      ).toBe(false);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Narrar descrição' }));
+    expect(enviar).toHaveBeenCalledWith({
+      type: 'chat.send',
+      texto: 'Papéis espalhados e um microfone desligado.',
+      narracao: true,
+    });
   });
 });

@@ -37,6 +37,7 @@ export interface FichasDoMestreProps {
   ameacas: readonly BlocoDoEscudo[];
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   aoAbrirDadosAvulsos: () => void;
+  aoAbrirTestesDaFicha: () => void;
 }
 
 const NOME_DO_PATAMAR = { capanga: 'Capanga', tenente: 'Tenente', chefe: 'Chefe' } as const;
@@ -112,6 +113,7 @@ export function FichasDoMestre({
   ameacas,
   enviar,
   aoAbrirDadosAvulsos,
+  aoAbrirTestesDaFicha,
 }: FichasDoMestreProps) {
   const [escolha, setEscolha] = useState<Escolha>('grupo');
   // Com muitas ameaças, a lista recolhe (e, aberta, tem altura máxima com rolagem).
@@ -198,6 +200,7 @@ export function FichasDoMestre({
             dadosDoMestre={{ modo, trocar }}
             enviar={enviar}
             aoAbrirDadosAvulsos={aoAbrirDadosAvulsos}
+            aoAbrirTestesDaFicha={aoAbrirTestesDaFicha}
           />
         ) : ameaca ? (
           temFicha(ameaca) ? (
@@ -211,14 +214,24 @@ export function FichasDoMestre({
           )
         ) : (
           <>
-            <Button
-              size="sm"
-              className="mesa-btn-secundario"
-              icon={<Icon name="dice" size="sm" />}
-              onClick={aoAbrirDadosAvulsos}
-            >
-              Rolagem secreta ou testes
-            </Button>
+            <div className="jogador-acoes-rodape">
+              <Button
+                size="sm"
+                className="mesa-btn-secundario"
+                icon={<Icon name="dice" size="sm" />}
+                onClick={aoAbrirDadosAvulsos}
+              >
+                Dados avulsos
+              </Button>
+              <Button
+                size="sm"
+                className="mesa-btn-secundario"
+                icon={<Icon name="log" size="sm" />}
+                onClick={aoAbrirTestesDaFicha}
+              >
+                Testes da ficha
+              </Button>
+            </div>
             <Grupo
               membros={membros}
               personagens={personagens}

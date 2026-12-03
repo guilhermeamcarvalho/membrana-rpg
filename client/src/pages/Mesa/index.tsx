@@ -299,8 +299,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     document.title = tituloDaPagina(nomeDoCaso ? `Mesa · ${nomeDoCaso}` : 'Mesa');
   }, [nomeDoCaso]);
 
-  // D abre Dados e testes para qualquer pessoa; T, O, B, N e G abrem as ferramentas do mestre;
-  // V, M e P alternam entre Mover, Medir e Marcar ponto quando há mapa.
+  // D abre Dados avulsos e F abre Testes da ficha para qualquer pessoa; T, O, B, N e G abrem as
+  // ferramentas do mestre; V, M e P alternam entre Mover, Medir e Marcar ponto quando há mapa.
   useEffect(() => {
     if (!visao) return;
     const aoTeclar = (e: KeyboardEvent) => {
@@ -572,6 +572,14 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
         setPainel('dados');
         setEsquerdaMovel(false);
       }}
+      aoAbrirTestesDaFicha={() => {
+        if (celular && !mestre) {
+          setAbaCelular('teste');
+          return;
+        }
+        setPainel('testes');
+        setEsquerdaMovel(false);
+      }}
     />
   ) : null;
   const painelLateral = (flutuante: boolean, acao: ReactNode) =>
@@ -825,6 +833,20 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               }}
             >
               Dados
+            </Button>
+          )}
+          {visao && !celular && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mesa-botao-dados"
+              icon={<Icon name="log" size="sm" />}
+              aria-pressed={painel === 'testes'}
+              onClick={() => {
+                setPainel((agora) => (agora === 'testes' ? null : 'testes'));
+              }}
+            >
+              Testes
             </Button>
           )}
           {visao && !celular && (
@@ -1101,24 +1123,25 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
             </div>
           )}
 
-          {visao &&
+          {visaoNoPalco &&
             poiAbertoId &&
             (() => {
-              const poiAberto = visao.pois.find((p) => p.id === poiAbertoId);
+              const poiAberto = visaoNoPalco.pois.find((p) => p.id === poiAbertoId);
               if (!poiAberto) return null;
               const novas =
                 mesa.ultimasDescobertas?.poiId === poiAberto.id
                   ? mesa.ultimasDescobertas.infoIds
                   : [];
+              const personagemPoiId = vendoComo
+                ? vendoComo.personagemId
+                : (detalhe?.meuPersonagem?.id ?? null);
               return (
                 <CartaoPoi
                   poi={poiAberto}
-                  papel={visao.papel}
-                  meuPersonagemId={detalhe?.meuPersonagem?.id ?? null}
+                  papel={visaoNoPalco.papel}
+                  meuPersonagemId={personagemPoiId}
                   versaoPersonagem={
-                    detalhe?.meuPersonagem?.id
-                      ? (mesa.versaoPersonagens[detalhe.meuPersonagem.id] ?? 0)
-                      : 0
+                    personagemPoiId ? (mesa.versaoPersonagens[personagemPoiId] ?? 0) : 0
                   }
                   novasInfoIds={novas}
                   enviar={enviar}
@@ -1243,8 +1266,9 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                   }}
                 />
               </div>
-              {aberta.id === 'dados' && (
+              {(aberta.id === 'dados' || aberta.id === 'testes') && (
                 <DadosETestes
+                  secao={aberta.id}
                   papel={visao.papel}
                   meuPersonagemId={detalhe?.meuPersonagem?.id ?? null}
                   personagens={personagens}
@@ -1253,7 +1277,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                   enviar={enviar}
                 />
               )}
-              {mestre && aberta.id !== 'dados' && (
+              {mestre && aberta.id !== 'dados' && aberta.id !== 'testes' && (
                 <FerramentaDoMestre
                   ferramenta={aberta.id}
                   campanhaId={campanhaId}

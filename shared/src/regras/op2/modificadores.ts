@@ -174,6 +174,16 @@ export function habilidadesDaFicha(ficha: FichaOp2): Habilidade[] {
   return HABILIDADES_OP2.filter((h) => temHabilidade(ficha, h));
 }
 
+/**
+ * Passiva incondicional (sem custo de PV/PD, sem limite por cena e sem condição situacional):
+ * entra automaticamente em todo teste das suas perícias (Língua de prata, Mão leve, Gambiarra).
+ */
+export function ehHabilidadePassiva(hab: Habilidade): boolean {
+  return (
+    hab.limite === null && (hab.custo.pv ?? 0) === 0 && (hab.custo.pd ?? 0) === 0 && !hab.condicao
+  );
+}
+
 /** "Máquinas ou Tecnologia". */
 function listaDePericias(pericias: readonly PericiaOp2[]): string {
   const nomes = pericias.map(nomeDaPericia);

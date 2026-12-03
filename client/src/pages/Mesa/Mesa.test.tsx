@@ -937,8 +937,8 @@ describe('dados, testes, chat e registro na página da Mesa', () => {
       'GET /api/personagens/chr_davi': json(200, { personagem: daviVirtual }),
     });
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Dados' }));
-    const painel = await screen.findByRole('complementary', { name: 'Dados e testes' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Testes da ficha' }));
+    const painel = await screen.findByRole('complementary', { name: 'Testes da ficha' });
     fireEvent.click(await within(painel).findByRole('button', { name: /Testar Máquinas/ }));
 
     await waitFor(() => {
@@ -946,6 +946,7 @@ describe('dados, testes, chat e registro na página da Mesa', () => {
         type: 'test.resolve',
         personagemId: 'chr_davi',
         periciaId: 'maquinas',
+        habilidades: ['gambiarra'],
       });
     });
 
@@ -1000,8 +1001,8 @@ describe('dados, testes, chat e registro na página da Mesa', () => {
       'GET /api/personagens/chr_davi': json(200, { personagem: daviVirtual }),
     });
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Dados' }));
-    const painel = await screen.findByRole('complementary', { name: 'Dados e testes' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Testes da ficha' }));
+    const painel = await screen.findByRole('complementary', { name: 'Testes da ficha' });
     expect(await within(painel).findByText(/Seus dados de mestre/)).toBeDefined();
     fireEvent.click(within(painel).getByRole('button', { name: /Dados físicos/ }));
     fireEvent.click(within(painel).getByRole('button', { name: /Testar Percepção/ }));
@@ -1036,8 +1037,8 @@ describe('dados, testes, chat e registro na página da Mesa', () => {
       'GET /api/personagens/chr_davi': json(200, { personagem: daviFisico }),
     });
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Dados' }));
-    const painel = await screen.findByRole('complementary', { name: 'Dados e testes' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Testes da ficha' }));
+    const painel = await screen.findByRole('complementary', { name: 'Testes da ficha' });
     fireEvent.click(await within(painel).findByRole('button', { name: /Testar Percepção/ }));
 
     const modal = await screen.findByRole('dialog');
@@ -1106,9 +1107,13 @@ describe('layout recolhível, painel do jogador e quem está na mesa', () => {
     });
     expect(await within(esquerdo).findByText('8/17')).toBeDefined();
 
-    // Botão "Teste livre ou dados avulsos" abre o painel de dados.
+    // Botão "Teste livre ou dados avulsos" abre o painel de dados avulsos.
     fireEvent.click(within(esquerdo).getByRole('button', { name: 'Teste livre ou dados avulsos' }));
-    expect(await screen.findByRole('complementary', { name: 'Dados e testes' })).toBeDefined();
+    expect(await screen.findByRole('complementary', { name: 'Dados avulsos' })).toBeDefined();
+
+    // Botão "Testes da ficha" na coluna esquerda abre o painel independente de testes.
+    fireEvent.click(within(esquerdo).getByRole('button', { name: 'Testes da ficha' }));
+    expect(await screen.findByRole('complementary', { name: 'Testes da ficha' })).toBeDefined();
   });
 
   it('a aba do mestre abre qualquer ficha da mesa e as ameaças do Escudo', async () => {
@@ -1870,8 +1875,8 @@ describe('painéis recolhidos', () => {
   });
 });
 
-describe('painel Dados e testes', () => {
-  async function abrirDados(ficha: Partial<FichaOp2> = {}) {
+describe('painéis Dados avulsos e Testes da ficha', () => {
+  async function montarComDavi(ficha: Partial<FichaOp2> = {}) {
     const davi = personagem({}, ficha);
     await naMesa(visao(), {
       'GET /api/campanhas/cmp_1': json(200, {
@@ -1879,42 +1884,40 @@ describe('painel Dados e testes', () => {
       }),
       'GET /api/personagens/chr_davi': json(200, { personagem: davi }),
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Dados' }));
-    return screen.findByRole('complementary', { name: 'Dados e testes' });
   }
 
-  it('um seletor de modo só, sem o resumo da ficha; avulsos numa linha e Rolar em destaque', async () => {
-    const painel = await abrirDados();
+  it('Dados avulsos abre só os dados livres, com Rolar em destaque e sem testes da ficha', async () => {
+    await montarComDavi();
+    fireEvent.click(await screen.findByRole('button', { name: 'Rolar dados' }));
+    const painel = await screen.findByRole('complementary', { name: 'Dados avulsos' });
+    expect(within(painel).getByRole('button', { name: 'd100' })).toBeDefined();
+    expect(within(painel).getByRole('button', { name: 'Rolar' }).className).toContain('red');
+    expect(within(painel).queryByRole('group', { name: 'Perícias para testar' })).toBeNull();
+
+    fireEvent.click(within(painel).getByRole('button', { name: 'd20' }));
+    await waitFor(() => {
+      expect(socket().comandos).toContainEqual({ type: 'dice.roll', expressao: 'd20' });
+    });
+  });
+
+  it('Testes da ficha abre como aba independente, sem dados avulsos e com busca sem acento', async () => {
+    await montarComDavi();
+    fireEvent.click(await screen.findByRole('button', { name: 'Testes da ficha' }));
+    const painel = await screen.findByRole('complementary', { name: 'Testes da ficha' });
     expect(await within(painel).findByRole('group', { name: 'Como rolar os dados' })).toBeDefined();
     expect(screen.getAllByRole('group', { name: 'Como rolar os dados' })).toHaveLength(1);
     // PV, PD e o recurso do perfil ficam na barra lateral, não aqui.
     expect(within(painel).queryByText(/PV [0-9]+.[0-9]+ · PD/)).toBeNull();
-    expect(within(painel).getByRole('button', { name: 'Rolar' }).className).toContain('red');
-
-    // Os avulsos recolhem (e a escolha fica guardada).
-    const cabeca = within(painel).getByRole('button', { name: 'Dados avulsos' });
-    expect(cabeca.getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(cabeca);
-    expect(cabeca.getAttribute('aria-expanded')).toBe('false');
+    // Dados avulsos ficam na outra aba.
     expect(within(painel).queryByRole('button', { name: 'd100' })).toBeNull();
-    expect(localStorage.getItem('membrana:dados-avulsos-abertos')).toBe('nao');
-  });
 
-  it('a busca filtra as perícias, sem ligar para acento', async () => {
-    const painel = await abrirDados();
-    const busca = await within(painel).findByRole('searchbox', { name: 'Buscar perícia' });
+    const busca = within(painel).getByRole('searchbox', { name: 'Buscar perícia' });
     fireEvent.change(busca, { target: { value: 'percepcao' } });
     const pericias = within(painel).getByRole('group', { name: 'Perícias para testar' });
     expect(within(pericias).getAllByRole('button')).toHaveLength(1);
     expect(within(pericias).getByRole('button', { name: /Percepção/ })).toBeDefined();
     fireEvent.change(busca, { target: { value: 'xyz' } });
     expect(within(pericias).getByText('Nenhuma perícia com “xyz”.')).toBeDefined();
-  });
-
-  it('no modo físico, o painel diz que os avulsos continuam rolando no app', async () => {
-    const painel = await abrirDados({ modoDados: 'fisico' });
-    expect(await within(painel).findByRole('button', { name: 'Rolar no app' })).toBeDefined();
-    expect(within(painel).getByText(/Os dados avulsos continuam rolando no app/)).toBeDefined();
   });
 });
 
