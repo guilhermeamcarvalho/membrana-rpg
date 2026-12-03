@@ -1754,6 +1754,18 @@
   background: var(--panel-2);
 }
 
+.cartao-poi-aviso {
+  padding: 8px 10px;
+  border: 1px solid var(--gold-dark);
+  border-radius: var(--r);
+  background: var(--gold-a08);
+  color: var(--text);
+}
+
+.poi-grupo {
+  gap: 6px;
+}
+
 .cartao-poi .opt {
   display: flex;
   flex-direction: column;

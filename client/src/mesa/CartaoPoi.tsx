@@ -1,20 +1,29 @@
-// Cartão flutuante do ponto de interesse (artboard 10 · Mesa, #84, #85, #86):
-// mostra Investigar (livre; no combate, a ação do turno), Examinar (−1 PD se não achar nada novo), Interagir (texto livre) e
-// Desafio de acesso (tentativas e travamento), sempre com o custo visível antes de clicar.
-// Informações ainda não descobertas aparecem como tarjas pretas; recém-descobertas ganham destaque.
+// Cartão flutuante do ponto de interesse (artboard 10 · Mesa, #84, #85, #86, issue 194):
+// escolhe a perícia antes de agir (mostrando o dado do jogador nela), avisa quando não há mais
+// nada a descobrir naquela perícia, mostra Investigar, Examinar, Interagir e Desafio de acesso,
+// e agrupa as informações descobertas por perícia.
 import { useState } from 'react';
 import {
+  dadoEfetivo,
+  faces,
   PERICIAS_OP2,
   TENTATIVAS_MAXIMAS_PADRAO,
   type ComandoDaMesa,
+  type Dado,
+  type FichaOp2,
   type Papel,
+  type PericiaOp2,
+  type Personagem,
   type PoiNaMesa,
   type PoiParaJogador,
   type RespostaDoComando,
 } from '@membrana/shared';
-import { Button, cx, Icon, Input, Select, Tag, useToast } from '../ui/index.ts';
+import { pedir } from '../auth/api.ts';
+import { Button, cx, Icon, Input, Tag, useCarga, useToast } from '../ui/index.ts';
 
 const rotuloPericia = (id: string) => PERICIAS_OP2.find((p) => p.id === id)?.nome ?? id;
+
+const ehPericiaOp2 = (id: string): id is PericiaOp2 => PERICIAS_OP2.some((p) => p.id === id);
 
 /**
  * A DT de uma perícia, informação ou desafio. Só existe na versão do mestre: o jogador recebe o
@@ -36,10 +45,45 @@ const ROTULO_DESAFIO: Record<string, string> = {
   sustentar: 'Sustentar',
 };
 
+function periciaEsgotada(poi: PoiNaMesa | PoiParaJogador, periciaId: string): boolean {
+  if (!periciaId) return false;
+  if ('periciasEsgotadas' in poi && Array.isArray(poi.periciasEsgotadas)) {
+    return poi.periciasEsgotadas.includes(periciaId);
+  }
+  return !poi.informacoes.some(
+    (info) => !info.descoberta && 'periciaId' in info && info.periciaId === periciaId,
+  );
+}
+
+type InfoDescoberta = Extract<PoiParaJogador['informacoes'][number], { descoberta: true }> & {
+  nivel?: number;
+};
+
+function agruparDescobertas(poi: PoiNaMesa | PoiParaJogador) {
+  const descobertas = poi.informacoes.filter(
+    (info): info is InfoDescoberta => info.descoberta === true,
+  );
+  const ordem: string[] = [];
+  for (const p of poi.pericias) {
+    if (!ordem.includes(p.periciaId)) ordem.push(p.periciaId);
+  }
+  for (const info of descobertas) {
+    if (!ordem.includes(info.periciaId)) ordem.push(info.periciaId);
+  }
+  return ordem
+    .map((periciaId) => ({
+      periciaId,
+      itens: descobertas.filter((info) => info.periciaId === periciaId),
+    }))
+    .filter((grupo) => grupo.itens.length > 0);
+}
+
 export function CartaoPoi({
   poi,
   papel,
   meuPersonagemId,
+  versaoPersonagem = 0,
+  ficha: fichaExterna,
   novasInfoIds,
   enviar,
   aoFechar,
@@ -47,21 +91,51 @@ export function CartaoPoi({
   poi: PoiNaMesa | PoiParaJogador;
   papel: Papel;
   meuPersonagemId: string | null;
+  versaoPersonagem?: number;
+  /** Opcional: quando omitida, carrega a ficha do personagem ativo pela API. */
+  ficha?: FichaOp2 | null;
   novasInfoIds: readonly string[];
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   aoFechar: () => void;
 }) {
   const avisos = useToast();
-  const [pericia, setPericia] = useState(poi.pericias[0]?.periciaId ?? 'percepcao');
+  const [pericia, setPericia] = useState(poi.pericias[0]?.periciaId ?? '');
   const [interagindo, setInteragindo] = useState(false);
   const [textoInteracao, setTextoInteracao] = useState('');
   const [enviando, setEnviando] = useState(false);
 
+  const urlFicha =
+    fichaExterna === undefined && meuPersonagemId
+      ? `/api/personagens/${encodeURIComponent(meuPersonagemId)}#${String(versaoPersonagem)}`
+      : null;
+  const cargaFicha = useCarga(urlFicha, (signal) =>
+    pedir<{ personagem: Personagem }>(
+      `/api/personagens/${encodeURIComponent(meuPersonagemId ?? '')}`,
+      { signal },
+    ).then((r) => r.personagem.ficha),
+  );
+  const fichaAtiva =
+    fichaExterna !== undefined
+      ? fichaExterna
+      : cargaFicha.carga.estado === 'pronto'
+        ? cargaFicha.carga.dados
+        : null;
+
   const mestre = papel === 'mestre';
   const estadoDesafio = poi.estadoDesafio ?? null;
   const travado = Boolean(estadoDesafio?.travado);
-  const periciaNome = rotuloPericia(pericia);
-  const ocultas = poi.informacoes.filter((i) => !i.descoberta).length;
+  const periciaAtiva = poi.pericias.some((p) => p.periciaId === pericia)
+    ? pericia
+    : (poi.pericias[0]?.periciaId ?? '');
+  const periciaNome = periciaAtiva ? rotuloPericia(periciaAtiva) : '';
+  const dadoDa = (id: string): Dado | null =>
+    fichaAtiva && ehPericiaOp2(id) ? dadoEfetivo(fichaAtiva, id) : null;
+  const dadoEscolhido = dadoDa(periciaAtiva);
+  const esgotada = periciaEsgotada(poi, periciaAtiva);
+
+  const gruposDescobertos = agruparDescobertas(poi);
+  const escondidas = poi.informacoes.filter((i) => !i.descoberta);
+  const ocultas = escondidas.length;
 
   async function disparar(comando: ComandoDaMesa) {
     if (enviando) return;
@@ -116,57 +190,89 @@ export function CartaoPoi({
           </div>
         )}
 
-        {poi.pericias.length > 1 && (
-          <Select
-            aria-label="Perícia para investigar"
-            value={pericia}
-            onChange={(e) => {
-              setPericia(e.target.value);
-            }}
-          >
-            {poi.pericias.map((p) => (
-              <option key={p.periciaId} value={p.periciaId}>
-                {rotuloPericia(p.periciaId)}
-              </option>
-            ))}
-          </Select>
+        {poi.pericias.length > 0 && (
+          <div className="col" style={{ gap: 6 }}>
+            <span className="lab">Perícia</span>
+            <div
+              className="row wrapx prontos-categorias"
+              role="radiogroup"
+              aria-label="Perícia para investigar"
+            >
+              {poi.pericias.map((p) => {
+                const ativa = p.periciaId === periciaAtiva;
+                const dado = dadoDa(p.periciaId);
+                return (
+                  <button
+                    key={p.periciaId}
+                    type="button"
+                    role="radio"
+                    aria-checked={ativa}
+                    className={cx('chip', ativa && 'on')}
+                    onClick={() => {
+                      setPericia(p.periciaId);
+                    }}
+                  >
+                    {rotuloPericia(p.periciaId)}
+                    {dado ? ` · ${dado}` : ''}
+                  </button>
+                );
+              })}
+            </div>
+            {esgotada && (
+              <div className="cartao-poi-aviso small" role="status">
+                Nada mais a descobrir com esta perícia — examinar vai falhar e custar 1 PD.
+              </div>
+            )}
+          </div>
         )}
 
         <div className="col" style={{ gap: 8 }}>
           <button
             type="button"
             className="opt red"
-            disabled={enviando || travado}
+            disabled={enviando || travado || !periciaAtiva}
             onClick={() =>
               void disparar({
                 type: 'poi.investigate',
                 poiId: poi.id,
                 modo: 'investigar',
-                periciaId: pericia,
+                periciaId: periciaAtiva,
                 ...(meuPersonagemId && { personagemId: meuPersonagemId }),
               })
             }
           >
             <b>Investigar</b>
-            <span>{periciaNome} · recebe o que o dado alcança (sem rolar)</span>
+            <span>
+              {periciaAtiva
+                ? dadoEscolhido
+                  ? `${periciaNome} (${dadoEscolhido}) · libera até DT ${String(faces(dadoEscolhido))} sem rolar`
+                  : `${periciaNome} · recebe o que o dado alcança (sem rolar)`
+                : 'Nenhuma perícia disponível neste ponto'}
+            </span>
           </button>
 
           <button
             type="button"
             className="opt"
-            disabled={enviando || travado}
+            disabled={enviando || travado || !periciaAtiva}
             onClick={() =>
               void disparar({
                 type: 'poi.investigate',
                 poiId: poi.id,
                 modo: 'examinar',
-                periciaId: pericia,
+                periciaId: periciaAtiva,
                 ...(meuPersonagemId && { personagemId: meuPersonagemId }),
               })
             }
           >
             <b>Examinar</b>
-            <span>{periciaNome} · custa 1 PD se não houver nada novo</span>
+            <span>
+              {periciaAtiva
+                ? dadoEscolhido
+                  ? `${periciaNome} (${dadoEscolhido}) · rola o teste (−1 PD se não achar nada novo)`
+                  : `${periciaNome} · custa 1 PD se não houver nada novo`
+                : 'Nenhuma perícia disponível neste ponto'}
+            </span>
           </button>
 
           <button
@@ -226,7 +332,7 @@ export function CartaoPoi({
                   type: 'poi.investigate',
                   poiId: poi.id,
                   modo: 'desafio',
-                  periciaId: pericia,
+                  ...(periciaAtiva && { periciaId: periciaAtiva }),
                   ...(meuPersonagemId && { personagemId: meuPersonagemId }),
                 })
               }
@@ -246,7 +352,7 @@ export function CartaoPoi({
         </div>
 
         {poi.informacoes.length > 0 && (
-          <div className="col" style={{ gap: 6 }}>
+          <div className="col" style={{ gap: 8 }}>
             <div className="row small muted">
               <Icon name="lock" size="sm" />
               <span>
@@ -255,27 +361,37 @@ export function CartaoPoi({
                   : 'Todas as informações descobertas'}
               </span>
             </div>
-            {poi.informacoes.map((info) =>
-              info.descoberta ? (
-                <div
-                  key={info.id}
-                  className={cx('poi-info', novasInfoIds.includes(info.id) && 'destaque')}
-                >
-                  <span className="small muted">
-                    {rotuloPericia(info.periciaId)} · {prefixoDt(dtDe(info, 'nivel'))}
-                  </span>
-                  <span className="small">{info.texto}</span>
-                </div>
-              ) : (
-                <div key={info.id} className="poi-tarja" aria-label="Informação oculta">
-                  <Icon name="lock" size="sm" />
-                  <span className="small">
-                    {'periciaId' in info && `${rotuloPericia(info.periciaId)} · `}
-                    {prefixoDt(dtDe(info, 'nivel'))}informação escondida
-                  </span>
-                </div>
-              ),
-            )}
+
+            {gruposDescobertos.map((grupo) => (
+              <div
+                key={grupo.periciaId}
+                className="col poi-grupo"
+                aria-label={`Descobertas de ${rotuloPericia(grupo.periciaId)}`}
+              >
+                <span className="lab">{rotuloPericia(grupo.periciaId)}</span>
+                {grupo.itens.map((info) => (
+                  <div
+                    key={info.id}
+                    className={cx('poi-info', novasInfoIds.includes(info.id) && 'destaque')}
+                  >
+                    {dtDe(info, 'nivel') !== undefined && (
+                      <span className="small muted">{prefixoDt(dtDe(info, 'nivel'))}</span>
+                    )}
+                    <span className="small">{info.texto}</span>
+                  </div>
+                ))}
+              </div>
+            ))}
+
+            {escondidas.map((info) => (
+              <div key={info.id} className="poi-tarja" aria-label="Informação oculta">
+                <Icon name="lock" size="sm" />
+                <span className="small">
+                  {'periciaId' in info && `${rotuloPericia(info.periciaId)} · `}
+                  {prefixoDt(dtDe(info, 'nivel'))}informação escondida
+                </span>
+              </div>
+            ))}
           </div>
         )}
       </div>

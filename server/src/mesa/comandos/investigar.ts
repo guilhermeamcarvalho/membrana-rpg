@@ -1,4 +1,4 @@
-// Investigar, Examinar, Interagir e Desafios de acesso nos pontos de interesse (#84, #85, #86).
+// Investigar, Examinar, Interagir e Desafios de acesso nos pontos de interesse (#84, #85, #86, #194).
 import {
   aplicarTentativaDeDesafio,
   criarEstadoDoDesafio,
@@ -9,6 +9,7 @@ import {
   migrarFicha,
   ocupacaoConhecida,
   PERICIAS_OP2,
+  periciasDoPoi,
   podeConduzirMesa,
   sobBreu,
   testarPericia,
@@ -22,10 +23,34 @@ import { novoId } from '../../db/ids.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
 import { gastarAcaoImportante } from './turno.ts';
 
-function resolverPericia(pedida: string | undefined, poi: PoiNaMesa): PericiaOp2 {
-  const candidata = pedida ?? poi.pericias[0]?.periciaId ?? 'percepcao';
-  const valida = PERICIAS_OP2.find((p) => p.id === candidata);
-  return valida ? valida.id : 'percepcao';
+function periciaValida(candidata: string | undefined): PericiaOp2 | null {
+  if (!candidata) return null;
+  const achada = PERICIAS_OP2.find((p) => p.id === candidata);
+  return achada ? achada.id : null;
+}
+
+/** Para desafios (destrancar, arrombar...), aceita qualquer perícia válida da ficha. */
+function resolverPericiaDoDesafio(pedida: string | undefined, poi: PoiNaMesa): PericiaOp2 {
+  return periciaValida(pedida) ?? periciaValida(poi.pericias[0]?.periciaId) ?? 'percepcao';
+}
+
+/**
+ * Para Investigar e Examinar (#194): só aceita uma perícia presente na lista do ponto.
+ * Se vier uma perícia fora da lista, recusa em vez de cair silenciosamente para Percepção.
+ */
+function resolverPericiaDaInvestigacao(pedida: string | undefined, poi: PoiNaMesa): PericiaOp2 {
+  const permitidas = periciasDoPoi(poi.pericias, poi.informacoes)
+    .map((p) => periciaValida(p.periciaId))
+    .filter((id): id is PericiaOp2 => id !== null);
+  if (permitidas.length === 0) {
+    throw new Recusa('Este ponto não tem perícias disponíveis para investigar.');
+  }
+  if (pedida === undefined) return permitidas[0] as PericiaOp2;
+  const escolhida = periciaValida(pedida);
+  if (!escolhida || !permitidas.includes(escolhida)) {
+    throw new Recusa('Escolha uma das perícias disponíveis neste ponto.');
+  }
+  return escolhida;
 }
 
 function resolverPersonagemId(ctx: Contexto, pedido: string | undefined): string {
@@ -49,19 +74,20 @@ function tipoDeDesafio(bruto: string | undefined): TipoDeDesafio {
 }
 
 /**
- * A DT da investigação: a menor das informações que ainda faltam (cada uma tem a DT que o mestre
- * deu). Sem informação pendente, o teste sai sem DT e o mestre a define depois. Nunca uma DT
- * inventada pelo app.
+ * A DT do Examinar (#194): a menor das informações ainda não descobertas **da perícia escolhida**.
+ * Sem informação pendente nessa perícia, devolve `null` (Examinar será gravado como falha).
  */
-function menorDtPendente(poi: PoiNaMesa): number | null {
-  const pendentes = poi.informacoes.filter((i) => !i.descoberta).map((i) => i.nivel);
+function menorDtPendente(poi: PoiNaMesa, periciaId: PericiaOp2): number | null {
+  const pendentes = poi.informacoes
+    .filter((i) => i.periciaId === periciaId && !i.descoberta)
+    .map((i) => i.nivel);
   return pendentes.length > 0 ? Math.min(...pendentes) : null;
 }
 
-function revelarPorTotal(poi: PoiNaMesa, total: number) {
+function revelarPorTotal(poi: PoiNaMesa, periciaId: PericiaOp2, total: number) {
   const novas: { id: string; nivel: number; texto: string }[] = [];
   for (const info of poi.informacoes) {
-    if (!info.descoberta && info.nivel <= total) {
+    if (info.periciaId === periciaId && !info.descoberta && info.nivel <= total) {
       info.descoberta = true;
       novas.push({ id: info.id, nivel: info.nivel, texto: info.texto });
     }
@@ -124,10 +150,10 @@ export const tratadoresDeInvestigacao: Tratadores = {
     const alvo = ctx.fichaNoCaso(personagemId);
     if (!alvo) throw new Recusa('Esse personagem não está neste caso.');
     const ficha = migrarFicha(alvo.ficha);
-    const periciaId = resolverPericia(periciaPedida, poi);
     const saida: EventoDaMesaSemSeq[] = [...eventosDoTurno];
 
     if (modo === 'desafio') {
+      const periciaId = resolverPericiaDoDesafio(periciaPedida, poi);
       const desafioAtual =
         poi.estadoDesafio ?? criarEstadoDoDesafio(tipoDeDesafio(poi.desafio?.tipo));
       // A DT do desafio é do mestre: sem ela, não há como saber se a tentativa passou.
@@ -173,11 +199,13 @@ export const tratadoresDeInvestigacao: Tratadores = {
       return saida;
     }
 
-    // Livro v1.1 (p. 25): Investigar revela automaticamente toda informação com DT <= face máxima
-    // do dado da perícia escolhida, sem rolar dados.
+    const periciaId = resolverPericiaDaInvestigacao(periciaPedida, poi);
+
+    // Livro v1.1 (p. 25, #194): Investigar revela automaticamente toda informação da perícia
+    // escolhida com DT <= face máxima do dado dessa perícia, sem rolar dados.
     if (modo !== 'examinar') {
       const limite = faces(dadoEfetivo(ficha, periciaId));
-      const novas = revelarPorTotal(poi, limite);
+      const novas = revelarPorTotal(poi, periciaId, limite);
       if (novas.length > 0) {
         saida.push(
           { type: 'poi.changed', poiId: poi.id, poi },
@@ -194,9 +222,39 @@ export const tratadoresDeInvestigacao: Tratadores = {
       return saida;
     }
 
-    // Examinar (p. 25): rola a perícia; revela DT <= total (+1 informação extra em crítico).
-    // Se não achar nada novo, perde 1 PD.
-    const dt = menorDtPendente(poi);
+    // Examinar (p. 25, #194): sempre rola a perícia escolhida.
+    // Se não houver mais nada pendente nessa perícia, é falha (qualquer que seja o valor tirado),
+    // entra no registro com o aviso "nada mais a descobrir" (sem esperar DT do mestre) e perde 1 PD.
+    const dt = menorDtPendente(poi, periciaId);
+    if (dt === null) {
+      const rolado = testarPericia(ficha, { periciaId, dt: null }, ctx.sorteio);
+      const veredito =
+        rolado.resultado.veredito === 'falhaCritica'
+          ? ('falhaCritica' as const)
+          : ('falha' as const);
+      const teste = {
+        ...rolado,
+        resultado: { ...rolado.resultado, veredito },
+        efeitos: [...rolado.efeitos, 'Examinar: nada mais a descobrir (−1 PD).'],
+      };
+      const registro = ctx.gravarTeste({
+        personagemId,
+        autorId: ctx.quem.id,
+        origem: 'virtual',
+        periciaId,
+        teste,
+      });
+      saida.push({ type: 'test.resolved', registro });
+      ctx.ajustarRecurso?.(personagemId, 'pd', -1);
+      saida.push({
+        type: 'character.changed',
+        campanhaId: ctx.campanha.id,
+        personagemId,
+        removido: false,
+      });
+      return saida;
+    }
+
     const teste = testarPericia(ficha, { periciaId, dt }, ctx.sorteio);
     const registro = ctx.gravarTeste({
       personagemId,
@@ -207,10 +265,10 @@ export const tratadoresDeInvestigacao: Tratadores = {
     });
     saida.push({ type: 'test.resolved', registro });
 
-    const novas = revelarPorTotal(poi, teste.resultado.total);
+    const novas = revelarPorTotal(poi, periciaId, teste.resultado.total);
     if (teste.resultado.veredito === 'critico') {
       const extra = [...poi.informacoes]
-        .filter((i) => !i.descoberta)
+        .filter((i) => i.periciaId === periciaId && !i.descoberta)
         .sort((a, b) => a.nivel - b.nivel)[0];
       if (extra) {
         extra.descoberta = true;
