@@ -11,7 +11,6 @@ const quando = z.iso
 
 export const MAX_NOME_DO_CASO = 80;
 export const MAX_GANCHO = 280;
-export const DT_PADRAO = 7;
 export const NIVEL_MAXIMO = 10;
 
 export const TONS = {
@@ -83,10 +82,6 @@ const camposDaCampanha = {
     .int({ error: 'Use um número inteiro.' })
     .min(1, { error: 'O nível começa em 1.' })
     .max(NIVEL_MAXIMO, { error: `No máximo nível ${String(NIVEL_MAXIMO)}.` }),
-  dtPadrao: z
-    .int({ error: 'Use um número inteiro.' })
-    .min(1, { error: 'A DT é pelo menos 1.' })
-    .max(30, { error: 'No máximo DT 30.' }),
   /** O jogador pode rolar dados de verdade e informar o resultado. */
   dadosFisicos: z.boolean(),
   /** Os jogadores veem as fichas uns dos outros. */
@@ -103,7 +98,6 @@ export const esquemaNovaCampanha = z.object({
   tom: camposDaCampanha.tom.default('horror-investigativo'),
   formato: camposDaCampanha.formato.default('campanha-curta'),
   nivelInicial: camposDaCampanha.nivelInicial.default(1),
-  dtPadrao: camposDaCampanha.dtPadrao.default(DT_PADRAO),
   dadosFisicos: camposDaCampanha.dadosFisicos.default(true),
   fichasVisiveis: camposDaCampanha.fichasVisiveis.default(false),
   agenda: camposDaCampanha.agenda.optional(),
@@ -171,7 +165,6 @@ export interface CampanhaDetalhe extends CampanhaNaLista {
   tom: Tom;
   formato: Formato;
   nivelInicial: number;
-  dtPadrao: number;
   dadosFisicos: boolean;
   fichasVisiveis: boolean;
   membros: Membro[];

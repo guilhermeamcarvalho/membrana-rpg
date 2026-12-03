@@ -4,9 +4,7 @@ import { useState } from 'react';
 import {
   atributoDaPericia,
   dadosDoTeste,
-  DT_PADRAO,
   ErroDeRegra,
-  ESCALA_DT_OP2,
   nomeDaPericia,
   nomeDoAtributo,
   PERICIAS_OP2,
@@ -20,6 +18,7 @@ import {
   type TesteOp2,
 } from '@membrana/shared';
 import { Button, cx, Die, Icon, Input, Select, textoDoVeredito } from '../../ui/index.ts';
+import { SeletorDeDt } from '../../mesa/SeletorDeDt.tsx';
 
 type PericiaNaFichaDeAmeaca =
   'acrobacia' | 'luta' | 'pontaria' | 'percepcao' | 'furtividade' | 'vigor' | 'disciplina';
@@ -42,7 +41,11 @@ export function dadoDePericiaDaAmeaca(ficha: FichaDeAmeaca, periciaId: PericiaOp
 }
 
 /** O teste de uma perícia da ameaça: o dado do atributo e o da perícia, contra a DT. */
-export function testeDeAmeaca(ficha: FichaDeAmeaca, periciaId: PericiaOp2, dt: number): TesteOp2 {
+export function testeDeAmeaca(
+  ficha: FichaDeAmeaca,
+  periciaId: PericiaOp2,
+  dt: number | null,
+): TesteOp2 {
   return {
     atributo: ficha[atributoDaPericia(periciaId)],
     pericia: dadoDePericiaDaAmeaca(ficha, periciaId),
@@ -59,7 +62,7 @@ export function testeDeAmeaca(ficha: FichaDeAmeaca, periciaId: PericiaOp2, dt: n
 export function rolarTesteDeAmeaca(
   ficha: FichaDeAmeaca,
   periciaId: PericiaOp2,
-  dt: number = DT_PADRAO,
+  dt: number,
   sorteio: Rng = Math.random,
 ): ResultadoDeTeste {
   return resolverTeste(testeDeAmeaca(ficha, periciaId, dt), sorteio);
@@ -86,7 +89,9 @@ export function RoladorDeAmeaca({
   fisico?: boolean;
 }) {
   const [periciaId, setPericiaId] = useState<PericiaOp2>('luta');
-  const [dt, setDt] = useState<number>(DT_PADRAO);
+  // Começa sem DT: o mestre escolhe antes de rolar (a DT nunca entra sozinha).
+  const [dt, setDt] = useState<number | null>(null);
+  const semDt = dt === null ? 'Escolha a DT antes de rolar' : undefined;
   const [ultimo, setUltimo] = useState<{
     periciaId: PericiaOp2;
     resultado: ResultadoDeTeste;
@@ -101,11 +106,13 @@ export function RoladorDeAmeaca({
   const [erro, setErro] = useState<string | null>(null);
 
   function rolar() {
+    if (dt === null) return;
     const resultado = rolarTesteDeAmeaca(ficha, periciaId, dt);
     setUltimo({ periciaId, resultado });
   }
 
   function registrar() {
+    if (dt === null) return;
     try {
       const resultado = resolverTesteInformado(
         testeDeAmeaca(ficha, periciaId, dt),
@@ -138,26 +145,18 @@ export function RoladorDeAmeaca({
             </option>
           ))}
         </Select>
-        <Select
-          aria-label={`DT da rolagem de ${nome}`}
-          value={String(dt)}
-          onChange={(e) => {
-            setDt(Number(e.target.value));
-          }}
-        >
-          {ESCALA_DT_OP2.map((item) => (
-            <option key={item.dt} value={String(item.dt)}>
-              DT {item.dt} · {item.nome}
-            </option>
-          ))}
-        </Select>
+        <SeletorDeDt valor={dt} aoMudar={setDt} rotulo={`DT da rolagem de ${nome}`} />
         {!fisico && (
           <Button
             size="sm"
             variant="secondary"
             icon={<Icon name="dice" size="sm" />}
             onClick={rolar}
-            title={`Rolar ${nomeDaPericia(periciaId)} (${dadoAtributo} + ${dadoPericia}) em segredo`}
+            disabled={dt === null}
+            title={
+              semDt ??
+              `Rolar ${nomeDaPericia(periciaId)} (${dadoAtributo} + ${dadoPericia}) em segredo`
+            }
           >
             Rolar em segredo
           </Button>
@@ -185,7 +184,13 @@ export function RoladorDeAmeaca({
               }}
             />
           ))}
-          <Button size="sm" variant="secondary" onClick={registrar}>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={registrar}
+            disabled={dt === null}
+            title={semDt}
+          >
             Registrar em segredo
           </Button>
           {erro && (

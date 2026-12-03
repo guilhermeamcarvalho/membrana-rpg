@@ -204,22 +204,6 @@ function Regras({ r, mudar, erro }: PropsDoPasso) {
             }}
           />
         </Field>
-        <Field
-          label="DT padrão"
-          error={erro('dtPadrao')}
-          help="Dificuldade quando o mestre não disser outra. O livro usa 7."
-        >
-          <Input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={30}
-            value={r.dtPadrao}
-            onChange={(e) => {
-              mudar({ dtPadrao: e.target.value });
-            }}
-          />
-        </Field>
       </div>
       <div className="col" style={{ gap: 10 }}>
         <Card className="novo-opcao">
@@ -390,7 +374,6 @@ function Revisao({ r, irPara, agora }: { r: Rascunho; irPara: (p: number) => voi
       'Regras',
       [
         `Nível ${r.nivelInicial}`,
-        `DT ${r.dtPadrao}`,
         r.dadosFisicos ? 'dados físicos permitidos' : 'só dados virtuais',
         r.fichasVisiveis ? 'fichas visíveis ao grupo' : 'fichas só para o dono',
       ].join(' · '),
@@ -433,7 +416,6 @@ function PreviaDoConvite({ r }: { r: Rascunho }) {
   const vagas = Number(r.vagas);
   const detalhes = [
     `Nível ${r.nivelInicial || '?'}`,
-    `DT ${r.dtPadrao || '?'}`,
     Number.isInteger(vagas) && vagas > 0 && `${String(vagas)} ${vagas === 1 ? 'vaga' : 'vagas'}`,
     r.temAgenda && FREQUENCIAS[r.frequencia].toLowerCase(),
   ].filter(Boolean);

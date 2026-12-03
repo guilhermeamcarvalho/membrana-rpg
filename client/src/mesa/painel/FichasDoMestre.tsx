@@ -33,7 +33,6 @@ export interface FichasDoMestreProps {
   personagens: readonly PersonagemNaMesa[];
   online: readonly PresencaNaMesa[];
   versaoPersonagens: Readonly<Record<string, number>>;
-  dtPadrao: number;
   /** As ameaças e NPCs anotados no Escudo (useAmeacasDoEscudo), com ou sem ficha. */
   ameacas: readonly BlocoDoEscudo[];
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
@@ -110,7 +109,6 @@ export function FichasDoMestre({
   personagens,
   online,
   versaoPersonagens,
-  dtPadrao,
   ameacas,
   enviar,
   aoAbrirDadosAvulsos,
@@ -197,7 +195,6 @@ export function FichasDoMestre({
             personagemId={personagem.id}
             versao={versaoPersonagens[personagem.id] ?? 0}
             caso={caso}
-            dt={dtPadrao}
             dadosDoMestre={{ modo, trocar }}
             enviar={enviar}
             aoAbrirDadosAvulsos={aoAbrirDadosAvulsos}
@@ -227,7 +224,6 @@ export function FichasDoMestre({
               personagens={personagens}
               online={online.map((o) => o.id)}
               versaoPersonagens={versaoPersonagens}
-              dtPadrao={dtPadrao}
               enviar={enviar}
             />
           </>

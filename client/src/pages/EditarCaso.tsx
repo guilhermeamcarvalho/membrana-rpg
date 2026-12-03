@@ -40,7 +40,6 @@ interface Formulario {
   tom: Tom;
   formato: Formato;
   nivelInicial: string;
-  dtPadrao: string;
   dadosFisicos: boolean;
   fichasVisiveis: boolean;
   temAgenda: boolean;
@@ -56,7 +55,6 @@ function doCaso(caso: CampanhaDetalhe): Formulario {
     tom: caso.tom,
     formato: caso.formato,
     nivelInicial: String(caso.nivelInicial),
-    dtPadrao: String(caso.dtPadrao),
     dadosFisicos: caso.dadosFisicos,
     fichasVisiveis: caso.fichasVisiveis,
     temAgenda: caso.agenda !== null,
@@ -83,7 +81,6 @@ export function montarEdicao(f: Formulario, caso: CampanhaDetalhe, agora: Date) 
     tom: f.tom,
     formato: f.formato,
     nivelInicial: inteiro(f.nivelInicial),
-    dtPadrao: inteiro(f.dtPadrao),
     dadosFisicos: f.dadosFisicos,
     fichasVisiveis: f.fichasVisiveis,
     ...(agendaMudou && {
@@ -272,18 +269,6 @@ export function EditarCaso({
                 value={f.nivelInicial}
                 onChange={(e) => {
                   mudar({ nivelInicial: e.target.value });
-                }}
-              />
-            </Field>
-            <Field label="DT padrão" error={erros['dtPadrao']} help="A dificuldade normal: 7.">
-              <Input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={30}
-                value={f.dtPadrao}
-                onChange={(e) => {
-                  mudar({ dtPadrao: e.target.value });
                 }}
               />
             </Field>

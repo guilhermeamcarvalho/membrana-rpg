@@ -4,7 +4,7 @@ Esta documentação descreve as regras que o motor do Membrana implementa, alinh
 
 ## Como funciona um teste
 
-Um teste soma o dado do **atributo** e o dado da **perícia** contra uma **DT** (Dificuldade do Teste). Se `total ≥ DT`, o teste passa. A DT padrão é **7**.
+Um teste soma o dado do **atributo** e o dado da **perícia** contra uma **DT** (Dificuldade do Teste). Se `total ≥ DT`, o teste passa. A DT padrão do livro é **7**, mas o app nunca a usa sozinho: o mestre escolhe a DT de cada teste (num teste rolado sem ela, define depois de ver o total).
 
 | DT | Dificuldade |
 | --- | --- |

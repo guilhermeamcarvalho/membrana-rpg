@@ -250,7 +250,6 @@ describe('detalhes do caso (assistente de novo caso)', () => {
     tom: 'suspense',
     formato: 'one-shot',
     nivelInicial: 2,
-    dtPadrao: 9,
     dadosFisicos: false,
     fichasVisiveis: true,
     agenda: { diaDaSemana: 5, horario: '21:00', frequencia: 'quinzenal' },
@@ -269,7 +268,6 @@ describe('detalhes do caso (assistente de novo caso)', () => {
       tom: 'suspense',
       formato: 'one-shot',
       nivelInicial: 2,
-      dtPadrao: 9,
       dadosFisicos: false,
       fichasVisiveis: true,
       agenda: { diaDaSemana: 5, horario: '21:00', frequencia: 'quinzenal' },
@@ -289,12 +287,13 @@ describe('detalhes do caso (assistente de novo caso)', () => {
       tom: 'horror-investigativo',
       formato: 'campanha-curta',
       nivelInicial: 1,
-      dtPadrao: 7,
       dadosFisicos: true,
       fichasVisiveis: false,
       agenda: null,
     });
     expect(campanha.convites).toEqual([]);
+    // A DT é do mestre em cada teste: o caso não tem DT própria que entre sozinha.
+    expect(campanha).not.toHaveProperty('dtPadrao');
   });
 
   it('convite inválido recusa tudo: nem o caso é criado', async () => {
@@ -344,7 +343,6 @@ describe('detalhes do caso (assistente de novo caso)', () => {
       tom: 'suspense',
       dadosFisicos: false,
       fichasVisiveis: true,
-      dtPadrao: 9,
       agenda: { diaDaSemana: 5 },
     });
   });

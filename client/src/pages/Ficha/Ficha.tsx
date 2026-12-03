@@ -5,7 +5,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import {
-  DT_PADRAO,
   gastarBarraEspecial,
   gastarImpetoNoAtributo,
   ErroDeRegra,
@@ -115,8 +114,8 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
   const { personagem } = vivo;
   const { ficha } = personagem;
 
-  const dtPadrao = caso?.dtPadrao ?? DT_PADRAO;
-  const [dt, setDt] = useState(dtPadrao);
+  // Sem DT até o mestre escolher: ela nunca entra sozinha.
+  const [dt, setDt] = useState<number | null>(null);
   const [ajuda, setAjuda] = useState(false);
   const [armados, setArmados] = useState<Armados>(NADA_ARMADO);
   const [ultimo, setUltimo] = useState<RegistroDeTeste | null>(null);
@@ -411,7 +410,6 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
           <Pericias
             ficha={ficha}
             dt={dt}
-            dtPadrao={dtPadrao}
             ocultarDt={caso?.papel !== 'mestre'}
             aoMudarDt={setDt}
             ajuda={ajuda}

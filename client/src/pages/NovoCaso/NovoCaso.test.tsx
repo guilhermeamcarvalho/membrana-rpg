@@ -63,12 +63,12 @@ describe('Novo caso', () => {
     await preencherPremissa();
     fireEvent.click(proximo());
     await titulo('As regras da mesa');
-    fireEvent.change(screen.getByLabelText('DT padrão'), { target: { value: '9' } });
+    fireEvent.change(screen.getByLabelText('Nível inicial'), { target: { value: '3' } });
 
     expect(screen.getByText(/^Rascunho salvo há \d+ s$/)).toBeDefined();
     expect(JSON.parse(localStorage.getItem(CHAVE) ?? '{}')).toMatchObject({
       nome: 'Maré de Concreto',
-      dtPadrao: '9',
+      nivelInicial: '3',
       passo: 1,
     });
 
@@ -76,7 +76,9 @@ describe('Novo caso', () => {
     abrir('/casos/novo');
 
     await titulo('As regras da mesa');
-    expect(screen.getByLabelText<HTMLInputElement>('DT padrão').value).toBe('9');
+    expect(screen.getByLabelText<HTMLInputElement>('Nível inicial').value).toBe('3');
+    // A DT é do mestre em cada teste: o caso não tem uma DT que entre sozinha.
+    expect(screen.queryByLabelText('DT padrão')).toBeNull();
   });
 
   it('abrir o caso cria a campanha com tudo do assistente e leva ao dossiê', async () => {
@@ -118,7 +120,6 @@ describe('Novo caso', () => {
       gancho: 'Um prédio afunda um andar por noite.',
       sistemaId: 'sys_op2',
       nivelInicial: 2,
-      dtPadrao: 7,
       dadosFisicos: true,
       fichasVisiveis: true,
       agenda: { diaDaSemana: 6, horario: '15:00', frequencia: 'semanal' },
@@ -126,6 +127,7 @@ describe('Novo caso', () => {
     });
     const proxima = new Date((posts[0]?.corpo as { proximaSessao: string }).proximaSessao);
     expect([proxima.getDay(), proxima.getHours(), proxima.getMinutes()]).toEqual([6, 15, 0]);
+    expect(posts[0]?.corpo).not.toHaveProperty('dtPadrao');
     expect(localStorage.getItem(CHAVE)).toBeNull();
   });
 

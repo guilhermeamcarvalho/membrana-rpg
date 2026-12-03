@@ -3,8 +3,6 @@
 // todos (-d4/-d6 PD) e descanso (+2 PD).
 import { useEffect, useState } from 'react';
 import {
-  DT_PADRAO,
-  ESCALA_DT_OP2,
   nomeDaPericia,
   PERICIAS_OP2,
   type ComandoDaMesa,
@@ -17,13 +15,13 @@ import {
 import { pedir } from '../../auth/api.ts';
 import { primeiroNome } from '../../personagens/formatos.ts';
 import { Button, Icon, Input, Meter, Select, useToast } from '../../ui/index.ts';
+import { SeletorDeDt } from '../SeletorDeDt.tsx';
 
 export interface PainelGrupoProps {
   membros: readonly Membro[];
   personagens: readonly PersonagemNaMesa[];
   online: readonly string[];
   versaoPersonagens: Readonly<Record<string, number>>;
-  dtPadrao?: number;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
 }
 
@@ -39,13 +37,13 @@ export function Grupo({
   personagens,
   online,
   versaoPersonagens,
-  dtPadrao = DT_PADRAO,
   enviar,
 }: PainelGrupoProps) {
   const avisos = useToast();
   const [recursos, setRecursos] = useState<Record<string, RecursosReais>>({});
   const [periciaId, setPericiaId] = useState<PericiaOp2>('percepcao');
-  const [dt, setDt] = useState<number>(dtPadrao);
+  // Começa sem DT: o mestre escolhe a de cada pedido.
+  const [dt, setDt] = useState<number | null>(null);
   const [enviandoAcao, setEnviandoAcao] = useState(false);
   const [sussurroPara, setSussurroPara] = useState<string | null>(null);
   const [textoSussurro, setTextoSussurro] = useState('');
@@ -88,6 +86,7 @@ export function Grupo({
   }, [assinaturaVersoes]);
 
   async function pedirTesteATodos() {
+    if (dt === null) return;
     setEnviandoAcao(true);
     const r = await enviar({ type: 'group.requestTest', periciaId, dt });
     setEnviandoAcao(false);
@@ -241,23 +240,12 @@ export function Grupo({
             ))}
           </Select>
           <div className="row" style={{ gap: 6 }}>
-            <Select
-              aria-label="DT do teste em grupo"
-              value={String(dt)}
-              onChange={(e) => {
-                setDt(Number(e.target.value));
-              }}
-            >
-              {ESCALA_DT_OP2.map((item) => (
-                <option key={item.dt} value={String(item.dt)}>
-                  DT {item.dt}
-                </option>
-              ))}
-            </Select>
+            <SeletorDeDt valor={dt} aoMudar={setDt} rotulo="DT do teste em grupo" />
             <Button
               size="sm"
               variant="primary"
-              disabled={enviandoAcao}
+              disabled={enviandoAcao || dt === null}
+              title={dt === null ? 'Escolha a DT antes de pedir o teste' : undefined}
               onClick={() => void pedirTesteATodos()}
             >
               Pedir a todos

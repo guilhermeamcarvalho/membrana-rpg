@@ -4,7 +4,6 @@
 import { useId } from 'react';
 import {
   ATRIBUTOS_OP2,
-  ESCALA_DT_OP2,
   PERICIAS_OP2,
   faces,
   type AtributoOp2,
@@ -12,6 +11,7 @@ import {
   type FichaOp2,
   type PericiaOp2,
 } from '@membrana/shared';
+import { SeletorDeDt } from '../../mesa/SeletorDeDt.tsx';
 import { Card, Checkbox, cx, Icon } from '../../ui/index.ts';
 import { previaDoTeste, type Armados } from './extras.ts';
 
@@ -24,11 +24,6 @@ const SIGLA = Object.fromEntries(ATRIBUTOS_OP2.map((a) => [a.id, a.sigla])) as R
 export const PERICIAS_EM_ORDEM = [...PERICIAS_OP2].sort((a, b) =>
   a.nome.localeCompare(b.nome, 'pt-BR'),
 );
-
-/** DTs do seletor: a escala oficial v1.1 (4 a 16) e a padrão do caso. */
-export function opcoesDeDt(padrao: number): number[] {
-  return [...new Set([...ESCALA_DT_OP2.map((e) => e.dt), padrao])].sort((a, b) => a - b);
-}
 
 /** O dado desenhado com o número de faces dentro (não é um valor rolado). */
 function Forma({ dado, papel }: { dado: Dado; papel: 'atributo' | 'pericia' | 'bonus' }) {
@@ -44,8 +39,8 @@ function Forma({ dado, papel }: { dado: Dado; papel: 'atributo' | 'pericia' | 'b
 
 export interface PericiasProps {
   ficha: FichaOp2;
-  dt: number;
-  dtPadrao: number;
+  /** A DT que o mestre escolheu; nula enquanto ele não escolher (e para o jogador, que não escolhe). */
+  dt: number | null;
   ocultarDt?: boolean;
   aoMudarDt: (dt: number) => void;
   ajuda: boolean;
@@ -59,7 +54,6 @@ export interface PericiasProps {
 export function Pericias({
   ficha,
   dt,
-  dtPadrao,
   ocultarDt = false,
   aoMudarDt,
   ajuda,
@@ -69,10 +63,15 @@ export function Pericias({
   aoTestar,
 }: PericiasProps) {
   const idDt = useId();
+  // O mestre escolhe a DT antes de testar; o jogador nunca escolhe (o servidor ignora a dele).
+  const faltaDt = !ocultarDt && dt === null;
   return (
     <Card className="ficha-pericias-card">
       <div className="card-h wrapx">
-        <span className="lab">Perícias · {podeTestar ? 'clique para testar' : 'prévia'}</span>
+        <span className="lab">
+          Perícias ·{' '}
+          {!podeTestar ? 'prévia' : faltaDt ? 'escolha a DT para testar' : 'clique para testar'}
+        </span>
         <div className="row wrapx" style={{ gap: 12 }}>
           <Checkbox
             label="Ajuda"
@@ -86,20 +85,7 @@ export function Pericias({
               <label htmlFor={idDt} className="lab">
                 DT
               </label>
-              <select
-                id={idDt}
-                className="fld ficha-dt"
-                value={dt}
-                onChange={(e) => {
-                  aoMudarDt(Number(e.target.value));
-                }}
-              >
-                {opcoesDeDt(dtPadrao).map((n) => (
-                  <option key={n} value={n}>
-                    {n === dtPadrao ? `${String(n)} · padrão` : n}
-                  </option>
-                ))}
-              </select>
+              <SeletorDeDt id={idDt} className="ficha-dt" valor={dt} aoMudar={aoMudarDt} />
             </span>
           )}
         </div>
@@ -114,7 +100,7 @@ export function Pericias({
               type="button"
               className="sk"
               aria-label={previa.descricao}
-              disabled={!podeTestar}
+              disabled={!podeTestar || faltaDt}
               onClick={() => {
                 aoTestar(p.id);
               }}

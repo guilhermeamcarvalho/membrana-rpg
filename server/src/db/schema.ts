@@ -12,7 +12,6 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 import {
-  DT_PADRAO,
   TIPOS_DE_SISTEMA,
   type Agenda,
   type AreaDoBreu,
@@ -181,7 +180,6 @@ export const campaigns = sqliteTable(
     tom: text('tom').$type<Tom>().notNull().default('horror-investigativo'),
     formato: text('formato').$type<Formato>().notNull().default('campanha-curta'),
     nivelInicial: integer('nivel_inicial').notNull().default(1),
-    dtPadrao: integer('dt_padrao').notNull().default(DT_PADRAO),
     /** O jogador pode rolar dados de verdade e informar o resultado. */
     dadosFisicos: integer('dados_fisicos', { mode: 'boolean' }).notNull().default(true),
     /** Os jogadores veem as fichas uns dos outros. */
