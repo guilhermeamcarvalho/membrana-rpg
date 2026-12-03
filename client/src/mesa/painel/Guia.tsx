@@ -36,8 +36,14 @@ export interface GuiaDaCenaNaMesaProps {
 function statusDoPoi(poi: PoiNaMesa): { rotulo: string; classe: string } {
   const totalInfos = poi.informacoes.length;
   const reveladas = poi.informacoes.filter((info) => Boolean(info.descoberta)).length;
-  if (poi.estadoDesafio?.resolvido) {
-    return { rotulo: 'Resolvido', classe: 'green' };
+  if (
+    poi.estadoDesafio &&
+    (poi.estadoDesafio.tipo === 'tranca' ? poi.estadoDesafio.aberta : poi.estadoDesafio.resolvido)
+  ) {
+    return {
+      rotulo: poi.estadoDesafio.tipo === 'tranca' ? 'Aberta' : 'Resolvido',
+      classe: 'green',
+    };
   }
   if (totalInfos > 0 && reveladas >= totalInfos) {
     return { rotulo: `${String(reveladas)}/${String(totalInfos)} · completo`, classe: 'green' };

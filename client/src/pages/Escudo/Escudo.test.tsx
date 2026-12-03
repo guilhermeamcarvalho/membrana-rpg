@@ -271,4 +271,86 @@ describe('Escudo do mestre', () => {
     expect(within(modalFicha).getByRole('button', { name: 'Criar personagem' })).toBeDefined();
     fireEvent.click(within(modalFicha).getByRole('button', { name: 'Fechar' }));
   });
+
+  it('configura tranca no EditorPoi a partir de modelo pronto, mostra senha e dispara ações de mestre (issue 195)', async () => {
+    const poiInicial = {
+      id: 'poi_cofre',
+      salaId: 'rom_1',
+      numero: 1,
+      nome: 'Cofre',
+      x: 50,
+      y: 50,
+      descricao: '',
+      contextoMestre: '',
+      pericias: [],
+      informacoes: [],
+      desafio: null,
+    };
+    const poiComTranca = {
+      ...poiInicial,
+      desafio: {
+        tipo: 'tranca',
+        tranca: {
+          dados: { quantidade: 3, faces: 8 },
+          tentativasMaximas: 10,
+          arrombar: { dt: 10, pa: 25 },
+        },
+      },
+      estadoDesafio: {
+        tipo: 'tranca',
+        senha: [2, 7, 4],
+        tentativasUsadas: 0,
+        emperrada: false,
+        progressoArrombar: 0,
+        aberta: false,
+        historico: [],
+      },
+    };
+    pedirMock.mockResolvedValue({ ...dadosIniciais(), pois: [poiInicial] });
+    abrirEscudo();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar Cofre' }));
+    fireEvent.change(screen.getByLabelText('Modelo pronto de tranca'), { target: { value: '3' } });
+
+    pedirMock.mockResolvedValueOnce({ ...dadosIniciais(), pois: [poiComTranca] });
+    fireEvent.click(screen.getByRole('button', { name: '+ Adicionar tranca' }));
+
+    await waitFor(() => {
+      expect(pedirMock).toHaveBeenCalledWith(
+        '/api/campanhas/cmp_1/escudo/comandos',
+        expect.objectContaining({
+          body: JSON.stringify({
+            type: 'poi.update',
+            poiId: 'poi_cofre',
+            desafio: {
+              tipo: 'tranca',
+              tranca: {
+                dados: { quantidade: 3, faces: 8 },
+                tentativasMaximas: 10,
+                arrombar: { dt: 10, pa: 25 },
+              },
+            },
+          }),
+        }),
+      );
+    });
+
+    expect(await screen.findByText(/2 · 7 · 4/)).toBeDefined();
+
+    pedirMock.mockResolvedValueOnce({
+      ...dadosIniciais(),
+      pois: [
+        { ...poiComTranca, estadoDesafio: { ...poiComTranca.estadoDesafio, senha: [6, 1, 8] } },
+      ],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Sortear de novo' }));
+    expect(await screen.findByText(/6 · 1 · 8/)).toBeDefined();
+
+    pedirMock.mockResolvedValueOnce({
+      ...dadosIniciais(),
+      pois: [{ ...poiComTranca, estadoDesafio: { ...poiComTranca.estadoDesafio, aberta: true } }],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir com a chave' }));
+    expect(await screen.findByText('Aberta')).toBeDefined();
+  });
 });

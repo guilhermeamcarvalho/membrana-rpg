@@ -15,6 +15,7 @@ import { tratadoresDeSalas } from './salas.ts';
 import { tratadoresDaSessao } from './sessao.ts';
 import { tratadoresDeTestes } from './testes.ts';
 import { tratadoresDeTokens } from './tokens.ts';
+import { tratadoresDeTranca } from './tranca.ts';
 import { tratadoresDaTrilha } from './trilha.ts';
 
 const TRATADORES: Tratadores = {
@@ -25,6 +26,7 @@ const TRATADORES: Tratadores = {
   ...tratadoresDeCombate,
   ...tratadoresDeGrupo,
   ...tratadoresDeInvestigacao,
+  ...tratadoresDeTranca,
   ...tratadoresDeSalas,
   ...tratadoresDePistas,
   ...tratadoresDoMapa,

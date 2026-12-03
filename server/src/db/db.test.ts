@@ -188,4 +188,120 @@ describe('reparo 0018: PV e PD acima do máximo', () => {
     expect(ler(idQuebrada)).toMatchObject({ pd: certa.pdMax, pv: certa.pvMax });
     expect(ler(idCerta)).toEqual(certa);
   });
+
+  it('0030 migra POIs destrancar/arrombar e poi_challenges travados para tranca com senha sorteada', () => {
+    const banco = emMemoria();
+    const mestre = banco.db
+      .insert(users)
+      .values({ nome: 'Mestre' })
+      .returning({ id: users.id })
+      .get().id;
+    const caso = banco.db
+      .insert(campaigns)
+      .values({ nome: 'Caso Tranca', criadoPor: mestre, systemId: ID_OP2 })
+      .returning({ id: campaigns.id })
+      .get().id;
+    const mapa = banco.db
+      .insert(schema.maps)
+      .values({
+        campaignId: caso,
+        nome: 'Sala',
+        imagem: 'mapa:casa',
+        largura: 800,
+        altura: 600,
+        grade: { celula: 50, deslocamentoX: 0, deslocamentoY: 0 },
+      })
+      .returning({ id: schema.maps.id })
+      .get().id;
+
+    // POIs antigos com tipos 'destrancar' e 'arrombar' (forçando o shape legado direto no SQLite).
+    banco.sqlite.exec(`
+      INSERT INTO pois (id, map_id, numero, nome, x, y, desafio)
+      VALUES
+        ('poi_destr', '${mapa}', 1, 'Gaveta', 10, 10, '{"tipo":"destrancar","descricao":"Cadeado","dt":8}'),
+        ('poi_arrom', '${mapa}', 2, 'Porta', 20, 20, '{"tipo":"arrombar","descricao":"Porta grossa","dt":9}'),
+        ('poi_sem_estado', '${mapa}', 3, 'Baú', 25, 25, '{"tipo":"destrancar","descricao":"Sem estado ainda"}'),
+        ('poi_hack', '${mapa}', 4, 'Terminal', 30, 30, '{"tipo":"hack","descricao":"PC","dt":7}');
+      INSERT INTO poi_challenges (campaign_id, poi_id, estado)
+      VALUES
+        ('${caso}', 'poi_destr', '{"tipo":"destrancar","tentativasUsadas":6,"tentativasMaximas":6,"progresso":0,"meta":1,"travado":true,"resolvido":false}'),
+        ('${caso}', 'poi_arrom', '{"tipo":"arrombar","tentativasUsadas":2,"tentativasMaximas":6,"progresso":5,"meta":10,"travado":false,"resolvido":false}');
+    `);
+
+    const sql = readFileSync(join(PASTA_DAS_MIGRACOES, '0030_tranca_nos_pois.sql'), 'utf8');
+    for (const comando of sql.split('--> statement-breakpoint')) banco.sqlite.exec(comando);
+
+    const lerPoi = (id: string) =>
+      banco.db.select().from(schema.pois).where(eq(schema.pois.id, id)).get();
+    const lerEstado = (poiId: string) =>
+      banco.db
+        .select()
+        .from(schema.poiChallenges)
+        .where(eq(schema.poiChallenges.poiId, poiId))
+        .get()?.estado;
+
+    expect(lerPoi('poi_destr')?.desafio).toEqual({
+      tipo: 'tranca',
+      descricao: 'Cadeado',
+      tranca: {
+        dados: { quantidade: 2, faces: 6 },
+        tentativasMaximas: 6,
+        arrombar: { dt: 8, pa: 10 },
+      },
+    });
+    expect(lerPoi('poi_arrom')?.desafio).toEqual({
+      tipo: 'tranca',
+      descricao: 'Porta grossa',
+      tranca: {
+        dados: { quantidade: 2, faces: 6 },
+        tentativasMaximas: 6,
+        arrombar: { dt: 9, pa: 10 },
+      },
+    });
+    expect(lerPoi('poi_hack')?.desafio).toEqual({
+      tipo: 'hack',
+      descricao: 'PC',
+      dt: 7,
+    });
+
+    const estadoDestr = lerEstado('poi_destr');
+    expect(estadoDestr).toMatchObject({
+      tipo: 'tranca',
+      tentativasUsadas: 6,
+      emperrada: true,
+      progressoArrombar: 0,
+      aberta: false,
+      historico: [],
+    });
+    if (estadoDestr?.tipo === 'tranca') {
+      expect(estadoDestr.senha).toHaveLength(2);
+      for (const n of estadoDestr.senha) {
+        expect(n).toBeGreaterThanOrEqual(1);
+        expect(n).toBeLessThanOrEqual(6);
+      }
+    }
+
+    const estadoArrom = lerEstado('poi_arrom');
+    expect(estadoArrom).toMatchObject({
+      tipo: 'tranca',
+      tentativasUsadas: 2,
+      emperrada: false,
+      progressoArrombar: 5,
+      aberta: false,
+      historico: [],
+    });
+
+    const estadoSem = lerEstado('poi_sem_estado');
+    expect(estadoSem).toMatchObject({
+      tipo: 'tranca',
+      tentativasUsadas: 0,
+      emperrada: false,
+      progressoArrombar: 0,
+      aberta: false,
+      historico: [],
+    });
+    if (estadoSem?.tipo === 'tranca') {
+      expect(estadoSem.senha).toHaveLength(2);
+    }
+  });
 });

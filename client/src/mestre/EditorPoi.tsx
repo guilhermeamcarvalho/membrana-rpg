@@ -3,8 +3,14 @@
 import { useState } from 'react';
 import {
   descobertasPorPericia,
+  ehDesafioTranca,
+  ehEstadoDaTranca,
+  FACES_DA_TRANCA,
+  OBSTACULOS_OP2,
   PERICIAS_OP2,
   type ComandoDaMesa,
+  type ConfigDaTranca,
+  type FacesDaTranca,
   type InformacaoDoPoi,
   type MapaNaMesa,
   type PericiaDoPoi,
@@ -30,11 +36,143 @@ import '../pages/Escudo/escudo.css';
 
 const rotuloPericia = (id: string) => PERICIAS_OP2.find((p) => p.id === id)?.nome ?? id;
 
+const configDoObstaculo = (o: (typeof OBSTACULOS_OP2)[number]): ConfigDaTranca => ({
+  dados: { quantidade: o.quantidade, faces: o.faces },
+  tentativasMaximas: o.tentativasMaximas,
+  arrombar: { dt: o.arrombarDt, pa: o.pa },
+});
+
+function indiceDoObstaculo(c: ConfigDaTranca): string {
+  const idx = OBSTACULOS_OP2.findIndex(
+    (o) =>
+      o.quantidade === c.dados.quantidade &&
+      o.faces === c.dados.faces &&
+      o.tentativasMaximas === c.tentativasMaximas &&
+      o.arrombarDt === c.arrombar.dt &&
+      o.pa === c.arrombar.pa,
+  );
+  return idx >= 0 ? String(idx) : 'personalizada';
+}
+
+function inteiroNoLimite(texto: string, min: number, max: number, atual: number): number {
+  const n = Number.parseInt(texto, 10);
+  if (!Number.isFinite(n)) return atual;
+  return Math.min(max, Math.max(min, n));
+}
+
+function CamposDaTranca({
+  config,
+  aoSalvar,
+}: {
+  config: ConfigDaTranca;
+  aoSalvar: (nova: ConfigDaTranca) => void;
+}) {
+  const [quantidade, setQuantidade] = useState(String(config.dados.quantidade));
+  const [tentativas, setTentativas] = useState(String(config.tentativasMaximas));
+  const [dt, setDt] = useState(String(config.arrombar.dt));
+  const [pa, setPa] = useState(String(config.arrombar.pa));
+
+  function confirmar() {
+    const q = inteiroNoLimite(quantidade, 1, 6, config.dados.quantidade);
+    const t = inteiroNoLimite(tentativas, 1, 30, config.tentativasMaximas);
+    const d = inteiroNoLimite(dt, 1, 30, config.arrombar.dt);
+    const p = inteiroNoLimite(pa, 1, 100, config.arrombar.pa);
+    setQuantidade(String(q));
+    setTentativas(String(t));
+    setDt(String(d));
+    setPa(String(p));
+    if (
+      q === config.dados.quantidade &&
+      t === config.tentativasMaximas &&
+      d === config.arrombar.dt &&
+      p === config.arrombar.pa
+    ) {
+      return;
+    }
+    aoSalvar({
+      dados: { quantidade: q, faces: config.dados.faces },
+      tentativasMaximas: t,
+      arrombar: { dt: d, pa: p },
+    });
+  }
+
+  return (
+    <div className="escudo-tranca-grade">
+      <Field label="Quantidade">
+        <Input
+          type="number"
+          min={1}
+          max={6}
+          value={quantidade}
+          onChange={(e) => {
+            setQuantidade(e.target.value);
+          }}
+          onBlur={confirmar}
+        />
+      </Field>
+      <Field label="Dado">
+        <Select
+          aria-label="Dado da senha"
+          value={String(config.dados.faces)}
+          onChange={(e) => {
+            const faces = Number(e.target.value) as FacesDaTranca;
+            if (!FACES_DA_TRANCA.includes(faces)) return;
+            aoSalvar({ ...config, dados: { ...config.dados, faces } });
+          }}
+        >
+          {FACES_DA_TRANCA.map((f) => (
+            <option key={f} value={String(f)}>
+              d{f}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Tentativas">
+        <Input
+          type="number"
+          min={1}
+          max={30}
+          value={tentativas}
+          onChange={(e) => {
+            setTentativas(e.target.value);
+          }}
+          onBlur={confirmar}
+        />
+      </Field>
+      <Field label="DT arrombar">
+        <Input
+          type="number"
+          min={1}
+          max={30}
+          value={dt}
+          onChange={(e) => {
+            setDt(e.target.value);
+          }}
+          onBlur={confirmar}
+        />
+      </Field>
+      <Field label="PA arrombar">
+        <Input
+          type="number"
+          min={1}
+          max={100}
+          value={pa}
+          onChange={(e) => {
+            setPa(e.target.value);
+          }}
+          onBlur={confirmar}
+        />
+      </Field>
+    </div>
+  );
+}
+
 function EdicaoDoPoi({
   poi,
   salas,
   mapas = [],
   atualizar,
+  aoExecutar,
 }: {
   poi: PoiNaMesa;
   salas: readonly SalaNaMesa[];
@@ -42,6 +180,7 @@ function EdicaoDoPoi({
   atualizar: (
     campos: Omit<Extract<ComandoDaMesa, { type: 'poi.update' }>, 'type' | 'poiId'>,
   ) => Promise<void>;
+  aoExecutar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
 }) {
   const [nome, setNome] = useState(poi.nome);
   const [salaId, setSalaId] = useState(poi.salaId ?? '');
@@ -54,6 +193,21 @@ function EdicaoDoPoi({
   );
   const [novoNivel, setNovoNivel] = useState('6');
   const [novoTextoInfo, setNovoTextoInfo] = useState('');
+  const [modeloNovo, setModeloNovo] = useState('1');
+  const [enviandoTranca, setEnviandoTranca] = useState(false);
+
+  const tranca = ehDesafioTranca(poi.desafio) ? poi.desafio.tranca : null;
+  const estadoTranca = ehEstadoDaTranca(poi.estadoDesafio) ? poi.estadoDesafio : null;
+
+  async function comandoTranca(acao: 'sortear' | 'abrirChave' | 'reiniciar') {
+    if (enviandoTranca) return;
+    setEnviandoTranca(true);
+    try {
+      await aoExecutar({ type: 'poi.lock', poiId: poi.id, acao });
+    } finally {
+      setEnviandoTranca(false);
+    }
+  }
 
   function salvarTexto() {
     const limpo = nome.trim();
@@ -341,6 +495,147 @@ function EdicaoDoPoi({
           </Button>
         </form>
       </div>
+
+      <div className="escudo-poi-bloco" aria-label="Tranca">
+        <span className="lab">Tranca</span>
+        {!tranca ? (
+          <>
+            <span className="small muted">
+              Adicione uma tranca para sortear a senha e permitir Destrancar ou Arrombar.
+            </span>
+            <div className="escudo-poi-form">
+              <Field label="Modelo pronto" className="escudo-poi-texto">
+                <Select
+                  aria-label="Modelo pronto de tranca"
+                  value={modeloNovo}
+                  onChange={(e) => {
+                    setModeloNovo(e.target.value);
+                  }}
+                >
+                  {OBSTACULOS_OP2.map((o, idx) => (
+                    <option key={o.nome} value={String(idx)}>
+                      {o.nome} · {o.destrancar} · {o.tentativasMaximas} tent. · DT {o.arrombarDt} ·
+                      PA {o.pa}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Button
+                size="sm"
+                onClick={() => {
+                  const obs = OBSTACULOS_OP2[Number(modeloNovo)] ?? OBSTACULOS_OP2[1];
+                  void atualizar({
+                    desafio: { tipo: 'tranca', tranca: configDoObstaculo(obs) },
+                  });
+                }}
+              >
+                + Adicionar tranca
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <Field label="Modelo pronto">
+              <Select
+                aria-label="Modelo pronto da tranca"
+                value={indiceDoObstaculo(tranca)}
+                onChange={(e) => {
+                  const obs = OBSTACULOS_OP2[Number(e.target.value)];
+                  if (!obs) return;
+                  void atualizar({
+                    desafio: { tipo: 'tranca', tranca: configDoObstaculo(obs) },
+                  });
+                }}
+              >
+                {OBSTACULOS_OP2.map((o, idx) => (
+                  <option key={o.nome} value={String(idx)}>
+                    {o.nome} ({o.destrancar} · {o.tentativasMaximas} tent. · DT {o.arrombarDt} · PA{' '}
+                    {o.pa})
+                  </option>
+                ))}
+                <option value="personalizada">Personalizada</option>
+              </Select>
+            </Field>
+
+            <CamposDaTranca
+              key={JSON.stringify(tranca)}
+              config={tranca}
+              aoSalvar={(nova) => {
+                void atualizar({ desafio: { tipo: 'tranca', tranca: nova } });
+              }}
+            />
+
+            {estadoTranca && (
+              <div className="escudo-poi-info col" style={{ alignItems: 'stretch', gap: 6 }}>
+                <div className="row between wrapx" style={{ gap: 8 }}>
+                  <div className="row" style={{ gap: 6 }}>
+                    <Tag
+                      {...(estadoTranca.aberta
+                        ? { tone: 'green' as const }
+                        : estadoTranca.emperrada
+                          ? { tone: 'red' as const }
+                          : {})}
+                    >
+                      {estadoTranca.aberta
+                        ? 'Aberta'
+                        : estadoTranca.emperrada
+                          ? 'Emperrada'
+                          : 'Trancada'}
+                    </Tag>
+                    <span className="small muted">
+                      {estadoTranca.tentativasUsadas}/{tranca.tentativasMaximas} tentativas · PA{' '}
+                      {estadoTranca.progressoArrombar}/{tranca.arrombar.pa}
+                    </span>
+                  </div>
+                  <span className="small">
+                    Senha sorteada:{' '}
+                    <strong className="escudo-tranca-senha">
+                      {estadoTranca.senha.join(' · ')}
+                    </strong>
+                  </span>
+                </div>
+
+                <div className="row wrapx" style={{ gap: 6 }}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={enviandoTranca}
+                    onClick={() => void comandoTranca('sortear')}
+                  >
+                    Sortear de novo
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={enviandoTranca || estadoTranca.aberta}
+                    onClick={() => void comandoTranca('abrirChave')}
+                  >
+                    Abrir com a chave
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={enviandoTranca}
+                    onClick={() => void comandoTranca('reiniciar')}
+                  >
+                    Reiniciar tranca
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={enviandoTranca}
+                    onClick={() => {
+                      void atualizar({ desafio: null });
+                    }}
+                  >
+                    Remover tranca
+                  </Button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -428,6 +723,7 @@ function CartaoDoPoi({
           salas={salas}
           mapas={mapas}
           atualizar={atualizar}
+          aoExecutar={aoExecutar}
         />
       )}
     </div>

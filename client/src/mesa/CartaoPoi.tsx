@@ -8,6 +8,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   dadoEfetivo,
+  ehDesafioTranca,
+  ehEstadoDaTranca,
   faces,
   PERICIAS_OP2,
   TENTATIVAS_MAXIMAS_PADRAO,
@@ -42,6 +44,7 @@ function dtDe(item: object | null | undefined, campo: 'dt' | 'nivel' = 'dt'): nu
 const prefixoDt = (dt: number | undefined) => (dt === undefined ? '' : `DT ${String(dt)} · `);
 
 const ROTULO_DESAFIO: Record<string, string> = {
+  tranca: 'Tranca',
   destrancar: 'Destrancar',
   arrombar: 'Arrombar',
   hack: 'Hack técnico / social',
@@ -151,7 +154,14 @@ export function CartaoPoi({
         : null;
 
   const estadoDesafio = poi.estadoDesafio ?? null;
-  const travado = Boolean(estadoDesafio?.travado);
+  const estadoSimples = estadoDesafio && estadoDesafio.tipo !== 'tranca' ? estadoDesafio : null;
+  const estadoTranca = estadoDesafio?.tipo === 'tranca' ? estadoDesafio : null;
+  const tomTranca = estadoTranca?.aberta
+    ? ('green' as const)
+    : estadoTranca?.emperrada
+      ? ('red' as const)
+      : null;
+  const travado = Boolean(estadoSimples?.travado);
   const periciaAtiva = poi.pericias.some((p) => p.periciaId === pericia)
     ? pericia
     : (poi.pericias[0]?.periciaId ?? '');
@@ -227,10 +237,10 @@ export function CartaoPoi({
       </div>
 
       <div className="col cartao-poi-corpo">
-        {travado && (
+        {travado && estadoSimples && (
           <div className="row between cartao-poi-travado" role="status">
             <span className="small">
-              Ponto travado ({estadoDesafio?.tentativasUsadas}/{estadoDesafio?.tentativasMaximas}{' '}
+              Ponto travado ({estadoSimples.tentativasUsadas}/{estadoSimples.tentativasMaximas}{' '}
               tentativas).
             </span>
             {mestre && (
@@ -271,23 +281,82 @@ export function CartaoPoi({
               </Button>
             )}
 
-            {poi.desafio && (
-              <div className="col poi-info">
-                <span className="lab">Desafio de acesso</span>
-                <span className="small">
-                  <b>{ROTULO_DESAFIO[poi.desafio.tipo] ?? poi.desafio.tipo}</b>
-                  {poi.desafio.dt !== undefined ? ` · DT ${String(poi.desafio.dt)}` : ''}
-                  {estadoDesafio?.resolvido
-                    ? ' · Resolvido'
-                    : ` · ${String(estadoDesafio?.tentativasUsadas ?? 0)}/${String(
-                        estadoDesafio?.tentativasMaximas ?? TENTATIVAS_MAXIMAS_PADRAO,
-                      )} tentativas`}
-                </span>
-                {poi.desafio.descricao && (
-                  <span className="small muted">{poi.desafio.descricao}</span>
-                )}
-              </div>
-            )}
+            {poi.desafio &&
+              (ehDesafioTranca(poi.desafio) ? (
+                <div className="col poi-info" style={{ gap: 6 }}>
+                  <div className="row between wrapx" style={{ gap: 6 }}>
+                    <span className="lab">Tranca</span>
+                    {estadoTranca && (
+                      <Tag {...(tomTranca && { tone: tomTranca })}>
+                        {estadoTranca.aberta
+                          ? 'Aberta'
+                          : estadoTranca.emperrada
+                            ? 'Emperrada'
+                            : 'Trancada'}
+                      </Tag>
+                    )}
+                  </div>
+                  <span className="small">
+                    {poi.desafio.tranca.dados.quantidade}d{poi.desafio.tranca.dados.faces} ·{' '}
+                    {estadoTranca?.tentativasUsadas ?? 0}/{poi.desafio.tranca.tentativasMaximas}{' '}
+                    tentativas · Arrombar DT {poi.desafio.tranca.arrombar.dt} · PA{' '}
+                    {estadoTranca?.progressoArrombar ?? 0}/{poi.desafio.tranca.arrombar.pa}
+                  </span>
+                  {ehEstadoDaTranca(poi.estadoDesafio) && (
+                    <span className="small">
+                      Senha: <b>{poi.estadoDesafio.senha.join(' · ')}</b>
+                    </span>
+                  )}
+                  <div className="row wrapx" style={{ gap: 6 }}>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={enviando}
+                      onClick={() =>
+                        void disparar({ type: 'poi.lock', poiId: poi.id, acao: 'sortear' })
+                      }
+                    >
+                      Sortear de novo
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={enviando || Boolean(estadoTranca?.aberta)}
+                      onClick={() =>
+                        void disparar({ type: 'poi.lock', poiId: poi.id, acao: 'abrirChave' })
+                      }
+                    >
+                      Abrir com a chave
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={enviando}
+                      onClick={() =>
+                        void disparar({ type: 'poi.lock', poiId: poi.id, acao: 'reiniciar' })
+                      }
+                    >
+                      Reiniciar tranca
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="col poi-info">
+                  <span className="lab">Desafio de acesso</span>
+                  <span className="small">
+                    <b>{ROTULO_DESAFIO[poi.desafio.tipo] ?? poi.desafio.tipo}</b>
+                    {poi.desafio.dt !== undefined ? ` · DT ${String(poi.desafio.dt)}` : ''}
+                    {estadoSimples?.resolvido
+                      ? ' · Resolvido'
+                      : ` · ${String(estadoSimples?.tentativasUsadas ?? 0)}/${String(
+                          estadoSimples?.tentativasMaximas ?? TENTATIVAS_MAXIMAS_PADRAO,
+                        )} tentativas`}
+                  </span>
+                  {poi.desafio.descricao && (
+                    <span className="small muted">{poi.desafio.descricao}</span>
+                  )}
+                </div>
+              ))}
 
             <div className="col" style={{ gap: 8 }}>
               <span className="lab">
@@ -503,33 +572,52 @@ export function CartaoPoi({
                 </form>
               )}
 
-              {poi.desafio && (
-                <button
-                  type="button"
-                  className="opt"
-                  disabled={enviando || travado || Boolean(estadoDesafio?.resolvido)}
-                  onClick={() =>
-                    void disparar({
-                      type: 'poi.investigate',
-                      poiId: poi.id,
-                      modo: 'desafio',
-                      ...(periciaAtiva && { periciaId: periciaAtiva }),
-                      ...(meuPersonagemId && { personagemId: meuPersonagemId }),
-                    })
-                  }
-                >
-                  <b>{ROTULO_DESAFIO[poi.desafio.tipo] ?? poi.desafio.tipo}</b>
-                  <span>
-                    {estadoDesafio?.resolvido
-                      ? 'Resolvido'
-                      : `${prefixoDt(dtDe(poi.desafio))}${
-                          poi.desafio.tipo === 'arrombar' ? '−1 PV por tentativa · ' : ''
-                        }${String(estadoDesafio?.tentativasUsadas ?? 0)}/${String(
-                          estadoDesafio?.tentativasMaximas ?? TENTATIVAS_MAXIMAS_PADRAO,
-                        )} tentativas`}
-                  </span>
-                </button>
-              )}
+              {poi.desafio &&
+                (poi.desafio.tipo === 'tranca' && 'dados' in poi.desafio ? (
+                  <div className="col poi-info" style={{ gap: 4 }}>
+                    <div className="row between" style={{ gap: 6 }}>
+                      <b>Tranca</b>
+                      <Tag {...(tomTranca && { tone: tomTranca })}>
+                        {estadoTranca?.aberta
+                          ? 'Aberta'
+                          : estadoTranca?.emperrada
+                            ? 'Emperrada'
+                            : 'Trancada'}
+                      </Tag>
+                    </div>
+                    <span className="small muted">
+                      {poi.desafio.dados.quantidade}d{poi.desafio.dados.faces} ·{' '}
+                      {String(estadoTranca?.tentativasUsadas ?? 0)}/
+                      {String(poi.desafio.tentativasMaximas)} tentativas
+                    </span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="opt"
+                    disabled={enviando || travado || Boolean(estadoSimples?.resolvido)}
+                    onClick={() =>
+                      void disparar({
+                        type: 'poi.investigate',
+                        poiId: poi.id,
+                        modo: 'desafio',
+                        ...(periciaAtiva && { periciaId: periciaAtiva }),
+                        ...(meuPersonagemId && { personagemId: meuPersonagemId }),
+                      })
+                    }
+                  >
+                    <b>{ROTULO_DESAFIO[poi.desafio.tipo] ?? poi.desafio.tipo}</b>
+                    <span>
+                      {estadoSimples?.resolvido
+                        ? 'Resolvido'
+                        : `${prefixoDt(dtDe(poi.desafio))}${
+                            poi.desafio.tipo === 'arrombar' ? '−1 PV por tentativa · ' : ''
+                          }${String(estadoSimples?.tentativasUsadas ?? 0)}/${String(
+                            estadoSimples?.tentativasMaximas ?? TENTATIVAS_MAXIMAS_PADRAO,
+                          )} tentativas`}
+                    </span>
+                  </button>
+                ))}
             </div>
 
             {poi.informacoes.length > 0 && (

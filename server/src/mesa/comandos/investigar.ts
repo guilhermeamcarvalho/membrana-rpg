@@ -3,6 +3,8 @@ import {
   aplicarTentativaDeDesafio,
   criarEstadoDoDesafio,
   dadoEfetivo,
+  ehDesafioTranca,
+  ehEstadoDaTranca,
   ErroDeRegra,
   faces,
   liberarDesafio,
@@ -17,7 +19,7 @@ import {
   type EventoDaMesaSemSeq,
   type PericiaOp2,
   type PoiNaMesa,
-  type TipoDeDesafio,
+  type TipoDeDesafioSimples,
 } from '@membrana/shared';
 import { novoId } from '../../db/ids.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
@@ -67,9 +69,11 @@ function resolverPersonagemId(ctx: Contexto, pedido: string | undefined): string
   return meu.personagemId;
 }
 
-function tipoDeDesafio(bruto: string | undefined): TipoDeDesafio {
-  return (TIPOS_DE_DESAFIO as readonly string[]).includes(bruto ?? '')
-    ? (bruto as TipoDeDesafio)
+const TIPOS_SIMPLES = TIPOS_DE_DESAFIO.filter((t): t is TipoDeDesafioSimples => t !== 'tranca');
+
+function tipoDeDesafio(bruto: string | undefined): TipoDeDesafioSimples {
+  return (TIPOS_SIMPLES as readonly string[]).includes(bruto ?? '')
+    ? (bruto as TipoDeDesafioSimples)
     : 'destrancar';
 }
 
@@ -111,18 +115,23 @@ export const tratadoresDeInvestigacao: Tratadores = {
       if (!podeConduzirMesa(ctx.quem, ctx.campanha)) {
         throw new Recusa('Só o mestre pode liberar um ponto travado.');
       }
-      if (poi.estadoDesafio) {
+      if (poi.estadoDesafio && !ehEstadoDaTranca(poi.estadoDesafio)) {
         poi.estadoDesafio = liberarDesafio(poi.estadoDesafio);
       }
       return [{ type: 'poi.changed', poiId: poi.id, poi }];
     }
 
-    if (poi.estadoDesafio?.travado) {
+    if (poi.estadoDesafio && !ehEstadoDaTranca(poi.estadoDesafio) && poi.estadoDesafio.travado) {
       throw new Recusa('Este ponto está travado. Aguarde o mestre liberar.');
     }
     // Superado, o desafio não muda mais: tentar de novo só gastaria a ação, o teste e (ao arrombar)
     // 1 PV. Investigar e examinar o ponto continuam valendo.
-    if (modo === 'desafio' && poi.estadoDesafio?.resolvido) {
+    if (
+      modo === 'desafio' &&
+      poi.estadoDesafio &&
+      !ehEstadoDaTranca(poi.estadoDesafio) &&
+      poi.estadoDesafio.resolvido
+    ) {
       throw new Recusa('Este desafio já foi superado.');
     }
 
@@ -153,11 +162,17 @@ export const tratadoresDeInvestigacao: Tratadores = {
     const saida: EventoDaMesaSemSeq[] = [...eventosDoTurno];
 
     if (modo === 'desafio') {
+      if (ehDesafioTranca(poi.desafio)) {
+        throw new Recusa('Use Destrancar ou Arrombar para abrir esta tranca.');
+      }
+      const desafioSimples = poi.desafio && !ehDesafioTranca(poi.desafio) ? poi.desafio : null;
       const periciaId = resolverPericiaDoDesafio(periciaPedida, poi);
       const desafioAtual =
-        poi.estadoDesafio ?? criarEstadoDoDesafio(tipoDeDesafio(poi.desafio?.tipo));
+        poi.estadoDesafio && !ehEstadoDaTranca(poi.estadoDesafio)
+          ? poi.estadoDesafio
+          : criarEstadoDoDesafio(tipoDeDesafio(desafioSimples?.tipo));
       // A DT do desafio é do mestre: sem ela, não há como saber se a tentativa passou.
-      const dt = poi.desafio?.dt;
+      const dt = desafioSimples?.dt;
       if (dt === undefined) {
         throw new Recusa('O mestre ainda não definiu a DT deste desafio.');
       }

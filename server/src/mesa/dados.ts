@@ -508,6 +508,10 @@ function escreverProgressoDosPois(
           set: { estado: p.estadoDesafio, atualizadoEm: agora },
         })
         .run();
+    } else {
+      tx.delete(poiChallenges)
+        .where(and(eq(poiChallenges.campaignId, campanhaId), eq(poiChallenges.poiId, p.id)))
+        .run();
     }
   }
 }
