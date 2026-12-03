@@ -1,7 +1,7 @@
 // Salas e pontos de interesse (#82, #83): só o mestre cria, edita e apaga.
 // As salas são secretas (jogadores nunca recebem). Os POIs vão para os jogadores só com
 // número, nome, posição e se já foram totalmente descobertos.
-import { podeConduzirMesa, type PoiNaMesa, type SalaNaMesa } from '@membrana/shared';
+import { periciasDoPoi, podeConduzirMesa, type PoiNaMesa, type SalaNaMesa } from '@membrana/shared';
 import { novoId } from '../../db/ids.ts';
 import { exigirMapa, Recusa, type Contexto, type Tratadores } from './contexto.ts';
 
@@ -93,7 +93,7 @@ export const tratadoresDeSalas: Tratadores = {
       descricao: descricao ?? '',
       x: pos.x,
       y: pos.y,
-      pericias: pericias ?? [],
+      pericias: periciasDoPoi(pericias ?? [], informacoes ?? []),
       informacoes: informacoes ?? [],
       desafio: desafio ?? null,
       contextoMestre: contextoMestre ?? '',
@@ -138,8 +138,11 @@ export const tratadoresDeSalas: Tratadores = {
       poi.x = pos.x;
       poi.y = pos.y;
     }
-    if (pericias !== undefined) poi.pericias = pericias;
     if (informacoes !== undefined) poi.informacoes = informacoes;
+    // Toda perícia de informação aparece na lista do ponto (#193).
+    if (pericias !== undefined || informacoes !== undefined) {
+      poi.pericias = periciasDoPoi(pericias ?? poi.pericias, poi.informacoes);
+    }
     if (desafio !== undefined) poi.desafio = desafio;
     if (contextoMestre !== undefined) poi.contextoMestre = contextoMestre;
     if (destinoMapaId !== undefined) poi.destinoMapaId = destinoMapaId;

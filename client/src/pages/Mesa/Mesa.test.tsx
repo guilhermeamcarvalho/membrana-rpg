@@ -1413,7 +1413,7 @@ describe('layout recolhível, painel do jogador e quem está na mesa', () => {
             y: 64,
             pericias: [{ periciaId: 'percepcao' }],
             informacoes: [
-              { id: 'inf_1', descoberta: true, texto: 'Fita marcada 33.' },
+              { id: 'inf_1', descoberta: true, texto: 'Fita marcada 33.', periciaId: 'percepcao' },
               { id: 'inf_2', descoberta: false },
             ],
             desafio: null,

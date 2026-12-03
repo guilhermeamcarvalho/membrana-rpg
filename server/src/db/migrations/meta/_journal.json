@@ -204,6 +204,13 @@
       "when": 1796242760920,
       "tag": "0028_sem_dt_padrao",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1796298681856,
+      "tag": "0029_informacoes_por_pericia",
+      "breakpoints": true
     }
   ]
 }

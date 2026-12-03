@@ -2,6 +2,7 @@
 // página Escudo do mestre, ligado à tabela única `pois`. Editar aqui reflete na hora para todos.
 import { useState } from 'react';
 import {
+  descobertasPorPericia,
   PERICIAS_OP2,
   type ComandoDaMesa,
   type InformacaoDoPoi,
@@ -27,6 +28,8 @@ import {
 import { MiniMapaSeletor } from './MiniMapaSeletor.tsx';
 import '../pages/Escudo/escudo.css';
 
+const rotuloPericia = (id: string) => PERICIAS_OP2.find((p) => p.id === id)?.nome ?? id;
+
 function EdicaoDoPoi({
   poi,
   salas,
@@ -46,8 +49,10 @@ function EdicaoDoPoi({
   const [descricao, setDescricao] = useState(poi.descricao);
   const [contextoMestre, setContextoMestre] = useState(poi.contextoMestre);
   const [novaPericia, setNovaPericia] = useState<string>(PERICIAS_OP2[0].id);
-  const [novaDt, setNovaDt] = useState('7');
-  const [novoNivel, setNovoNivel] = useState('7');
+  const [periciaDaInfo, setPericiaDaInfo] = useState<string>(
+    poi.pericias[0]?.periciaId ?? 'percepcao',
+  );
+  const [novoNivel, setNovoNivel] = useState('6');
   const [novoTextoInfo, setNovoTextoInfo] = useState('');
 
   function salvarTexto() {
@@ -71,9 +76,8 @@ function EdicaoDoPoi({
   }
 
   function adicionarPericia() {
-    const dt = Number.parseInt(novaDt, 10);
-    if (!Number.isFinite(dt) || dt < 1 || dt > 30) return;
-    const pericias: PericiaDoPoi[] = [...poi.pericias, { periciaId: novaPericia, dt }];
+    if (poi.pericias.some((p) => p.periciaId === novaPericia)) return;
+    const pericias: PericiaDoPoi[] = [...poi.pericias, { periciaId: novaPericia }];
     void atualizar({ pericias });
   }
 
@@ -83,11 +87,25 @@ function EdicaoDoPoi({
     if (!texto || !Number.isFinite(nivel) || nivel < 1 || nivel > 30) return;
     const informacoes: InformacaoDoPoi[] = [
       ...poi.informacoes,
-      { id: `inf_${String(Date.now())}`, nivel, texto, descoberta: false },
+      {
+        id: `inf_${String(Date.now())}`,
+        periciaId: periciaDaInfo,
+        nivel,
+        texto,
+        descoberta: false,
+      },
     ];
     setNovoTextoInfo('');
     void atualizar({ informacoes });
   }
+
+  // As informações de cada perícia, da menor DT para a maior.
+  const infosPorPericia = poi.pericias.map((p) => ({
+    periciaId: p.periciaId,
+    infos: poi.informacoes
+      .filter((i) => i.periciaId === p.periciaId)
+      .sort((a, b) => a.nivel - b.nivel),
+  }));
 
   function alternarDescoberta(infoId: string) {
     const informacoes = poi.informacoes.map((info) =>
@@ -169,25 +187,36 @@ function EdicaoDoPoi({
       <div className="escudo-poi-bloco">
         <span className="lab">Perícias para investigar ({poi.pericias.length})</span>
         <span className="small muted">
-          Quais testes os jogadores podem rolar neste ponto (ex.: Percepção DT 7).
+          Quais perícias os jogadores podem usar neste ponto. Uma perícia sem informação só gasta o
+          tempo do grupo.
         </span>
         {poi.pericias.length > 0 && (
           <div className="escudo-poi-lista">
-            {poi.pericias.map((p, idx) => (
-              <div key={`${p.periciaId}-${String(idx)}`} className="escudo-poi-info row between">
+            {infosPorPericia.map(({ periciaId, infos }) => (
+              <div key={periciaId} className="escudo-poi-info row between">
                 <span className="small">
-                  <b>{PERICIAS_OP2.find((x) => x.id === p.periciaId)?.nome ?? p.periciaId}</b>{' '}
-                  <span className="muted">· DT {p.dt}</span>
+                  <b>{rotuloPericia(periciaId)}</b>{' '}
+                  <span className="muted">
+                    ·{' '}
+                    {infos.length === 0
+                      ? 'sem informação'
+                      : `${String(infos.length)} ${infos.length === 1 ? 'informação' : 'informações'}`}
+                  </span>
                 </span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon={<Icon name="close" size="sm" />}
-                  aria-label="Remover perícia"
-                  onClick={() => {
-                    void atualizar({ pericias: poi.pericias.filter((_, i) => i !== idx) });
-                  }}
-                />
+                {/* Com informação, a perícia fica: tire as informações dela antes. */}
+                {infos.length === 0 && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={<Icon name="close" size="sm" />}
+                    aria-label={`Remover perícia ${rotuloPericia(periciaId)}`}
+                    onClick={() => {
+                      void atualizar({
+                        pericias: poi.pericias.filter((p) => p.periciaId !== periciaId),
+                      });
+                    }}
+                  />
+                )}
               </div>
             ))}
           </div>
@@ -213,17 +242,6 @@ function EdicaoDoPoi({
               ))}
             </Select>
           </Field>
-          <Field label="DT" className="escudo-poi-dt">
-            <Input
-              type="number"
-              min={1}
-              max={30}
-              value={novaDt}
-              onChange={(e) => {
-                setNovaDt(e.target.value);
-              }}
-            />
-          </Field>
           <Button type="submit" size="sm">
             + Perícia
           </Button>
@@ -231,45 +249,49 @@ function EdicaoDoPoi({
       </div>
 
       <div className="escudo-poi-bloco">
-        <span className="lab">Informações reveladas por DT ({poi.informacoes.length})</span>
+        <span className="lab">Informações por perícia ({poi.informacoes.length})</span>
         <span className="small muted">
-          Os jogadores veem tarjas pretas até atingirem a DT mínima no teste. Marque a caixa para
-          revelar ou ocultar na mão.
+          Cada informação sai só pela sua perícia: de graça para quem tem o dado com face igual ou
+          maior que a DT, ou examinando. Marque a caixa para revelar ou ocultar na mão.
         </span>
         {poi.informacoes.length > 0 && (
           <div className="escudo-poi-lista">
-            {poi.informacoes.map((info) => (
-              <div key={info.id} className="escudo-poi-info row between">
-                <div className="row grow" style={{ gap: 8, minWidth: 0 }}>
-                  <Tag {...(info.descoberta && { tone: 'green' as const })}>DT {info.nivel}</Tag>
-                  <Checkbox
-                    label={
-                      <span>
-                        {info.texto}{' '}
-                        <span className="small muted">
-                          ({info.descoberta ? 'revelada' : 'oculta'})
+            {infosPorPericia.flatMap(({ periciaId, infos }) =>
+              infos.map((info) => (
+                <div key={info.id} className="escudo-poi-info row between">
+                  <div className="row grow" style={{ gap: 8, minWidth: 0 }}>
+                    <Tag {...(info.descoberta && { tone: 'green' as const })}>
+                      {rotuloPericia(periciaId)} · DT {info.nivel}
+                    </Tag>
+                    <Checkbox
+                      label={
+                        <span>
+                          {info.texto}{' '}
+                          <span className="small muted">
+                            ({info.descoberta ? 'revelada' : 'oculta'})
+                          </span>
                         </span>
-                      </span>
-                    }
-                    checked={Boolean(info.descoberta)}
-                    onChange={() => {
-                      alternarDescoberta(info.id);
+                      }
+                      checked={Boolean(info.descoberta)}
+                      onChange={() => {
+                        alternarDescoberta(info.id);
+                      }}
+                    />
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={<Icon name="close" size="sm" />}
+                    aria-label="Remover informação"
+                    onClick={() => {
+                      void atualizar({
+                        informacoes: poi.informacoes.filter((i) => i.id !== info.id),
+                      });
                     }}
                   />
                 </div>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon={<Icon name="close" size="sm" />}
-                  aria-label="Remover informação"
-                  onClick={() => {
-                    void atualizar({
-                      informacoes: poi.informacoes.filter((i) => i.id !== info.id),
-                    });
-                  }}
-                />
-              </div>
-            ))}
+              )),
+            )}
           </div>
         )}
         <form
@@ -279,7 +301,22 @@ function EdicaoDoPoi({
             adicionarInfo();
           }}
         >
-          <Field label="DT mínima" className="escudo-poi-dt">
+          <Field label="Perícia" className="escudo-poi-texto">
+            <Select
+              aria-label="Perícia da informação"
+              value={periciaDaInfo}
+              onChange={(e) => {
+                setPericiaDaInfo(e.target.value);
+              }}
+            >
+              {PERICIAS_OP2.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.nome}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="DT" className="escudo-poi-dt">
             <Input
               type="number"
               min={1}
@@ -346,8 +383,16 @@ function CartaoDoPoi({
         </div>
         <div className="row" style={{ gap: 4 }}>
           {poi.informacoes.length > 0 && (
-            <span className="small muted">
-              {descobertas}/{poi.informacoes.length}
+            <span
+              className="small muted"
+              title={`${String(descobertas)}/${String(poi.informacoes.length)} descobertas`}
+            >
+              {descobertasPorPericia(poi.informacoes)
+                .map(
+                  (d) =>
+                    `${rotuloPericia(d.periciaId)} ${String(d.descobertas)}/${String(d.total)}`,
+                )
+                .join(' · ')}
             </span>
           )}
           <Button

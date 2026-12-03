@@ -89,7 +89,7 @@ export function poiParaJogador(poi: PoiNaMesa): PoiParaJogador {
     pericias: poi.pericias.map(({ periciaId }) => ({ periciaId })),
     informacoes: poi.informacoes.map((info) =>
       info.descoberta
-        ? { id: info.id, descoberta: true, texto: info.texto }
+        ? { id: info.id, descoberta: true, texto: info.texto, periciaId: info.periciaId }
         : { id: info.id, descoberta: false },
     ),
     desafio: poi.desafio ? { tipo: poi.desafio.tipo } : null,
