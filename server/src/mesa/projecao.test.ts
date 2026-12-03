@@ -94,8 +94,16 @@ function mesaCheiaDeSegredos(): EstadoDaMesa {
         descricao: 'Balcão de madeira',
         x: 50,
         y: 50,
-        pericias: [{ periciaId: 'percepcao', dt: 7 }],
-        informacoes: [{ id: 'inf_1', nivel: 7, texto: SEGREDOS.infoPoi, descoberta: false }],
+        pericias: [{ periciaId: 'percepcao' }],
+        informacoes: [
+          {
+            id: 'inf_1',
+            periciaId: 'percepcao',
+            nivel: 7,
+            texto: SEGREDOS.infoPoi,
+            descoberta: false,
+          },
+        ],
         desafio: { tipo: 'tranca', descricao: SEGREDOS.desafioPoi, dt: 10 },
         contextoMestre: SEGREDOS.contextoPoi,
       },
@@ -641,10 +649,10 @@ describe('projetarRegistro (session_log)', () => {
       descricao: 'Gavetas de metal',
       x: 10,
       y: 10,
-      pericias: [{ periciaId: 'pesquisa' as const, dt: 8 }],
+      pericias: [{ periciaId: 'pesquisa' as const }],
       informacoes: [
-        { id: 'inf_a', nivel: 6, texto: 'Ficha rasgada', descoberta: true },
-        { id: 'inf_b', nivel: 10, texto: 'Nome riscado', descoberta: false },
+        { id: 'inf_a', periciaId: 'pesquisa', nivel: 6, texto: 'Ficha rasgada', descoberta: true },
+        { id: 'inf_b', periciaId: 'pesquisa', nivel: 10, texto: 'Nome riscado', descoberta: false },
       ],
       desafio: { tipo: 'destrancar', descricao: 'Cadeado', dt: 13 },
       contextoMestre: '',
@@ -657,10 +665,12 @@ describe('projetarRegistro (session_log)', () => {
 
     const naVisao = projetarEstado(BIA, estado).pois[0];
     semDt(naVisao);
+    // A tarja não diz de qual perícia vem (#193).
+    expect(naVisao?.informacoes[1]).toEqual({ id: 'inf_b', descoberta: false });
     expect(naVisao).toMatchObject({
       pericias: [{ periciaId: 'pesquisa' }],
       informacoes: [
-        { id: 'inf_a', descoberta: true, texto: 'Ficha rasgada' },
+        { id: 'inf_a', descoberta: true, texto: 'Ficha rasgada', periciaId: 'pesquisa' },
         { id: 'inf_b', descoberta: false },
       ],
       desafio: { tipo: 'destrancar' },
@@ -676,7 +686,11 @@ describe('projetarRegistro (session_log)', () => {
 
     // O mestre continua vendo tudo.
     expect(projetarEstado(ANA, estado).pois[0]).toMatchObject({
-      pericias: [{ periciaId: 'pesquisa', dt: 8 }],
+      pericias: [{ periciaId: 'pesquisa' }],
+      informacoes: [
+        { id: 'inf_a', periciaId: 'pesquisa', nivel: 6 },
+        { id: 'inf_b', nivel: 10 },
+      ],
       desafio: { tipo: 'destrancar', dt: 13 },
     });
   });

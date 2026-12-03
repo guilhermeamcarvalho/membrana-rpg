@@ -31,8 +31,14 @@ const POI: PoiNaMesa = {
   y: 40,
   pericias: [],
   informacoes: [
-    { id: 'inf_1', nivel: 1, texto: 'Fita marcada 1998', descoberta: false },
-    { id: 'inf_2', nivel: 2, texto: 'Voz ao fundo', descoberta: true },
+    {
+      id: 'inf_1',
+      periciaId: 'percepcao',
+      nivel: 1,
+      texto: 'Fita marcada 1998',
+      descoberta: false,
+    },
+    { id: 'inf_2', periciaId: 'percepcao', nivel: 2, texto: 'Voz ao fundo', descoberta: true },
   ],
   desafio: { tipo: 'nenhum', descricao: '', dt: 7 },
   contextoMestre: 'Se ligarem o canal 3, a Membrana treme.',

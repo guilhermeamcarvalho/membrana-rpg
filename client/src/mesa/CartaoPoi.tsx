@@ -61,7 +61,6 @@ export function CartaoPoi({
   const estadoDesafio = poi.estadoDesafio ?? null;
   const travado = Boolean(estadoDesafio?.travado);
   const periciaNome = rotuloPericia(pericia);
-  const dtPrincipal = dtDe(poi.pericias.find((p) => p.periciaId === pericia) ?? poi.pericias[0]);
   const ocultas = poi.informacoes.filter((i) => !i.descoberta).length;
 
   async function disparar(comando: ComandoDaMesa) {
@@ -128,7 +127,6 @@ export function CartaoPoi({
             {poi.pericias.map((p) => (
               <option key={p.periciaId} value={p.periciaId}>
                 {rotuloPericia(p.periciaId)}
-                {dtDe(p) !== undefined && ` · DT ${String(dtDe(p))}`}
               </option>
             ))}
           </Select>
@@ -150,11 +148,7 @@ export function CartaoPoi({
             }
           >
             <b>Investigar</b>
-            <span>
-              {periciaNome}
-              {dtPrincipal !== undefined ? ` · DT ${String(dtPrincipal)}` : ''} · recebe o que o
-              dado alcança (sem rolar)
-            </span>
+            <span>{periciaNome} · recebe o que o dado alcança (sem rolar)</span>
           </button>
 
           <button
@@ -267,15 +261,16 @@ export function CartaoPoi({
                   key={info.id}
                   className={cx('poi-info', novasInfoIds.includes(info.id) && 'destaque')}
                 >
-                  {dtDe(info, 'nivel') !== undefined && (
-                    <span className="small muted">{prefixoDt(dtDe(info, 'nivel'))}</span>
-                  )}
+                  <span className="small muted">
+                    {rotuloPericia(info.periciaId)} · {prefixoDt(dtDe(info, 'nivel'))}
+                  </span>
                   <span className="small">{info.texto}</span>
                 </div>
               ) : (
                 <div key={info.id} className="poi-tarja" aria-label="Informação oculta">
                   <Icon name="lock" size="sm" />
                   <span className="small">
+                    {'periciaId' in info && `${rotuloPericia(info.periciaId)} · `}
                     {prefixoDt(dtDe(info, 'nivel'))}informação escondida
                   </span>
                 </div>

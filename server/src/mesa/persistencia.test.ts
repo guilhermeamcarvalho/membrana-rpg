@@ -251,7 +251,9 @@ describe('o mapa ativo nas tabelas dele', () => {
       nome: 'Porta do arquivo',
       x: 100,
       y: 100,
-      informacoes: [{ id: 'inf_1', nivel: 1, texto: 'Marcas de unha na madeira' }],
+      informacoes: [
+        { id: 'inf_1', periciaId: 'percepcao', nivel: 1, texto: 'Marcas de unha na madeira' },
+      ],
       desafio: { tipo: 'destrancar', descricao: 'Cadeado velho', dt: 30 },
     });
     const poiId = m.mesa.estado.pois[0]?.id ?? '';

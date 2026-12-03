@@ -220,15 +220,17 @@ const roomUpdate = comando('room.update', {
 }).refine(algumCampo('salaId'), NADA_PARA_MUDAR);
 const roomDelete = comando('room.delete', { salaId: id });
 
+/** Perícia disponível no ponto. A DT não fica aqui: cada informação tem a sua (#193). */
 export const esquemaPericiaDoPoi = z
   .object({
     periciaId: z.string().trim().min(1).max(40),
-    dt: z.int().min(1).max(30),
   })
   .strict();
+/** Uma informação do ponto: sai só pela sua perícia, a partir da sua DT (`nivel`). */
 export const esquemaInformacaoDoPoi = z
   .object({
     id: z.string().trim().min(1).max(40),
+    periciaId: z.string().trim().min(1).max(40),
     nivel: z.int().min(1).max(30),
     texto: textoLongo,
     descoberta: z.boolean().optional(),
@@ -622,9 +624,13 @@ export interface PoiNaMesa {
   destinoMapaId?: string | null | undefined;
 }
 
-/** A DT (o `nivel`) de cada informação é só do mestre. */
+/**
+ * A DT (o `nivel`) de cada informação é só do mestre. A perícia só vai depois de descoberta: a
+ * tarja não diz de qual perícia vem.
+ */
 export type InformacaoParaJogador =
-  { id: string; descoberta: true; texto: string } | { id: string; descoberta: false };
+  | { id: string; descoberta: true; texto: string; periciaId: string }
+  | { id: string; descoberta: false };
 
 /**
  * O que o jogador vê de um ponto de interesse no mapa: sem contextoMestre, sem segredos e sem

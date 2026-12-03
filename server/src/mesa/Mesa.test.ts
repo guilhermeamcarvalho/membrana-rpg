@@ -1023,6 +1023,46 @@ describe('salas e pontos de interesse (#82, #83)', () => {
     expect(m.mesa.estado.pois).toEqual([]);
   });
 
+  it('cada informação tem a sua perícia, e a perícia entra na lista do ponto (#193)', () => {
+    const m = montar();
+    eventos(
+      m.mesa.aplicar(m.ana, {
+        type: 'poi.create',
+        nome: 'Arquivo',
+        x: 10,
+        y: 10,
+        pericias: [{ periciaId: 'crime' }],
+      }),
+    );
+    const poiId = m.mesa.estado.pois[0]?.id ?? '';
+
+    eventos(
+      m.mesa.aplicar(m.ana, {
+        type: 'poi.update',
+        poiId,
+        informacoes: [
+          { id: 'inf_1', periciaId: 'percepcao', nivel: 6, texto: 'Pegadas' },
+          { id: 'inf_2', periciaId: 'percepcao', nivel: 10, texto: 'Sangue seco' },
+          { id: 'inf_3', periciaId: 'pesquisa', nivel: 6, texto: 'Ficha antiga' },
+        ],
+      }),
+    );
+    // Crime fica, mesmo sem informação: o ponto pode só gastar o tempo do grupo.
+    expect(m.mesa.estado.pois[0]?.pericias).toEqual([
+      { periciaId: 'crime' },
+      { periciaId: 'percepcao' },
+      { periciaId: 'pesquisa' },
+    ]);
+
+    // Informação sem perícia é recusada.
+    const r = m.mesa.aplicar(m.ana, {
+      type: 'poi.update',
+      poiId,
+      informacoes: [{ id: 'inf_4', nivel: 6, texto: 'Sem perícia' }],
+    });
+    expect(r.ok).toBe(false);
+  });
+
   it('o jogador não investiga um ponto de interesse sob o breu; o mestre pode', () => {
     const m = montar({ sorteio: () => 0.5 });
     eventos(m.mesa.aplicar(m.ana, { type: 'poi.create', nome: 'Porão', x: 100, y: 100 }));
@@ -1072,10 +1112,10 @@ describe('salas e pontos de interesse (#82, #83)', () => {
         nome: 'Armário de fitas',
         x: 160,
         y: 390,
-        pericias: [{ periciaId: 'percepcao', dt: 7 }],
+        pericias: [{ periciaId: 'percepcao' }],
         informacoes: [
-          { id: 'inf_facil', nivel: 2, texto: 'Fita 33 no fundo.' },
-          { id: 'inf_dificil', nivel: 20, texto: 'Código no verso.' },
+          { id: 'inf_facil', periciaId: 'percepcao', nivel: 2, texto: 'Fita 33 no fundo.' },
+          { id: 'inf_dificil', periciaId: 'percepcao', nivel: 20, texto: 'Código no verso.' },
         ],
         desafio: { tipo: 'destrancar', descricao: 'Cadeado de 3 dígitos', dt: 20 },
       }),
