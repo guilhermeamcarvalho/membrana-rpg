@@ -352,3 +352,21 @@ describe('abrir o celular direto na mesa (Perfil)', () => {
     expect(endereco()).toBe('/');
   });
 });
+
+describe('Sair na Central', () => {
+  it('chama o servidor ao clicar em Sair e volta para /entrar', async () => {
+    const chamadas = servidor({
+      'POST /api/auth/sair': json(200, { ok: true }),
+    });
+    abrir('/');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Sair' }));
+
+    await waitFor(() => {
+      expect(endereco()).toBe('/entrar');
+    });
+    expect(chamadas).toContainEqual(
+      expect.objectContaining({ metodo: 'POST', url: '/api/auth/sair' }),
+    );
+  });
+});

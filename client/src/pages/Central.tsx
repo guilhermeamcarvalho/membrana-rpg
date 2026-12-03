@@ -690,8 +690,16 @@ function useAbrirNaMesa(casos: UsoDaCarga<CampanhaNaLista[]>) {
 }
 
 export function Central() {
-  const { sessao } = useMe();
+  const { sessao, sair } = useMe();
+  const avisos = useToast();
   const local = useLocation();
+  const saida = useEnvio(async () => {
+    try {
+      await sair();
+    } catch {
+      avisos.show({ type: 'err', title: 'Não deu para sair', text: 'Tente de novo.' });
+    }
+  });
   const casos = useCarga('/api/campanhas', (signal) =>
     pedir<{ campanhas: CampanhaNaLista[] }>('/api/campanhas', { signal }).then((r) => r.campanhas),
   );
@@ -733,6 +741,14 @@ export function Central() {
             <Icon name="plus" size="sm" />
             Abrir novo caso
           </Link>
+          <Button
+            variant="ghost"
+            icon={<Icon name="logout" size="sm" />}
+            loading={saida.enviando}
+            onClick={() => void saida.enviar()}
+          >
+            Sair
+          </Button>
         </div>
       </section>
 
