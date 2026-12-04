@@ -2,13 +2,15 @@
 // pistas, linha do tempo e o resumo da Central.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import type {
-  ComandoDaMesa,
-  ObjetivoDoCaso,
-  RespostaDaLinhaDoTempo,
-  RespostaDoDiario,
-  RespostaDoQuadro,
-  RespostaDosResumos,
+import {
+  SESSOES_POR_PAGINA_DO_DIARIO,
+  TRECHOS_POR_PAGINA_DA_LINHA,
+  type ComandoDaMesa,
+  type ObjetivoDoCaso,
+  type RespostaDaLinhaDoTempo,
+  type RespostaDoDiario,
+  type RespostaDoQuadro,
+  type RespostaDosResumos,
 } from '@membrana/shared';
 import { appDeTeste, casoDeTeste, mapaDeTeste } from '../../teste/apoio.ts';
 
@@ -221,6 +223,42 @@ describe('linha do tempo e resumo da sessão', () => {
       { sessao: null, pistas: ['Antes de tudo'] },
     ]);
     expect(trechos[1]?.sessao?.encerradaEm).not.toBeNull();
+  });
+
+  it('diário e linha do tempo vêm em páginas numeradas, da sessão mais nova à mais antiga', async () => {
+    const m = await montar();
+    const sessoes = SESSOES_POR_PAGINA_DO_DIARIO + 2;
+    for (let i = 0; i < sessoes; i += 1) {
+      m.naMesa(m.ana, { type: 'session.start' });
+      m.naMesa(m.ana, { type: 'session.end' });
+    }
+    await m.pedir(m.bia, 'PUT', '/diario/1/nota', { texto: 'Primeira sessão' });
+
+    const diario = (await m.pedir(m.bia, 'GET', '/diario')).json<RespostaDoDiario>();
+    expect(diario.sessoes.map((s) => s.numero)).toEqual([7, 6, 5, 4, 3]);
+    expect(diario.pagina).toEqual({
+      pagina: 1,
+      paginas: 2,
+      total: sessoes,
+      porPagina: SESSOES_POR_PAGINA_DO_DIARIO,
+    });
+    const segunda = (await m.pedir(m.bia, 'GET', '/diario?pagina=2')).json<RespostaDoDiario>();
+    expect(segunda.sessoes.map((s) => s.numero)).toEqual([2, 1]);
+    // As notas vêm com as sessões da página.
+    expect(segunda.sessoes[1]?.minhaNota?.texto).toBe('Primeira sessão');
+    expect(
+      (await m.pedir(m.bia, 'GET', '/diario?pagina=9')).json<RespostaDoDiario>().pagina.pagina,
+    ).toBe(2);
+
+    const linha = (
+      await m.pedir(m.bia, 'GET', '/linha-do-tempo?pagina=2')
+    ).json<RespostaDaLinhaDoTempo>();
+    expect(linha.pagina).toMatchObject({
+      pagina: 2,
+      paginas: 2,
+      porPagina: TRECHOS_POR_PAGINA_DA_LINHA,
+    });
+    expect(linha.trechos.map((t) => t.sessao?.numero)).toEqual([2, 1]);
   });
 
   it('o resumo da última sessão encerrada aparece para todos os membros', async () => {

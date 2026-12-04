@@ -1,6 +1,7 @@
 // Testes de perícia pela ficha: o pedido (POST /personagens/:id/testes) e o registro que fica no
 // histórico. O servidor rola e aplica as consequências com regras/op2/teste-da-ficha.ts.
 import { z } from 'zod';
+import type { Pagina } from '../paginacao.ts';
 import type { FalhaCriticaDoTeste } from '../regras/op2/teste-da-ficha.ts';
 import { IDS_DAS_PERICIAS_OP2, type AtributoOp2, type PericiaOp2 } from '../regras/op2/pericias.ts';
 import type { ResultadoDeTeste } from '../regras/op2/teste.ts';
@@ -125,4 +126,10 @@ export interface RegistroDeTeste {
   efeitos: string[];
   /** ISO. */
   em: string;
+}
+
+/** GET /api/personagens/:id/testes: uma página do histórico, do mais novo para o mais antigo. */
+export interface RespostaDoHistorico {
+  testes: RegistroDeTeste[];
+  pagina: Pagina;
 }

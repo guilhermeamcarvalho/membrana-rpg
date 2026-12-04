@@ -66,3 +66,4 @@ export { ErrorBlock, valeTentarDeNovo, type ErrorBlockProps } from './ErrorBlock
 export { useEnvio } from './useEnvio.ts';
 export { cx } from './cx.ts';
 export { Dicas, ESPERA_DA_DICA_MS } from './Dicas.tsx';
+export { Paginacao, type PaginacaoProps } from './Paginacao.tsx';

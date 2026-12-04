@@ -3,6 +3,7 @@
 // repetir conversa ou narração do chat, e com filtro por tipo.
 import { useState } from 'react';
 import {
+  fatiar,
   nomeDaPericia,
   type ComandoDaMesa,
   type RespostaDoComando,
@@ -17,6 +18,7 @@ import {
   EmptyState,
   Icon,
   Note,
+  Paginacao,
   textoDaDt,
   textoDoTotal,
   textoDoVeredito,
@@ -26,8 +28,8 @@ import { DefinirDt } from './DefinirDt.tsx';
 import { CampoBusca } from './CampoBusca.tsx';
 import { ImagemDaPista } from './ImagemDaPista.tsx';
 
-/** Quantos acontecimentos são exibidos inicialmente no registro; o restante carrega sob demanda. */
-export const LOTE_DO_REGISTRO = 40;
+/** Quantos acontecimentos cada página do registro mostra (a primeira é a dos mais novos). */
+export const REGISTRO_POR_PAGINA = 20;
 
 export type FiltroDoRegistro = 'todos' | 'testes' | 'pistas' | 'cenas' | 'trilha';
 
@@ -196,7 +198,7 @@ export interface RegistroProps {
 export function Registro({ eventos, papel, membros, personagens, enviar }: RegistroProps) {
   const [filtro, setFiltro] = useState<FiltroDoRegistro>('todos');
   const [busca, setBusca] = useState('');
-  const [limite, setLimite] = useState(LOTE_DO_REGISTRO);
+  const [paginaPedida, setPaginaPedida] = useState(1);
 
   const todos = filtrarAcontecimentos(eventos, 'todos');
   const porTipo = filtrarAcontecimentos(eventos, filtro);
@@ -254,8 +256,7 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
     : porTipo;
 
   const ordenados = [...filtrados].reverse();
-  const visiveis = termo ? ordenados : ordenados.slice(0, limite);
-  const ocultos = termo ? 0 : ordenados.length - visiveis.length;
+  const { itens: visiveis, pagina } = fatiar(ordenados, paginaPedida, REGISTRO_POR_PAGINA);
 
   return (
     <div className="registro-coluna">
@@ -265,7 +266,10 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
             label="Buscar no registro"
             placeholder="Buscar no registro…"
             value={busca}
-            onChange={setBusca}
+            onChange={(texto) => {
+              setBusca(texto);
+              setPaginaPedida(1);
+            }}
           />
         )}
         <div
@@ -281,6 +285,7 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
               aria-pressed={filtro === f.id}
               onClick={() => {
                 setFiltro(f.id);
+                setPaginaPedida(1);
               }}
             >
               {f.rotulo}
@@ -523,21 +528,14 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
               </li>
             );
           })}
-          {ocultos > 0 && (
-            <li className="registro-mais">
-              <button
-                type="button"
-                className="registro-carregar-mais small"
-                onClick={() => {
-                  setLimite((n) => n + LOTE_DO_REGISTRO);
-                }}
-              >
-                Mostrar mais antigos ({ocultos})
-              </button>
-            </li>
-          )}
         </ol>
       )}
+      <Paginacao
+        className="registro-paginacao"
+        pagina={pagina}
+        rotulo="Páginas do registro"
+        aoMudar={setPaginaPedida}
+      />
     </div>
   );
 }

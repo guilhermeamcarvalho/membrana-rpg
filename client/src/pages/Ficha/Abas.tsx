@@ -10,6 +10,7 @@ import {
   type FichaOp2,
   type ItemDaFicha,
   type RegistroDeTeste,
+  type RespostaDoHistorico,
 } from '@membrana/shared';
 import { ErroDaApi, pedir } from '../../auth/api.ts';
 import { quandoCurto } from '../../casos/formatos.ts';
@@ -24,6 +25,7 @@ import {
   Icon,
   Input,
   Meter,
+  Paginacao,
   Skeleton,
   TabPanel,
   Tabs,
@@ -263,8 +265,12 @@ function Historico({
   mestre: boolean;
 }) {
   const url = `/api/personagens/${encodeURIComponent(personagemId)}/testes`;
-  const uso = useCarga(`${url}#${String(versao)}`, (signal) =>
-    pedir<{ testes: RegistroDeTeste[] }>(url, { signal }).then((r) => r.testes),
+  // Um teste novo volta para a primeira página, onde ele aparece.
+  const [pedida, setPedida] = useState({ versao, pagina: 1 });
+  const pagina = pedida.versao === versao ? pedida.pagina : 1;
+  // A página vai depois do "#": enquanto a próxima carrega, a atual continua na tela.
+  const uso = useCarga(`${url}#${String(versao)}-${String(pagina)}`, (signal) =>
+    pedir<RespostaDoHistorico>(`${url}?pagina=${String(pagina)}`, { signal }),
   );
   return (
     <Async
@@ -277,61 +283,76 @@ function Historico({
         </div>
       }
       vazio={{
-        se: (testes) => testes.length === 0,
+        se: (r) => r.testes.length === 0,
         mostrar: (
           <p className="small muted">Nenhum teste ainda. Clique numa perícia para testar.</p>
         ),
       }}
     >
-      {(testes) => (
-        <ol className="col ficha-historico">
-          {testes.map((t) => (
-            <li key={t.id} className="ficha-teste">
-              <div className="row between">
-                <b>{nomeDaPericia(t.periciaId)}</b>
-                {/* Só o mestre recebe o veredito e a DT; o jogador vê o total. */}
-                <b className={t.resultado.veredito && COR_DO_VEREDITO[t.resultado.veredito]}>
-                  {textoDoTotal(t.resultado.total)}
-                  {t.resultado.veredito && ` · ${textoDoVeredito(t.resultado.veredito)}`}
-                </b>
-              </div>
-              <span className="small muted">
-                {t.resultado.dados
-                  .map((d) => `${d.tipo}: ${String(d.valor)}${d.descartado ? ' (fora)' : ''}`)
-                  .join(', ')}{' '}
-                {t.resultado.dt !== undefined && ` · ${textoDaDt(t.resultado.dt)}`} ·{' '}
-                {quandoCurto(t.em)}
-                {t.autor && ` · ${t.autor.nome}`}
-                {t.origem === 'fisico' && ' · dados físicos'}
-              </span>
-              {t.efeitos.length > 0 && <span className="small">{t.efeitos.join(' ')}</span>}
-              {mestre && t.resultado.veredito === 'pendente' && (
-                <DefinirDt
-                  aoDefinir={async (dt) => {
-                    try {
-                      const r = await pedir<{ teste: RegistroDeTeste }>(
-                        `${url}/${encodeURIComponent(t.id)}/dt`,
-                        {
-                          method: 'POST',
-                          headers: { 'content-type': 'application/json' },
-                          body: JSON.stringify({ dt }),
-                        },
-                      );
-                      uso.mudar((lista) => lista.map((x) => (x.id === r.teste.id ? r.teste : x)));
-                      return { ok: true };
-                    } catch (erro) {
-                      return {
-                        ok: false,
-                        motivo:
-                          erro instanceof ErroDaApi ? erro.message : 'Sem conexão. Tente de novo.',
-                      };
-                    }
-                  }}
-                />
-              )}
-            </li>
-          ))}
-        </ol>
+      {({ testes, pagina: onde }) => (
+        <div className="col">
+          <ol className="col ficha-historico">
+            {testes.map((t) => (
+              <li key={t.id} className="ficha-teste">
+                <div className="row between">
+                  <b>{nomeDaPericia(t.periciaId)}</b>
+                  {/* Só o mestre recebe o veredito e a DT; o jogador vê o total. */}
+                  <b className={t.resultado.veredito && COR_DO_VEREDITO[t.resultado.veredito]}>
+                    {textoDoTotal(t.resultado.total)}
+                    {t.resultado.veredito && ` · ${textoDoVeredito(t.resultado.veredito)}`}
+                  </b>
+                </div>
+                <span className="small muted">
+                  {t.resultado.dados
+                    .map((d) => `${d.tipo}: ${String(d.valor)}${d.descartado ? ' (fora)' : ''}`)
+                    .join(', ')}{' '}
+                  {t.resultado.dt !== undefined && ` · ${textoDaDt(t.resultado.dt)}`} ·{' '}
+                  {quandoCurto(t.em)}
+                  {t.autor && ` · ${t.autor.nome}`}
+                  {t.origem === 'fisico' && ' · dados físicos'}
+                </span>
+                {t.efeitos.length > 0 && <span className="small">{t.efeitos.join(' ')}</span>}
+                {mestre && t.resultado.veredito === 'pendente' && (
+                  <DefinirDt
+                    aoDefinir={async (dt) => {
+                      try {
+                        const r = await pedir<{ teste: RegistroDeTeste }>(
+                          `${url}/${encodeURIComponent(t.id)}/dt`,
+                          {
+                            method: 'POST',
+                            headers: { 'content-type': 'application/json' },
+                            body: JSON.stringify({ dt }),
+                          },
+                        );
+                        uso.mudar((atual) => ({
+                          ...atual,
+                          testes: atual.testes.map((x) => (x.id === r.teste.id ? r.teste : x)),
+                        }));
+                        return { ok: true };
+                      } catch (erro) {
+                        return {
+                          ok: false,
+                          motivo:
+                            erro instanceof ErroDaApi
+                              ? erro.message
+                              : 'Sem conexão. Tente de novo.',
+                        };
+                      }
+                    }}
+                  />
+                )}
+              </li>
+            ))}
+          </ol>
+          <Paginacao
+            pagina={onde}
+            rotulo="Páginas do histórico"
+            carregando={onde.pagina !== pagina}
+            aoMudar={(n) => {
+              setPedida({ versao, pagina: n });
+            }}
+          />
+        </div>
       )}
     </Async>
   );

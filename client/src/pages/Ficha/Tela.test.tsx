@@ -542,8 +542,9 @@ describe('Ficha: abas Itens, Pistas, Anotações e Histórico (#54)', () => {
     await abrirDavi(
       {},
       {
-        'GET /api/personagens/chr_davi/testes': json(200, {
+        'GET /api/personagens/chr_davi/testes?pagina=1': json(200, {
           testes: [registro(), registro({ id: 'tst_2', periciaId: 'luta', atributo: 'fisico' })],
+          pagina: { pagina: 1, paginas: 1, total: 2, porPagina: 10 },
         }),
       },
     );
@@ -555,6 +556,43 @@ describe('Ficha: abas Itens, Pistas, Anotações e Histórico (#54)', () => {
       'Luta',
     ]);
     expect(screen.getAllByText('17 · Sucesso')).toHaveLength(2);
+    // Uma página só: sem barra de páginas.
+    expect(screen.queryByRole('navigation', { name: 'Páginas do histórico' })).toBeNull();
+  });
+
+  it('o histórico vem em páginas numeradas', async () => {
+    await abrirDavi(
+      {},
+      {
+        'GET /api/personagens/chr_davi/testes?pagina=1': json(200, {
+          testes: [registro()],
+          pagina: { pagina: 1, paginas: 3, total: 21, porPagina: 10 },
+        }),
+        'GET /api/personagens/chr_davi/testes?pagina=3': json(200, {
+          testes: [registro({ id: 'tst_9', periciaId: 'luta', atributo: 'fisico' })],
+          pagina: { pagina: 3, paginas: 3, total: 21, porPagina: 10 },
+        }),
+      },
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Histórico' }));
+    const barra = await screen.findByRole('navigation', { name: 'Páginas do histórico' });
+    expect(
+      within(barra).getByRole('button', { name: 'Página 1' }).getAttribute('aria-current'),
+    ).toBe('page');
+    expect(
+      within(barra)
+        .getByRole('button', { name: /Anterior/ })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+
+    fireEvent.click(within(barra).getByRole('button', { name: 'Página 3' }));
+    const historico = barra.parentElement as HTMLElement;
+    await within(historico).findByText('Luta');
+    expect(within(historico).queryByText('Máquinas')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Página 3' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+    expect(screen.getByRole('button', { name: /Próxima/ }).hasAttribute('disabled')).toBe(true);
   });
 
   it('pistas: vazio por enquanto, com o texto de onde elas vêm', async () => {

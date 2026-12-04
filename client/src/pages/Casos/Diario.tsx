@@ -10,6 +10,7 @@ import {
   Button,
   EmptyState,
   Icon,
+  Paginacao,
   Skeleton,
   Tag,
   Textarea,
@@ -105,6 +106,7 @@ function EntradaDaSessao({
       body: JSON.stringify({ texto }),
     });
     uso.mudar((d) => ({
+      ...d,
       sessoes: d.sessoes.map((s) =>
         s.numero !== sessao.numero
           ? s
@@ -132,6 +134,7 @@ function EntradaDaSessao({
         body: JSON.stringify({ publicado }),
       });
       uso.mudar((d) => ({
+        ...d,
         sessoes: d.sessoes.map((s) =>
           s.numero === sessao.numero && s.resumo
             ? { ...s, resumo: { ...s.resumo, publicadoEm: r.publicadoEm } }
@@ -221,7 +224,11 @@ function EntradaDaSessao({
 
 export function Diario({ campanhaId, mestre }: { campanhaId: string; mestre: boolean }) {
   const url = `/api/campanhas/${encodeURIComponent(campanhaId)}/diario`;
-  const uso = useCarga(url, (signal) => pedir<RespostaDoDiario>(url, { signal }));
+  const [pagina, setPagina] = useState(1);
+  // A página vai depois do "#": enquanto a próxima carrega, a atual continua na tela.
+  const uso = useCarga(`${url}#${String(pagina)}`, (signal) =>
+    pedir<RespostaDoDiario>(`${url}?pagina=${String(pagina)}`, { signal }),
+  );
   return (
     <Async
       uso={uso}
@@ -255,6 +262,12 @@ export function Diario({ campanhaId, mestre }: { campanhaId: string; mestre: boo
               uso={uso}
             />
           ))}
+          <Paginacao
+            pagina={d.pagina}
+            rotulo="Páginas do diário"
+            carregando={d.pagina.pagina !== pagina}
+            aoMudar={setPagina}
+          />
         </div>
       )}
     </Async>
