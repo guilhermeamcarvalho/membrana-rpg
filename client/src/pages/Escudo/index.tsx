@@ -40,6 +40,7 @@ import {
   Tag,
   Textarea,
   useCarga,
+  useConfirmacao,
   useToast,
 } from '../../ui/index.ts';
 import { useSalvar } from '../Ficha/comum.tsx';
@@ -77,28 +78,27 @@ function SalaNoEscudo({
   aoExecutar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
 }) {
   const avisos = useToast();
-  const [aberto, setAberto] = useState(false);
+  const [editando, setEditando] = useState(false);
   const [mapaAberto, setMapaAberto] = useState(false);
   const [nome, setNome] = useState(sala.nome);
   const [notas, setNotas] = useState(sala.notasMestre);
   const [salvando, setSalvando] = useState(false);
-  const [salvoAgora, setSalvoAgora] = useState(false);
-  const [confirmandoRemocao, setConfirmandoRemocao] = useState(false);
-
-  const [anterior, setAnterior] = useState(sala);
-  if (anterior !== sala) {
-    setAnterior(sala);
-    setNome(sala.nome);
-    setNotas(sala.notasMestre);
-    setConfirmandoRemocao(false);
-  }
+  const { confirmar, janela } = useConfirmacao();
 
   const limpo = nome.trim();
-  const sujo = limpo !== '' && (limpo !== sala.nome || notas !== sala.notasMestre);
+
+  function abrirEdicao() {
+    setNome(sala.nome);
+    setNotas(sala.notasMestre);
+    setEditando(true);
+  }
 
   async function salvar() {
     if (!limpo || salvando) return;
-    if (limpo === sala.nome && notas === sala.notasMestre) return;
+    if (limpo === sala.nome && notas === sala.notasMestre) {
+      setEditando(false);
+      return;
+    }
     setSalvando(true);
     try {
       const r = await aoExecutar({
@@ -111,7 +111,7 @@ function SalaNoEscudo({
         avisos.show({ type: 'err', title: 'Não deu para salvar a sala', text: r.motivo });
         return;
       }
-      setSalvoAgora(true);
+      setEditando(false);
     } finally {
       setSalvando(false);
     }
@@ -148,106 +148,87 @@ function SalaNoEscudo({
             size="sm"
             variant="ghost"
             aria-label={`Editar ${sala.nome}`}
-            aria-expanded={aberto}
-            onClick={() => {
-              setAberto((v) => !v);
-            }}
+            aria-haspopup="dialog"
+            onClick={abrirEdicao}
           >
-            {aberto ? 'Fechar' : 'Editar'}
+            Editar
           </Button>
-          {confirmandoRemocao ? (
-            <>
-              <Button
-                size="sm"
-                variant="danger"
-                onClick={() => {
-                  void aoExecutar({ type: 'room.delete', salaId: sala.id });
-                }}
-              >
-                Remover
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  setConfirmandoRemocao(false);
-                }}
-              >
-                Cancelar
-              </Button>
-            </>
-          ) : (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="btn-excluir"
-              icon={<Icon name="trash" size="sm" />}
-              aria-label={`Remover sala ${sala.nome}`}
-              onClick={() => {
-                setConfirmandoRemocao(true);
-              }}
-            />
-          )}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="btn-excluir"
+            icon={<Icon name="trash" size="sm" />}
+            aria-label={`Remover sala ${sala.nome}`}
+            onClick={() => {
+              confirmar({
+                titulo: `Remover a sala ${sala.nome}?`,
+                mensagem: 'A sala sai do mapa, com o contorno e as notas secretas.',
+                rotulo: 'Remover',
+                aoConfirmar: () => aoExecutar({ type: 'room.delete', salaId: sala.id }),
+              });
+            }}
+          />
+          {janela}
         </div>
       </div>
 
-      {aberto && (
-        <div className="col" style={{ gap: 8, marginTop: 8 }}>
+      <Modal
+        open={editando}
+        title={`Editar sala · ${sala.nome}`}
+        onClose={() => {
+          setEditando(false);
+        }}
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setEditando(false);
+              }}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="primary"
+              loading={salvando}
+              disabled={!limpo}
+              onClick={() => {
+                void salvar();
+              }}
+            >
+              Salvar
+            </Button>
+          </>
+        }
+      >
+        <form
+          className="col"
+          style={{ gap: 10 }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void salvar();
+          }}
+        >
           <Field label="Nome da sala">
             <Input
-              aria-label={`Nome da sala ${sala.nome}`}
               value={nome}
               onChange={(e) => {
                 setNome(e.target.value);
-                setSalvoAgora(false);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  void salvar();
-                }
-              }}
-              onBlur={() => {
-                void salvar();
               }}
             />
           </Field>
           <Field label="Notas secretas">
             <Textarea
               placeholder="O que só você precisa lembrar sobre esta área…"
-              rows={3}
+              rows={4}
               value={notas}
               onChange={(e) => {
                 setNotas(e.target.value);
-                setSalvoAgora(false);
-              }}
-              onBlur={() => {
-                void salvar();
               }}
             />
           </Field>
-          <div className="row between" style={{ gap: 8 }}>
-            {sujo ? (
-              <Button
-                size="sm"
-                variant="primary"
-                loading={salvando}
-                onClick={() => {
-                  void salvar();
-                }}
-              >
-                Salvar
-              </Button>
-            ) : salvoAgora ? (
-              <span className="small muted" role="status">
-                Salvo
-              </span>
-            ) : (
-              <span />
-            )}
-          </div>
-        </div>
-      )}
+        </form>
+      </Modal>
 
       {mapa && (
         <Modal
@@ -621,7 +602,7 @@ export function Escudo() {
   const [atual, setAtual] = useState<DadosDoEscudo | null>(null);
   const [virado, setVirado] = useState(false);
   const [situacaoNotas, setSituacaoNotas] = useState<'ocioso' | 'salvando' | 'salvo'>('ocioso');
-  const [confirmarRestaurar, setConfirmarRestaurar] = useState(false);
+  const { confirmar, janela } = useConfirmacao();
 
   const uso = useCarga(`/api/campanhas/${id}/escudo`, (signal) =>
     pedir<DadosDoEscudo>(`/api/campanhas/${encodeURIComponent(id)}/escudo`, { signal }),
@@ -816,40 +797,24 @@ export function Escudo() {
                   >
                     {virado ? 'Desvirar escudo' : 'Virar o escudo'}
                   </Button>
-                  {!virado &&
-                    (confirmarRestaurar ? (
-                      <div className="row" style={{ gap: 4 }}>
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          onClick={() => {
-                            setConfirmarRestaurar(false);
-                            void salvarNotas(modeloPadraoDoEscudo());
-                          }}
-                        >
-                          Confirmar restauração
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => {
-                            setConfirmarRestaurar(false);
-                          }}
-                        >
-                          Cancelar
-                        </Button>
-                      </div>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          setConfirmarRestaurar(true);
-                        }}
-                      >
-                        Restaurar modelo
-                      </Button>
-                    ))}
+                  {!virado && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        confirmar({
+                          titulo: 'Restaurar o modelo do escudo?',
+                          mensagem:
+                            'Ameaças, regras, relógios e segredos voltam ao modelo padrão. O que você anotou some.',
+                          rotulo: 'Restaurar modelo',
+                          aoConfirmar: () => salvarNotas(modeloPadraoDoEscudo()),
+                        });
+                      }}
+                    >
+                      Restaurar modelo
+                    </Button>
+                  )}
+                  {janela}
                   <Link className="btn red" to={linkDaCampanha(id, 'mesa')}>
                     <Icon name="map" size="sm" />
                     Abrir mesa
@@ -905,6 +870,7 @@ export function Escudo() {
                         mapa={escudo.mapa}
                         enviar={executar}
                         criarEmModal
+                        editarEmModal
                         centroPadrao={
                           escudo.mapa
                             ? { x: escudo.mapa.largura / 2, y: escudo.mapa.altura / 2 }
@@ -931,6 +897,7 @@ export function Escudo() {
                         mapas={escudo.mapas ?? []}
                         aoExecutar={executar}
                         criarEmModal
+                        editarEmModal
                         centroPadrao={
                           escudo.mapa
                             ? { x: escudo.mapa.largura / 2, y: escudo.mapa.altura / 2 }

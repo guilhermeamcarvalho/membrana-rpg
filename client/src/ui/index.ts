@@ -6,6 +6,7 @@ export { Field, Input, Select, Textarea, type FieldProps } from './Field.tsx';
 export { Icon, NOMES_DOS_ICONES, type IconProps, type NomeDoIcone } from './Icon.tsx';
 export { Marca } from './Marca.tsx';
 export { useConfirmacao, type PedidoDeConfirmacao } from './Confirmacao.tsx';
+export { soltarFoco } from './foco.ts';
 export { Checkbox, Segmented, Switch, TabPanel, Tabs, type TabItem } from './Choice.tsx';
 export {
   Avatar,

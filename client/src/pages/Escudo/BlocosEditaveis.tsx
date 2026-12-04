@@ -196,7 +196,8 @@ export function BlocosEditaveis({
   aoMudar: (proximos: BlocoDoEscudo[]) => void;
 }) {
   const [modalAberto, setModalAberto] = useState(false);
-  const [abertoId, setAbertoId] = useState<string | null>(null);
+  /** O bloco em edição no modal, com o rascunho do título e do conteúdo. */
+  const [edicao, setEdicao] = useState<{ id: string; titulo: string; texto: string } | null>(null);
   const [tituloNovo, setTituloNovo] = useState('');
   const [textoNovo, setTextoNovo] = useState('');
   const [incluirFichaNova, setIncluirFichaNova] = useState(true);
@@ -220,6 +221,16 @@ export function BlocosEditaveis({
     if (!editandoFichaId) return;
     aoMudar(blocos.map((b) => (b.id === editandoFichaId ? { ...b, ficha: null } : b)));
     setEditandoFichaId(null);
+  }
+
+  function salvarEdicao() {
+    if (!edicao) return;
+    const titulo = edicao.titulo.trim();
+    if (!titulo) return;
+    aoMudar(
+      blocos.map((b) => (b.id === edicao.id ? { ...b, titulo, texto: edicao.texto.trim() } : b)),
+    );
+    setEdicao(null);
   }
 
   function adicionar() {
@@ -260,13 +271,12 @@ export function BlocosEditaveis({
       ) : (
         <div className="col" style={{ gap: 8 }}>
           {blocos.map((bloco) => {
-            const aberto = abertoId === bloco.id;
             return (
               <div key={bloco.id} className="mesa-bloco card" style={{ padding: '10px 12px' }}>
                 <div className="row between" style={{ gap: 8 }}>
                   <div className="col" style={{ gap: 2, minWidth: 0 }}>
                     <b className="small">{bloco.titulo}</b>
-                    {comFicha && bloco.ficha && !aberto && (
+                    {comFicha && bloco.ficha && (
                       <span className="small gold">
                         Ficha: FÍS {bloco.ficha.fisico} · PER {bloco.ficha.percepcao ?? 'd4'} · PV{' '}
                         {bloco.ficha.pvMax}
@@ -289,12 +299,12 @@ export function BlocosEditaveis({
                       size="sm"
                       variant="ghost"
                       aria-label={`Editar ${bloco.titulo}`}
-                      aria-expanded={aberto}
+                      aria-haspopup="dialog"
                       onClick={() => {
-                        setAbertoId(aberto ? null : bloco.id);
+                        setEdicao({ id: bloco.id, titulo: bloco.titulo, texto: bloco.texto });
                       }}
                     >
-                      {aberto ? 'Fechar' : 'Editar'}
+                      Editar
                     </Button>
                     <Button
                       size="sm"
@@ -315,55 +325,13 @@ export function BlocosEditaveis({
                     />
                   </div>
                 </div>
-                {!aberto && bloco.texto && (
+                {bloco.texto && (
                   <p className="small muted" style={{ marginTop: 4 }}>
                     {bloco.texto}
                   </p>
                 )}
-                {!aberto && comFicha && bloco.ficha && (
+                {comFicha && bloco.ficha && (
                   <RoladorDeAmeaca nome={bloco.titulo} ficha={bloco.ficha} />
-                )}
-                {aberto && (
-                  <div className="col" style={{ gap: 8, marginTop: 8 }}>
-                    <Field label="Título">
-                      <Input
-                        value={bloco.titulo}
-                        onChange={(e) => {
-                          const titulo = e.target.value;
-                          aoMudar(blocos.map((b) => (b.id === bloco.id ? { ...b, titulo } : b)));
-                        }}
-                      />
-                    </Field>
-                    <Field label="Conteúdo">
-                      <Textarea
-                        rows={3}
-                        value={bloco.texto}
-                        onChange={(e) => {
-                          const texto = e.target.value;
-                          aoMudar(blocos.map((b) => (b.id === bloco.id ? { ...b, texto } : b)));
-                        }}
-                      />
-                    </Field>
-                    {comFicha && (
-                      <div className="row between wrapx" style={{ gap: 8 }}>
-                        <span className="small muted">
-                          {bloco.ficha
-                            ? `Ficha: FÍS ${bloco.ficha.fisico} · PER ${bloco.ficha.percepcao ?? 'd4'} · PV ${String(bloco.ficha.pvMax)}`
-                            : 'Sem ficha montada (não entra no combate)'}
-                        </span>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          icon={<Icon name="edit" size="sm" />}
-                          onClick={() => {
-                            abrirFicha(bloco);
-                          }}
-                        >
-                          {bloco.ficha ? 'Editar ficha' : 'Montar ficha'}
-                        </Button>
-                      </div>
-                    )}
-                  </div>
                 )}
               </div>
             );
@@ -407,6 +375,51 @@ export function BlocosEditaveis({
           </div>
         </Modal>
       )}
+
+      <Modal
+        open={edicao !== null}
+        title={`Editar ${blocos.find((b) => b.id === edicao?.id)?.titulo ?? ''}`}
+        onClose={() => {
+          setEdicao(null);
+        }}
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setEdicao(null);
+              }}
+            >
+              Cancelar
+            </Button>
+            <Button variant="primary" disabled={!edicao?.titulo.trim()} onClick={salvarEdicao}>
+              Salvar
+            </Button>
+          </>
+        }
+      >
+        {edicao && (
+          <div className="col" style={{ gap: 10 }}>
+            <Field label="Título">
+              <Input
+                value={edicao.titulo}
+                onChange={(e) => {
+                  setEdicao({ ...edicao, titulo: e.target.value });
+                }}
+              />
+            </Field>
+            <Field label="Conteúdo">
+              <Textarea
+                rows={4}
+                value={edicao.texto}
+                onChange={(e) => {
+                  setEdicao({ ...edicao, texto: e.target.value });
+                }}
+              />
+            </Field>
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={modalAberto}

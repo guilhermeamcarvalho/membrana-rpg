@@ -26,6 +26,7 @@ import {
   Icon,
   Input,
   Modal,
+  soltarFoco,
   Select,
   Tag,
   Textarea,
@@ -214,12 +215,15 @@ function CartaoDaPistaNoPainel({
   inventario,
   personagens,
   enviar,
+  editarEmModal = false,
 }: {
   campanhaId: string;
   pista: PistaNaMesa;
   inventario: readonly ItemDoInventario[];
   personagens: readonly PersonagemNaMesa[];
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
+  /** No Escudo, a edição abre num modal; no painel da mesa, abre embaixo do cartão. */
+  editarEmModal?: boolean;
 }) {
   const avisos = useToast();
   const [aberto, setAberto] = useState(false);
@@ -234,6 +238,21 @@ function CartaoDaPistaNoPainel({
     if (!r.ok)
       avisos.show({ type: 'err', title: 'Não deu para atualizar a pista', text: r.motivo });
   }
+
+  // Os campos de texto salvam ao perder o foco: solta o foco antes de fechar para não perder nada.
+  function fecharEdicao() {
+    soltarFoco();
+    setAberto(false);
+  }
+
+  const edicao = (
+    <EdicaoDaPista
+      key={`${pista.id}-${pista.titulo}-${pista.texto}-${pista.notaMestre}`}
+      campanhaId={campanhaId}
+      pista={pista}
+      atualizar={atualizar}
+    />
+  );
 
   async function alternarPosse(personagemId: string, temAgora: boolean) {
     const r = await enviar({
@@ -260,12 +279,14 @@ function CartaoDaPistaNoPainel({
             size="sm"
             variant="ghost"
             aria-label={`Editar pista ${pista.titulo}`}
-            aria-expanded={aberto}
+            {...(editarEmModal
+              ? { 'aria-haspopup': 'dialog' as const }
+              : { 'aria-expanded': aberto })}
             onClick={() => {
               setAberto((v) => !v);
             }}
           >
-            {aberto ? 'Fechar' : 'Editar'}
+            {aberto && !editarEmModal ? 'Fechar' : 'Editar'}
           </Button>
           <Button
             size="sm"
@@ -330,13 +351,21 @@ function CartaoDaPistaNoPainel({
         </div>
       )}
 
-      {aberto && (
-        <EdicaoDaPista
-          key={`${pista.id}-${pista.titulo}-${pista.texto}-${pista.notaMestre}`}
-          campanhaId={campanhaId}
-          pista={pista}
-          atualizar={atualizar}
-        />
+      {editarEmModal ? (
+        <Modal
+          open={aberto}
+          title={`Editar pista · ${pista.titulo}`}
+          onClose={fecharEdicao}
+          footer={
+            <Button variant="primary" onClick={fecharEdicao}>
+              Concluir
+            </Button>
+          }
+        >
+          {edicao}
+        </Modal>
+      ) : (
+        aberto && edicao
       )}
     </div>
   );
@@ -354,6 +383,7 @@ export function FerramentaDePistas({
   centroRef,
   centroPadrao,
   criarEmModal = false,
+  editarEmModal = false,
 }: {
   campanhaId: string;
   pistas: readonly PistaNaMesa[];
@@ -366,6 +396,8 @@ export function FerramentaDePistas({
   centroRef?: RefObject<Ponto | null>;
   centroPadrao?: Ponto;
   criarEmModal?: boolean;
+  /** Abre a edição de cada pista num modal (o Escudo do mestre). */
+  editarEmModal?: boolean;
 }) {
   const avisos = useToast();
   const arquivo = useRef<HTMLInputElement>(null);
@@ -704,6 +736,7 @@ export function FerramentaDePistas({
               inventario={inventario}
               personagens={personagens}
               enviar={enviar}
+              editarEmModal={editarEmModal}
             />
           ))
         )}
