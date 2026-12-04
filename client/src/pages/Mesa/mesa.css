@@ -1740,24 +1740,6 @@
   background: var(--panel-2);
 }
 
-.cartao-poi-numero {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 2px solid var(--red-hi);
-  border-radius: var(--r-full);
-  background: var(--red-a10);
-  font: 400 var(--t-lg) / 1 var(--f-disp);
-  color: var(--text);
-}
-
-.cartao-poi-numero.completo {
-  border-color: var(--green-hi);
-  background: var(--green-a10);
-}
-
 .cartao-poi-cabeca {
   gap: 2px;
   min-width: 0;

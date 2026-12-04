@@ -1,0 +1,82 @@
+/* Selo do ponto de interesse: o losango do marcador do mapa, em HTML (SeloDoPoi.tsx). */
+.selo-poi {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+}
+
+.selo-poi::before {
+  position: absolute;
+  inset: 5px;
+  border: 1.5px solid var(--gold);
+  border-radius: 2px;
+  background: var(--map-poi-vidro);
+  box-shadow:
+    0 0 0 2px var(--black-a85),
+    0 0 8px var(--gold-a50);
+  transform: rotate(45deg);
+  content: '';
+}
+
+.selo-poi.md {
+  width: 40px;
+  height: 40px;
+}
+
+.selo-poi.md::before {
+  inset: 7px;
+}
+
+.selo-poi-numero {
+  position: relative;
+  font: 700 var(--t-2xs) / 1 var(--f-ui);
+  color: var(--gold);
+}
+
+.selo-poi.md .selo-poi-numero {
+  font-size: var(--t-sm);
+}
+
+.selo-poi.descoberto::before {
+  border-color: var(--map-poi-descoberto);
+  box-shadow: 0 0 0 2px var(--black-a85);
+}
+
+.selo-poi.descoberto .selo-poi-numero {
+  color: var(--text);
+}
+
+.selo-poi.oculto::before {
+  border-style: dashed;
+  box-shadow: 0 0 0 2px var(--black-a85);
+}
+
+.selo-poi.oculto {
+  opacity: 0.6;
+}
+
+.selo-poi-ok {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 11px;
+  height: 11px;
+  border: 1px solid var(--black-a85);
+  border-radius: var(--r-full);
+  background: var(--map-poi-descoberto);
+  font: 700 8px / 1 var(--f-ui);
+  color: var(--white);
+}
+
+.selo-poi.md .selo-poi-ok {
+  top: 2px;
+  right: 2px;
+  width: 14px;
+  height: 14px;
+  font-size: 9px;
+}
