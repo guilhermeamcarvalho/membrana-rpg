@@ -6,7 +6,7 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 
 - **Base verificada:** `main` depois da Fase 3 (migração `0031_poi_oculto.sql`, regras **Ordem Paranormal 2 v1.1**).
 - **Evidências automatizadas executadas:**
-  - `pnpm test:coverage`: **112 arquivos / 1179 testes** passando, com **100% de cobertura** em `shared/src/regras/**/*.ts` e `shared/src/schemas/ficha-op2.ts`, incluindo `server/src/exemplos-das-regras.test.ts` (exemplos de `docs/regras-do-jogo.md`).
+  - `pnpm test:coverage`: **113 arquivos / 1191 testes** passando, com **100% de cobertura** em `shared/src/regras/**/*.ts` e `shared/src/schemas/ficha-op2.ts`, incluindo `server/src/exemplos-das-regras.test.ts` (exemplos de `docs/regras-do-jogo.md`).
   - `pnpm test:e2e`: **5/5 cenários Playwright** passando contra o servidor real:
     - `e2e/jogador.spec.ts` em `1440×900` e `390×844`;
     - `e2e/mestre.spec.ts` em `1440×900`, com prova de isolamento do Escudo;
@@ -17,8 +17,8 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 
 | Status | Quantidade | Códigos |
 | --- | --- | --- |
-| **Feito** | **60** | RF-01, RF-03, RF-05..RF-24, RF-30..RF-33, RF-35..RF-38, RF-40..RF-47, RF-50..RF-52, RF-54..RF-60, RF-62, RF-70..RF-74, RF-80..RF-81, RF-83..RF-93 |
-| **Parcial** | **6** | RF-04, RF-34, RF-53, RF-61, RF-63, RF-82 |
+| **Feito** | **61** | RF-01, RF-03..RF-24, RF-30..RF-33, RF-35..RF-38, RF-40..RF-47, RF-50..RF-52, RF-54..RF-60, RF-62, RF-70..RF-74, RF-80..RF-81, RF-83..RF-93 |
+| **Parcial** | **5** | RF-34, RF-53, RF-61, RF-63, RF-82 |
 | **Em andamento** | **0** | — |
 | **Simulado** | **0** | — |
 | **Não feito** | **0** | — |
@@ -29,7 +29,7 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 | --- | --- | --- | --- |
 | RF-01 | **Feito** | `client/src/pages/NovoCaso/`, `server/src/http/campanhas/` | `NovoCaso.test.tsx`, `mestre.spec.ts` |
 | RF-03 | **Feito** | `client/src/pages/Casos.tsx` | `Casos.test.tsx` (situação, papel, busca) |
-| RF-04 | **Parcial** | `client/src/pages/NovoCaso/`, `campaigns` | Grava gancho, tom, formato, nível, DT, dados físicos, fichas visíveis, agenda e convites; **não** tem capa personalizada nem “tipo de personagens” separado |
+| RF-04 | **Feito** | `client/src/pages/NovoCaso/`, `client/src/casos/Capa.tsx`, `server/src/http/uploads/capa.ts`, `campaigns` (`0032`) | `NovoCaso.test.tsx`, `Casos.test.tsx`, `Convite.test.tsx`, `capa.test.ts` (capa no assistente e na edição, limite de 5 MB, capa no cartão, no dossiê e no convite, tipo de personagens) |
 | RF-05 | **Feito** | `client/src/pages/Convite.tsx`, `server/src/http/convites/` | `Convite.test.tsx`, `jogador.spec.ts`, `mestre.spec.ts` |
 | RF-06 | **Feito** | `client/src/pages/Casos/`, `server/src/http/campanhas/dossie.ts` | `Dossie.test.tsx` (diário, quadro com barbantes, objetivos, linha do tempo) |
 | RF-07 | **Feito** | `client/src/pages/Criar/` | `Criar.test.tsx` (5 etapas, trava em `d10`/`d8` e passos), `jogador.spec.ts` |
@@ -101,12 +101,11 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 
 Nenhuma diferença bloqueia uma sessão real de jogo. Todas são simplificações conscientes ou melhorias opcionais para backlog futuro:
 
-1. **RF-04 (Capa e tipo de personagens no Novo Caso):** o caso usa cor/tom e número (`Caso nº ...`) sem upload de capa dedicada.
-2. **RF-34 (Recapitular e Compartilhar):** sem botão dedicado no cartão de POI; jogadores rolam Intuição/Pesquisa normalmente pela ficha ou painel de testes.
-3. **RF-53 (Pistas no Guia):** pistas ficam centralizadas na aba/ferramenta **Pistas** ao lado do **Guia**, evitando duplicação na interface.
-4. **RF-61 (PV/PD do grupo e ganchos no Escudo):** PV/PD do grupo fica visível ao vivo no painel esquerdo da Mesa (onde é mais consultado durante a sessão), enquanto o Escudo concentra segredos e relógios.
-5. **RF-63 (Prévia de POI no formato do livro):** o editor já mostra todos os campos estruturados e o cartão real da mesa serve de visualização.
-6. **RF-82 (Perfil simplificado):** removidos do escopo conquistas, tema claro “papel”, estilo visual de dados e avisos de conteúdo para manter foco no essencial da sessão.
+1. **RF-34 (Recapitular e Compartilhar):** sem botão dedicado no cartão de POI; jogadores rolam Intuição/Pesquisa normalmente pela ficha ou painel de testes.
+2. **RF-53 (Pistas no Guia):** pistas ficam centralizadas na aba/ferramenta **Pistas** ao lado do **Guia**, evitando duplicação na interface.
+3. **RF-61 (PV/PD do grupo e ganchos no Escudo):** PV/PD do grupo fica visível ao vivo no painel esquerdo da Mesa (onde é mais consultado durante a sessão), enquanto o Escudo concentra segredos e relógios.
+4. **RF-63 (Prévia de POI no formato do livro):** o editor já mostra todos os campos estruturados e o cartão real da mesa serve de visualização.
+5. **RF-82 (Perfil simplificado):** removidos do escopo conquistas, tema claro “papel”, estilo visual de dados e avisos de conteúdo para manter foco no essencial da sessão.
 
 ## Leitura cruzada dos documentos (contradições corrigidas)
 

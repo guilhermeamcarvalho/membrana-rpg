@@ -1,6 +1,6 @@
 # Arquitetura técnica
 
-Atualizado em 04/12/2026 (até a migração `0031_poi_oculto.sql`) · @Guilherme
+Atualizado em 04/12/2026 (até a migração `0032_capa_e_tipo_do_caso.sql`) · @Guilherme
 
 ## Visão geral
 
@@ -82,7 +82,7 @@ membrana-rpg/
   server/                Node 26 + Fastify + Socket.IO + Drizzle
     src/http/            rotas: auth (e-mail, Discord, confirmação, recuperação), campanhas (dossiê, escudo, notificações, registro, resumo, sessões), convites, personagens, itens, perfil, uploads
     src/mesa/            salas Socket.IO, estado em memória, projeção por papel, persistência
-    src/db/              schema.ts, migrações Drizzle (0000..0031), seed.ts
+    src/db/              schema.ts, migrações Drizzle (0000..0032), seed.ts
     src/e2e.ts           servidor em processo único para os testes Playwright
   shared/                código isomórfico compartilhado entre client e server
     src/regras/op2/      Ordem Paranormal II v1.1 (testes, passos, críticos, perfis, ocupações, criação, desafios, evolução, paranormal)
@@ -191,7 +191,7 @@ Todos os comandos enviados pelo cliente (`cmd`) e eventos enviados pelo servidor
 
 ## Modelo de dados
 
-O schema oficial fica em `server/src/db/schema.ts` (Drizzle + SQLite em modo WAL com `foreign_keys = ON`). Até a migração `0031_poi_oculto.sql`, o banco possui **28 tabelas**:
+O schema oficial fica em `server/src/db/schema.ts` (Drizzle + SQLite em modo WAL com `foreign_keys = ON`). Até a migração `0032_capa_e_tipo_do_caso.sql`, o banco possui **28 tabelas**:
 
 ```mermaid
 erDiagram
@@ -236,7 +236,7 @@ erDiagram
 | Domínio | Tabelas e colunas-chave |
 | --- | --- |
 | **Contas e acesso** | `users` (`id`, `nome`, `email`, `email_confirmado_em`, `itens_prontos_recebidos`, `preferencias` JSON), `identities` (`user_id`, `provedor` `'email'\|'discord'`, `id_externo`, `senha_hash`), `email_tokens`, `password_resets` (`usado_em`, validade 30 min), `sessions` (`id` SHA-256 do cookie, `expira_em`, `manter`) |
-| **Sistema e casos** | `game_systems` (apenas Ordem Paranormal II, `tipo = 'op2'`, migração `0025`, com `config` JSON de dados, atributos, perícias, recursos e DT padrão), `campaigns` (`id`, `system_id`, `numero` único, `nome`, `gancho`, `proxima_sessao`, `tom`, `formato`, `nivel_inicial`, `dados_fisicos`, `fichas_visiveis`, `agenda` JSON, `encerrado_em`, `criado_por` — sem as colunas `rodadas`, removida na migração `0021`, e `dt_padrao`, removida na `0028`: a DT é do mestre em cada teste), `invites` (`codigo`, `vagas`, `usados`, `expira_em`), `memberships` (`campaign_id`, `user_id`, `papel`, `character_id` personagem em uso no caso, `invite_id`, `entrou_em`) |
+| **Sistema e casos** | `game_systems` (apenas Ordem Paranormal II, `tipo = 'op2'`, migração `0025`, com `config` JSON de dados, atributos, perícias, recursos e DT padrão), `campaigns` (`id`, `system_id`, `numero` único, `nome`, `gancho`, `capa` e `tipo_de_personagens` (`0032`, RF-04), `proxima_sessao`, `tom`, `formato`, `nivel_inicial`, `dados_fisicos`, `fichas_visiveis`, `agenda` JSON, `encerrado_em`, `criado_por` — sem as colunas `rodadas`, removida na migração `0021`, e `dt_padrao`, removida na `0028`: a DT é do mestre em cada teste), `invites` (`codigo`, `vagas`, `usados`, `expira_em`), `memberships` (`campaign_id`, `user_id`, `papel`, `character_id` personagem em uso no caso, `invite_id`, `entrou_em`) |
 | **Personagens** | `characters` (`id`, `owner_id`, `campaign_id` **nulo** enquanto o personagem está só na lista do dono, `system_id`, `ficha` JSON, `foto`, `token_img`), `test_log` (histórico de testes feitos pela ficha, com `origem` `'virtual'\|'fisico'`) |
 | **Mapa e cena** | `maps` (`imagem`, `largura`, `altura`, `grade` JSON, `breu` JSON, `nevoa_areas` JSON, `ativo` com índice único parcial `maps_um_ativo`), `tokens` (`character_id` opcional, `nome`, `imagem`, `x`, `y`, `tamanho`, `oculto`), `props` (`imagem`, `x`, `y`, `tamanho`, `rotacao`, `travado`, `ordem`), `rooms` (`nome`, `area` JSON, `notas_mestre`), `pois` (`room_id`, `numero`, `nome`, `descricao`, `x`, `y`, `pericias` JSON, `informacoes` JSON com a perícia e a DT de cada informação (`0029`), `desafio` JSON com a tranca configurada pelo mestre (`0030`), `contexto_mestre`, `destino_map_id`, `oculto` escondido dos jogadores (`0031`)), `poi_discoveries`, `poi_challenges` |
 | **Pistas e itens** | `clues` (`map_id`, `titulo`, `texto`, `imagem`, `tamanho`, `nota_mestre`, `x`, `y`, `visivel`, `manter_visivel`, `descoberta`), `clue_holders` (`clue_id`, `character_id`, `apresentada`, `em`), `gm_items` (catálogo pessoal de itens do mestre, entregue às fichas de qualquer caso dele) |
@@ -245,13 +245,14 @@ erDiagram
 - **Modo WAL ligado:** leituras e escritas não se bloqueiam, e o backup pode copiar o banco com o app rodando.
 - **Migrações:** geradas com `pnpm db:generate` (Drizzle) e versionadas em `server/src/db/migrations/`; o banco nunca é alterado à mão.
 
-## Uploads de mapa, prop, token, foto e música
+## Uploads de mapa, prop, token, foto, capa e música
 
-1. O navegador envia o arquivo por `@fastify/multipart` com limite de **20 MB** para mapas, **5 MB** para props, tokens, pistas e fotos e **15 MB** para músicas.
-2. O servidor valida o papel: só o mestre envia mapas, props, fotos de pistas e músicas; cada jogador envia foto e token do próprio personagem.
-3. O `sharp` valida que é uma imagem real, remove metadados (EXIF/GPS) e converte para WebP (`256 × 256 px` em tokens, até `4096 px` no lado maior em mapas).
+1. O navegador envia o arquivo por `@fastify/multipart` com limite de **20 MB** para mapas, **5 MB** para props, tokens, pistas, fotos e capas de caso e **15 MB** para músicas.
+2. O servidor valida o papel: só o mestre envia mapas, props, fotos de pistas, a capa do caso e músicas; cada jogador envia foto e token do próprio personagem.
+3. O `sharp` valida que é uma imagem real, remove metadados (EXIF/GPS) e converte para WebP (`256 × 256 px` em tokens, até `1600 px` no lado maior em pistas e capas, até `4096 px` em mapas).
 4. O arquivo é salvo em `data/uploads/` com o hash SHA-256 do conteúdo no nome.
-5. A entrega valida se o usuário pertence à campanha (ou é dono do personagem), com cache longo no navegador e suporte a `Range` para músicas MP3/OGG/WAV.
+5. A entrega valida se o usuário pertence à campanha (ou é dono do personagem), com cache longo no navegador e suporte a `Range` para músicas MP3/OGG/WAV. A capa do caso é a única exceção pública: `GET /api/convites/:codigo/capa` entrega só a capa do caso daquele código, sem login (quem recebe o convite ainda não é do caso) e com o mesmo limite de 30 consultas por minuto por IP da consulta do convite.
+6. Trocar ou tirar uma imagem (e excluir o caso) apaga o arquivo antigo do disco quando nada mais o usa (`apagarSeLivre`, que também confere `campaigns.capa`).
 
 ## Login, permissões e segurança
 

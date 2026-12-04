@@ -1,5 +1,5 @@
 // Editar caso: o mestre muda, a qualquer momento, o que definiu ao abrir o caso (nome, gancho,
-// tom, formato, regras da mesa e agenda). Usa o PATCH /api/campanhas/:id, que só aceita o mestre.
+// tipo de personagens, capa, tom, formato, regras da mesa e agenda). Usa o PATCH /api/campanhas/:id, que só aceita o mestre.
 // O sistema de jogo fica de fora: trocar depois quebraria as fichas já criadas.
 import { useState } from 'react';
 import {
@@ -8,6 +8,7 @@ import {
   FREQUENCIAS,
   MAX_GANCHO,
   MAX_NOME_DO_CASO,
+  MAX_TIPO_DE_PERSONAGENS,
   NIVEL_MAXIMO,
   TONS,
   esquemaEdicaoDeCampanha,
@@ -18,6 +19,7 @@ import {
   type Tom,
 } from '@membrana/shared';
 import { ErroDaApi, pedir } from '../auth/api.ts';
+import { EscolherCapa, enviarCapa, tirarCapa, urlDaCapa } from '../casos/Capa.tsx';
 import {
   Banner,
   Button,
@@ -37,6 +39,7 @@ import {
 interface Formulario {
   nome: string;
   gancho: string;
+  tipoDePersonagens: string;
   tom: Tom;
   formato: Formato;
   nivelInicial: string;
@@ -52,6 +55,7 @@ function doCaso(caso: CampanhaDetalhe): Formulario {
   return {
     nome: caso.nome,
     gancho: caso.gancho ?? '',
+    tipoDePersonagens: caso.tipoDePersonagens ?? '',
     tom: caso.tom,
     formato: caso.formato,
     nivelInicial: String(caso.nivelInicial),
@@ -78,6 +82,7 @@ export function montarEdicao(f: Formulario, caso: CampanhaDetalhe, agora: Date) 
   return {
     nome: f.nome,
     gancho: f.gancho,
+    tipoDePersonagens: f.tipoDePersonagens,
     tom: f.tom,
     formato: f.formato,
     nivelInicial: inteiro(f.nivelInicial),
@@ -118,6 +123,24 @@ export function EditarCaso({
   const [tentou, setTentou] = useState(false);
   const [doServidor, setDoServidor] = useState<Record<string, string>>({});
   const [falha, setFalha] = useState<string | null>(null);
+  const [erroDaCapa, setErroDaCapa] = useState<string | null>(null);
+
+  // A capa muda na hora, fora do Salvar: o arquivo sobe ao ser escolhido.
+  const capa = useEnvio(async (acao: { arquivo: File } | 'tirar') => {
+    setErroDaCapa(null);
+    try {
+      const r =
+        acao === 'tirar' ? await tirarCapa(caso.id) : await enviarCapa(caso.id, acao.arquivo);
+      uso.mudar(() => r.campanha);
+      avisos.show({
+        type: 'ok',
+        title: acao === 'tirar' ? 'Capa retirada' : 'Capa trocada',
+        text: r.campanha.nome,
+      });
+    } catch (erro) {
+      setErroDaCapa(erro instanceof ErroDaApi ? erro.message : 'Sem conexão. Tente de novo.');
+    }
+  });
 
   const pedido = montarEdicao(f, caso, new Date());
   const erros = { ...(tentou ? validar(pedido) : {}), ...doServidor };
@@ -131,6 +154,7 @@ export function EditarCaso({
     setTentou(false);
     setDoServidor({});
     setFalha(null);
+    setErroDaCapa(null);
     setAberta(true);
   }
 
@@ -226,6 +250,34 @@ export function EditarCaso({
               }}
             />
           </Field>
+
+          <Field
+            label="Tipo de personagens"
+            error={erros['tipoDePersonagens']}
+            help={`Opcional. Aparece no convite e no dossiê. ${String(f.tipoDePersonagens.length)} de ${String(MAX_TIPO_DE_PERSONAGENS)} caracteres.`}
+          >
+            <Input
+              value={f.tipoDePersonagens}
+              maxLength={MAX_TIPO_DE_PERSONAGENS}
+              placeholder="Agentes da Ordem recém-recrutados"
+              onChange={(e) => {
+                mudar({ tipoDePersonagens: e.target.value });
+              }}
+            />
+          </Field>
+
+          <EscolherCapa
+            previa={urlDaCapa(caso.capa)}
+            titulo={caso.capa ? 'Capa do caso' : 'Capa padrão'}
+            enviando={capa.enviando}
+            erro={erroDaCapa}
+            aoEscolher={(arquivo) => {
+              void capa.enviar({ arquivo });
+            }}
+            aoTirar={() => {
+              void capa.enviar('tirar');
+            }}
+          />
 
           <div className="g2">
             <Field label="Tom" error={erros['tom']}>

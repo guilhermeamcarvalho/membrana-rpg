@@ -13,7 +13,7 @@ import { apagarMusicaSeLivre } from '../uploads/faixas.ts';
 import { apagarSeLivre } from '../uploads/imagens.ts';
 import { campanhaVisivel } from './dados.ts';
 
-/** As imagens da mesa do caso: mapas, tokens e props, no banco e na mesa em memória. */
+/** As imagens da mesa do caso: mapas, tokens, props e pistas, no banco e na mesa em memória. */
 function imagensDoCaso(app: FastifyInstance, campanhaId: string): Set<string> {
   const mapas = app.db
     .select({ id: maps.id, imagem: maps.imagem })
@@ -61,6 +61,12 @@ function imagensDoCaso(app: FastifyInstance, campanhaId: string): Set<string> {
  */
 export async function excluirCaso(app: FastifyInstance, id: string) {
   const imagens = imagensDoCaso(app, id);
+  const capa = app.db
+    .select({ capa: campaigns.capa })
+    .from(campaigns)
+    .where(eq(campaigns.id, id))
+    .get()?.capa;
+  if (capa) imagens.add(capa);
   const musicas = app.db
     .select({ arquivo: tracks.arquivo })
     .from(tracks)

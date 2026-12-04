@@ -9,6 +9,7 @@ import {
   type ConvitePublico,
 } from '@membrana/shared';
 import { ErroDaApi, pedir } from '../auth/api.ts';
+import { FaixaDaCapa } from '../casos/Capa.tsx';
 import { esquecerConvitePendente, guardarConvitePendente } from '../convites/pendentes.ts';
 import { useMe } from '../auth/sessao.tsx';
 import {
@@ -77,6 +78,12 @@ function CartaoDoConvite({ convite }: { convite: ConvitePublico }) {
       : `${String(convite.vagasRestantes)} ${convite.vagasRestantes === 1 ? 'vaga' : 'vagas'}`;
   return (
     <Paper className="cartao-convite">
+      {convite.campanha.temCapa && (
+        <FaixaDaCapa
+          url={`/api/convites/${encodeURIComponent(convite.codigo)}/capa`}
+          className="cartao-capa"
+        />
+      )}
       <div className="row between">
         <span className="lab">
           Convite{numero !== null && ` · caso nº ${String(numero).padStart(3, '0')}`}
@@ -96,6 +103,11 @@ function CartaoDoConvite({ convite }: { convite: ConvitePublico }) {
           {sessao && ` ${sessao[0]?.toUpperCase() ?? ''}${sessao.slice(1)}.`}
         </span>
       </p>
+      {convite.campanha.tipoDePersonagens && (
+        <p className="small cartao-personagens">
+          <b>Personagens:</b> {convite.campanha.tipoDePersonagens}
+        </p>
+      )}
       <div className="row so-pc" style={{ marginTop: 14, gap: 8 }}>
         <Avatar
           initials={iniciais(convite.mestre.nome)}

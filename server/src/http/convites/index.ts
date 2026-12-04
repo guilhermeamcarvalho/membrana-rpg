@@ -1,7 +1,10 @@
 // Convites. Registrado com o prefixo /api.
 //   POST /api/campanhas/:id/convites      o mestre cria (vagas, validade)
 //   GET  /api/convites/:codigo            qualquer um com o código vê o cartão do convite
+//   GET  /api/convites/:codigo/capa       e a capa do caso, se houver (sem login)
 //   POST /api/convites/:codigo/aceitar    quem está logado entra no caso como jogador
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { and, eq, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import {
@@ -16,6 +19,7 @@ import { campaigns, gameSystems, invites, memberships, users } from '../../db/sc
 import { exigirLogin, usuarioLogado } from '../auth/sessao.ts';
 import { campanhaVisivel, convitesDoMestre } from '../campanhas/dados.ts';
 import { ErroDaApi, validar } from '../erros.ts';
+import { CACHE_DOS_ARQUIVOS } from '../uploads/arquivos.ts';
 import { inserirConvite } from './dados.ts';
 
 export { gerarCodigo, palavraDoNome } from './dados.ts';
@@ -26,6 +30,8 @@ const NAO_ENCONTRADO = new ErroDaApi(
   'Código não encontrado. Confira com o mestre.',
   { codigo: 'Código não encontrado. Confira com o mestre.' },
 );
+
+const SEM_CAPA = new ErroDaApi(404, 'ARQUIVO_NAO_ENCONTRADO', 'Este caso não tem capa.');
 
 function estado(convite: { vagas: number; usados: number; expiraEm: Date }, agora: number) {
   if (convite.expiraEm.getTime() <= agora) return 'expirado' satisfies EstadoDoConvite;
@@ -42,6 +48,8 @@ function buscarPorCodigo(db: Banco, codigo: string) {
         numero: campaigns.numero,
         nome: campaigns.nome,
         gancho: campaigns.gancho,
+        capa: campaigns.capa,
+        tipoDePersonagens: campaigns.tipoDePersonagens,
         proximaSessao: campaigns.proximaSessao,
       },
       mestre: { nome: users.nome },
@@ -132,6 +140,8 @@ export const rotas: FastifyPluginAsync = (app) => {
             numero: campanha.numero,
             nome: campanha.nome,
             gancho: campanha.gancho,
+            tipoDePersonagens: campanha.tipoDePersonagens,
+            temCapa: campanha.capa !== null,
           },
           mestre,
           sistema,
@@ -141,6 +151,24 @@ export const rotas: FastifyPluginAsync = (app) => {
           }),
         },
       };
+    },
+  );
+
+  // A capa vai junto do cartão: quem recebe o convite ainda não é do caso, então não passa por
+  // /api/arquivos. Só a capa do caso do código, com o mesmo limite contra adivinhação.
+  app.get<{ Params: { codigo: string } }>(
+    '/convites/:codigo/capa',
+    { preHandler: limitar },
+    async (request, reply) => {
+      const capa = buscarPorCodigo(app.db, request.params.codigo)?.campanha.capa;
+      if (!capa) throw SEM_CAPA;
+      let conteudo: Buffer;
+      try {
+        conteudo = await readFile(join(app.config.UPLOADS_DIR, capa));
+      } catch {
+        throw SEM_CAPA;
+      }
+      return reply.header('cache-control', CACHE_DOS_ARQUIVOS).type('image/webp').send(conteudo);
     },
   );
 

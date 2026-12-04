@@ -131,6 +131,60 @@ describe('Novo caso', () => {
     expect(localStorage.getItem(CHAVE)).toBeNull();
   });
 
+  it('tipo de personagens e capa: a prévia mostra os dois e a capa sobe depois de abrir', async () => {
+    // O jsdom não cria endereços de arquivo.
+    URL.createObjectURL = () => 'blob:capa';
+    URL.revokeObjectURL = () => undefined;
+    const chamadas = servidor({
+      'POST /api/campanhas': json(201, {
+        campanha: detalhe({ id: 'cmp_novo', nome: 'Maré de Concreto' }),
+      }),
+      'POST /api/campanhas/cmp_novo/capa': json(200, {
+        campanha: detalhe({ id: 'cmp_novo', capa: `${'c'.repeat(64)}.webp` }),
+      }),
+      'GET /api/campanhas': json(200, { campanhas: [] }),
+      'GET /api/campanhas/cmp_novo': json(200, { campanha: detalhe({ id: 'cmp_novo' }) }),
+    });
+    abrir('/casos/novo');
+
+    await preencherPremissa();
+    fireEvent.change(screen.getByLabelText('Tipo de personagens'), {
+      target: { value: 'Agentes da Ordem' },
+    });
+    const entrada = screen.getByLabelText('Arquivo da capa');
+    fireEvent.change(entrada, {
+      target: { files: [new File(['x'], 'nota.txt', { type: 'text/plain' })] },
+    });
+    expect(screen.getByRole('alert').textContent).toMatch(/não é uma imagem/);
+    fireEvent.change(entrada, {
+      target: { files: [new File(['x'], 'farol.png', { type: 'image/png' })] },
+    });
+    expect(screen.getByText('farol.png')).toBeDefined();
+    const previa = screen.getByRole('complementary', { name: 'Prévia do convite' });
+    expect(previa.querySelector('img')?.getAttribute('src')).toBe('blob:capa');
+    expect(previa.textContent).toContain('Agentes da Ordem');
+
+    for (const proximoTitulo of [
+      'As regras da mesa',
+      'Quando a mesa se reúne',
+      'Chame o grupo',
+      'Confira e abra o caso',
+    ]) {
+      fireEvent.click(proximo());
+      await titulo(proximoTitulo);
+    }
+    expect(screen.getByText('farol.png', { selector: 'dd' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir o caso' }));
+
+    await waitFor(() => {
+      expect(endereco()).toBe('/casos/cmp_novo');
+    });
+    const posts = chamadas.filter((c) => c.metodo === 'POST');
+    expect(posts.map((c) => c.url)).toEqual(['/api/campanhas', '/api/campanhas/cmp_novo/capa']);
+    expect(posts[0]?.corpo).toMatchObject({ tipoDePersonagens: 'Agentes da Ordem' });
+    expect(posts[1]?.corpo).toEqual({ arquivo: { nome: 'farol.png', tipo: 'image/png' } });
+  });
+
   it('campo recusado pelo servidor volta ao passo dele com a mensagem', async () => {
     servidor({
       'POST /api/campanhas': json(400, {

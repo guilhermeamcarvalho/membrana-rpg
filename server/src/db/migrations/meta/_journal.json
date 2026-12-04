@@ -225,6 +225,13 @@
       "when": 1796397687009,
       "tag": "0031_poi_oculto",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1796406878019,
+      "tag": "0032_capa_e_tipo_do_caso",
+      "breakpoints": true
     }
   ]
 }

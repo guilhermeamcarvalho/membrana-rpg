@@ -1,6 +1,8 @@
 // Envio de imagens. Registrado com o prefixo /api; todas as rotas exigem login.
 //   POST   /api/personagens/:id/imagem          foto ou token do personagem (multipart, até 5 MB)
 //   DELETE /api/personagens/:id/imagem/:tipo    tira a foto ou o token
+//   POST   /api/campanhas/:id/capa           capa do caso (mestre; capa.ts)
+//   DELETE /api/campanhas/:id/capa           tira a capa do caso
 //   GET    /api/arquivos/:nome                  entrega a imagem a quem é do caso (arquivos.ts)
 //   GET    /api/campanhas/:id/mapas              os mapas do caso (mestre; mapa.ts)
 //   POST   /api/campanhas/:id/mapas              envia um mapa (multipart, até 20 MB)
@@ -32,6 +34,7 @@ import {
   PERSONAGEM_NAO_ENCONTRADO,
 } from '../personagens/dados.ts';
 import { rotasDeArquivos } from './arquivos.ts';
+import { rotasDeCapa } from './capa.ts';
 import { rotasDeFaixas } from './faixas.ts';
 import { apagarSeLivre, converterImagem, salvarImagem } from './imagens.ts';
 import { rotasDeMapas } from './mapa.ts';
@@ -159,5 +162,6 @@ export const rotas: FastifyPluginAsync = async (app) => {
 
   rotasDeMapas(app);
   rotasDeFaixas(app);
+  rotasDeCapa(app);
   rotasDeArquivos(app);
 };

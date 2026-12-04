@@ -27,6 +27,7 @@ export interface Rascunho {
   passo: number;
   nome: string;
   gancho: string;
+  tipoDePersonagens: string;
   tom: Tom;
   formato: Formato;
   nivelInicial: string;
@@ -44,6 +45,7 @@ export const RASCUNHO_VAZIO: Rascunho = {
   passo: 0,
   nome: '',
   gancho: '',
+  tipoDePersonagens: '',
   tom: 'horror-investigativo',
   formato: 'campanha-curta',
   nivelInicial: '1',
@@ -117,6 +119,7 @@ export function montarPedido(r: Rascunho, agora: Date) {
   return {
     nome: r.nome,
     ...(r.gancho.trim() && { gancho: r.gancho }),
+    ...(r.tipoDePersonagens.trim() && { tipoDePersonagens: r.tipoDePersonagens }),
     sistemaId: ID_OP2,
     tom: r.tom,
     formato: r.formato,
@@ -132,7 +135,8 @@ export function montarPedido(r: Rascunho, agora: Date) {
 /** Em que passo cada campo do pedido é preenchido. */
 export function passoDoCampo(campo: string): number {
   const raiz = campo.split('.')[0] ?? '';
-  if (['nome', 'gancho', 'tom', 'formato', 'sistemaId'].includes(raiz)) return 0;
+  if (['nome', 'gancho', 'tipoDePersonagens', 'tom', 'formato', 'sistemaId'].includes(raiz))
+    return 0;
   if (['nivelInicial', 'dadosFisicos', 'fichasVisiveis'].includes(raiz)) return 1;
   if (['agenda', 'proximaSessao'].includes(raiz)) return 2;
   if (raiz === 'convite') return 3;

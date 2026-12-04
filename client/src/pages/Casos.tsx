@@ -30,6 +30,7 @@ import {
   quandoCurto,
   sessaoFutura,
 } from '../casos/formatos.ts';
+import { FaixaDaCapa, urlDaCapa } from '../casos/Capa.tsx';
 import {
   Async,
   Button,
@@ -108,7 +109,11 @@ function ItemDaLista({
       to={{ pathname: linkDoDossie(caso.id), search: busca }}
       aria-current={aberto ? 'page' : undefined}
     >
-      <Icon name="folder" {...(aberto && { className: papel.tom })} />
+      {caso.capa ? (
+        <FaixaDaCapa url={urlDaCapa(caso.capa)} className="casos-item-capa" />
+      ) : (
+        <Icon name="folder" {...(aberto && { className: papel.tom })} />
+      )}
       <div className="grow">
         <span className={`lab ${papel.tom}`}>
           Nº {numeroDoCaso(caso.numero)} · {papel.rotulo}
@@ -518,6 +523,9 @@ function ConteudoDoDossie({
     ['Sistema', caso.sistema.nome],
     ['Tom', TONS[caso.tom]],
     ['Formato', FORMATOS[caso.formato]],
+    ...(caso.tipoDePersonagens
+      ? [['Personagens', caso.tipoDePersonagens] as [string, string]]
+      : []),
     ['Agenda', caso.agenda ? agendaEmTexto(caso.agenda) : 'A combinar'],
     [
       'Grupo',
@@ -527,6 +535,7 @@ function ConteudoDoDossie({
 
   return (
     <>
+      {caso.capa && <FaixaDaCapa url={urlDaCapa(caso.capa)} className="dossie-capa" />}
       <header className="dossie-cabeca">
         <div className="col" style={{ gap: 6 }}>
           <span className="eyebrow dossie-lab">

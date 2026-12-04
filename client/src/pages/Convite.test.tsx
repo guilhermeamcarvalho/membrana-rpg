@@ -11,7 +11,14 @@ const CONVITE: ConvitePublico = {
   codigo: 'ERMIDA-3H33',
   estado: 'valido',
   vagasRestantes: 3,
-  campanha: { id: 'cmp_1', numero: 17, nome: 'O Sinal de Santa Ermida', gancho: null },
+  campanha: {
+    id: 'cmp_1',
+    numero: 17,
+    nome: 'O Sinal de Santa Ermida',
+    gancho: null,
+    tipoDePersonagens: null,
+    temCapa: false,
+  },
   mestre: { nome: 'Helena Duarte' },
   sistema: { nome: 'Ordem Paranormal II' },
   proximaSessao: null,
@@ -84,6 +91,27 @@ describe('cartão do convite', () => {
     expect(screen.getByText(/caso nº 017/)).toBeDefined();
     expect(screen.getByText(/Mestre: Helena Duarte · Ordem Paranormal II/)).toBeDefined();
     expect(screen.getByText('3 vagas')).toBeDefined();
+  });
+
+  it('sem capa, o cartão fica como antes; com capa, mostra a imagem e o tipo de personagens', async () => {
+    servidor();
+    abrir('/c/ermida-3h33');
+    const titulo = await screen.findByRole('heading', { name: 'O Sinal de Santa Ermida' });
+    expect(titulo.closest('.cartao-convite')?.querySelector('.cartao-capa')).toBeNull();
+    expect(screen.queryByText(/Personagens:/)).toBeNull();
+    cleanup();
+
+    servidor({
+      convite: {
+        ...CONVITE,
+        campanha: { ...CONVITE.campanha, temCapa: true, tipoDePersonagens: 'Agentes da Ordem' },
+      },
+    });
+    abrir('/c/ermida-3h33');
+    const comCapa = await screen.findByRole('heading', { name: 'O Sinal de Santa Ermida' });
+    const imagem = comCapa.closest('.cartao-convite')?.querySelector('.cartao-capa img');
+    expect(imagem?.getAttribute('src')).toBe('/api/convites/ERMIDA-3H33/capa');
+    expect(screen.getByText('Agentes da Ordem')).toBeDefined();
   });
 
   it('código que não existe mostra o erro', async () => {

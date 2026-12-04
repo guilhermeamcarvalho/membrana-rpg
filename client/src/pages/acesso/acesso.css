@@ -152,6 +152,14 @@
   padding: 22px 24px;
   transform: rotate(-1deg);
 }
+.cartao-capa {
+  height: 140px;
+  margin: -22px -24px 16px;
+}
+.cartao-personagens {
+  margin-top: 8px;
+  color: var(--ink-2);
+}
 .cartao-titulo {
   margin-top: 10px;
   color: var(--ink);
@@ -177,6 +185,10 @@
   }
   .cartao-convite {
     padding: 16px 18px;
+  }
+  .cartao-capa {
+    height: 110px;
+    margin: -16px -18px 12px;
   }
   .cartao-titulo {
     font-size: var(--t-h2);
