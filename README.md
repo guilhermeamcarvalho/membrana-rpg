@@ -47,7 +47,7 @@ membrana-rpg/
   client/        React + Vite (telas, palco Konva da mesa, áudio e componentes em src/ui/)
   server/        Fastify + Socket.IO + Drizzle/SQLite (rotas HTTP, sala ao vivo, migrações)
   shared/        Motor de regras OP2 v1.1, permissões e schemas Zod compartilhados
-  e2e/           Testes ponta a ponta do Playwright (jogador desktop/celular e mestre)
+  e2e/           Testes ponta a ponta do Playwright (jogador e investigação em desktop/celular, mestre)
   deploy/        Scripts de provisionamento do VPS, systemd, Caddy, backup e restauração
   design/        Fontes das telas (*.dc.html), tokens, HTMLs estáticos e PNGs
   docs/          Documentação de produto, arquitetura, regras, design, servidor e validação

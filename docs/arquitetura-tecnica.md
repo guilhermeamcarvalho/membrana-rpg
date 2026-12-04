@@ -1,6 +1,6 @@
 # Arquitetura técnica
 
-Atualizado em 02/12/2026 (até a migração `0027_conta_e_perfil.sql`) · @Guilherme
+Atualizado em 04/12/2026 (até a migração `0031_poi_oculto.sql`) · @Guilherme
 
 ## Visão geral
 
@@ -82,14 +82,14 @@ membrana-rpg/
   server/                Node 26 + Fastify + Socket.IO + Drizzle
     src/http/            rotas: auth (e-mail, Discord, confirmação, recuperação), campanhas (dossiê, escudo, notificações, registro, resumo, sessões), convites, personagens, itens, perfil, uploads
     src/mesa/            salas Socket.IO, estado em memória, projeção por papel, persistência
-    src/db/              schema.ts, migrações Drizzle (0000..0027), seed.ts
+    src/db/              schema.ts, migrações Drizzle (0000..0031), seed.ts
     src/e2e.ts           servidor em processo único para os testes Playwright
   shared/                código isomórfico compartilhado entre client e server
     src/regras/op2/      Ordem Paranormal II v1.1 (testes, passos, críticos, perfis, ocupações, criação, desafios, evolução, paranormal)
     src/schemas/         contratos Zod (mesa, ficha-op2, teste-op2, campanha, convite, dossiê, escudo, itens, personagem)
     src/mesa/            projeção por papel, breu, pistas, bibliotecas prontas, trilha
     src/permissoes.ts    regras de permissão usadas por rotas HTTP e Socket.IO
-  e2e/                   Playwright (jornada do jogador em desktop/celular, jornada do mestre + isolamento do Escudo)
+  e2e/                   Playwright (jornada do jogador e de investigação em desktop/celular, jornada do mestre + isolamento do Escudo)
   deploy/                scripts de provisionamento VPS, systemd, Caddyfile, backup e restauração
   design/                telas-fonte (*.dc.html), tokens, HTMLs gerados e PNGs
   docs/                  documentação do projeto
@@ -191,7 +191,7 @@ Todos os comandos enviados pelo cliente (`cmd`) e eventos enviados pelo servidor
 
 ## Modelo de dados
 
-O schema oficial fica em `server/src/db/schema.ts` (Drizzle + SQLite em modo WAL com `foreign_keys = ON`). Até a migração `0027_conta_e_perfil.sql`, o banco possui **28 tabelas**:
+O schema oficial fica em `server/src/db/schema.ts` (Drizzle + SQLite em modo WAL com `foreign_keys = ON`). Até a migração `0031_poi_oculto.sql`, o banco possui **28 tabelas**:
 
 ```mermaid
 erDiagram
@@ -238,7 +238,7 @@ erDiagram
 | **Contas e acesso** | `users` (`id`, `nome`, `email`, `email_confirmado_em`, `itens_prontos_recebidos`, `preferencias` JSON), `identities` (`user_id`, `provedor` `'email'\|'discord'`, `id_externo`, `senha_hash`), `email_tokens`, `password_resets` (`usado_em`, validade 30 min), `sessions` (`id` SHA-256 do cookie, `expira_em`, `manter`) |
 | **Sistema e casos** | `game_systems` (apenas Ordem Paranormal II, `tipo = 'op2'`, migração `0025`, com `config` JSON de dados, atributos, perícias, recursos e DT padrão), `campaigns` (`id`, `system_id`, `numero` único, `nome`, `gancho`, `proxima_sessao`, `tom`, `formato`, `nivel_inicial`, `dados_fisicos`, `fichas_visiveis`, `agenda` JSON, `encerrado_em`, `criado_por` — sem as colunas `rodadas`, removida na migração `0021`, e `dt_padrao`, removida na `0028`: a DT é do mestre em cada teste), `invites` (`codigo`, `vagas`, `usados`, `expira_em`), `memberships` (`campaign_id`, `user_id`, `papel`, `character_id` personagem em uso no caso, `invite_id`, `entrou_em`) |
 | **Personagens** | `characters` (`id`, `owner_id`, `campaign_id` **nulo** enquanto o personagem está só na lista do dono, `system_id`, `ficha` JSON, `foto`, `token_img`), `test_log` (histórico de testes feitos pela ficha, com `origem` `'virtual'\|'fisico'`) |
-| **Mapa e cena** | `maps` (`imagem`, `largura`, `altura`, `grade` JSON, `breu` JSON, `nevoa_areas` JSON, `ativo` com índice único parcial `maps_um_ativo`), `tokens` (`character_id` opcional, `nome`, `imagem`, `x`, `y`, `tamanho`, `oculto`), `props` (`imagem`, `x`, `y`, `tamanho`, `rotacao`, `travado`, `ordem`), `rooms` (`nome`, `area` JSON, `notas_mestre`), `pois` (`room_id`, `numero`, `nome`, `descricao`, `x`, `y`, `pericias` JSON, `informacoes` JSON, `desafio` JSON, `contexto_mestre`, `destino_map_id`), `poi_discoveries`, `poi_challenges` |
+| **Mapa e cena** | `maps` (`imagem`, `largura`, `altura`, `grade` JSON, `breu` JSON, `nevoa_areas` JSON, `ativo` com índice único parcial `maps_um_ativo`), `tokens` (`character_id` opcional, `nome`, `imagem`, `x`, `y`, `tamanho`, `oculto`), `props` (`imagem`, `x`, `y`, `tamanho`, `rotacao`, `travado`, `ordem`), `rooms` (`nome`, `area` JSON, `notas_mestre`), `pois` (`room_id`, `numero`, `nome`, `descricao`, `x`, `y`, `pericias` JSON, `informacoes` JSON com a perícia e a DT de cada informação (`0029`), `desafio` JSON com a tranca configurada pelo mestre (`0030`), `contexto_mestre`, `destino_map_id`, `oculto` escondido dos jogadores (`0031`)), `poi_discoveries`, `poi_challenges` |
 | **Pistas e itens** | `clues` (`map_id`, `titulo`, `texto`, `imagem`, `tamanho`, `nota_mestre`, `x`, `y`, `visivel`, `manter_visivel`, `descoberta`), `clue_holders` (`clue_id`, `character_id`, `apresentada`, `em`), `gm_items` (catálogo pessoal de itens do mestre, entregue às fichas de qualquer caso dele) |
 | **Áudio, mesa e dossiê** | `tracks` (músicas MP3/OGG/WAV do caso), `table_states` (`campaign_id`, `estado` JSON com combate/trilha/névoa/sessão, `seq`), `session_log` (`campaign_id`, `seq`, `tipo`, `dados` JSON), `gm_notes` (Escudo e guia de cena, só o mestre), `session_diary` (`nota` privada por autor e `resumo` publicado pelo mestre), `case_objectives` (objetivos do caso), `clue_boards` (quadro de pistas com posições, barbantes e notas) |
 
@@ -289,6 +289,9 @@ O CI (`.github/workflows/ci.yml`) executa em toda PR e push na `main`:
 6. **Ponta a ponta (`pnpm test:e2e`):** Playwright contra o servidor real (`server/src/e2e.ts`) em SQLite temporário:
    - `e2e/jogador.spec.ts` em `1440×900` (desktop) e `390×844` (celular): convite, criação de personagem, mesa, mover token, teste de perícia e apresentação de pista.
    - `e2e/mestre.spec.ts` em `1440×900`: criação de caso, convite, upload real de mapa PNG, névoa, breu, sala/POI/pista/segredo no Escudo, revelar sala, combate completo e prova de que o jogador conectado não recebe nada do Escudo (HTTP `403`, tráfego Socket.IO e DOM).
+   - `e2e/investigacao.spec.ts` em `1440×900` e `390×844`: o mestre cria pela tela do Escudo um ponto com informações por perícia e uma tranca; o jogador investiga, examina, erra a senha até emperrar e arromba com Luta. O mestre vê o mesmo histórico da tranca, e o tráfego Socket.IO do jogador nunca traz `senha`, `nivel`, `dt`, `pa`, `contextoMestre` nem a informação que ninguém descobriu.
+
+   **Dados viciados (só no teste):** `server/src/e2e.ts` sobe o app com um sorteio que primeiro consome uma fila de faces e, com a fila vazia, volta ao criptográfico. O teste põe as faces que quer com `POST /e2e/dados` (`{ dados: [{ valor, faces }] }`, helper `viciarDados` em `e2e/apoio.ts`), na ordem em que o servidor rola (num teste da ficha: atributo, perícia e extras). A rota é registrada só nesse arquivo: o app de produção (`criarApp` chamado por `server/src/index.ts`) não a tem, e o sorteio dele continua sendo o criptográfico.
 
 ## Decisões de arquitetura
 

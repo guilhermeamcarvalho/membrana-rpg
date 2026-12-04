@@ -1,13 +1,16 @@
 # Conferência requisito por requisito
 
-Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026
+Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e evidências atualizados depois da Fase 3 (investigação por perícia e tranca, `#193` a `#199`) em 04/12/2026 (`#211`)
 
 ## Resumo da validação
 
-- **Base verificada:** branch `fase-4/documentacao` sobre a `main` pós-Fase 4 (migração `0027_conta_e_perfil.sql`, regras **Ordem Paranormal 2 v1.1**).
+- **Base verificada:** `main` depois da Fase 3 (migração `0031_poi_oculto.sql`, regras **Ordem Paranormal 2 v1.1**).
 - **Evidências automatizadas executadas:**
-  - `pnpm test:coverage`: **106 arquivos / 1111 testes** passando, com **100% de cobertura** em `shared/src/regras/**/*.ts` e `shared/src/schemas/ficha-op2.ts`, incluindo `server/src/exemplos-das-regras.test.ts` (exemplos de `docs/regras-do-jogo.md`).
-  - `pnpm test:e2e`: **3/3 cenários Playwright** passando contra o servidor real (`e2e/jogador.spec.ts` em `1440×900` e `390×844`; `e2e/mestre.spec.ts` em `1440×900` com prova de isolamento do Escudo).
+  - `pnpm test:coverage`: **112 arquivos / 1179 testes** passando, com **100% de cobertura** em `shared/src/regras/**/*.ts` e `shared/src/schemas/ficha-op2.ts`, incluindo `server/src/exemplos-das-regras.test.ts` (exemplos de `docs/regras-do-jogo.md`).
+  - `pnpm test:e2e`: **5/5 cenários Playwright** passando contra o servidor real:
+    - `e2e/jogador.spec.ts` em `1440×900` e `390×844`;
+    - `e2e/mestre.spec.ts` em `1440×900`, com prova de isolamento do Escudo;
+    - `e2e/investigacao.spec.ts` em `1440×900` e `390×844`: mestre e jogador em navegadores diferentes passam por Investigar, Examinar, Destrancar e Arrombar no mesmo ponto, e o tráfego do jogador é conferido para não receber senha, DT, PA nem contexto do mestre. Os dados dessa jornada vêm de uma fila controlada que só existe no servidor de teste (veja `docs/arquitetura-tecnica.md`, "Ponta a ponta").
   - `pnpm lint`, `pnpm format:check`, `pnpm typecheck` e `pnpm build`: todos passando sem erros.
 
 ### Distribuição dos 66 requisitos avaliados
@@ -47,10 +50,10 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026
 | RF-22 | **Feito** | `client/src/mesa/painel/Breu.tsx`, `darkness.*` | `mestre.spec.ts` (cobrir tudo e revelar por sala) |
 | RF-23 | **Feito** | `client/src/mesa/Breu.tsx`, `shared/src/mesa/projecao.ts` | `projecao.test.ts` (oculta tokens/props sob breu) |
 | RF-24 | **Feito** | `client/src/mesa/Palco.tsx` (`onDrop`) | Arrastar e soltar imagem cria token (mestre) ou troca imagem (jogador) |
-| RF-30 | **Feito** | `client/src/mesa/CartaoPoi.tsx`, `poi.investigate` | Revelação automática por `DT ≤ faces(perícia)` gravada em `poi_discoveries` |
-| RF-31 | **Feito** | `client/src/mesa/CartaoPoi.tsx`, `poi.investigate` | Examinar (−1 PD sem novidade) e Interagir |
-| RF-32 | **Feito** | `shared/src/mesa/projecao.ts` (`PoiParaJogador`) | `projecao.test.ts` (tarja sem texto nem DT) |
-| RF-33 | **Feito** | `shared/src/regras/op2/desafios.ts`, `poi_challenges` | `desafios.test.ts` (100% cobertura) |
+| RF-30 | **Feito** | `client/src/mesa/CartaoPoi.tsx`, `poi.investigate` | Revelação automática por `DT ≤ faces(perícia)` gravada em `poi_discoveries`; `investigacao.spec.ts` (Percepção d6 revela só a DT 6, Pesquisa d4 não revela nada) |
+| RF-31 | **Feito** | `client/src/mesa/CartaoPoi.tsx`, `poi.investigate` | Examinar (−1 PD sem novidade) e Interagir; `investigacao.spec.ts` (Examinar alcança a DT 10 e, sem nada pendente, falha com −1 PD) |
+| RF-32 | **Feito** | `shared/src/mesa/projecao.ts` (`PoiParaJogador`) | `projecao.test.ts` (tarja sem texto nem DT); `investigacao.spec.ts` confere o tráfego Socket.IO do jogador |
+| RF-33 | **Feito** | `shared/src/regras/op2/desafios.ts`, `poi_challenges` | `desafios.test.ts` (100% cobertura); tranca com senha, Destrancar e Arrombar (`#195` a `#197`) na `investigacao.spec.ts` |
 | RF-34 | **Parcial** | `docs/regras-do-jogo.md`, `client/src/conteudo/` | Regras de Recapitular/Compartilhar disponíveis no Arquivo; **sem** botão dedicado no cartão de POI (feito via teste manual de Intuição/Pesquisa) |
 | RF-35 | **Feito** | `client/src/mesa/painel/ModalCombate.tsx`, `OrdemDaRodada.tsx`, `combat.*` | `mestre.spec.ts` (iniciar, passar rodada, encerrar) e limite de turno no combate |
 | RF-36 | **Feito** | `client/src/mesa/painel/DadosETestes.tsx`, `Resultado.tsx` | `jogador.spec.ts` (desktop e celular) |
