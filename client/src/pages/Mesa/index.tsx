@@ -558,6 +558,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
       meuPersonagemId={detalhe?.meuPersonagem?.id ?? null}
       versaoPersonagens={mesa.versaoPersonagens}
       combate={combate}
+      cena={visao.cena}
       meuId={meuId}
       membros={detalhe?.membros ?? []}
       personagens={personagens}

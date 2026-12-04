@@ -14,3 +14,4 @@ export * from './criacao.ts';
 export * from './evolucao.ts';
 export * from './paranormal.ts';
 export * from './exemplos.ts';
+export * from './acoes-da-cena.ts';

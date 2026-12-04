@@ -23,7 +23,9 @@ export type PrefixoDeId =
   | 'pst'
   | 'trk'
   | 'obj'
-  | 'anot';
+  | 'anot'
+  /** Pedido de Recapitular (RF-34). */
+  | 'rcp';
 
 export function novoId(prefixo: PrefixoDeId): string {
   return `${prefixo}_${gerar()}`;

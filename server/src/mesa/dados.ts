@@ -235,8 +235,9 @@ function semOMapa(salvo: Partial<EstadoDaMesa>): Partial<RestoDaMesa> {
 
 /** O que vai para `table_states`: campo a campo, para um campo novo no estado não ficar de fora. */
 function restoDe(estado: EstadoDaMesa): RestoDaMesa {
-  const { nevoa, combate = null, trilha, guia, escudo, pedidoDeTeste = null } = estado;
-  return { nevoa, combate, trilha, guia, escudo, pedidoDeTeste };
+  const { nevoa, combate = null, trilha, guia, escudo, pedidoDeTeste = null, cena } = estado;
+  // A cena (RF-34) só vai quando existe: mesas sem Recapitular nem Compartilhar ficam como antes.
+  return { nevoa, combate, trilha, guia, escudo, pedidoDeTeste, ...(cena && { cena }) };
 }
 
 /** Quem guarda cada pista no caso (`clue_holders`), já com título, texto e imagem para sobreviver à troca de mapa. */

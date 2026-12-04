@@ -2059,3 +2059,12 @@
 .definir-dt-campo {
   width: 72px;
 }
+
+/* Recapitular e Compartilhar (RF-34): a fala do jogador, como ele escreveu, para o mestre julgar. */
+.acoes-da-cena-pedido {
+  padding: 10px 12px;
+}
+.acoes-da-cena-fala {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

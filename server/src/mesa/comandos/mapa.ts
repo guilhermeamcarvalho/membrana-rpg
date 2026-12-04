@@ -2,6 +2,7 @@
 // Na troca, o mapa que sai é gravado antes (Mesa.ts) e o que entra vem do banco, com os tokens,
 // os props, o breu e a névoa por área dele.
 import { podeConduzirMesa } from '@membrana/shared';
+import { novaCena } from './cena.ts';
 import { exigirMapa, Recusa, type Contexto, type Tratadores } from './contexto.ts';
 
 function exigirMestre(ctx: Contexto) {
@@ -23,7 +24,8 @@ export const tratadoresDoMapa: Tratadores = {
     ctx.estado.salas = conteudo.salas;
     ctx.estado.pois = conteudo.pois;
     ctx.estado.pistas = conteudo.pistas;
-    return [{ type: 'map.activated', mapa: conteudo.mapa }];
+    // Mapa novo é cena nova: Recapitular e Compartilhar voltam a valer (RF-34).
+    return [{ type: 'map.activated', mapa: conteudo.mapa }, ...novaCena(ctx.estado)];
   },
 
   'map.grid'(ctx, { grade }) {

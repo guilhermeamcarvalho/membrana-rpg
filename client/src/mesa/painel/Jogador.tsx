@@ -1,11 +1,13 @@
 // Painel esquerdo da mesa (#75 e #73), dividido por papel. O jogador vê o cartão do personagem em
 // uso (CartaoDoPersonagem.tsx); o mestre, todas as fichas da mesa e as ameaças do Escudo
 // (FichasDoMestre.tsx), além do atalho para o Escudo.
-// Os dois veem a Ordem da rodada (OrdemDaRodada.tsx).
+// Os dois veem a Ordem da rodada (OrdemDaRodada.tsx) e as ações da cena, Recapitular e
+// Compartilhar (AcoesDaCena.tsx): o jogador pede, o mestre julga e começa outra cena.
 import { Link } from 'react-router';
 import {
   type BlocoDoEscudo,
   type CampanhaDetalhe,
+  type EstadoDaCena,
   type ComandoDaMesa,
   type EstadoDoCombate,
   type Membro,
@@ -16,6 +18,7 @@ import {
 } from '@membrana/shared';
 import { linkDaCampanha } from '../../casos/formatos.ts';
 import { Icon } from '../../ui/index.ts';
+import { AcoesDaCenaDoJogador, CenaDoMestre } from './AcoesDaCena.tsx';
 import { CartaoDoPersonagem } from './CartaoDoPersonagem.tsx';
 import { FichasDoMestre } from './FichasDoMestre.tsx';
 import { OrdemDaRodada } from './OrdemDaRodada.tsx';
@@ -27,6 +30,8 @@ export interface PainelEsquerdoProps {
   meuPersonagemId: string | null;
   versaoPersonagens: Readonly<Record<string, number>>;
   combate?: EstadoDoCombate | null;
+  /** Recapitular e Compartilhar da cena (RF-34). */
+  cena?: EstadoDaCena | null | undefined;
   meuId?: string;
   membros: readonly Membro[];
   personagens: readonly PersonagemNaMesa[];
@@ -83,6 +88,7 @@ export function Jogador({
   meuPersonagemId,
   versaoPersonagens,
   combate = null,
+  cena = null,
   meuId = '',
   membros,
   personagens,
@@ -115,6 +121,19 @@ export function Jogador({
           aoAbrirDadosAvulsos={aoAbrirDadosAvulsos}
           aoAbrirTestesDaFicha={aoAbrirTestesDaFicha}
         />
+      )}
+
+      {papel === 'mestre' ? (
+        <CenaDoMestre cena={cena} personagens={personagens} enviar={enviar} />
+      ) : (
+        meuPersonagemId && (
+          <AcoesDaCenaDoJogador
+            cena={cena}
+            personagens={personagens}
+            meuPersonagemId={meuPersonagemId}
+            enviar={enviar}
+          />
+        )
       )}
 
       <div className="mesa-bloco">

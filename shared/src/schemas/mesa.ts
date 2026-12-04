@@ -463,6 +463,26 @@ const groupAdjustPd = comando('group.adjustPd', {
 const sessionStart = comando('session.start', {});
 const sessionEnd = comando('session.end', {});
 
+// Recapitular e Compartilhar (RF-34, livro v1.1 p. 25): ações de investigação da cena, uma vez por
+// cena com sucesso. O texto é o que o personagem diz; o mestre lê.
+const falaDaCena = z
+  .string()
+  .trim()
+  .min(1, { error: 'Escreva o que o personagem diz.' })
+  .max(2000, { error: 'No máximo 2000 caracteres.' });
+/** O jogador recapitula: o pedido espera o mestre julgar se a recapitulação é coerente. */
+const sceneRecap = comando('scene.recap', { personagemId: id.optional(), texto: falaDaCena });
+/** O mestre julga: coerente, o servidor rola Intuição DT 10; incoerente, o pedido sai. */
+const sceneJudgeRecap = comando('scene.judgeRecap', { pedidoId: id, coerente: z.boolean() });
+/** O jogador explica uma pista a um aliado, que rola (sem gastar ação) a melhor entre Pesquisa e Intuição. */
+const sceneShare = comando('scene.share', {
+  personagemId: id.optional(),
+  aliadoId: id,
+  texto: falaDaCena,
+});
+/** O mestre começa outra cena: Recapitular e Compartilhar voltam a valer. */
+const sceneReset = comando('scene.reset', {});
+
 export const esquemaComando = z.discriminatedUnion(
   'type',
   [
@@ -524,6 +544,10 @@ export const esquemaComando = z.discriminatedUnion(
     groupAdjustPd,
     sessionStart,
     sessionEnd,
+    sceneRecap,
+    sceneJudgeRecap,
+    sceneShare,
+    sceneReset,
   ],
   { error: 'Comando desconhecido.' },
 );
@@ -550,6 +574,8 @@ const ROTULOS: Record<string, string> = {
   personagemId: 'personagem',
   poiId: 'ponto de interesse',
   faixaId: 'faixa',
+  aliadoId: 'aliado',
+  pedidoId: 'pedido',
 };
 
 function campoDe(caminho: readonly PropertyKey[]): string {
@@ -857,6 +883,41 @@ export interface EstadoDaMesa {
   sessao?: SessaoDeJogo | null;
   /** Quantas sessões o caso já teve: a próxima é a seguinte. */
   sessoes?: number;
+  /** Recapitular e Compartilhar da cena atual (RF-34). Ausente em mesas salvas antes dela. */
+  cena?: EstadoDaCena | null;
+}
+
+/** As ações de investigação que valem uma vez por cena com sucesso (livro v1.1, p. 25). */
+export const ACOES_DA_CENA = ['recapitular', 'compartilhar'] as const;
+export type AcaoDaCena = (typeof ACOES_DA_CENA)[number];
+/** A DT de Recapitular e de Compartilhar é fixa no livro. */
+export const DT_DAS_ACOES_DA_CENA = 10;
+
+/** Quem acertou: com alguém aqui, a ação fica fechada para todos até a próxima cena. */
+export interface AcertoNaCena {
+  personagemId: string;
+  /** ISO. */
+  em: string;
+}
+
+/** Uma recapitulação esperando o mestre dizer se é coerente. */
+export interface PedidoDeRecapitular {
+  id: string;
+  personagemId: string;
+  autorId: string;
+  texto: string;
+  /** ISO. */
+  em: string;
+}
+
+export interface EstadoDaCena {
+  acertos: Record<AcaoDaCena, AcertoNaCena | null>;
+  /** Para o jogador, só os pedidos dele. */
+  pedidos: PedidoDeRecapitular[];
+}
+
+export function cenaVazia(): EstadoDaCena {
+  return { acertos: { recapitular: null, compartilhar: null }, pedidos: [] };
 }
 
 /** Uma sessão de jogo aberta pelo mestre (4.05): a numeração conta a partir de 1. */
@@ -928,6 +989,8 @@ export interface VisaoDaMesa {
   trilha: TrilhaTocando | null;
   /** A sessão de jogo aberta agora (todos veem). */
   sessao?: SessaoDeJogo | null;
+  /** Recapitular e Compartilhar da cena: o jogador recebe só os próprios pedidos. */
+  cena?: EstadoDaCena | null;
   /** Só o mestre. */
   salas?: SalaNaMesa[];
   guia?: string;
@@ -1027,6 +1090,8 @@ export type EventoDaMesaSemSeq =
   /** O mestre abriu ou encerrou uma sessão de jogo: vão para o registro e para a linha do tempo. */
   | { type: 'session.started'; sessao: SessaoDeJogo }
   | { type: 'session.ended'; numero: number; em: string }
+  /** Recapitular ou Compartilhar mudou: pedido novo, julgado, acerto ou cena nova. */
+  | { type: 'scene.changed'; cena: EstadoDaCena }
   | {
       type: 'group.testRequested';
       autorId: string;
