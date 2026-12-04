@@ -501,6 +501,7 @@ describe('Ficha: abas Itens, Pistas, Anotações e Histórico (#54)', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Tirar Lanterna' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Tirar' }));
     await waitFor(() => {
       expect(ultimoPut(chamadas)?.itens.map((i) => i.nome)).not.toContain('Lanterna');
     });

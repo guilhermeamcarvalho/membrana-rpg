@@ -34,6 +34,7 @@ import {
   textoDoTotal,
   textoDoVeredito,
   useCarga,
+  useConfirmacao,
 } from '../../ui/index.ts';
 import { DefinirDt } from '../../mesa/DefinirDt.tsx';
 
@@ -78,6 +79,7 @@ function Itens({
 }) {
   const [nome, setNome] = useState('');
   const [erro, setErro] = useState<string | null>(null);
+  const { confirmar, janela } = useConfirmacao();
   const espacos = espacosDeItens(ficha.atributos);
   const ocupados = espacosOcupados(ficha.itens);
 
@@ -114,6 +116,7 @@ function Itens({
           Passa do limite do Físico ({espacos} espaços). Dá para carregar assim; o mestre decide.
         </span>
       )}
+      {janela}
       {ocupados === 0 ? (
         <p className="small muted">Nenhum item.</p>
       ) : (
@@ -131,7 +134,14 @@ function Itens({
                   icon={<Icon name="trash" size="sm" />}
                   aria-label={`Tirar ${item.nome}`}
                   onClick={() => {
-                    mudar((f) => ({ ...f, itens: f.itens.filter((i) => i.id !== item.id) }));
+                    confirmar({
+                      titulo: `Tirar ${item.nome}?`,
+                      mensagem: 'O item sai da ficha.',
+                      rotulo: 'Tirar',
+                      aoConfirmar: () => {
+                        mudar((f) => ({ ...f, itens: f.itens.filter((i) => i.id !== item.id) }));
+                      },
+                    });
                   }}
                 />
               )}

@@ -11,7 +11,7 @@ import {
   type RespostaDoComando,
   type SalaNaMesa,
 } from '@membrana/shared';
-import { Button, Field, Icon, Input, Textarea, useToast } from '../ui/index.ts';
+import { Button, Field, Icon, Input, Textarea, useConfirmacao, useToast } from '../ui/index.ts';
 import { cores } from './cores.ts';
 import {
   cliqueNoPoligono,
@@ -196,6 +196,7 @@ function CartaoDaSala({
   aoHover?: ((salaId: string | null) => void) | undefined;
 }) {
   const avisos = useToast();
+  const { confirmar, janela } = useConfirmacao();
   const [aberto, setAberto] = useState(false);
   const [nome, setNome] = useState(sala.nome);
   const [notas, setNotas] = useState(sala.notasMestre);
@@ -289,12 +290,18 @@ function CartaoDaSala({
             aria-label={`Excluir sala ${sala.nome}`}
             title="Excluir sala"
             onClick={() => {
-              void enviar({ type: 'room.delete', salaId: sala.id }).then((r) => {
-                if (!r.ok)
-                  avisos.show({ type: 'err', title: 'Não deu para remover', text: r.motivo });
+              confirmar({
+                titulo: `Excluir a sala ${sala.nome}?`,
+                mensagem: 'A sala sai do mapa. Os pontos de interesse dela ficam sem sala.',
+                aoConfirmar: () =>
+                  enviar({ type: 'room.delete', salaId: sala.id }).then((r) => {
+                    if (!r.ok)
+                      avisos.show({ type: 'err', title: 'Não deu para remover', text: r.motivo });
+                  }),
               });
             }}
           />
+          {janela}
         </div>
       </div>
       {aberto && (

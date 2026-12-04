@@ -1,7 +1,17 @@
 // Lista de blocos editáveis com cadastro em modal para painéis do Escudo (#92).
 import { useState } from 'react';
 import { DADOS, type BlocoDoEscudo, type Dado, type FichaDeAmeaca } from '@membrana/shared';
-import { Button, Checkbox, Field, Icon, Input, Modal, Select, Textarea } from '../../ui/index.ts';
+import {
+  Button,
+  Checkbox,
+  Field,
+  Icon,
+  Input,
+  Modal,
+  Select,
+  Textarea,
+  useConfirmacao,
+} from '../../ui/index.ts';
 import { RoladorDeAmeaca } from './Ameacas.tsx';
 
 // Patamares de ameaça conforme Ordem 2 · Livro de Regras da Mesa v1.1 (Cap. 8, p. 53).
@@ -193,6 +203,7 @@ export function BlocosEditaveis({
   const [fichaNova, setFichaNova] = useState<FichaDeAmeaca>({ ...PRESETS_PATAMAR.capanga });
   const [editandoFichaId, setEditandoFichaId] = useState<string | null>(null);
   const [fichaDraft, setFichaDraft] = useState<FichaDeAmeaca>(PRESETS_PATAMAR.capanga);
+  const { confirmar, janela } = useConfirmacao();
 
   function abrirFicha(bloco: BlocoDoEscudo) {
     setFichaDraft(bloco.ficha ?? { ...PRESETS_PATAMAR.capanga });
@@ -230,6 +241,7 @@ export function BlocosEditaveis({
 
   return (
     <div className="col" style={{ gap: 10 }}>
+      {janela}
       <div>
         <Button
           size="sm"
@@ -291,7 +303,14 @@ export function BlocosEditaveis({
                       icon={<Icon name="trash" size="sm" />}
                       aria-label={`Remover ${bloco.titulo}`}
                       onClick={() => {
-                        aoMudar(blocos.filter((b) => b.id !== bloco.id));
+                        confirmar({
+                          titulo: `Remover ${bloco.titulo}?`,
+                          mensagem: 'O bloco sai do escudo.',
+                          rotulo: 'Remover',
+                          aoConfirmar: () => {
+                            aoMudar(blocos.filter((b) => b.id !== bloco.id));
+                          },
+                        });
                       }}
                     />
                   </div>

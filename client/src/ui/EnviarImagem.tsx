@@ -15,6 +15,7 @@ import { ErroDaApi, pedir } from '../auth/api.ts';
 import { SeletorDePronto } from '../mesa/painel/SeletorDePronto.tsx';
 import { urlDaImagem } from '../mesa/prontos.ts';
 import { Button } from './Button.tsx';
+import { useConfirmacao } from './Confirmacao.tsx';
 import { Avatar, Banner } from './Display.tsx';
 import { Icon } from './Icon.tsx';
 import { Modal } from './Overlay.tsx';
@@ -195,6 +196,7 @@ export function EnviarImagem({
   const [escolhendoPronto, setEscolhendoPronto] = useState(false);
   const [enquadramento, setEnquadramento] = useState<Enquadramento>(CENTRO);
   const [tamanho, setTamanho] = useState<Tamanho | null>(null);
+  const { confirmar, janela } = useConfirmacao();
 
   // A prévia de um arquivo local é um endereço blob: solta quando não precisa mais.
   useEffect(() => {
@@ -311,6 +313,7 @@ export function EnviarImagem({
 
   return (
     <Modal open={open} onClose={fechar} title="Foto e token">
+      {janela}
       {entrada('foto', entradaDaFoto)}
       {entrada('token', entradaDoToken)}
 
@@ -396,7 +399,14 @@ export function EnviarImagem({
                   size="sm"
                   icon={<Icon name="trash" size="sm" />}
                   disabled={enviando !== null}
-                  onClick={() => void enviar('foto', null)}
+                  onClick={() => {
+                    confirmar({
+                      titulo: 'Tirar a foto?',
+                      mensagem: `A foto de ${personagem.nome} sai da ficha.`,
+                      rotulo: 'Tirar',
+                      aoConfirmar: () => enviar('foto', null),
+                    });
+                  }}
                 >
                   Tirar foto
                 </Button>
@@ -442,7 +452,14 @@ export function EnviarImagem({
                   size="sm"
                   icon={<Icon name="trash" size="sm" />}
                   disabled={enviando !== null}
-                  onClick={() => void enviar('token', null)}
+                  onClick={() => {
+                    confirmar({
+                      titulo: 'Tirar o token?',
+                      mensagem: `${personagem.nome} volta ao token padrão na mesa.`,
+                      rotulo: 'Tirar',
+                      aoConfirmar: () => enviar('token', null),
+                    });
+                  }}
                 >
                   Tirar token
                 </Button>

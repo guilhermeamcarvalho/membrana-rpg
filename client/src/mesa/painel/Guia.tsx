@@ -19,6 +19,7 @@ import {
   Input,
   Select,
   Textarea,
+  useConfirmacao,
   useToast,
 } from '../../ui/index.ts';
 
@@ -66,6 +67,7 @@ export function Guia({
   aoAbrirPoi,
 }: GuiaDaCenaNaMesaProps) {
   const avisos = useToast();
+  const { confirmar, janela } = useConfirmacao();
   const [notas, setNotas] = useState<NotasDoEscudo | null>(null);
   const [editandoAbertura, setEditandoAbertura] = useState(false);
   const [aberturaDraft, setAberturaDraft] = useState('');
@@ -200,6 +202,7 @@ export function Guia({
 
   return (
     <div className="col mesa-guia" style={{ gap: 12, padding: '8px 12px 16px' }}>
+      {janela}
       {/* 1. Abertura para ler em voz alta */}
       <section className="col" aria-label="Abertura da cena" style={{ gap: 6 }}>
         <div className="row between" style={{ alignItems: 'center' }}>
@@ -320,7 +323,14 @@ export function Guia({
                   icon={<Icon name="close" size="sm" />}
                   aria-label={`Remover etapa ${item.texto}`}
                   onClick={() => {
-                    removerPasso(item.id);
+                    confirmar({
+                      titulo: 'Remover a etapa?',
+                      mensagem: `“${item.texto}” sai do roteiro.`,
+                      rotulo: 'Remover',
+                      aoConfirmar: () => {
+                        removerPasso(item.id);
+                      },
+                    });
                   }}
                 />
               </div>
