@@ -53,6 +53,7 @@ const DIARIO: RespostaDoDiario = {
       },
     },
   ],
+  pagina: { pagina: 1, paginas: 1, total: 1, porPagina: 5 },
 };
 
 const LINHA: RespostaDaLinhaDoTempo = {
@@ -74,6 +75,7 @@ const LINHA: RespostaDaLinhaDoTempo = {
     },
   ],
   personagens: [],
+  pagina: { pagina: 1, paginas: 1, total: 1, porPagina: 5 },
 } as unknown as RespostaDaLinhaDoTempo;
 
 /** c1: Marta joga; c2: Marta é a mestra. */
@@ -93,8 +95,8 @@ function servidorDoDossie(extra: Respostas = {}) {
   for (const id of ['c1', 'c2']) {
     rotas[`GET /api/campanhas/${id}/quadro`] = json(200, QUADRO);
     rotas[`GET /api/campanhas/${id}/objetivos`] = json(200, { objetivos: OBJETIVOS });
-    rotas[`GET /api/campanhas/${id}/diario`] = json(200, DIARIO);
-    rotas[`GET /api/campanhas/${id}/linha-do-tempo`] = json(200, LINHA);
+    rotas[`GET /api/campanhas/${id}/diario?pagina=1`] = json(200, DIARIO);
+    rotas[`GET /api/campanhas/${id}/linha-do-tempo?pagina=1`] = json(200, LINHA);
   }
   return servidor({ ...rotas, ...extra });
 }

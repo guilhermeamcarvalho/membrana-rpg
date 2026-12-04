@@ -1,19 +1,23 @@
 // Rotas do dossiê do caso (RF-06), além do resumo: Diário (4.05), Quadro de pistas (4.06),
 // Objetivos e Linha do tempo (4.07). Todos os membros leem; o que cada um pode mudar está em cada
 // rota. As sessões vêm do registro da mesa (sessoes.ts).
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   aplicarNoQuadro,
   esquemaEdicaoDeObjetivo,
   esquemaNovoObjetivo,
   esquemaOperacaoDoQuadro,
+  esquemaPaginaPedida,
   esquemaPublicacaoDoResumo,
   esquemaTextoDoDiario,
+  fatiar,
   podeEditarCampanha,
   quadroVazio,
   RecusaNoQuadro,
+  SESSOES_POR_PAGINA_DO_DIARIO,
   TIPOS_DA_LINHA_DO_TEMPO,
+  TRECHOS_POR_PAGINA_DA_LINHA,
   type ObjetivoDoCaso,
   type PistaNoQuadro,
   type QuadroDePistas,
@@ -92,35 +96,49 @@ function lerDiario(
   campanhaId: string,
   usuarioId: string,
   mestre: boolean,
+  paginaPedida: number,
 ): RespostaDoDiario {
-  const linhas = db
-    .select()
-    .from(sessionDiary)
-    .where(eq(sessionDiary.campaignId, campanhaId))
-    .all();
-  const sessoes: SessaoNoDiario[] = sessoesDoCaso(db, campanhaId)
-    .reverse()
-    .map((sessao) => {
-      const daSessao = linhas.filter((l) => l.sessao === sessao.numero);
-      const nota = daSessao.find((l) => l.tipo === 'nota' && l.autorId === usuarioId);
-      const resumo = daSessao.find((l) => l.tipo === 'resumo');
-      // O resumo é do mestre: rascunho só ele vê; publicado, todos.
-      const resumoVisivel = resumo && (mestre || resumo.publicadoEm !== null) ? resumo : null;
-      return {
-        ...semTrecho(sessao),
-        minhaNota: nota
-          ? { texto: nota.texto, atualizadoEm: nota.atualizadoEm.toISOString() }
-          : null,
-        resumo: resumoVisivel
-          ? {
-              texto: resumoVisivel.texto,
-              publicadoEm: resumoVisivel.publicadoEm?.toISOString() ?? null,
-              atualizadoEm: resumoVisivel.atualizadoEm.toISOString(),
-            }
-          : null,
-      };
-    });
-  return { sessoes };
+  const { itens: daPagina, pagina } = fatiar(
+    sessoesDoCaso(db, campanhaId).reverse(),
+    paginaPedida,
+    SESSOES_POR_PAGINA_DO_DIARIO,
+  );
+  // Só as notas e resumos das sessões desta página.
+  const linhas =
+    daPagina.length === 0
+      ? []
+      : db
+          .select()
+          .from(sessionDiary)
+          .where(
+            and(
+              eq(sessionDiary.campaignId, campanhaId),
+              inArray(
+                sessionDiary.sessao,
+                daPagina.map((s) => s.numero),
+              ),
+            ),
+          )
+          .all();
+  const sessoes: SessaoNoDiario[] = daPagina.map((sessao) => {
+    const daSessao = linhas.filter((l) => l.sessao === sessao.numero);
+    const nota = daSessao.find((l) => l.tipo === 'nota' && l.autorId === usuarioId);
+    const resumo = daSessao.find((l) => l.tipo === 'resumo');
+    // O resumo é do mestre: rascunho só ele vê; publicado, todos.
+    const resumoVisivel = resumo && (mestre || resumo.publicadoEm !== null) ? resumo : null;
+    return {
+      ...semTrecho(sessao),
+      minhaNota: nota ? { texto: nota.texto, atualizadoEm: nota.atualizadoEm.toISOString() } : null,
+      resumo: resumoVisivel
+        ? {
+            texto: resumoVisivel.texto,
+            publicadoEm: resumoVisivel.publicadoEm?.toISOString() ?? null,
+            atualizadoEm: resumoVisivel.atualizadoEm.toISOString(),
+          }
+        : null,
+    };
+  });
+  return { sessoes, pagina };
 }
 
 /* ---------- Quadro ---------- */
@@ -174,11 +192,15 @@ function listarObjetivos(db: Banco, campanhaId: string): ObjetivoDoCaso[] {
 
 export function rotasDoDossie(app: FastifyInstance) {
   /* Diário: cada um lê as próprias notas e o resumo publicado; o mestre, também o rascunho. */
-  app.get<{ Params: { id: string } }>('/:id/diario', (request) => {
-    const usuario = usuarioLogado(request);
-    const { mestre } = noCaso(app, request.params.id, usuario);
-    return lerDiario(app.db, request.params.id, usuario.id, mestre);
-  });
+  app.get<{ Params: { id: string }; Querystring: Record<string, unknown> }>(
+    '/:id/diario',
+    (request) => {
+      const usuario = usuarioLogado(request);
+      const { mestre } = noCaso(app, request.params.id, usuario);
+      const { pagina } = esquemaPaginaPedida.parse(request.query);
+      return lerDiario(app.db, request.params.id, usuario.id, mestre, pagina);
+    },
+  );
 
   app.put<{ Params: { id: string; numero: string } }>('/:id/diario/:numero/nota', (request) => {
     const usuario = usuarioLogado(request);
@@ -337,25 +359,36 @@ export function rotasDoDossie(app: FastifyInstance) {
   );
 
   /* Linha do tempo: sessões, pistas apresentadas, revelações e cenas, como cada um pode ver. */
-  app.get<{ Params: { id: string } }>('/:id/linha-do-tempo', (request): RespostaDaLinhaDoTempo => {
-    const usuario = usuarioLogado(request);
-    const { id } = request.params;
-    noCaso(app, id, usuario);
-    const quem = espectadorNoCaso(app.db, id, usuario);
-    const sessoes = sessoesDoCaso(app.db, id);
-    const eventos = projetarRegistro(quem, eventosDoRegistro(app.db, id, TIPOS_DA_LINHA_DO_TEMPO));
-    // Em ordem: cada evento entra no trecho da sua sessão; o que veio fora de uma sessão
-    // aberta forma um trecho sem sessão, entre as outras.
-    const trechos: TrechoDaLinhaDoTempo[] = [];
-    for (const evento of eventos) {
-      const sessao = sessaoDoEvento(sessoes, evento.seq);
-      const ultimo = trechos.at(-1);
-      if (ultimo && (ultimo.sessao?.numero ?? null) === (sessao?.numero ?? null)) {
-        ultimo.eventos.push(evento);
-      } else {
-        trechos.push({ sessao: sessao ? semTrecho(sessao) : null, eventos: [evento] });
+  app.get<{ Params: { id: string }; Querystring: Record<string, unknown> }>(
+    '/:id/linha-do-tempo',
+    (request): RespostaDaLinhaDoTempo => {
+      const usuario = usuarioLogado(request);
+      const { id } = request.params;
+      noCaso(app, id, usuario);
+      const quem = espectadorNoCaso(app.db, id, usuario);
+      const sessoes = sessoesDoCaso(app.db, id);
+      const eventos = projetarRegistro(
+        quem,
+        eventosDoRegistro(app.db, id, TIPOS_DA_LINHA_DO_TEMPO),
+      );
+      // Em ordem: cada evento entra no trecho da sua sessão; o que veio fora de uma sessão
+      // aberta forma um trecho sem sessão, entre as outras.
+      const trechos: TrechoDaLinhaDoTempo[] = [];
+      for (const evento of eventos) {
+        const sessao = sessaoDoEvento(sessoes, evento.seq);
+        const ultimo = trechos.at(-1);
+        if (ultimo && (ultimo.sessao?.numero ?? null) === (sessao?.numero ?? null)) {
+          ultimo.eventos.push(evento);
+        } else {
+          trechos.push({ sessao: sessao ? semTrecho(sessao) : null, eventos: [evento] });
+        }
       }
-    }
-    return { trechos: trechos.reverse(), personagens: personagensNaMesa(app.db, id) };
-  });
+      const { itens, pagina } = fatiar(
+        trechos.reverse(),
+        esquemaPaginaPedida.parse(request.query).pagina,
+        TRECHOS_POR_PAGINA_DA_LINHA,
+      );
+      return { trechos: itens, personagens: personagensNaMesa(app.db, id), pagina };
+    },
+  );
 }

@@ -20,6 +20,7 @@ export * from './schemas/itens.ts';
 export * from './regras/itens-prontos.ts';
 export * from './codigo.ts';
 export * from './agenda.ts';
+export * from './paginacao.ts';
 export * from './privacidade.ts';
 export * from './schemas/ficha-op2.ts';
 export * from './schemas/personagem.ts';

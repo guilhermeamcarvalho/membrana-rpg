@@ -1,10 +1,19 @@
 // Linha do tempo do caso (4.07): gerada do registro da mesa, por sessão. Mostra quando cada sessão
 // começou e terminou, as pistas apresentadas ao grupo, as informações reveladas e as mudanças de
 // cena, como cada pessoa pode ver. Da sessão mais recente para a mais antiga.
+import { useState } from 'react';
 import type { EventoDaMesa, RespostaDaLinhaDoTempo, TrechoDaLinhaDoTempo } from '@membrana/shared';
 import { pedir } from '../../auth/api.ts';
 import { hora, quandoCurto } from '../../casos/formatos.ts';
-import { Async, EmptyState, Icon, Skeleton, useCarga, type NomeDoIcone } from '../../ui/index.ts';
+import {
+  Async,
+  EmptyState,
+  Icon,
+  Paginacao,
+  Skeleton,
+  useCarga,
+  type NomeDoIcone,
+} from '../../ui/index.ts';
 
 function linha(
   evento: EventoDaMesa,
@@ -57,7 +66,11 @@ function tituloDoTrecho(trecho: TrechoDaLinhaDoTempo): { titulo: string; quando:
 
 export function LinhaDoTempo({ campanhaId }: { campanhaId: string }) {
   const url = `/api/campanhas/${encodeURIComponent(campanhaId)}/linha-do-tempo`;
-  const uso = useCarga(url, (signal) => pedir<RespostaDaLinhaDoTempo>(url, { signal }));
+  const [pagina, setPagina] = useState(1);
+  // A página vai depois do "#": enquanto a próxima carrega, a atual continua na tela.
+  const uso = useCarga(`${url}#${String(pagina)}`, (signal) =>
+    pedir<RespostaDaLinhaDoTempo>(`${url}?pagina=${String(pagina)}`, { signal }),
+  );
   return (
     <Async
       uso={uso}
@@ -81,38 +94,46 @@ export function LinhaDoTempo({ campanhaId }: { campanhaId: string }) {
       {(d) => {
         const nomes = new Map(d.personagens.map((p) => [p.id, p.nome]));
         return (
-          <ol className="col linha-do-tempo">
-            {d.trechos.map((trecho) => {
-              const { titulo, quando } = tituloDoTrecho(trecho);
-              const linhas = trecho.eventos
-                .map((e) => ({ seq: e.seq, linha: linha(e, nomes) }))
-                .filter((l) => l.linha !== null);
-              return (
-                <li
-                  key={`${String(trecho.sessao?.numero ?? 'fora')}-${String(trecho.eventos[0]?.seq ?? 0)}`}
-                  className="col linha-trecho"
-                >
-                  <div className="row between wrapx">
-                    <h3 className="h3">{titulo}</h3>
-                    {quando && <span className="small muted">{quando}</span>}
-                  </div>
-                  <ul className="col linha-eventos">
-                    {linhas.map(({ seq, linha: l }) =>
-                      l ? (
-                        <li key={seq} className="row linha-evento">
-                          <Icon name={l.icone} size="sm" />
-                          <span className="grow">{l.texto}</span>
-                          {l.quando && (
-                            <span className="small muted">{hora(new Date(l.quando))}</span>
-                          )}
-                        </li>
-                      ) : null,
-                    )}
-                  </ul>
-                </li>
-              );
-            })}
-          </ol>
+          <div className="col">
+            <ol className="col linha-do-tempo">
+              {d.trechos.map((trecho) => {
+                const { titulo, quando } = tituloDoTrecho(trecho);
+                const linhas = trecho.eventos
+                  .map((e) => ({ seq: e.seq, linha: linha(e, nomes) }))
+                  .filter((l) => l.linha !== null);
+                return (
+                  <li
+                    key={`${String(trecho.sessao?.numero ?? 'fora')}-${String(trecho.eventos[0]?.seq ?? 0)}`}
+                    className="col linha-trecho"
+                  >
+                    <div className="row between wrapx">
+                      <h3 className="h3">{titulo}</h3>
+                      {quando && <span className="small muted">{quando}</span>}
+                    </div>
+                    <ul className="col linha-eventos">
+                      {linhas.map(({ seq, linha: l }) =>
+                        l ? (
+                          <li key={seq} className="row linha-evento">
+                            <Icon name={l.icone} size="sm" />
+                            <span className="grow">{l.texto}</span>
+                            {l.quando && (
+                              <span className="small muted">{hora(new Date(l.quando))}</span>
+                            )}
+                          </li>
+                        ) : null,
+                      )}
+                    </ul>
+                  </li>
+                );
+              })}
+            </ol>
+            <Paginacao
+              pagina={d.pagina}
+              rotulo="Páginas da linha do tempo"
+              carregando={d.pagina.pagina !== pagina}
+              aoMudar={setPagina}
+            />
+          </div>
         );
       }}
     </Async>

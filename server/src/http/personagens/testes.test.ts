@@ -6,12 +6,13 @@ import {
   type FichaOp2,
   type Personagem,
   type RegistroDeTeste,
+  type RespostaDoHistorico,
 } from '@membrana/shared';
 import { eq } from 'drizzle-orm';
 import { campaigns, testLog } from '../../db/schema.ts';
 import type { EventoDaMesa } from '../../mesa/index.ts';
 import { appDeTeste, pessoaLogada } from '../../teste/apoio.ts';
-import { LIMITE_DO_HISTORICO } from './testes.ts';
+import { TESTES_POR_PAGINA } from './testes.ts';
 
 let app: FastifyInstance | undefined;
 afterEach(async () => {
@@ -86,13 +87,14 @@ function testar(a: FastifyInstance, quem: Pessoa, id: string, payload: object) {
   });
 }
 
-async function historico(a: FastifyInstance, quem: Pessoa, id: string) {
+async function historico(a: FastifyInstance, quem: Pessoa, id: string, pagina?: string) {
   const r = await a.inject({
     method: 'GET',
-    url: `/api/personagens/${id}/testes`,
+    url: `/api/personagens/${id}/testes${pagina === undefined ? '' : `?pagina=${pagina}`}`,
     cookies: quem.cookies,
   });
-  return { status: r.statusCode, testes: r.json<{ testes: RegistroDeTeste[] }>().testes };
+  const corpo = r.json<RespostaDoHistorico>();
+  return { status: r.statusCode, testes: corpo.testes, pagina: corpo.pagina };
 }
 
 type Resposta = { teste: RegistroDeTeste; personagem: Personagem };
@@ -263,14 +265,32 @@ describe('GET /api/personagens/:id/testes', () => {
     expect(testes[0]?.resultado.total).toBe(5);
   });
 
-  it(`guarda no máximo ${String(LIMITE_DO_HISTORICO)} na resposta`, async () => {
+  it(`devolve ${String(TESTES_POR_PAGINA)} por página, com páginas numeradas`, async () => {
     const { a, bia, davi } = await mesaPronta({ ...fichaDoDavi(), impeto: 3 });
-    for (let i = 0; i < LIMITE_DO_HISTORICO + 1; i += 1) {
+    const quantos = TESTES_POR_PAGINA * 2 + 3;
+    for (let i = 0; i < quantos; i += 1) {
       rolar([5, 6], [9, 10]);
       await testar(a, bia, davi.id, { periciaId: 'maquinas' });
     }
-    const { testes } = await historico(a, bia, davi.id);
-    expect(testes).toHaveLength(LIMITE_DO_HISTORICO);
+    const primeira = await historico(a, bia, davi.id);
+    expect(primeira.testes).toHaveLength(TESTES_POR_PAGINA);
+    expect(primeira.pagina).toEqual({
+      pagina: 1,
+      paginas: 3,
+      total: quantos,
+      porPagina: TESTES_POR_PAGINA,
+    });
+
+    const ultima = await historico(a, bia, davi.id, '3');
+    expect(ultima.testes).toHaveLength(3);
+    // As páginas não se repetem: juntas, são o histórico inteiro, do mais novo ao mais antigo.
+    const segunda = await historico(a, bia, davi.id, '2');
+    const ids = [...primeira.testes, ...segunda.testes, ...ultima.testes].map((t) => t.id);
+    expect(new Set(ids).size).toBe(quantos);
+
+    // Além da última, ou inválida: fica numa página que existe.
+    expect((await historico(a, bia, davi.id, '99')).pagina.pagina).toBe(3);
+    expect((await historico(a, bia, davi.id, 'x')).pagina.pagina).toBe(1);
   });
 
   it('segue a visibilidade da ficha: outro jogador não vê', async () => {

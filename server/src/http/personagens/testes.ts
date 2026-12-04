@@ -10,7 +10,10 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
   atributoDaPericia,
+  calcularPagina,
   ErroDeRegra,
+  esquemaPaginaPedida,
+  inicioDaPagina,
   esquemaPedidoDeTeste,
   esquemaTesteInformado,
   migrarFicha,
@@ -20,6 +23,7 @@ import {
   type OrigemDoTeste,
   type PericiaOp2,
   type RegistroDeTeste,
+  type RespostaDoHistorico,
   type TesteDaFicha,
 } from '@membrana/shared';
 import { characters, memberships, testLog, users } from '../../db/schema.ts';
@@ -48,8 +52,8 @@ const esquemaDtDoTeste = z
   })
   .strict();
 
-/** Quantos testes o histórico devolve. */
-export const LIMITE_DO_HISTORICO = 50;
+/** Quantos testes cada página do histórico traz. */
+export const TESTES_POR_PAGINA = 10;
 
 /** O que fica na coluna `registro`: o RegistroDeTeste sem os ids, o autor e a data. */
 type Registro = Pick<
@@ -250,47 +254,66 @@ export function rotasDeTestes(app: FastifyInstance) {
     },
   );
 
-  app.get<{ Params: { id: string } }>('/personagens/:id/testes', (request) => {
-    const linha = carregar(app.db, request.params.id);
-    const usuario = usuarioLogado(request);
-    const acesso = acessoAo(app.db, usuario, linha);
-    const mestre = ehMestreDoCaso(app, linha, usuario.id);
-    if (!acesso.conhece) throw PERSONAGEM_NAO_ENCONTRADO;
-    if (!acesso.podeVer) {
-      throw new ErroDaApi(
-        403,
-        'FICHA_OCULTA',
-        'Esta ficha não está aberta aos outros jogadores (pelo caso ou por quem a criou).',
+  app.get<{ Params: { id: string }; Querystring: Record<string, unknown> }>(
+    '/personagens/:id/testes',
+    (request): RespostaDoHistorico => {
+      const linha = carregar(app.db, request.params.id);
+      const usuario = usuarioLogado(request);
+      const acesso = acessoAo(app.db, usuario, linha);
+      const mestre = ehMestreDoCaso(app, linha, usuario.id);
+      if (!acesso.conhece) throw PERSONAGEM_NAO_ENCONTRADO;
+      if (!acesso.podeVer) {
+        throw new ErroDaApi(
+          403,
+          'FICHA_OCULTA',
+          'Esta ficha não está aberta aos outros jogadores (pelo caso ou por quem a criou).',
+        );
+      }
+      const doPersonagem = eq(testLog.characterId, linha.personagem.id);
+      const total =
+        app.db
+          .select({ n: sql<number>`count(*)` })
+          .from(testLog)
+          .where(doPersonagem)
+          .get()?.n ?? 0;
+      const pagina = calcularPagina(
+        total,
+        esquemaPaginaPedida.parse(request.query).pagina,
+        TESTES_POR_PAGINA,
       );
-    }
-    const testes: RegistroDeTeste[] = app.db
-      .select({
-        id: testLog.id,
-        campanhaId: testLog.campaignId,
-        origem: testLog.origem,
-        registro: testLog.registro,
-        criadoEm: testLog.criadoEm,
-        autorId: users.id,
-        autorNome: users.nome,
-      })
-      .from(testLog)
-      .leftJoin(users, eq(users.id, testLog.userId))
-      .where(eq(testLog.characterId, linha.personagem.id))
-      // Dois testes no mesmo milissegundo: vale a ordem de gravação.
-      .orderBy(desc(testLog.criadoEm), sql`${testLog}.rowid desc`)
-      .limit(LIMITE_DO_HISTORICO)
-      .all()
-      .map((t) => ({
-        id: t.id,
-        personagemId: linha.personagem.id,
-        campanhaId: t.campanhaId,
-        autor: t.autorId && t.autorNome !== null ? { id: t.autorId, nome: t.autorNome } : null,
-        origem: t.origem,
-        ...(t.registro as Registro),
-        em: t.criadoEm.toISOString(),
-      }));
-    return {
-      testes: mestre ? testes : testes.map((t) => registroParaJogador(t, { dono: acesso.ehDono })),
-    };
-  });
+      const testes: RegistroDeTeste[] = app.db
+        .select({
+          id: testLog.id,
+          campanhaId: testLog.campaignId,
+          origem: testLog.origem,
+          registro: testLog.registro,
+          criadoEm: testLog.criadoEm,
+          autorId: users.id,
+          autorNome: users.nome,
+        })
+        .from(testLog)
+        .leftJoin(users, eq(users.id, testLog.userId))
+        .where(doPersonagem)
+        // Dois testes no mesmo milissegundo: vale a ordem de gravação.
+        .orderBy(desc(testLog.criadoEm), sql`${testLog}.rowid desc`)
+        .limit(TESTES_POR_PAGINA)
+        .offset(inicioDaPagina(pagina))
+        .all()
+        .map((t) => ({
+          id: t.id,
+          personagemId: linha.personagem.id,
+          campanhaId: t.campanhaId,
+          autor: t.autorId && t.autorNome !== null ? { id: t.autorId, nome: t.autorNome } : null,
+          origem: t.origem,
+          ...(t.registro as Registro),
+          em: t.criadoEm.toISOString(),
+        }));
+      return {
+        testes: mestre
+          ? testes
+          : testes.map((t) => registroParaJogador(t, { dono: acesso.ehDono })),
+        pagina,
+      };
+    },
+  );
 }

@@ -2,6 +2,7 @@
 // Linha do tempo (4.07), e o "Desde a última sessão" da Central (4.08). As sessões são as que o
 // mestre abre e encerra na mesa (`session.start` / `session.end`).
 import { z } from 'zod';
+import type { Pagina } from '../paginacao.ts';
 import type { PericiaOp2 } from '../regras/op2/index.ts';
 import type { CampanhaNaLista } from './campanha.ts';
 import type { EventoDaMesa, PersonagemNaMesa } from './mesa.ts';
@@ -45,9 +46,14 @@ export interface SessaoNoDiario extends SessaoDoCaso {
   } | null;
 }
 
+/** Uma página do diário: as sessões da mais nova para a mais antiga. */
 export interface RespostaDoDiario {
   sessoes: SessaoNoDiario[];
+  pagina: Pagina;
 }
+
+/** Quantas sessões cada página do diário mostra. */
+export const SESSOES_POR_PAGINA_DO_DIARIO = 5;
 
 /* ---------- Objetivos (4.07) ---------- */
 
@@ -227,11 +233,16 @@ export interface TrechoDaLinhaDoTempo {
   eventos: EventoDaMesa[];
 }
 
+/** Uma página da linha do tempo: os trechos (sessões) do mais novo para o mais antigo. */
 export interface RespostaDaLinhaDoTempo {
   trechos: TrechoDaLinhaDoTempo[];
   /** Para dizer quem apresentou cada pista. */
   personagens: PersonagemNaMesa[];
+  pagina: Pagina;
 }
+
+/** Quantos trechos (sessões) cada página da linha do tempo mostra. */
+export const TRECHOS_POR_PAGINA_DA_LINHA = 5;
 
 /* ---------- Desde a última sessão (4.08) ---------- */
 

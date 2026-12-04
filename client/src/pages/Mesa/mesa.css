@@ -1274,8 +1274,7 @@
   border-bottom: 1px solid var(--line);
 }
 
-.chat-carregar-mais,
-.registro-carregar-mais {
+.chat-carregar-mais {
   align-self: center;
   padding: 5px 12px;
   border: 1px solid var(--line-2);
@@ -1285,15 +1284,15 @@
   cursor: pointer;
 }
 
-.chat-carregar-mais:hover,
-.registro-carregar-mais:hover {
+.chat-carregar-mais:hover {
   color: var(--text);
 }
 
-.registro-mais {
-  display: flex;
-  justify-content: center;
-  padding-top: 4px;
+/* As páginas do registro ficam presas embaixo da coluna, fora da rolagem da lista. */
+.registro-paginacao {
+  flex: none;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
 }
 
 .mesa-busca {

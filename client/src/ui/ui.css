@@ -1498,3 +1498,77 @@ textarea.fld {
     transform: scale(1.25);
   }
 }
+
+/* ---------- Páginas numeradas ---------- */
+.paginacao {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  justify-content: center;
+  padding-top: var(--s2);
+}
+
+.paginacao-numeros {
+  display: flex;
+  gap: var(--s1);
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paginacao-seta,
+.paginacao-numero {
+  display: inline-flex;
+  gap: var(--s1);
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0 var(--s2);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  background: var(--panel-2);
+  font: 600 var(--t-sm) var(--f-ui);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.paginacao-numero.on {
+  border-color: var(--red-hi);
+  background: var(--red-a12);
+}
+
+.paginacao-seta:disabled,
+.paginacao-numero:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.paginacao-salto {
+  padding: 0 var(--s1);
+  color: var(--muted);
+}
+
+.paginacao-onde {
+  display: none;
+}
+
+/* No celular: só as setas e "6 de 12", para caber numa linha com alvos de toque grandes. */
+@media (max-width: 480px) {
+  .paginacao {
+    justify-content: space-between;
+  }
+
+  .paginacao-numeros {
+    display: none;
+  }
+
+  .paginacao-onde {
+    display: inline;
+  }
+
+  .paginacao-seta {
+    min-height: 44px;
+  }
+}

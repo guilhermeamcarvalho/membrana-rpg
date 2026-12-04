@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type {
   ComandoDaMesa,
   EventoDaMesa,
@@ -9,7 +9,7 @@ import type {
   RespostaDoComando,
 } from '@membrana/shared';
 import { Chat, interpretarEntradaDoChat, LOTE_DO_CHAT } from './Chat.tsx';
-import { filtrarAcontecimentos, LOTE_DO_REGISTRO, Registro } from './Registro.tsx';
+import { filtrarAcontecimentos, REGISTRO_POR_PAGINA, Registro } from './Registro.tsx';
 
 afterEach(() => {
   cleanup();
@@ -368,8 +368,9 @@ describe('Registro (Acontecimentos)', () => {
     expect(screen.getByText(/Rodada 2/)).toBeDefined();
   });
 
-  it('mostra o mais recente primeiro, busca por texto e pagina lotes antigos no Registro', () => {
-    const muitos: EventoDaMesa[] = Array.from({ length: LOTE_DO_REGISTRO + 5 }, (_, i) => ({
+  it('mostra o mais recente primeiro, busca por texto e separa o Registro em páginas numeradas', () => {
+    const quantos = REGISTRO_POR_PAGINA + 5;
+    const muitos: EventoDaMesa[] = Array.from({ length: quantos }, (_, i) => ({
       type: 'round.started',
       numero: i + 1,
       seq: i + 1,
@@ -379,17 +380,21 @@ describe('Registro (Acontecimentos)', () => {
       <Registro eventos={muitos} papel="mestre" membros={MEMBROS} personagens={PERSONAGENS} />,
     );
 
-    expect(screen.getByText(`Rodada ${String(LOTE_DO_REGISTRO + 5)}`)).toBeDefined();
+    expect(screen.getByText(`Rodada ${String(quantos)}`)).toBeDefined();
     expect(screen.queryByText('Rodada 1')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Mostrar mais antigos (5)' }));
+    const barra = screen.getByRole('navigation', { name: 'Páginas do registro' });
+    fireEvent.click(within(barra).getByRole('button', { name: 'Página 2' }));
     expect(screen.getByText('Rodada 1')).toBeDefined();
+    expect(screen.queryByText(`Rodada ${String(quantos)}`)).toBeNull();
 
+    // Buscar volta para a primeira página dos resultados.
     fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar no registro' }), {
       target: { value: 'rodada 3' },
     });
     expect(screen.getByText('Rodada 3')).toBeDefined();
     expect(screen.queryByText('Rodada 1')).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Páginas do registro' })).toBeNull();
   });
 });
 
