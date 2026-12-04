@@ -490,4 +490,28 @@ describe('CartaoPoi (issue 194)', () => {
     );
     expect(screen.queryByRole('button', { name: /Arrombar/ })).toBeNull();
   });
+
+  it('o mestre esconde e revela o ponto pelo cartão do mapa', () => {
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    const cartao = (poi: PoiNaMesa) => (
+      <ToastProvider>
+        <CartaoPoi
+          poi={poi}
+          papel="mestre"
+          meuPersonagemId={null}
+          novasInfoIds={[]}
+          enviar={enviar}
+          aoFechar={vi.fn()}
+        />
+      </ToastProvider>
+    );
+    const { rerender } = render(cartao(poiDoMestre()));
+    expect(screen.queryByText(/os jogadores não veem/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar dos jogadores' }));
+    expect(enviar).toHaveBeenCalledWith({ type: 'poi.update', poiId: 'poi_1', oculto: true });
+
+    rerender(cartao({ ...poiDoMestre(), oculto: true }));
+    expect(screen.getByText('Escondido: os jogadores não veem este ponto.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Revelar para os jogadores' })).toBeTruthy();
+  });
 });

@@ -85,6 +85,7 @@ export const tratadoresDeSalas: Tratadores = {
       desafio,
       contextoMestre,
       destinoMapaId,
+      oculto,
     },
   ) {
     exigirMestre(ctx);
@@ -110,6 +111,7 @@ export const tratadoresDeSalas: Tratadores = {
       }),
       contextoMestre: contextoMestre ?? '',
       destinoMapaId: destinoMapaId ?? null,
+      oculto: oculto ?? false,
     };
     ctx.estado.pois.push(poi);
     return [{ type: 'poi.changed', poiId: poi.id, poi }];
@@ -130,6 +132,7 @@ export const tratadoresDeSalas: Tratadores = {
       desafio,
       contextoMestre,
       destinoMapaId,
+      oculto,
     },
   ) {
     exigirMestre(ctx);
@@ -179,6 +182,7 @@ export const tratadoresDeSalas: Tratadores = {
     }
     if (contextoMestre !== undefined) poi.contextoMestre = contextoMestre;
     if (destinoMapaId !== undefined) poi.destinoMapaId = destinoMapaId;
+    if (oculto !== undefined) poi.oculto = oculto;
     return [{ type: 'poi.changed', poiId: poi.id, poi }];
   },
 

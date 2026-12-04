@@ -272,6 +272,48 @@ describe('Escudo do mestre', () => {
     fireEvent.click(within(modalFicha).getByRole('button', { name: 'Fechar' }));
   });
 
+  it('esconde e revela um ponto de interesse dos jogadores', async () => {
+    const poi = {
+      id: 'poi_alcapao',
+      salaId: null,
+      numero: 1,
+      nome: 'Alçapão',
+      x: 50,
+      y: 50,
+      descricao: '',
+      contextoMestre: '',
+      pericias: [],
+      informacoes: [],
+      desafio: null,
+    };
+    pedirMock.mockResolvedValue({ ...dadosIniciais(), pois: [poi] });
+    abrirEscudo();
+
+    const ocultar = await screen.findByRole('button', { name: 'Ocultar Alçapão' });
+    pedirMock.mockResolvedValueOnce({ ...dadosIniciais(), pois: [{ ...poi, oculto: true }] });
+    fireEvent.click(ocultar);
+    await waitFor(() => {
+      expect(pedirMock).toHaveBeenCalledWith(
+        '/api/campanhas/cmp_1/escudo/comandos',
+        expect.objectContaining({
+          body: JSON.stringify({ type: 'poi.update', poiId: 'poi_alcapao', oculto: true }),
+        }),
+      );
+    });
+    expect(await screen.findByText('Oculto')).toBeDefined();
+
+    pedirMock.mockResolvedValueOnce({ ...dadosIniciais(), pois: [poi] });
+    fireEvent.click(screen.getByRole('button', { name: 'Revelar Alçapão' }));
+    await waitFor(() => {
+      expect(pedirMock).toHaveBeenCalledWith(
+        '/api/campanhas/cmp_1/escudo/comandos',
+        expect.objectContaining({
+          body: JSON.stringify({ type: 'poi.update', poiId: 'poi_alcapao', oculto: false }),
+        }),
+      );
+    });
+  });
+
   it('configura tranca no EditorPoi a partir de modelo pronto, mostra senha e dispara ações de mestre (issue 195)', async () => {
     const poiInicial = {
       id: 'poi_cofre',

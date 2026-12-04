@@ -697,6 +697,7 @@ function CartaoDoPoi({
             {poi.nome}
           </b>
           {mapaDestino && <Tag tone="gold">→ {mapaDestino.nome}</Tag>}
+          {poi.oculto && <Tag>Oculto</Tag>}
         </div>
         <div className="row" style={{ gap: 4 }}>
           {poi.informacoes.length > 0 && (
@@ -712,6 +713,15 @@ function CartaoDoPoi({
                 .join(' · ')}
             </span>
           )}
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={<Icon name={poi.oculto ? 'eyeoff' : 'eye'} size="sm" />}
+            aria-label={poi.oculto ? `Revelar ${poi.nome}` : `Ocultar ${poi.nome}`}
+            title={poi.oculto ? 'Revelar para os jogadores' : 'Ocultar dos jogadores'}
+            aria-pressed={Boolean(poi.oculto)}
+            onClick={() => void atualizar({ oculto: !poi.oculto })}
+          />
           <Button
             size="sm"
             variant="ghost"
@@ -787,6 +797,7 @@ export function EditorPoi({
   const [destinoNovo, setDestinoNovo] = useState('');
   const [descricaoNova, setDescricaoNova] = useState('');
   const [contextoNovo, setContextoNovo] = useState('');
+  const [ocultoNovo, setOcultoNovo] = useState(false);
   const [busca, setBusca] = useState('');
   const [pontoModal, setPontoModal] = useState<Ponto>(
     centroPadrao ?? { x: mapa ? mapa.largura / 2 : 200, y: mapa ? mapa.altura / 2 : 200 },
@@ -802,6 +813,7 @@ export function EditorPoi({
       ...(destinoNovo && { destinoMapaId: destinoNovo }),
       ...(descricaoNova.trim() && { descricao: descricaoNova.trim() }),
       ...(contextoNovo.trim() && { contextoMestre: contextoNovo.trim() }),
+      ...(ocultoNovo && { oculto: true }),
       x: ponto.x,
       y: ponto.y,
     });
@@ -811,6 +823,7 @@ export function EditorPoi({
       setDestinoNovo('');
       setDescricaoNova('');
       setContextoNovo('');
+      setOcultoNovo(false);
       setModalAberto(false);
     } else {
       avisos.show({ type: 'err', title: 'Não deu para criar o ponto', text: r.motivo });
@@ -906,6 +919,13 @@ export function EditorPoi({
           </Field>
         </>
       )}
+      <Checkbox
+        label="Criar escondido dos jogadores"
+        checked={ocultoNovo}
+        onChange={(e) => {
+          setOcultoNovo(e.target.checked);
+        }}
+      />
       <Button
         size="sm"
         variant="primary"

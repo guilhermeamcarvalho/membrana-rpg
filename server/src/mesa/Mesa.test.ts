@@ -14,7 +14,7 @@ import { campaigns, characters, memberships, sessionLog, testLog, tracks } from 
 import { bancoDeTeste, casoDeTeste, mapaDeTeste } from '../teste/apoio.ts';
 import type { ResultadoDoComando } from './Mesa.ts';
 import { temTratador } from './comandos/index.ts';
-import { projetarEventos } from './projecao.ts';
+import { projetarEstado, projetarEventos } from './projecao.ts';
 import { casasEmVolta } from './comandos/tokens.ts';
 import { Mesas } from './mesas.ts';
 
@@ -1082,6 +1082,67 @@ describe('salas e pontos de interesse (#82, #83)', () => {
     expect(m.mesa.aplicar(m.ana, { type: 'poi.investigate', poiId, modo: 'liberar' }).ok).toBe(
       true,
     );
+  });
+
+  it('ponto escondido: o jogador não recebe nem age nele até o mestre revelar', () => {
+    const m = montar({ sorteio: () => 0.5 });
+    const bia = { id: m.bia.id, papel: 'jogador' as const, personagemId: m.davi };
+    const criar = m.mesa.aplicar(m.ana, {
+      type: 'poi.create',
+      nome: 'Cofre escondido',
+      x: 100,
+      y: 100,
+      oculto: true,
+      desafio: {
+        tipo: 'tranca',
+        tranca: {
+          dados: { quantidade: 2, faces: 4 },
+          tentativasMaximas: 6,
+          arrombar: { dt: 6, pa: 6 },
+        },
+      },
+    });
+    if (!criar.ok) throw new Error(criar.motivo);
+    const poiId = m.mesa.estado.pois[0]?.id ?? '';
+    expect(m.mesa.estado.pois[0]?.oculto).toBe(true);
+    // Criado escondido: nem o evento chega ao jogador.
+    expect(projetarEventos(bia, criar.eventos, criar.antes, criar.depois)).toEqual([]);
+    expect(projetarEstado(bia, m.mesa.estado).pois).toEqual([]);
+
+    const sumiu = 'Esse ponto de interesse não existe neste mapa.';
+    expect(
+      motivo(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId, modo: 'investigar' })),
+    ).toBe(sumiu);
+    expect(motivo(m.mesa.aplicar(m.bia, { type: 'poi.unlock', poiId, palpite: [1, 1] }))).toBe(
+      sumiu,
+    );
+    expect(motivo(m.mesa.aplicar(m.bia, { type: 'poi.force', poiId }))).toBe(sumiu);
+    // O jogador não revela sozinho.
+    expect(
+      motivo(m.mesa.aplicar(m.bia, { type: 'poi.update', poiId, oculto: false })),
+    ).toBeTruthy();
+
+    // O mestre revela: o ponto chega inteiro, sem o campo `oculto`.
+    const revelar = m.mesa.aplicar(m.ana, { type: 'poi.update', poiId, oculto: false });
+    if (!revelar.ok) throw new Error(revelar.motivo);
+    const chegou = projetarEventos(bia, revelar.eventos, revelar.antes, revelar.depois);
+    expect(chegou).toEqual([
+      expect.objectContaining({
+        type: 'poi.changed',
+        poiId,
+        poi: expect.objectContaining({ nome: 'Cofre escondido' }) as unknown,
+      }),
+    ]);
+    expect(JSON.stringify(chegou)).not.toContain('oculto');
+    // Revelado, o jogador já age nele.
+    eventos(m.mesa.aplicar(m.bia, { type: 'poi.force', poiId }));
+
+    // Esconder de novo: some da vista do jogador.
+    const esconder = m.mesa.aplicar(m.ana, { type: 'poi.update', poiId, oculto: true });
+    if (!esconder.ok) throw new Error(esconder.motivo);
+    expect(projetarEventos(bia, esconder.eventos, esconder.antes, esconder.depois)).toEqual([
+      expect.objectContaining({ type: 'poi.changed', poiId, poi: null }),
+    ]);
   });
 
   it('desafio já superado é recusado sem gastar ação, teste nem PV', () => {

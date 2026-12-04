@@ -431,6 +431,8 @@ export const pois = sqliteTable(
     desafio: text('desafio', { mode: 'json' }).$type<DesafioDoPoi>(),
     contextoMestre: text('contexto_mestre').notNull().default(''),
     destinoMapId: text('destino_map_id').references(() => maps.id, { onDelete: 'set null' }),
+    /** Escondido dos jogadores até o mestre revelar. */
+    oculto: integer('oculto', { mode: 'boolean' }).notNull().default(false),
   },
   (t) => [index('pois_map').on(t.mapId)],
 );

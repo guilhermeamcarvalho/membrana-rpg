@@ -107,8 +107,11 @@ export const tratadoresDeInvestigacao: Tratadores = {
 
     if (!poi) throw new Recusa('Esse ponto de interesse não existe neste mapa.');
 
-    // Sob o breu, o jogador nem recebe o ponto: responde como se não existisse.
-    if (!podeConduzirMesa(ctx.quem, ctx.campanha) && sobBreu(ctx.estado.breu, poi)) {
+    // Escondido pelo mestre ou sob o breu, o jogador nem recebe o ponto: responde como se não existisse.
+    if (
+      !podeConduzirMesa(ctx.quem, ctx.campanha) &&
+      (poi.oculto || sobBreu(ctx.estado.breu, poi))
+    ) {
       throw new Recusa('Esse ponto de interesse não existe neste mapa.');
     }
 

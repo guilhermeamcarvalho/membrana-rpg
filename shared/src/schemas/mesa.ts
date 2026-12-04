@@ -293,6 +293,7 @@ const poiCreate = comando('poi.create', {
   desafio: esquemaDesafioDoPoi.optional(),
   contextoMestre: textoLongo.optional(),
   destinoMapaId: id.nullable().optional(),
+  oculto: z.boolean().optional(),
 });
 const poiUpdate = comando('poi.update', {
   poiId: id,
@@ -307,6 +308,7 @@ const poiUpdate = comando('poi.update', {
   desafio: esquemaDesafioDoPoi.optional(),
   contextoMestre: textoLongo.optional(),
   destinoMapaId: id.nullable().optional(),
+  oculto: z.boolean().optional(),
 }).refine(algumCampo('poiId'), NADA_PARA_MUDAR);
 const poiDelete = comando('poi.delete', { poiId: id });
 
@@ -682,6 +684,8 @@ export interface PoiNaMesa {
   contextoMestre: string;
   /** Atalho para entrar em outro mapa (#167). Nunca vai para o jogador. */
   destinoMapaId?: string | null | undefined;
+  /** Escondido dos jogadores até o mestre revelar: o jogador nem recebe o ponto. */
+  oculto?: boolean | undefined;
 }
 
 /**

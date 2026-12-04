@@ -311,6 +311,25 @@ export function CartaoPoi({
               </div>
             )}
 
+            {/* Escondido, o jogador nem recebe o ponto; revelado, ele aparece para todos. */}
+            <Button
+              size="sm"
+              variant={poi.oculto ? 'primary' : 'secondary'}
+              icon={<Icon name={poi.oculto ? 'eye' : 'eyeoff'} size="sm" />}
+              aria-pressed={Boolean(poi.oculto)}
+              disabled={enviando}
+              onClick={() =>
+                void disparar({ type: 'poi.update', poiId: poi.id, oculto: !poi.oculto })
+              }
+            >
+              {poi.oculto ? 'Revelar para os jogadores' : 'Ocultar dos jogadores'}
+            </Button>
+            {poi.oculto && (
+              <span className="small muted" role="status">
+                Escondido: os jogadores não veem este ponto.
+              </span>
+            )}
+
             {poi.descricao.trim() && (
               <Button
                 size="sm"
