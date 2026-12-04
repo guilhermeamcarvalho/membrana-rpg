@@ -29,7 +29,7 @@ export default defineConfig({
     },
     {
       name: 'celular',
-      testMatch: /jogador\.spec\.ts/,
+      testMatch: /(jogador|investigacao)\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 390, height: 844 },

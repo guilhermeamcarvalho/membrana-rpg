@@ -77,7 +77,13 @@ export function PainelRelogiosESegredos({
   const [modalSegredo, setModalSegredo] = useState(false);
   const [tituloSegredo, setTituloSegredo] = useState('');
   const [textoSegredo, setTextoSegredo] = useState('');
-  const [abertoSegredoId, setAbertoSegredoId] = useState<string | null>(null);
+  /** O segredo em edição no modal, com o rascunho dos campos. */
+  const [edicao, setEdicao] = useState<{
+    id: string;
+    titulo: string;
+    texto: string;
+    revelado: string;
+  } | null>(null);
   const { confirmar, janela } = useConfirmacao();
 
   function criarRelogio() {
@@ -121,6 +127,21 @@ export function PainelRelogiosESegredos({
     setTituloSegredo('');
     setTextoSegredo('');
     setModalSegredo(false);
+  }
+
+  function salvarSegredo() {
+    if (!edicao) return;
+    const titulo = edicao.titulo.trim();
+    if (!titulo) return;
+    const revelado = edicao.revelado.trim();
+    aoMudarSegredos(
+      segredos.map((s) =>
+        s.id === edicao.id
+          ? { ...s, titulo, texto: edicao.texto.trim(), reveladoNaSessao: revelado || null }
+          : s,
+      ),
+    );
+    setEdicao(null);
   }
 
   return (
@@ -229,7 +250,6 @@ export function PainelRelogiosESegredos({
         ) : (
           <div className="col" style={{ gap: 8 }}>
             {segredos.map((seg) => {
-              const aberto = abertoSegredoId === seg.id;
               return (
                 <div key={seg.id} className="mesa-bloco card" style={{ padding: '10px 12px' }}>
                   <div className="row between" style={{ gap: 8 }}>
@@ -244,12 +264,17 @@ export function PainelRelogiosESegredos({
                         size="sm"
                         variant="ghost"
                         aria-label={`Editar ${seg.titulo}`}
-                        aria-expanded={aberto}
+                        aria-haspopup="dialog"
                         onClick={() => {
-                          setAbertoSegredoId(aberto ? null : seg.id);
+                          setEdicao({
+                            id: seg.id,
+                            titulo: seg.titulo,
+                            texto: seg.texto,
+                            revelado: seg.reveladoNaSessao ?? '',
+                          });
                         }}
                       >
-                        {aberto ? 'Fechar' : 'Editar'}
+                        Editar
                       </Button>
                       <Button
                         size="sm"
@@ -269,51 +294,10 @@ export function PainelRelogiosESegredos({
                       />
                     </div>
                   </div>
-                  {!aberto && seg.texto && (
+                  {seg.texto && (
                     <p className="small muted" style={{ marginTop: 4 }}>
                       {seg.texto}
                     </p>
-                  )}
-                  {aberto && (
-                    <div className="col" style={{ gap: 8, marginTop: 8 }}>
-                      <Field label="Título do segredo">
-                        <Input
-                          value={seg.titulo}
-                          onChange={(e) => {
-                            const titulo = e.target.value;
-                            aoMudarSegredos(
-                              segredos.map((s) => (s.id === seg.id ? { ...s, titulo } : s)),
-                            );
-                          }}
-                        />
-                      </Field>
-                      <Field label="Detalhes">
-                        <Textarea
-                          rows={2}
-                          value={seg.texto}
-                          onChange={(e) => {
-                            const texto = e.target.value;
-                            aoMudarSegredos(
-                              segredos.map((s) => (s.id === seg.id ? { ...s, texto } : s)),
-                            );
-                          }}
-                        />
-                      </Field>
-                      <Field label="Revelado na sessão">
-                        <Input
-                          placeholder="Ex.: 3 (deixe vazio se ainda oculto)"
-                          value={seg.reveladoNaSessao ?? ''}
-                          onChange={(e) => {
-                            const limpo = e.target.value.trim();
-                            aoMudarSegredos(
-                              segredos.map((s) =>
-                                s.id === seg.id ? { ...s, reveladoNaSessao: limpo || null } : s,
-                              ),
-                            );
-                          }}
-                        />
-                      </Field>
-                    </div>
                   )}
                 </div>
               );
@@ -321,6 +305,60 @@ export function PainelRelogiosESegredos({
           </div>
         )}
       </div>
+
+      <Modal
+        open={edicao !== null}
+        title={`Editar segredo · ${segredos.find((s) => s.id === edicao?.id)?.titulo ?? ''}`}
+        onClose={() => {
+          setEdicao(null);
+        }}
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setEdicao(null);
+              }}
+            >
+              Cancelar
+            </Button>
+            <Button variant="primary" disabled={!edicao?.titulo.trim()} onClick={salvarSegredo}>
+              Salvar
+            </Button>
+          </>
+        }
+      >
+        {edicao && (
+          <div className="col" style={{ gap: 10 }}>
+            <Field label="Título do segredo">
+              <Input
+                value={edicao.titulo}
+                onChange={(e) => {
+                  setEdicao({ ...edicao, titulo: e.target.value });
+                }}
+              />
+            </Field>
+            <Field label="Detalhes">
+              <Textarea
+                rows={3}
+                value={edicao.texto}
+                onChange={(e) => {
+                  setEdicao({ ...edicao, texto: e.target.value });
+                }}
+              />
+            </Field>
+            <Field label="Revelado na sessão">
+              <Input
+                placeholder="Ex.: 3 (deixe vazio se ainda oculto)"
+                value={edicao.revelado}
+                onChange={(e) => {
+                  setEdicao({ ...edicao, revelado: e.target.value });
+                }}
+              />
+            </Field>
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={modalRelogio}

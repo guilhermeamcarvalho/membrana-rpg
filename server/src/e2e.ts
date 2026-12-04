@@ -7,6 +7,7 @@ import { criarApp } from './app.ts';
 import { carregarConfig } from './config.ts';
 import { abrirBanco, migrar } from './db/index.ts';
 import { semear } from './db/seed.ts';
+import { rngCripto, type Rng } from '@membrana/shared';
 
 const raiz = join(import.meta.dirname, '../..');
 const porta = String(process.env.E2E_PORT ?? 3100);
@@ -33,7 +34,35 @@ const { db, sqlite } = abrirBanco(config.DATABASE_PATH);
 migrar(db);
 semear(db);
 
-const app = await criarApp({ config, db });
+// Dados viciados, só aqui (#199): o teste põe na fila as faces que quer tirar, e o sorteio as usa
+// antes de voltar ao criptográfico. Cada face vira o número do meio da faixa dela em `rolarFaces`.
+const fila: number[] = [];
+const cripto = rngCripto();
+const sorteio: Rng = () => fila.shift() ?? cripto();
+
+const app = await criarApp({ config, db, sorteio });
+
+app.post('/e2e/dados', (request, reply) => {
+  const corpo = request.body as { dados?: unknown };
+  const dados = Array.isArray(corpo.dados) ? (corpo.dados as unknown[]) : null;
+  const validos = dados?.every((d) => {
+    const { valor, faces } = (d ?? {}) as { valor?: unknown; faces?: unknown };
+    return (
+      Number.isInteger(faces) &&
+      Number.isInteger(valor) &&
+      (faces as number) >= 2 &&
+      (valor as number) >= 1 &&
+      (valor as number) <= (faces as number)
+    );
+  });
+  if (!dados || !validos)
+    return reply.status(400).send({ erro: 'Mande { dados: [{ valor, faces }] }.' });
+  fila.length = 0;
+  for (const d of dados as { valor: number; faces: number }[]) {
+    fila.push((d.valor - 0.5) / d.faces);
+  }
+  return { naFila: fila.length };
+});
 
 function limpar() {
   try {

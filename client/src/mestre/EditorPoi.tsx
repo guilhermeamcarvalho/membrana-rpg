@@ -26,6 +26,7 @@ import {
   Icon,
   Input,
   Modal,
+  soltarFoco,
   Select,
   Tag,
   Textarea,
@@ -189,7 +190,6 @@ function EdicaoDoPoi({
   const [destinoMapaId, setDestinoMapaId] = useState(poi.destinoMapaId ?? '');
   const [descricao, setDescricao] = useState(poi.descricao);
   const [contextoMestre, setContextoMestre] = useState(poi.contextoMestre);
-  const [novaPericia, setNovaPericia] = useState<string>(PERICIAS_OP2[0].id);
   const [periciaDaInfo, setPericiaDaInfo] = useState<string>(
     poi.pericias[0]?.periciaId ?? 'percepcao',
   );
@@ -232,9 +232,10 @@ function EdicaoDoPoi({
     });
   }
 
-  function adicionarPericia() {
-    if (poi.pericias.some((p) => p.periciaId === novaPericia)) return;
-    const pericias: PericiaDoPoi[] = [...poi.pericias, { periciaId: novaPericia }];
+  /** Oferece a perícia sem informação nenhuma: a pista falsa, que só gasta o tempo do grupo. */
+  function adicionarPericiaSemInfo() {
+    if (poi.pericias.some((p) => p.periciaId === periciaDaInfo)) return;
+    const pericias: PericiaDoPoi[] = [...poi.pericias, { periciaId: periciaDaInfo }];
     void atualizar({ pericias });
   }
 
@@ -342,126 +343,94 @@ function EdicaoDoPoi({
         </Field>
       )}
 
-      <div className="escudo-poi-bloco">
-        <span className="lab">Perícias para investigar ({poi.pericias.length})</span>
+      <div className="escudo-poi-bloco" aria-label="Perícias e informações">
+        <span className="lab">Perícias e informações ({poi.informacoes.length})</span>
         <span className="small muted">
-          Quais perícias os jogadores podem usar neste ponto. Uma perícia sem informação só gasta o
-          tempo do grupo.
+          O que cada perícia revela neste ponto. Investigar dá de graça as informações com DT até a
+          face do dado do jogador; Examinar rola o teste. Marque a caixa para revelar ou ocultar na
+          mão. Uma perícia sem informação é pista falsa: o jogador pode tentar, mas não acha nada.
         </span>
-        {poi.pericias.length > 0 && (
+        {infosPorPericia.length > 0 && (
           <div className="escudo-poi-lista">
             {infosPorPericia.map(({ periciaId, infos }) => (
-              <div key={periciaId} className="escudo-poi-info row between">
-                <span className="small">
-                  <b>{rotuloPericia(periciaId)}</b>{' '}
-                  <span className="muted">
-                    ·{' '}
-                    {infos.length === 0
-                      ? 'sem informação'
-                      : `${String(infos.length)} ${infos.length === 1 ? 'informação' : 'informações'}`}
+              <div
+                key={periciaId}
+                className="escudo-poi-grupo"
+                aria-label={`Perícia ${rotuloPericia(periciaId)}`}
+              >
+                <div className="row between" style={{ gap: 8 }}>
+                  <span className="small">
+                    <b>{rotuloPericia(periciaId)}</b>{' '}
+                    <span className="muted">
+                      ·{' '}
+                      {infos.length === 0
+                        ? 'sem informação (pista falsa)'
+                        : `${String(infos.length)} ${infos.length === 1 ? 'informação' : 'informações'}`}
+                    </span>
                   </span>
-                </span>
-                {/* Com informação, a perícia fica: tire as informações dela antes. */}
-                {infos.length === 0 && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    icon={<Icon name="close" size="sm" />}
-                    aria-label={`Remover perícia ${rotuloPericia(periciaId)}`}
-                    onClick={() => {
-                      confirmar({
-                        titulo: `Remover a perícia ${rotuloPericia(periciaId)}?`,
-                        mensagem: 'A perícia sai deste ponto de interesse.',
-                        rotulo: 'Remover',
-                        aoConfirmar: () =>
-                          atualizar({
-                            pericias: poi.pericias.filter((p) => p.periciaId !== periciaId),
-                          }),
-                      });
-                    }}
-                  />
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-        <form
-          className="escudo-poi-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            adicionarPericia();
-          }}
-        >
-          <Field label="Perícia" className="escudo-poi-texto">
-            <Select
-              value={novaPericia}
-              onChange={(e) => {
-                setNovaPericia(e.target.value);
-              }}
-            >
-              {PERICIAS_OP2.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nome}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Button type="submit" size="sm">
-            + Perícia
-          </Button>
-        </form>
-      </div>
-
-      <div className="escudo-poi-bloco">
-        <span className="lab">Informações por perícia ({poi.informacoes.length})</span>
-        <span className="small muted">
-          Cada informação sai só pela sua perícia: de graça para quem tem o dado com face igual ou
-          maior que a DT, ou examinando. Marque a caixa para revelar ou ocultar na mão.
-        </span>
-        {poi.informacoes.length > 0 && (
-          <div className="escudo-poi-lista">
-            {infosPorPericia.flatMap(({ periciaId, infos }) =>
-              infos.map((info) => (
-                <div key={info.id} className="escudo-poi-info row between">
-                  <div className="row grow" style={{ gap: 8, minWidth: 0 }}>
-                    <Tag {...(info.descoberta && { tone: 'green' as const })}>
-                      {rotuloPericia(periciaId)} · DT {info.nivel}
-                    </Tag>
-                    <Checkbox
-                      label={
-                        <span>
-                          {info.texto}{' '}
-                          <span className="small muted">
-                            ({info.descoberta ? 'revelada' : 'oculta'})
+                  {/* Com informação, a perícia fica: tire as informações dela antes. */}
+                  {infos.length === 0 && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon={<Icon name="close" size="sm" />}
+                      aria-label={`Remover perícia ${rotuloPericia(periciaId)}`}
+                      onClick={() => {
+                        confirmar({
+                          titulo: `Remover a perícia ${rotuloPericia(periciaId)}?`,
+                          mensagem: 'A perícia sai deste ponto de interesse.',
+                          rotulo: 'Remover',
+                          aoConfirmar: () =>
+                            atualizar({
+                              pericias: poi.pericias.filter((p) => p.periciaId !== periciaId),
+                            }),
+                        });
+                      }}
+                    />
+                  )}
+                </div>
+                {infos.map((info) => (
+                  <div key={info.id} className="escudo-poi-info row between">
+                    <div className="row grow" style={{ gap: 8, minWidth: 0 }}>
+                      <Tag {...(info.descoberta && { tone: 'green' as const })}>
+                        DT {info.nivel}
+                      </Tag>
+                      <Checkbox
+                        label={
+                          <span>
+                            {info.texto}{' '}
+                            <span className="small muted">
+                              ({info.descoberta ? 'revelada' : 'oculta'})
+                            </span>
                           </span>
-                        </span>
-                      }
-                      checked={Boolean(info.descoberta)}
-                      onChange={() => {
-                        alternarDescoberta(info.id);
+                        }
+                        checked={Boolean(info.descoberta)}
+                        onChange={() => {
+                          alternarDescoberta(info.id);
+                        }}
+                      />
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon={<Icon name="close" size="sm" />}
+                      aria-label="Remover informação"
+                      onClick={() => {
+                        confirmar({
+                          titulo: 'Remover a informação?',
+                          mensagem: `“${info.texto}” sai deste ponto de interesse.`,
+                          rotulo: 'Remover',
+                          aoConfirmar: () =>
+                            atualizar({
+                              informacoes: poi.informacoes.filter((i) => i.id !== info.id),
+                            }),
+                        });
                       }}
                     />
                   </div>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    icon={<Icon name="close" size="sm" />}
-                    aria-label="Remover informação"
-                    onClick={() => {
-                      confirmar({
-                        titulo: 'Remover a informação?',
-                        mensagem: `“${info.texto}” sai deste ponto de interesse.`,
-                        rotulo: 'Remover',
-                        aoConfirmar: () =>
-                          atualizar({
-                            informacoes: poi.informacoes.filter((i) => i.id !== info.id),
-                          }),
-                      });
-                    }}
-                  />
-                </div>
-              )),
-            )}
+                ))}
+              </div>
+            ))}
           </div>
         )}
         <form
@@ -506,9 +475,20 @@ function EdicaoDoPoi({
               }}
             />
           </Field>
-          <Button type="submit" size="sm">
-            + Info
-          </Button>
+          <div className="row" style={{ gap: 6 }}>
+            <Button type="submit" size="sm">
+              + Info
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              title="Oferece a perícia sem informação: o jogador tenta e não acha nada"
+              disabled={poi.pericias.some((p) => p.periciaId === periciaDaInfo)}
+              onClick={adicionarPericiaSemInfo}
+            >
+              + Sem informação
+            </Button>
+          </div>
         </form>
       </div>
 
@@ -667,11 +647,14 @@ function CartaoDoPoi({
   salas,
   mapas = [],
   aoExecutar,
+  editarEmModal = false,
 }: {
   poi: PoiNaMesa;
   salas: readonly SalaNaMesa[];
   mapas?: readonly { id: string; nome: string }[];
   aoExecutar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
+  /** No Escudo, a edição abre num modal; no painel da mesa, abre embaixo do cartão. */
+  editarEmModal?: boolean;
 }) {
   const avisos = useToast();
   const [aberto, setAberto] = useState(false);
@@ -688,6 +671,23 @@ function CartaoDoPoi({
     if (!r.ok)
       avisos.show({ type: 'err', title: 'Não deu para atualizar o ponto', text: r.motivo });
   }
+
+  // Os campos de texto salvam ao perder o foco: solta o foco antes de fechar para não perder nada.
+  function fecharEdicao() {
+    soltarFoco();
+    setAberto(false);
+  }
+
+  const edicao = (
+    <EdicaoDoPoi
+      key={`${poi.id}-${poi.nome}-${poi.salaId ?? ''}-${poi.destinoMapaId ?? ''}-${poi.descricao}-${poi.contextoMestre}`}
+      poi={poi}
+      salas={salas}
+      mapas={mapas}
+      atualizar={atualizar}
+      aoExecutar={aoExecutar}
+    />
+  );
 
   return (
     <div className="mesa-bloco card" style={{ padding: '10px 12px' }}>
@@ -735,12 +735,14 @@ function CartaoDoPoi({
             size="sm"
             variant="ghost"
             aria-label={`Editar ${poi.nome}`}
-            aria-expanded={aberto}
+            {...(editarEmModal
+              ? { 'aria-haspopup': 'dialog' as const }
+              : { 'aria-expanded': aberto })}
             onClick={() => {
               setAberto((v) => !v);
             }}
           >
-            {aberto ? 'Fechar' : 'Editar'}
+            {aberto && !editarEmModal ? 'Fechar' : 'Editar'}
           </Button>
           <Button
             size="sm"
@@ -764,15 +766,22 @@ function CartaoDoPoi({
         </div>
       </div>
 
-      {aberto && (
-        <EdicaoDoPoi
-          key={`${poi.id}-${poi.nome}-${poi.salaId ?? ''}-${poi.destinoMapaId ?? ''}-${poi.descricao}-${poi.contextoMestre}`}
-          poi={poi}
-          salas={salas}
-          mapas={mapas}
-          atualizar={atualizar}
-          aoExecutar={aoExecutar}
-        />
+      {editarEmModal ? (
+        <Modal
+          open={aberto}
+          size="lg"
+          title={`Editar ponto ${String(poi.numero)} · ${poi.nome}`}
+          onClose={fecharEdicao}
+          footer={
+            <Button variant="primary" onClick={fecharEdicao}>
+              Concluir
+            </Button>
+          }
+        >
+          {edicao}
+        </Modal>
+      ) : (
+        aberto && edicao
       )}
     </div>
   );
@@ -788,6 +797,7 @@ export function EditorPoi({
   aoEscolherNoMapa,
   centroPadrao,
   criarEmModal = false,
+  editarEmModal = false,
 }: {
   salas: readonly SalaNaMesa[];
   pois: readonly PoiNaMesa[];
@@ -798,6 +808,8 @@ export function EditorPoi({
   aoEscolherNoMapa?: (aoClicar: (ponto: Ponto) => void) => void;
   centroPadrao?: Ponto;
   criarEmModal?: boolean;
+  /** Abre a edição de cada ponto num modal (o Escudo do mestre). */
+  editarEmModal?: boolean;
 }) {
   const avisos = useToast();
   const [modalAberto, setModalAberto] = useState(false);
@@ -1011,6 +1023,7 @@ export function EditorPoi({
               salas={salas}
               mapas={outrosMapas}
               aoExecutar={aoExecutar}
+              editarEmModal={editarEmModal}
             />
           ))}
         </div>
