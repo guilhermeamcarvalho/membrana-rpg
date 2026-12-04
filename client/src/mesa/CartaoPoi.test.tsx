@@ -237,7 +237,13 @@ describe('CartaoPoi (issue 194)', () => {
       </ToastProvider>,
     );
 
-    expect(screen.getByText(/3d8 · 1\/10 tentativas · Arrombar DT 10 · PA 4\/25/)).toBeTruthy();
+    expect(screen.getByText(/3d8 · 1\/10 tentativas · Arrombar DT 10/)).toBeTruthy();
+    expect(screen.getByText('Arrombar: 4/25 PA')).toBeTruthy();
+    expect(
+      screen.getByRole('meter', { name: 'Progresso do arrombar' }).getAttribute('aria-valuenow'),
+    ).toBe('4');
+    // O mestre não arromba: o botão é do jogador.
+    expect(screen.queryByRole('button', { name: /Arrombar \(/ })).toBeNull();
     expect(screen.getByText(/2 · 7 · 4/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Sortear de novo' }));
@@ -293,7 +299,9 @@ describe('CartaoPoi (issue 194)', () => {
     // No selo do cabeçalho e no quadro da tranca.
     expect(screen.getAllByText('Trancada')).toHaveLength(2);
     expect(screen.getByText(/3d8 · tentativas: 1 de 10/)).toBeTruthy();
-    expect(screen.queryByText(/DT 10|PA 4\/25|Senha/)).toBeNull();
+    expect(screen.queryByText(/DT 10|PA|Senha/)).toBeNull();
+    expect(screen.queryByRole('meter', { name: 'Progresso do arrombar' })).toBeNull();
+    expect(screen.getByText(/Força acumulada: 4/)).toBeTruthy();
   });
 
   it('destrancar: um campo por dado, Tentar envia o palpite e o histórico mostra tic/toc/click (issue 196)', async () => {
@@ -376,5 +384,110 @@ describe('CartaoPoi (issue 194)', () => {
     expect(screen.getByRole('button', { name: 'Tentar' }).hasAttribute('disabled')).toBe(true);
     expect(screen.getByText('Destrancar exige Crime d6 ou mais.')).toBeTruthy();
     expect(screen.getByText('A próxima tentativa emperra a tranca.')).toBeTruthy();
+  });
+
+  it('arrombar: botão com Luta e −1 PV, também na tranca emperrada (issue 197)', async () => {
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    const base = fichaDoDavi();
+    const poi = poiExemplo({
+      desafio: { tipo: 'tranca', dados: { quantidade: 2, faces: 4 }, tentativasMaximas: 6 },
+      estadoDesafio: {
+        tipo: 'tranca',
+        tentativasUsadas: 7,
+        emperrada: true,
+        progressoArrombar: 0,
+        aberta: false,
+        historico: [],
+      },
+    });
+    render(
+      <ToastProvider>
+        <CartaoPoi
+          poi={poi}
+          papel="jogador"
+          meuPersonagemId="chr_davi"
+          ficha={{ ...base, pericias: { ...base.pericias, crime: 'd4' } }}
+          novasInfoIds={[]}
+          enviar={enviar}
+          aoFechar={vi.fn()}
+        />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Arrombar (Luta · −1 PV)' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'poi.force',
+        poiId: 'poi_1',
+        personagemId: 'chr_davi',
+      });
+    });
+  });
+
+  it('arrombar: desligado com 0 PV; Força bruta arromba sem PV (issue 197)', () => {
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    const poi = poiExemplo({
+      desafio: { tipo: 'tranca', dados: { quantidade: 2, faces: 4 }, tentativasMaximas: 6 },
+      estadoDesafio: {
+        tipo: 'tranca',
+        tentativasUsadas: 0,
+        emperrada: false,
+        progressoArrombar: 0,
+        aberta: false,
+        historico: [],
+      },
+    });
+    const cartao = (ficha: ReturnType<typeof fichaDoDavi>) => (
+      <ToastProvider>
+        <CartaoPoi
+          poi={poi}
+          papel="jogador"
+          meuPersonagemId="chr_davi"
+          ficha={ficha}
+          novasInfoIds={[]}
+          enviar={enviar}
+          aoFechar={vi.fn()}
+        />
+      </ToastProvider>
+    );
+    const { rerender } = render(cartao({ ...fichaDoDavi(), pv: 0 }));
+    expect(
+      screen.getByRole('button', { name: 'Arrombar (Luta · −1 PV)' }).hasAttribute('disabled'),
+    ).toBe(true);
+    expect(screen.getByText('Sem PV para o esforço.')).toBeTruthy();
+
+    rerender(cartao({ ...fichaDoDavi(), pv: 0, ocupacao: 'Trabalhador braçal' }));
+    expect(
+      screen
+        .getByRole('button', { name: 'Arrombar (Luta + d4 · sem PV)' })
+        .hasAttribute('disabled'),
+    ).toBe(false);
+  });
+
+  it('aberta: sem botão de arrombar (issue 197)', () => {
+    const poi = poiExemplo({
+      desafio: { tipo: 'tranca', dados: { quantidade: 2, faces: 4 }, tentativasMaximas: 6 },
+      estadoDesafio: {
+        tipo: 'tranca',
+        tentativasUsadas: 0,
+        emperrada: false,
+        progressoArrombar: 6,
+        aberta: true,
+        historico: [],
+      },
+    });
+    render(
+      <ToastProvider>
+        <CartaoPoi
+          poi={poi}
+          papel="jogador"
+          meuPersonagemId="chr_davi"
+          ficha={fichaDoDavi()}
+          novasInfoIds={[]}
+          enviar={vi.fn()}
+          aoFechar={vi.fn()}
+        />
+      </ToastProvider>,
+    );
+    expect(screen.queryByRole('button', { name: /Arrombar/ })).toBeNull();
   });
 });

@@ -2064,3 +2064,163 @@ describe('Destrancar: adivinhar a senha (#196)', () => {
     expect(motivo(m.mesa.aplicar(m.bia, tentar))).toContain('até 1 tentativa de destrancar');
   });
 });
+
+describe('Arrombar com Luta (#197)', () => {
+  const GAVETA = {
+    tipo: 'tranca',
+    tranca: {
+      dados: { quantidade: 2, faces: 4 },
+      tentativasMaximas: 6,
+      arrombar: { dt: 6, pa: 6 },
+    },
+  } as const;
+
+  /** Sorteio 0,3: Físico d8 e Luta d8 dão 3 e 3 (total 6, RA 3); o d4 dá 2. */
+  const montarComGaveta = () => {
+    const m = montar({ sorteio: () => 0.3 });
+    eventos(
+      m.mesa.aplicar(m.ana, {
+        type: 'poi.create',
+        nome: 'Gaveta',
+        x: 100,
+        y: 100,
+        desafio: GAVETA,
+      }),
+    );
+    return { m, poiId: m.mesa.estado.pois[0]?.id ?? '' };
+  };
+
+  function mudarFicha(
+    m: ReturnType<typeof montar>,
+    personagemId: string,
+    mudar: Partial<FichaOp2>,
+  ) {
+    m.db
+      .update(characters)
+      .set({ ficha: { ...fichaDoDavi(), ...mudar } })
+      .where(eq(characters.id, personagemId))
+      .run();
+  }
+
+  const fichaSalva = (m: ReturnType<typeof montar>) =>
+    m.db.select().from(characters).where(eq(characters.id, m.davi)).get()?.ficha as FichaOp2;
+  const tranca = (m: ReturnType<typeof montar>) => {
+    const e = m.mesa.estado.pois[0]?.estadoDesafio;
+    if (e?.tipo !== 'tranca') throw new Error('Esperava tranca');
+    return e;
+  };
+
+  it('gaveta: duas tentativas com RA 3 abrem; cada uma custa 1 PV, sai com Luta e entra no registro', () => {
+    const { m, poiId } = montarComGaveta();
+    // Crime d4 não impede: arrombar não exige Crime.
+    mudarFicha(m, m.davi, { pericias: { ...fichaDoDavi().pericias, crime: 'd4' } });
+    const arrombar = { type: 'poi.force', poiId };
+
+    const primeira = eventos(m.mesa.aplicar(m.bia, arrombar));
+    const teste = primeira.find((e) => e.type === 'test.resolved');
+    expect(teste).toMatchObject({
+      registro: { periciaId: 'luta', resultado: { total: 6, ra: 3, veredito: 'sucesso' } },
+    });
+    expect(tranca(m)).toMatchObject({ progressoArrombar: 3, aberta: false, tentativasUsadas: 0 });
+    expect(fichaSalva(m).pv).toBe(16);
+
+    const segunda = eventos(m.mesa.aplicar(m.bia, arrombar));
+    expect(segunda).toContainEqual(
+      expect.objectContaining({ type: 'poi.lockChanged', estado: 'aberta', motivo: 'arrombar' }),
+    );
+    expect(tranca(m)).toMatchObject({ progressoArrombar: 6, aberta: true });
+    expect(fichaSalva(m).pv).toBe(15);
+    const tipos = m.db
+      .select()
+      .from(sessionLog)
+      .all()
+      .map((r) => r.tipo);
+    expect(tipos).toContain('poi.lockChanged');
+
+    expect(motivo(m.mesa.aplicar(m.bia, arrombar))).toBe('Esta tranca já está aberta.');
+  });
+
+  it('a perícia pedida não conta: o comando nem a recebe, e o teste é de Luta', () => {
+    const { m, poiId } = montarComGaveta();
+    const r = m.mesa.aplicar(m.bia, { type: 'poi.force', poiId, periciaId: 'crime' });
+    expect(r.ok).toBe(false);
+  });
+
+  it('o cadeado emperrado pelo Destrancar ainda pode ser arrombado', () => {
+    const { m, poiId } = montarComGaveta();
+    tranca(m).emperrada = true;
+    tranca(m).progressoArrombar = 3;
+    const evs = eventos(m.mesa.aplicar(m.bia, { type: 'poi.force', poiId }));
+    expect(evs).toContainEqual(
+      expect.objectContaining({ type: 'poi.lockChanged', estado: 'aberta' }),
+    );
+    expect(tranca(m)).toMatchObject({ emperrada: true, aberta: true });
+  });
+
+  it('com 0 PV recusa; o Trabalhador braçal com Força bruta arromba sem pagar e com +d4', () => {
+    const { m, poiId } = montarComGaveta();
+    mudarFicha(m, m.davi, { pv: 0 });
+    expect(motivo(m.mesa.aplicar(m.bia, { type: 'poi.force', poiId }))).toBe(
+      'Sem PV para o esforço.',
+    );
+    expect(m.db.select().from(sessionLog).all()).toHaveLength(0);
+
+    mudarFicha(m, m.davi, { pv: 0, ocupacao: 'Trabalhador braçal' });
+    const evs = eventos(m.mesa.aplicar(m.bia, { type: 'poi.force', poiId }));
+    const teste = evs.find((e) => e.type === 'test.resolved');
+    expect(teste).toMatchObject({ registro: { periciaId: 'luta', resultado: { total: 8 } } });
+    expect(fichaSalva(m).pv).toBe(0);
+    expect(tranca(m).progressoArrombar).toBe(3);
+  });
+
+  it('falhar não soma, mas o PV vai', () => {
+    // 0,2: Físico 2 e Luta 2, total 4 contra DT 6.
+    const m = montar({ sorteio: () => 0.2 });
+    eventos(
+      m.mesa.aplicar(m.ana, { type: 'poi.create', nome: 'Gaveta', x: 1, y: 1, desafio: GAVETA }),
+    );
+    const poiId = m.mesa.estado.pois[0]?.id ?? '';
+    eventos(m.mesa.aplicar(m.bia, { type: 'poi.force', poiId }));
+    expect(tranca(m).progressoArrombar).toBe(0);
+    expect(fichaSalva(m).pv).toBe(16);
+  });
+
+  it('recusa ponto sem tranca', () => {
+    const m = montar();
+    eventos(m.mesa.aplicar(m.ana, { type: 'poi.create', nome: 'Mesa', x: 1, y: 1 }));
+    const poiId = m.mesa.estado.pois[0]?.id ?? '';
+    expect(motivo(m.mesa.aplicar(m.bia, { type: 'poi.force', poiId }))).toBe(
+      'Este ponto de interesse não tem uma tranca.',
+    );
+  });
+
+  it('no combate, gasta a ação importante', () => {
+    const { m, poiId } = montarComGaveta();
+    const token = criarToken(m, { personagemId: m.davi });
+    eventos(
+      m.mesa.aplicar(m.ana, {
+        type: 'combat.start',
+        participantes: [
+          {
+            id: 'p_davi',
+            tipo: 'jogador',
+            nome: 'Davi',
+            tokenId: token.id,
+            donoId: m.bia.id,
+            personagemId: m.davi,
+            iniciativa: 15,
+            oculto: false,
+            incapacitado: false,
+            condicoes: [],
+          },
+        ],
+      }),
+    );
+    const arrombar = { type: 'poi.force', poiId };
+    eventos(m.mesa.aplicar(m.bia, arrombar));
+    expect(m.mesa.estado.combate?.turno).toMatchObject({ acaoImportante: true });
+    expect(motivo(m.mesa.aplicar(m.bia, arrombar))).toBe(
+      'Você já usou a ação importante deste turno. Mova-se ou encerre o turno.',
+    );
+  });
+});

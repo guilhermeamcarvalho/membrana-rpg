@@ -137,7 +137,7 @@ Cada ocupação traz uma habilidade inicial, uma especialização (a partir do n
 - **Examinar:** rola a perícia; revela `DT ≤ total` (+1 informação extra em crítico). Sem novidade, perde **1 PD**.
 - **Interagir:** ação livre descrita pelo jogador, resolvida narrativamente pelo mestre.
 - **Recapitular / Compartilhar:** Intuição DT 10 / Pesquisa ou Intuição DT 10 (1×/cena em sucesso).
-- **Desafios:** Destrancar (Crime, d4=1..d12=5/rodada, 6 tentativas padrão), Arrombar (Atletismo, −1 PV, soma **RA** até PA), Hack técnico (Tecnologia + conta em 10s), Hack social (Intuição), Alcançar (Acrobacia seguro/arriscado), Sustentar (Atletismo, 1 PV, −1 passo/rodada).
+- **Desafios:** Destrancar (exige Crime **d6** ou mais (casa); adivinha a senha sem rolar; no combate, d6=2..d12=5 tentativas/rodada; o limite de tentativas é da tranca e, passado, ela emperra), Arrombar (**Luta** (casa: o livro usa Atletismo), −1 PV pago antes de tentar (sem PV, não arromba; Força bruta não paga e soma +d4), soma o **RA** de cada sucesso até a PA; vale com a tranca emperrada; não exige Crime; no combate, gasta a ação importante), Hack técnico (Tecnologia + conta em 10s), Hack social (Intuição), Alcançar (Acrobacia seguro/arriscado), Sustentar (Atletismo, 1 PV, −1 passo/rodada).
 
 ## Evolução, O Outro Lado e Ameaças
 

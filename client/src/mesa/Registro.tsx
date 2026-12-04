@@ -411,7 +411,9 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
                         {item.estado === 'aberta'
                           ? item.motivo === 'chave'
                             ? 'tranca aberta com a chave'
-                            : 'tranca aberta'
+                            : item.motivo === 'arrombar'
+                              ? 'tranca arrombada'
+                              : 'tranca aberta'
                           : 'tranca emperrou'}
                       </span>
                       {hora && <span className="registro-hora">{hora}</span>}
