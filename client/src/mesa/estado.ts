@@ -275,6 +275,8 @@ export function aplicarEvento(mesa: MesaNoCliente, evento: EventoDaMesa): MesaNo
       return { ...mesa, seq, eventos, visao: { ...visao, sessao: evento.sessao } };
     case 'session.ended':
       return { ...mesa, seq, eventos, visao: { ...visao, sessao: null } };
+    case 'scene.changed':
+      return { ...mesa, seq, eventos, visao: { ...visao, cena: evento.cena } };
     case 'room.updated':
       return {
         ...mesa,

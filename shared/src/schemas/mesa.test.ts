@@ -169,6 +169,10 @@ describe('validarComando', () => {
         'group.adjustPd',
         'session.start',
         'session.end',
+        'scene.recap',
+        'scene.judgeRecap',
+        'scene.share',
+        'scene.reset',
       ].sort(),
     );
   });

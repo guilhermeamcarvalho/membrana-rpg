@@ -6,20 +6,22 @@ import { sobBreu } from './breu.ts';
 import type { Papel } from '../permissoes.ts';
 import { ehEstadoDaTranca } from '../regras/op2/desafios.ts';
 import { registroParaJogador, type RegistroDeTeste } from '../schemas/teste-op2.ts';
-import type {
-  DesafioParaJogador,
-  EstadoDaMesa,
-  EstadoDoCombate,
-  EstadoDoDesafioParaJogador,
-  EventoDaMesa,
-  ItemDoInventario,
-  PistaNaMesa,
-  PistaParaJogador,
-  PoiNaMesa,
-  PoiParaJogador,
-  PropNaMesa,
-  TokenNaMesa,
-  VisaoDaMesa,
+import {
+  cenaVazia,
+  type DesafioParaJogador,
+  type EstadoDaCena,
+  type EstadoDaMesa,
+  type EstadoDoCombate,
+  type EstadoDoDesafioParaJogador,
+  type EventoDaMesa,
+  type ItemDoInventario,
+  type PistaNaMesa,
+  type PistaParaJogador,
+  type PoiNaMesa,
+  type PoiParaJogador,
+  type PropNaMesa,
+  type TokenNaMesa,
+  type VisaoDaMesa,
 } from '../schemas/mesa.ts';
 
 /** Quem vai receber: o papel e o personagem vêm da conexão. */
@@ -180,6 +182,16 @@ function combatParaJogador(
   return { ...combate, participantes: visiveis, turnoIndex };
 }
 
+/**
+ * Recapitular e Compartilhar (RF-34): o jogador vê o que já deu certo na cena (a ação fecha para
+ * todos, como manda o livro) e só os próprios pedidos; a recapitulação dos outros é do mestre.
+ */
+export function cenaPara(quem: Espectador, cena: EstadoDaCena | null | undefined): EstadoDaCena {
+  const atual = cena ?? cenaVazia();
+  if (quem.papel === 'mestre') return atual;
+  return { ...atual, pedidos: atual.pedidos.filter((p) => p.autorId === quem.id) };
+}
+
 export function projetarEstado(quem: Espectador, estado: EstadoDaMesa): VisaoDaMesa {
   const comum = {
     sessao: estado.sessao ?? null,
@@ -188,6 +200,7 @@ export function projetarEstado(quem: Espectador, estado: EstadoDaMesa): VisaoDaM
     nevoa: estado.nevoa,
     nevoaAreas: estado.nevoaAreas,
     trilha: estado.trilha,
+    cena: cenaPara(quem, estado.cena),
   };
   if (quem.papel === 'mestre') {
     return {
@@ -342,6 +355,9 @@ function projetarParaJogador(
 
     case 'combat.updated':
       return [{ ...evento, combate: combatParaJogador(quem, evento.combate, depois) }];
+
+    case 'scene.changed':
+      return [{ ...evento, cena: cenaPara(quem, evento.cena) }];
 
     case 'mesa.estado':
       return [{ ...evento, estado: projetarEstado(quem, depois) }];

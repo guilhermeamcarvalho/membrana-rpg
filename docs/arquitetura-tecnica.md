@@ -188,6 +188,7 @@ Todos os comandos enviados pelo cliente (`cmd`) e eventos enviados pelo servidor
 | `combat.start`, `combat.end`, `combat.nextTurn`, `combat.prevTurn`, `combat.finishTurn`, `combat.addParticipant`, `combat.removeParticipant`, `combat.updateParticipant`, `combat.reorder` | `combat.updated`, `combat.started`, `combat.roundChanged`, `combat.ended` | Mestre; jogador apenas `combat.finishTurn` na própria vez | Todos (ocultando participantes ocultos) |
 | `board.ping` | `board.pinged` | Todos | Todos |
 | `session.start`, `session.end` | `session.started`, `session.ended` | Mestre | Todos |
+| `scene.recap`, `scene.judgeRecap`, `scene.share`, `scene.reset` | `scene.changed`, `test.resolved`, `character.changed`, `chat.message` | Jogador (`recap`, `share`); mestre (`judgeRecap`, `reset`) | Todos (o jogador recebe só os próprios pedidos de Recapitular; veredito/DT só para o mestre) |
 
 ## Modelo de dados
 
