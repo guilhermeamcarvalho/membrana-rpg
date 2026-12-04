@@ -326,6 +326,9 @@ export const CamadaDePois = memo(function CamadaDePois({
       {pois.map((poi) => (
         <Group
           key={poi.id}
+          // Nome e id para os testes de navegador acharem o marcador no palco.
+          name="ponto-de-interesse"
+          id={poi.id}
           x={poi.x}
           y={poi.y}
           scaleX={inv}

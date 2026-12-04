@@ -2,7 +2,13 @@
 // (para cada usuário de teste ter sua própria janela de rate-limit), geração de PNG real para
 // upload de mapa e registro de todo o tráfego Socket.IO (long-polling HTTP e WebSocket).
 import { deflateSync } from 'node:zlib';
-import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
+import type {
+  APIRequestContext,
+  Browser,
+  BrowserContext,
+  BrowserContextOptions,
+  Page,
+} from '@playwright/test';
 
 let contador = 1;
 
@@ -163,4 +169,111 @@ export function gerarPng(largura = 640, altura = 480): Buffer {
     chunkPng('IDAT', idat),
     chunkPng('IEND', Buffer.alloc(0)),
   ]);
+}
+
+/**
+ * Dados viciados (#199): as próximas rolagens do servidor de teste tiram estas faces, na ordem
+ * (num teste da ficha: atributo, perícia e extras). Só existe no `server/src/e2e.ts`.
+ */
+export async function viciarDados(
+  request: APIRequestContext,
+  dados: readonly { valor: number; faces: number }[],
+) {
+  const r = await request.post('/e2e/dados', { data: { dados } });
+  if (!r.ok()) throw new Error(`Não deu para viciar os dados: ${await r.text()}`);
+}
+
+/** Troca partes da ficha do personagem pela API (o dono ou o mestre do caso). */
+export async function ajustarFicha(
+  request: APIRequestContext,
+  personagemId: string,
+  mudar: (ficha: Record<string, unknown>) => Record<string, unknown>,
+) {
+  const atual = await request.get(`/api/personagens/${personagemId}`);
+  if (!atual.ok()) throw new Error(`Ficha não encontrada: ${await atual.text()}`);
+  const { personagem } = (await atual.json()) as {
+    personagem: { ficha: Record<string, unknown> };
+  };
+  const r = await request.put(`/api/personagens/${personagemId}`, {
+    data: { ficha: mudar(personagem.ficha) },
+  });
+  if (!r.ok()) throw new Error(`Não deu para salvar a ficha: ${await r.text()}`);
+}
+
+/** PV e PD atuais do personagem, pela API. */
+export async function recursosDaFicha(request: APIRequestContext, personagemId: string) {
+  const r = await request.get(`/api/personagens/${personagemId}`);
+  const { personagem } = (await r.json()) as { personagem: { ficha: { pv: number; pd: number } } };
+  return { pv: personagem.ficha.pv, pd: personagem.ficha.pd };
+}
+
+interface NoDoKonva {
+  getAbsolutePosition(): { x: number; y: number };
+}
+interface PalcoDoKonva {
+  container(): { getBoundingClientRect(): { left: number; top: number } };
+  find(seletor: string): NoDoKonva[];
+}
+
+/**
+ * Clica no marcador de um ponto de interesse no palco (Konva desenha no canvas, sem DOM): acha o
+ * grupo `.ponto-de-interesse` e converte a posição dele para a tela.
+ */
+export async function clicarNoPoi(page: Page, indice = 0) {
+  const alvo = await page.waitForFunction((i) => {
+    const konva = (globalThis as unknown as { Konva?: { stages: PalcoDoKonva[] } }).Konva;
+    for (const palco of konva?.stages ?? []) {
+      const no = palco.find('.ponto-de-interesse')[i];
+      if (!no) continue;
+      const caixa = palco.container().getBoundingClientRect();
+      const p = no.getAbsolutePosition();
+      return { x: caixa.left + p.x, y: caixa.top + p.y };
+    }
+    return null;
+  }, indice);
+  const { x, y } = (await alvo.jsonValue()) as { x: number; y: number };
+  await page.mouse.click(x, y);
+}
+
+/**
+ * Pela tela do Escudo do mestre: cria o ponto de interesse, as informações por perícia e a tranca
+ * de um modelo pronto. Devolve a senha sorteada, como o mestre a lê na tela.
+ */
+export async function criarPoiComTrancaPelaTela(
+  page: Page,
+  campanhaId: string,
+  {
+    nome,
+    informacoes,
+    modeloDeTranca,
+  }: {
+    nome: string;
+    informacoes: readonly { periciaId: string; dt: number; texto: string }[];
+    /** O nome do modelo em OBSTACULOS_OP2, como "Gaveta, cadeado barato". */
+    modeloDeTranca: string;
+  },
+): Promise<number[]> {
+  await page.goto(`/campanhas/${campanhaId}/escudo`);
+  await page.getByRole('button', { name: 'Adicionar ponto' }).click();
+  const modal = page.getByRole('dialog', { name: 'Novo ponto de interesse' });
+  await modal.getByLabel('Nome do ponto de interesse').fill(nome);
+  await modal.getByRole('button', { name: 'Adicionar ponto no mapa' }).click();
+  await page.getByRole('button', { name: `Editar ${nome}` }).click();
+
+  for (const info of informacoes) {
+    await page.getByLabel('Perícia da informação').selectOption(info.periciaId);
+    await page.getByLabel('DT', { exact: true }).fill(String(info.dt));
+    await page.getByLabel('O que descobrem').fill(info.texto);
+    await page.getByRole('button', { name: '+ Info' }).click();
+    await page.getByText(info.texto).waitFor();
+  }
+
+  const modelo = page.getByLabel('Modelo pronto de tranca');
+  const opcao = modelo.locator('option', { hasText: modeloDeTranca });
+  await modelo.selectOption((await opcao.getAttribute('value')) ?? '');
+  await page.getByRole('button', { name: '+ Adicionar tranca' }).click();
+
+  const senha = page.locator('.escudo-tranca-senha');
+  await senha.waitFor();
+  return (await senha.innerText()).split('·').map((n) => Number(n.trim()));
 }
