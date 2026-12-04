@@ -5,7 +5,9 @@ import {
   modeloPadraoDoEscudo,
   type ComandoDaMesa,
   type GuiaDaCena,
+  type ItemDoInventario,
   type NotasDoEscudo,
+  type PistaNaMesa,
   type PoiNaMesa,
   type RespostaDoComando,
   type SalaNaMesa,
@@ -18,6 +20,7 @@ import {
   Icon,
   Input,
   Select,
+  Tag,
   Textarea,
   useConfirmacao,
   useToast,
@@ -30,9 +33,14 @@ export interface GuiaDaCenaNaMesaProps {
   campanhaId: string;
   salas: readonly SalaNaMesa[];
   pois: readonly PoiNaMesa[];
+  pistas?: readonly PistaNaMesa[];
+  inventario?: readonly ItemDoInventario[];
+  nomesDePersonagens?: Readonly<Record<string, string>>;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   aoFocarSala?: (salaId: string) => void;
   aoAbrirPoi?: (poiId: string) => void;
+  aoAbrirPista?: (pistaId: string) => void;
+  aoEditarPista?: (pistaId: string) => void;
 }
 
 function statusDoPoi(poi: PoiNaMesa): { rotulo: string; classe: string } {
@@ -63,9 +71,14 @@ export function Guia({
   campanhaId,
   salas,
   pois,
+  pistas = [],
+  inventario = [],
+  nomesDePersonagens = {},
   enviar,
   aoFocarSala,
   aoAbrirPoi,
+  aoAbrirPista,
+  aoEditarPista,
 }: GuiaDaCenaNaMesaProps) {
   const avisos = useToast();
   const { confirmar, janela } = useConfirmacao();
@@ -557,6 +570,84 @@ export function Guia({
                       )}
                     </>
                   )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <hr className="hr" />
+
+      {/* 5. Pistas da cena (visibilidade e posse) */}
+      <section className="col" aria-label="Pistas da cena" style={{ gap: 6 }}>
+        <div className="row between" style={{ alignItems: 'center' }}>
+          <span className="lab">Pistas</span>
+          <span className="small muted tabular">{pistas.length}</span>
+        </div>
+
+        {pistas.length === 0 ? (
+          <p className="small muted">Nenhuma pista cadastrada neste mapa.</p>
+        ) : (
+          <div className="col" style={{ gap: 6 }}>
+            {pistas.map((pista) => {
+              const portadores = inventario
+                .filter((item) => item.pistaId === pista.id)
+                .map(
+                  (item) =>
+                    `${nomesDePersonagens[item.personagemId] ?? item.personagemId}${item.apresentada ? ' (apresentada)' : ''}`,
+                );
+              return (
+                <div
+                  key={pista.id}
+                  className="col"
+                  style={{
+                    gap: 4,
+                    padding: '8px 10px',
+                    borderRadius: 6,
+                    border: '1px solid var(--line-2)',
+                    background: 'var(--panel-2)',
+                  }}
+                >
+                  <div className="row between" style={{ gap: 6, alignItems: 'center' }}>
+                    <div className="row" style={{ gap: 6, minWidth: 0, alignItems: 'center' }}>
+                      <b className="small">{pista.titulo}</b>
+                      <Tag {...(pista.visivel && { tone: 'gold' as const })}>
+                        {pista.visivel ? 'Visível' : 'Oculta'}
+                      </Tag>
+                    </div>
+                    {(aoAbrirPista || aoEditarPista) && (
+                      <div className="row" style={{ gap: 4 }}>
+                        {aoAbrirPista && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`Abrir pista ${pista.titulo}`}
+                            onClick={() => {
+                              aoAbrirPista(pista.id);
+                            }}
+                          >
+                            Abrir
+                          </Button>
+                        )}
+                        {aoEditarPista && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`Editar pista ${pista.titulo}`}
+                            onClick={() => {
+                              aoEditarPista(pista.id);
+                            }}
+                          >
+                            Editar
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <span className="small muted">
+                    {portadores.length > 0 ? `Com: ${portadores.join(', ')}` : 'Com ninguém ainda'}
+                  </span>
                 </div>
               );
             })}

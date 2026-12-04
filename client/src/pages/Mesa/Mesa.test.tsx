@@ -2041,3 +2041,77 @@ describe('atalhos de teclado', () => {
     });
   });
 });
+
+describe('pistas na aba Guia (RF-53)', () => {
+  it('mestre vê visibilidade e posse na Guia e usa Abrir para focar no mapa e Editar para abrir Pistas na pista', async () => {
+    const pista1 = {
+      id: 'pst_1',
+      titulo: 'Diário rasgado',
+      texto: 'Faltam duas páginas.',
+      notaMestre: 'Segredo do porão.',
+      x: 320,
+      y: 440,
+      visivel: true,
+      descoberta: true,
+    };
+    const pista2 = {
+      id: 'pst_2',
+      titulo: 'Chave enferrujada',
+      texto: 'Abre o armário.',
+      notaMestre: 'Fica sob o tapete.',
+      x: 510,
+      y: 260,
+      visivel: false,
+      descoberta: false,
+    };
+    await naMesa(
+      visao({
+        papel: 'mestre',
+        pistas: [pista1, pista2],
+        inventario: [
+          {
+            pistaId: 'pst_1',
+            personagemId: 'chr_davi',
+            apresentada: false,
+            em: '2026-12-04T12:00:00Z',
+            titulo: pista1.titulo,
+            texto: pista1.texto,
+          },
+        ],
+      }),
+      {
+        'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe({ papel: 'mestre' }) }),
+        'GET /api/campanhas/cmp_1/registro': json(200, {
+          eventos: [],
+          personagens: [
+            { id: 'chr_davi', donoId: MARTA.id, nome: 'Davi Rocha', perfil: 'executor' },
+          ],
+        }),
+      },
+    );
+
+    const lateral = await screen.findByRole('complementary', { name: 'Chat e registros' });
+    fireEvent.click(within(lateral).getByRole('tab', { name: 'Guia' }));
+
+    const secaoPistas = await within(lateral).findByRole('region', { name: 'Pistas da cena' });
+    expect(within(secaoPistas).getByText('Diário rasgado')).toBeDefined();
+    expect(within(secaoPistas).getByText('Visível')).toBeDefined();
+    expect(within(secaoPistas).getByText('Com: Davi Rocha')).toBeDefined();
+    expect(within(secaoPistas).getByText('Chave enferrujada')).toBeDefined();
+    expect(within(secaoPistas).getByText('Oculta')).toBeDefined();
+    expect(within(secaoPistas).getByText('Com ninguém ainda')).toBeDefined();
+
+    fireEvent.click(
+      within(secaoPistas).getByRole('button', { name: 'Abrir pista Diário rasgado' }),
+    );
+    expect(palco().pontoFocado).toMatchObject({ x: 320, y: 440 });
+    expect(await screen.findByRole('dialog', { name: 'Pista: Diário rasgado' })).toBeDefined();
+
+    fireEvent.click(
+      within(secaoPistas).getByRole('button', { name: 'Editar pista Chave enferrujada' }),
+    );
+    const painelPistas = await screen.findByRole('complementary', { name: 'Pistas' });
+    expect(within(painelPistas).getByDisplayValue('Chave enferrujada')).toBeDefined();
+    expect(within(painelPistas).getByDisplayValue('Abre o armário.')).toBeDefined();
+  });
+});

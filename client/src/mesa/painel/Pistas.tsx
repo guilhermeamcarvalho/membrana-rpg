@@ -2,7 +2,7 @@
 // cria pistas no mapa (com título, texto para o jogador, foto enviada ou ilustração genérica,
 // tamanho no mapa, nota secreta do mestre e visibilidade), edita ou apaga, e envia ou recolhe
 // do inventário de cada personagem.
-import { useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   CATEGORIAS_DE_PISTAS,
   PISTAS_PRONTAS,
@@ -216,6 +216,7 @@ function CartaoDaPistaNoPainel({
   personagens,
   enviar,
   editarEmModal = false,
+  abrirPedidoSeq = 0,
 }: {
   campanhaId: string;
   pista: PistaNaMesa;
@@ -224,10 +225,25 @@ function CartaoDaPistaNoPainel({
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   /** No Escudo, a edição abre num modal; no painel da mesa, abre embaixo do cartão. */
   editarEmModal?: boolean;
+  /** Incrementa quando o mestre pede para editar esta pista vindo da Guia. */
+  abrirPedidoSeq?: number;
 }) {
   const avisos = useToast();
-  const [aberto, setAberto] = useState(false);
+  const cartaoRef = useRef<HTMLDivElement>(null);
+  const [aberto, setAberto] = useState(() => abrirPedidoSeq > 0);
+  const [ultimoAbrirSeq, setUltimoAbrirSeq] = useState(abrirPedidoSeq);
   const { confirmar, janela } = useConfirmacao();
+
+  if (abrirPedidoSeq > 0 && abrirPedidoSeq !== ultimoAbrirSeq) {
+    setUltimoAbrirSeq(abrirPedidoSeq);
+    setAberto(true);
+  }
+
+  useEffect(() => {
+    if (abrirPedidoSeq > 0 && typeof cartaoRef.current?.scrollIntoView === 'function') {
+      cartaoRef.current.scrollIntoView({ block: 'nearest' });
+    }
+  }, [abrirPedidoSeq]);
 
   const possesDesta = inventario.filter((i) => i.pistaId === pista.id);
 
@@ -264,7 +280,7 @@ function CartaoDaPistaNoPainel({
   }
 
   return (
-    <div className="mesa-bloco card col" style={{ gap: 8, padding: '10px 12px' }}>
+    <div ref={cartaoRef} className="mesa-bloco card col" style={{ gap: 8, padding: '10px 12px' }}>
       <div className="row between" style={{ gap: 8 }}>
         <div className="row" style={{ gap: 6, minWidth: 0 }}>
           <Tag {...(pista.visivel && { tone: 'gold' as const })}>
@@ -384,6 +400,7 @@ export function FerramentaDePistas({
   centroPadrao,
   criarEmModal = false,
   editarEmModal = false,
+  pistaEmEdicao = null,
 }: {
   campanhaId: string;
   pistas: readonly PistaNaMesa[];
@@ -398,6 +415,8 @@ export function FerramentaDePistas({
   criarEmModal?: boolean;
   /** Abre a edição de cada pista num modal (o Escudo do mestre). */
   editarEmModal?: boolean;
+  /** Pedido vindo da Guia para abrir direto a edição de uma pista específica. */
+  pistaEmEdicao?: { pistaId: string; seq: number } | null;
 }) {
   const avisos = useToast();
   const arquivo = useRef<HTMLInputElement>(null);
@@ -414,6 +433,13 @@ export function FerramentaDePistas({
   const [criando, setCriando] = useState(false);
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState<FiltroDePistaNoPainel>('todas');
+  const [ultimoPedidoSeq, setUltimoPedidoSeq] = useState(0);
+
+  if (pistaEmEdicao && pistaEmEdicao.seq !== ultimoPedidoSeq) {
+    setUltimoPedidoSeq(pistaEmEdicao.seq);
+    setBusca('');
+    setFiltro('todas');
+  }
   const [pontoModal, setPontoModal] = useState<Ponto>(
     centroPadrao ?? { x: mapa ? mapa.largura / 2 : 200, y: mapa ? mapa.altura / 2 : 200 },
   );
@@ -737,6 +763,7 @@ export function FerramentaDePistas({
               personagens={personagens}
               enviar={enviar}
               editarEmModal={editarEmModal}
+              abrirPedidoSeq={pistaEmEdicao?.pistaId === pista.id ? pistaEmEdicao.seq : 0}
             />
           ))
         )}

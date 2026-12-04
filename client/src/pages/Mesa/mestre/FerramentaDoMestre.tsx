@@ -56,6 +56,7 @@ export interface FerramentaDoMestreProps {
   /** Escolher no mapa onde fica o ponto de interesse ou a pista. */
   aoEscolherPoi: (aoClicar: (ponto: Ponto) => void) => void;
   aoEscolherPista: (aoClicar: (ponto: Ponto) => void) => void;
+  pistaEmEdicao?: { pistaId: string; seq: number } | null;
 }
 
 export function FerramentaDoMestre({
@@ -76,6 +77,7 @@ export function FerramentaDoMestre({
   aoTrazerGrupo,
   aoEscolherPoi,
   aoEscolherPista,
+  pistaEmEdicao = null,
 }: FerramentaDoMestreProps) {
   switch (ferramenta) {
     case 'mapa':
@@ -140,6 +142,7 @@ export function FerramentaDoMestre({
           enviar={enviar}
           centroRef={centroRef}
           aoEscolherNoMapa={aoEscolherPista}
+          pistaEmEdicao={pistaEmEdicao}
         />
       );
     case 'nevoa':

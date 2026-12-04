@@ -17,8 +17,8 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 
 | Status | Quantidade | Códigos |
 | --- | --- | --- |
-| **Feito** | **62** | RF-01, RF-03..RF-24, RF-30..RF-38, RF-40..RF-47, RF-50..RF-52, RF-54..RF-60, RF-62, RF-70..RF-74, RF-80..RF-81, RF-83..RF-93 |
-| **Parcial** | **4** | RF-53, RF-61, RF-63, RF-82 |
+| **Feito** | **63** | RF-01, RF-03..RF-24, RF-30..RF-38, RF-40..RF-47, RF-50..RF-60, RF-62, RF-70..RF-74, RF-80..RF-81, RF-83..RF-93 |
+| **Parcial** | **3** | RF-61, RF-63, RF-82 |
 | **Em andamento** | **0** | — |
 | **Simulado** | **0** | — |
 | **Não feito** | **0** | — |
@@ -70,7 +70,7 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 | RF-50 | **Feito** | `client/src/mesa/painel/Guia.tsx` | `Guia.test.tsx` (abertura editável + narrar no chat) |
 | RF-51 | **Feito** | `client/src/mesa/painel/Guia.tsx` | `Guia.test.tsx` (roteiro com checklist) |
 | RF-52 | **Feito** | `client/src/mesa/painel/Guia.tsx` | `Guia.test.tsx` (POIs com status verde/dourado e foco no mapa) |
-| RF-53 | **Parcial** | `client/src/mesa/painel/Pistas.tsx` | Lista de pistas com visibilidade e posse existe na ferramenta/aba **Pistas**, ao lado do Guia, e não replicada dentro da aba Guia |
+| RF-53 | **Feito** | `client/src/mesa/painel/Guia.tsx`, `client/src/mesa/painel/Pistas.tsx` | `Guia.test.tsx`, `Mesa.test.tsx` (seção Pistas na Guia com título, visibilidade, posse e atalhos Abrir/Editar) |
 | RF-54 | **Feito** | `client/src/mesa/painel/Guia.tsx` | `Guia.test.tsx` (salas com notas e foco) |
 | RF-55 | **Feito** | `client/src/mesa/Salas.tsx`, `room.*` | Polígono e notas secretas salvos em `rooms` |
 | RF-56 | **Feito** | `shared/src/mesa/projecao.ts` | `projecao.test.ts`, `mestre.spec.ts` (`Porão Secreto` e notas ausentes no jogador) |
@@ -101,10 +101,9 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 
 Nenhuma diferença bloqueia uma sessão real de jogo. Todas são simplificações conscientes ou melhorias opcionais para backlog futuro:
 
-1. **RF-53 (Pistas no Guia):** pistas ficam centralizadas na aba/ferramenta **Pistas** ao lado do **Guia**, evitando duplicação na interface.
-2. **RF-61 (PV/PD do grupo e ganchos no Escudo):** PV/PD do grupo fica visível ao vivo no painel esquerdo da Mesa (onde é mais consultado durante a sessão), enquanto o Escudo concentra segredos e relógios.
-3. **RF-63 (Prévia de POI no formato do livro):** o editor já mostra todos os campos estruturados e o cartão real da mesa serve de visualização.
-4. **RF-82 (Perfil simplificado):** removidos do escopo conquistas, tema claro “papel”, estilo visual de dados e avisos de conteúdo para manter foco no essencial da sessão.
+1. **RF-61 (PV/PD do grupo e ganchos no Escudo):** PV/PD do grupo fica visível ao vivo no painel esquerdo da Mesa (onde é mais consultado durante a sessão), enquanto o Escudo concentra segredos e relógios.
+2. **RF-63 (Prévia de POI no formato do livro):** o editor já mostra todos os campos estruturados e o cartão real da mesa serve de visualização.
+3. **RF-82 (Perfil simplificado):** removidos do escopo conquistas, tema claro “papel”, estilo visual de dados e avisos de conteúdo para manter foco no essencial da sessão.
 
 ## Leitura cruzada dos documentos (contradições corrigidas)
 
