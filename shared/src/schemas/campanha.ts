@@ -11,6 +11,7 @@ const quando = z.iso
 
 export const MAX_NOME_DO_CASO = 80;
 export const MAX_GANCHO = 280;
+export const MAX_TIPO_DE_PERSONAGENS = 60;
 export const NIVEL_MAXIMO = 10;
 
 export const TONS = {
@@ -75,6 +76,13 @@ const camposDaCampanha = {
     .string()
     .trim()
     .max(MAX_GANCHO, { error: `Use até ${String(MAX_GANCHO)} caracteres.` }),
+  /** Que personagens o caso pede: texto livre curto, mostrado no dossiê e no convite. */
+  tipoDePersonagens: z
+    .string()
+    .trim()
+    .max(MAX_TIPO_DE_PERSONAGENS, {
+      error: `Use até ${String(MAX_TIPO_DE_PERSONAGENS)} caracteres.`,
+    }),
   sistemaId: z.string().min(1),
   tom: z.enum(chaves(TONS), { error: 'Escolha o tom.' }),
   formato: z.enum(chaves(FORMATOS), { error: 'Escolha o formato.' }),
@@ -93,6 +101,7 @@ const camposDaCampanha = {
 export const esquemaNovaCampanha = z.object({
   ...camposDaCampanha,
   gancho: camposDaCampanha.gancho.optional(),
+  tipoDePersonagens: camposDaCampanha.tipoDePersonagens.optional(),
   /** Ordem Paranormal II por padrão. */
   sistemaId: camposDaCampanha.sistemaId.default('sys_op2'),
   tom: camposDaCampanha.tom.default('horror-investigativo'),
@@ -134,6 +143,9 @@ export interface CampanhaNaLista {
   numero: number | null;
   nome: string;
   gancho: string | null;
+  /** Nome do arquivo da capa (servido em /api/arquivos); nulo usa a capa padrão. */
+  capa: string | null;
+  tipoDePersonagens: string | null;
   papel: Papel;
   sistema: { id: string; nome: string; tipo: TipoDeSistema };
   /** Quem mestra. Nulo só se o mestre apagou a conta. */

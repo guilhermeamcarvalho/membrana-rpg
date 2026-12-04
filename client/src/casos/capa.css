@@ -1,0 +1,37 @@
+/* Capa do caso (RF-04). Sem imagem, a faixa é a capa padrão: o fundo escuro com o ícone. */
+.faixa-da-capa {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--panel-4) 0, var(--bg-2) 100%);
+  color: var(--line-3);
+}
+.faixa-da-capa img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.escolher-capa {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s4);
+  border: 1px dashed var(--line-3);
+}
+.escolher-capa-miniatura {
+  flex: none;
+  width: 96px;
+  height: 60px;
+}
+.escolher-capa-titulo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .escolher-capa {
+    flex-wrap: wrap;
+  }
+}

@@ -64,11 +64,21 @@ button.chip:focus-visible {
 .casos-item .h3 {
   display: block;
 }
+.casos-item-capa {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
 .casos-item.encerrado {
   opacity: 0.7;
 }
 
 /* Dossiê: painel escuro; papel só no gancho, que é texto do mundo do jogo. */
+/* A capa (RF-04) encosta nas bordas do painel, como a foto presa no topo da pasta. */
+.dossie-capa {
+  height: 180px;
+  margin: calc(-1 * var(--s6)) calc(-1 * var(--s6)) 0;
+}
 .casos-dossie {
   flex: 999 1 640px;
   min-width: 0;
@@ -166,6 +176,10 @@ button.chip:focus-visible {
   }
   .casos-dossie {
     padding: 18px var(--s4);
+  }
+  .dossie-capa {
+    height: 120px;
+    margin: -18px calc(-1 * var(--s4)) 0;
   }
   .dossie-titulo {
     font-size: 32px;

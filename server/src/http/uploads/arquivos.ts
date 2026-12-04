@@ -7,7 +7,16 @@ import { extname, join } from 'node:path';
 import { and, eq, inArray, or } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { NOME_DE_MUSICA } from '@membrana/shared';
-import { characters, clues, maps, memberships, props, tokens, tracks } from '../../db/schema.ts';
+import {
+  campaigns,
+  characters,
+  clues,
+  maps,
+  memberships,
+  props,
+  tokens,
+  tracks,
+} from '../../db/schema.ts';
 import { donoDoPersonagemNoCaso } from '../../mesa/dados.ts';
 import { pistaParaJogador, projetarEstado } from '../../mesa/projecao.ts';
 import { usuarioLogado } from '../auth/sessao.ts';
@@ -182,12 +191,24 @@ export function faixaDoPedido(
   return { inicio, fim };
 }
 
-/** Quem pode ver o arquivo, conforme o que ele é: imagem de ficha, da mesa ou de pista. */
+/** Capa do caso (RF-04): quem é do caso vê. Quem só tem o convite usa /api/convites/:codigo/capa. */
+function podeVerCapa(app: FastifyInstance, userId: string, nome: string): boolean {
+  const membro = app.db
+    .select({ id: campaigns.id })
+    .from(campaigns)
+    .innerJoin(memberships, eq(memberships.campaignId, campaigns.id))
+    .where(and(eq(campaigns.capa, nome), eq(memberships.userId, userId)))
+    .get();
+  return membro !== undefined;
+}
+
+/** Quem pode ver o arquivo, conforme o que ele é: imagem de ficha, da mesa, de pista ou capa. */
 function podeVerArquivo(app: FastifyInstance, userId: string, nome: string): boolean {
   return (
     podeVerImagemDeFicha(app, userId, nome) ||
     podeVerImagemDaMesa(app, userId, nome) ||
-    podeVerImagemDePista(app, userId, nome)
+    podeVerImagemDePista(app, userId, nome) ||
+    podeVerCapa(app, userId, nome)
   );
 }
 

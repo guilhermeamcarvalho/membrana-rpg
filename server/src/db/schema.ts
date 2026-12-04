@@ -175,6 +175,10 @@ export const campaigns = sqliteTable(
     nome: text('nome').notNull(),
     /** A frase que abre o caso, mostrada no cartão. */
     gancho: text('gancho'),
+    /** A imagem de capa (nome do arquivo em UPLOADS_DIR). Sem ela, o caso usa a capa padrão. */
+    capa: text('capa'),
+    /** Que personagens o caso pede ("investigadores da Ordem", "civis em Pequim"). */
+    tipoDePersonagens: text('tipo_de_personagens'),
     /** Data e hora da próxima sessão, se já marcada. */
     proximaSessao: integer('proxima_sessao', { mode: 'timestamp_ms' }),
     tom: text('tom').$type<Tom>().notNull().default('horror-investigativo'),

@@ -14,7 +14,7 @@ import {
   type TipoDeImagem,
 } from '@membrana/shared';
 import type { Banco } from '../../db/index.ts';
-import { characters, clues, maps, props, tokens } from '../../db/schema.ts';
+import { campaigns, characters, clues, maps, props, tokens } from '../../db/schema.ts';
 import { ErroDaApi } from '../erros.ts';
 
 /** A foto da ficha fica com no máximo isto no lado maior. */
@@ -162,6 +162,9 @@ export async function converterPista(entrada: Buffer): Promise<Buffer> {
   }
 }
 
+/** A capa do caso: até 1600 px no lado maior, sem metadados, como a imagem da pista. */
+export const converterCapa = converterPista;
+
 /** Grava a imagem convertida em `pasta` e devolve o nome (`<hash>.webp`). */
 export async function salvarImagem(pasta: string, imagem: Buffer): Promise<string> {
   const nome = `${createHash('sha256').update(imagem).digest('hex')}.webp`;
@@ -197,6 +200,7 @@ export async function apagarSeLivre(
     db.select({ id: tokens.id }).from(tokens).where(eq(tokens.imagem, nome)).get(),
     db.select({ id: props.id }).from(props).where(eq(props.imagem, nome)).get(),
     db.select({ id: clues.id }).from(clues).where(eq(clues.imagem, nome)).get(),
+    db.select({ id: campaigns.id }).from(campaigns).where(eq(campaigns.capa, nome)).get(),
   ];
   if (usos.every((uso) => uso === undefined))
     await rm(join(pasta, basename(nome)), { force: true });

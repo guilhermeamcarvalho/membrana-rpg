@@ -282,6 +282,42 @@ describe('editar caso', () => {
     expect(screen.queryByRole('dialog', { name: 'Editar caso' })).toBeNull();
   });
 
+  it('o mestre envia a capa na hora e escreve o tipo de personagens', async () => {
+    const capa = `${'c'.repeat(64)}.webp`;
+    const chamadas = servidorDeCasos({
+      'POST /api/campanhas/c2/capa': json(200, {
+        campanha: detalhe({ ...LISTA[1], id: 'c2', capa }),
+      }),
+      'PATCH /api/campanhas/c2': (c) =>
+        json(200, {
+          campanha: detalhe({ ...LISTA[1], ...(c.corpo as object), id: 'c2', capa }),
+        }),
+    });
+    abrir('/casos/c2');
+    const dossie = await screen.findByRole('region', { name: 'Dossiê do caso' });
+    await within(dossie).findByRole('heading', { name: 'Maré de Concreto' });
+    expect(dossie.querySelector('.dossie-capa')).toBeNull();
+    const janela = await abrirEdicao();
+
+    fireEvent.change(within(janela).getByLabelText('Arquivo da capa'), {
+      target: { files: [new File(['x'], 'farol.png', { type: 'image/png' })] },
+    });
+    expect(await screen.findByText('Capa trocada')).toBeDefined();
+    expect(dossie.querySelector('.dossie-capa img')?.getAttribute('src')).toBe(
+      `/api/arquivos/${capa}`,
+    );
+    expect(within(janela).getByRole('button', { name: 'Trocar' })).toBeDefined();
+
+    fireEvent.change(within(janela).getByLabelText('Tipo de personagens'), {
+      target: { value: 'Agentes da Ordem' },
+    });
+    fireEvent.click(within(janela).getByRole('button', { name: 'Salvar' }));
+    expect(await within(dossie).findByText('Agentes da Ordem')).toBeDefined();
+    const corpo = chamadas.find((c) => c.metodo === 'PATCH')?.corpo;
+    expect(corpo).toMatchObject({ tipoDePersonagens: 'Agentes da Ordem' });
+    expect(corpo).not.toHaveProperty('capa');
+  });
+
   it('sem nome, avisa no campo e não envia nada', async () => {
     const chamadas = servidorDeCasos();
     abrir('/casos/c2');

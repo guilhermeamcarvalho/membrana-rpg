@@ -91,6 +91,8 @@ export function caso(campos: Partial<CampanhaNaLista> = {}): CampanhaNaLista {
     numero: 17,
     nome: 'O Sinal de Santa Ermida',
     gancho: 'A rádio voltou a transmitir às 3h33.',
+    capa: null,
+    tipoDePersonagens: null,
     papel: 'jogador',
     sistema: { id: 'sys_op2', nome: 'Ordem Paranormal II', tipo: 'op2' },
     mestre: { id: 'usr_9', nome: 'Helena Duarte' },

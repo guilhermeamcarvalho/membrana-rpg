@@ -9,6 +9,7 @@ import {
   FREQUENCIAS,
   MAX_GANCHO,
   MAX_NOME_DO_CASO,
+  MAX_TIPO_DE_PERSONAGENS,
   NIVEL_MAXIMO,
   TONS,
   tituloDaPagina,
@@ -19,6 +20,7 @@ import {
 } from '@membrana/shared';
 import { ErroDaApi, pedir } from '../../auth/api.ts';
 import { useMe } from '../../auth/sessao.tsx';
+import { EscolherCapa, FaixaDaCapa, enviarCapa, useArquivoComPrevia } from '../../casos/Capa.tsx';
 import { agendaEmTexto, linkDoDossie, quandoCurto } from '../../casos/formatos.ts';
 import {
   Banner,
@@ -83,7 +85,7 @@ interface PropsDoPasso {
 
 /* ---------- 1 · Premissa ---------- */
 
-function Premissa({ r, mudar, erro }: PropsDoPasso) {
+function Premissa({ r, mudar, erro, capa }: PropsDoPasso & { capa: CapaEscolhida }) {
   return (
     <>
       <fieldset className="col novo-sistemas">
@@ -165,21 +167,38 @@ function Premissa({ r, mudar, erro }: PropsDoPasso) {
         </Field>
       </div>
 
-      <div className="field">
-        <span className="flabel">Imagem de capa</span>
-        <div className="novo-capa">
-          <Icon name="image" size="xl" className="muted" />
-          <div className="grow">
-            <b>O envio de capa chega junto com os uploads</b>
-            <div className="help">JPG, PNG ou WebP até 5 MB. Até lá, o caso usa a capa padrão.</div>
-          </div>
-          <Button size="sm" icon={<Icon name="upload" size="sm" />} disabled>
-            Escolher
-          </Button>
-        </div>
-      </div>
+      <Field
+        label="Tipo de personagens"
+        error={erro('tipoDePersonagens')}
+        help={`Opcional. Diz aos jogadores quem eles vão interpretar; aparece no convite e no dossiê. ${String(r.tipoDePersonagens.length)} de ${String(MAX_TIPO_DE_PERSONAGENS)} caracteres.`}
+      >
+        <Input
+          value={r.tipoDePersonagens}
+          maxLength={MAX_TIPO_DE_PERSONAGENS}
+          placeholder="Agentes da Ordem recém-recrutados"
+          onChange={(e) => {
+            mudar({ tipoDePersonagens: e.target.value });
+          }}
+        />
+      </Field>
+
+      <EscolherCapa
+        previa={capa.previa}
+        titulo={capa.arquivo?.name ?? 'Capa padrão'}
+        aoEscolher={capa.escolher}
+        aoTirar={() => {
+          capa.escolher(null);
+        }}
+      />
     </>
   );
+}
+
+/** A capa escolhida no assistente. Fica só na memória da página: o rascunho não guarda arquivos. */
+interface CapaEscolhida {
+  arquivo: File | null;
+  previa: string | null;
+  escolher: (arquivo: File | null) => void;
 }
 
 /* ---------- 2 · Regras ---------- */
@@ -363,12 +382,24 @@ function Convites({ r, mudar, erro }: PropsDoPasso) {
 
 /* ---------- 5 · Revisão ---------- */
 
-function Revisao({ r, irPara, agora }: { r: Rascunho; irPara: (p: number) => void; agora: Date }) {
+function Revisao({
+  r,
+  irPara,
+  agora,
+  capa,
+}: {
+  r: Rascunho;
+  irPara: (p: number) => void;
+  agora: Date;
+  capa: File | null;
+}) {
   const pedido = montarPedido(r, agora);
   const linhas: [string, ReactNode, number][] = [
     ['Sistema', 'Ordem Paranormal II', 0],
     ['Nome', r.nome.trim() || '—', 0],
     ['Gancho', r.gancho.trim() || 'Sem gancho', 0],
+    ['Personagens', r.tipoDePersonagens.trim() || 'Livre', 0],
+    ['Capa', capa?.name ?? 'Capa padrão', 0],
     ['Tom e formato', `${TONS[r.tom]} · ${FORMATOS[r.formato]}`, 0],
     [
       'Regras',
@@ -412,7 +443,7 @@ function Revisao({ r, irPara, agora }: { r: Rascunho; irPara: (p: number) => voi
 
 /* ---------- Prévia do convite ---------- */
 
-function PreviaDoConvite({ r }: { r: Rascunho }) {
+function PreviaDoConvite({ r, capa }: { r: Rascunho; capa: string | null }) {
   const vagas = Number(r.vagas);
   const detalhes = [
     `Nível ${r.nivelInicial || '?'}`,
@@ -423,13 +454,16 @@ function PreviaDoConvite({ r }: { r: Rascunho }) {
     <aside className="col novo-lado" aria-label="Prévia do convite">
       <span className="lab">Como os jogadores verão o convite</span>
       <Paper className="previa">
-        <div className="previa-capa">
-          <Icon name="image" size="xl" />
-        </div>
+        <FaixaDaCapa url={capa} className="previa-capa" />
         <div className="col previa-corpo">
           <span className="lab">Caso novo · Ordem Paranormal II</span>
           <b className="h2">{r.nome.trim() || 'Nome do caso'}</b>
           <p className="doc small">{r.gancho.trim() || 'O gancho aparece aqui.'}</p>
+          {r.tipoDePersonagens.trim() && (
+            <span className="small">
+              <b>Personagens:</b> {r.tipoDePersonagens.trim()}
+            </span>
+          )}
           <span className="small">{detalhes.join(' · ')}</span>
         </div>
       </Paper>
@@ -472,6 +506,8 @@ export function NovoCaso() {
   const [tentados, setTentados] = useState<ReadonlySet<number>>(() => new Set());
   const [doServidor, setDoServidor] = useState<Record<string, string>>({});
   const [falha, setFalha] = useState<string | null>(null);
+  const capa: CapaEscolhida = useArquivoComPrevia();
+  const { arquivo: arquivoDaCapa, previa: previaDaCapa } = capa;
 
   useEffect(() => {
     document.title = tituloDaPagina('Novo caso');
@@ -538,6 +574,18 @@ export function NovoCaso() {
       });
       apagarRascunho(userId);
       avisos.show({ type: 'ok', title: 'Caso aberto', text: campanha.nome });
+      // A capa sobe depois de o caso existir. Se falhar, o caso já está aberto: avisa e segue.
+      if (arquivoDaCapa) {
+        try {
+          await enviarCapa(campanha.id, arquivoDaCapa);
+        } catch (e) {
+          avisos.show({
+            type: 'warn',
+            title: 'A capa não subiu',
+            text: `${e instanceof ErroDaApi ? e.message : 'Sem conexão.'} Envie de novo em Editar caso.`,
+          });
+        }
+      }
       void navegar(linkDoDossie(campanha.id), { replace: true });
     } catch (e) {
       if (e instanceof ErroDaApi && e.campos) {
@@ -562,6 +610,7 @@ export function NovoCaso() {
     setTentados(new Set());
     setDoServidor({});
     setFalha(null);
+    capa.escolher(null);
   }
 
   const props: PropsDoPasso = { r, mudar, erro };
@@ -621,11 +670,11 @@ export function NovoCaso() {
               else avancar();
             }}
           >
-            {passo === 0 && <Premissa {...props} />}
+            {passo === 0 && <Premissa {...props} capa={capa} />}
             {passo === 1 && <Regras {...props} />}
             {passo === 2 && <Agenda {...props} agora={agora} />}
             {passo === 3 && <Convites {...props} />}
-            {passo === 4 && <Revisao r={r} irPara={irPara} agora={agora} />}
+            {passo === 4 && <Revisao r={r} irPara={irPara} agora={agora} capa={arquivoDaCapa} />}
 
             {falha && <Banner tone="err">{falha}</Banner>}
 
@@ -677,7 +726,7 @@ export function NovoCaso() {
           </form>
         </section>
 
-        <PreviaDoConvite r={r} />
+        <PreviaDoConvite r={r} capa={previaDaCapa} />
       </div>
     </div>
   );

@@ -23,7 +23,15 @@ export interface ConvitePublico {
   codigo: string;
   estado: EstadoDoConvite;
   vagasRestantes: number;
-  campanha: { id: string; numero: number | null; nome: string; gancho: string | null };
+  campanha: {
+    id: string;
+    numero: number | null;
+    nome: string;
+    gancho: string | null;
+    tipoDePersonagens: string | null;
+    /** Há capa: o cartão busca em /api/convites/:codigo/capa, que não pede login. */
+    temCapa: boolean;
+  };
   mestre: { nome: string };
   sistema: { nome: string };
   proximaSessao: string | null;

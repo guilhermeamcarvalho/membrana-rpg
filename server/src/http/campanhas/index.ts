@@ -58,6 +58,7 @@ export const rotas: FastifyPluginAsync = (app) => {
           numero: proximoNumero(tx),
           nome: dados.nome,
           gancho: dados.gancho || null,
+          tipoDePersonagens: dados.tipoDePersonagens || null,
           systemId: dados.sistemaId,
           tom: dados.tom,
           formato: dados.formato,
@@ -115,12 +116,13 @@ export const rotas: FastifyPluginAsync = (app) => {
     if (dados.sistemaId !== undefined) exigirSistema(app.db, dados.sistemaId);
 
     // Só o que veio no pedido muda; o resto do caso fica como está.
-    const { sistemaId, gancho, encerrado, ...resto } = dados;
+    const { sistemaId, gancho, tipoDePersonagens, encerrado, ...resto } = dados;
     app.db
       .update(campaigns)
       .set({
         ...resto,
         ...(gancho !== undefined && { gancho: gancho || null }),
+        ...(tipoDePersonagens !== undefined && { tipoDePersonagens: tipoDePersonagens || null }),
         ...(sistemaId !== undefined && { systemId: sistemaId }),
         ...(encerrado !== undefined && { encerradoEm: encerrado ? new Date() : null }),
       })

@@ -50,13 +50,6 @@
 .novo-gancho {
   min-height: 110px;
 }
-.novo-capa {
-  display: flex;
-  align-items: center;
-  gap: var(--s4);
-  padding: var(--s4);
-  border: 1px dashed var(--line-3);
-}
 .novo-opcao {
   padding: 14px var(--s4);
 }
@@ -97,10 +90,6 @@
 }
 .previa-capa {
   height: 150px;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(180deg, var(--panel-4) 0, var(--bg-2) 100%);
-  color: var(--line-3);
 }
 .previa-corpo {
   padding: 18px 20px;

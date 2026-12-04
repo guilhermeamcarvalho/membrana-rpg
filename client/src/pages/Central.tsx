@@ -28,6 +28,7 @@ import {
   quandoCurto,
   sessaoFutura,
 } from '../casos/formatos.ts';
+import { FaixaDaCapa, urlDaCapa } from '../casos/Capa.tsx';
 import { esquecerConvitePendente, useConvitesPendentes } from '../convites/pendentes.ts';
 import { DesdeAUltimaSessao } from './DesdeAUltimaSessao.tsx';
 import {
@@ -263,6 +264,7 @@ function CartaoDoCaso({ caso }: { caso: CampanhaNaLista }) {
   ].filter(Boolean);
   return (
     <Link className="card central-caso" to={linkDoDossie(caso.id)}>
+      {caso.capa && <FaixaDaCapa url={urlDaCapa(caso.capa)} className="central-caso-capa" />}
       <div className="row between">
         <span className={`lab ${papel.tom}`}>
           Nº {numeroDoCaso(caso.numero)} · {papel.rotulo}
