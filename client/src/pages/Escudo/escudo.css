@@ -283,3 +283,14 @@
   gap: 8px;
   align-items: center;
 }
+
+/* Uma perícia do ponto de interesse com as informações dela embaixo. */
+.escudo-poi-grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.escudo-poi-grupo + .escudo-poi-grupo {
+  margin-top: var(--s2);
+}

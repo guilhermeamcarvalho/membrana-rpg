@@ -197,16 +197,31 @@ describe('Escudo do mestre', () => {
 
     expect(await screen.findByText('1 POI')).toBeDefined();
 
-    // Abre a edição da sala, edita notas e salva.
+    // Editar abre o modal da sala: muda as notas e salva, e o modal fecha.
     fireEvent.click(screen.getByRole('button', { name: 'Editar Cabine' }));
-    const notas = screen.getByLabelText('Notas secretas');
-    fireEvent.change(notas, { target: { value: 'Chave atrás do painel.' } });
+    const modalSala = await screen.findByRole('dialog', { name: 'Editar sala · Cabine' });
+    fireEvent.change(within(modalSala).getByLabelText('Notas secretas'), {
+      target: { value: 'Chave atrás do painel.' },
+    });
     pedirMock.mockResolvedValueOnce({
       ...comPoi,
       salas: [{ id: 'rom_1', nome: 'Cabine', area: [], notasMestre: 'Chave atrás do painel.' }],
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
-    expect(await screen.findByText('Salvo')).toBeDefined();
+    fireEvent.click(within(modalSala).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Editar sala · Cabine' })).toBeNull();
+    });
+    expect(pedirMock).toHaveBeenCalledWith(
+      '/api/campanhas/cmp_1/escudo/comandos',
+      expect.objectContaining({
+        body: JSON.stringify({
+          type: 'room.update',
+          salaId: 'rom_1',
+          nome: 'Cabine',
+          notasMestre: 'Chave atrás do painel.',
+        }),
+      }),
+    );
 
     // Abre o modal de Nova sala e cria uma sala.
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar sala' }));
@@ -229,11 +244,14 @@ describe('Escudo do mestre', () => {
     ).toBe('/campanhas/cmp_1/mesa?sala=rom_1');
     fireEvent.click(within(modalMapa).getByRole('button', { name: 'Fechar' }));
 
-    // Remover exige confirmação em dois passos (Cancelar volta sem apagar).
+    // Remover pede confirmação (Cancelar volta sem apagar).
     fireEvent.click(screen.getByRole('button', { name: 'Remover sala Cabine' }));
-    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-    expect(screen.queryByRole('button', { name: 'Cancelar' })).toBeNull();
+    const confirmacao = await screen.findByRole('dialog', { name: 'Remover a sala Cabine?' });
+    fireEvent.click(
+      within(confirmacao).getAllByRole('button', { name: 'Cancelar' })[0] as HTMLElement,
+    );
+    expect(screen.queryByRole('dialog', { name: 'Remover a sala Cabine?' })).toBeNull();
+    expect(screen.getByText('Cabine')).toBeDefined();
   });
 
   it('avança relógio, marca segredo na sessão, vira escudo e restaura modelo (#92, #93)', async () => {
@@ -250,7 +268,13 @@ describe('Escudo do mestre', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Editar O transmissor nunca foi desligado' }),
     );
-    fireEvent.change(screen.getByLabelText('Revelado na sessão'), { target: { value: '3' } });
+    const modalSegredo = await screen.findByRole('dialog', {
+      name: 'Editar segredo · O transmissor nunca foi desligado',
+    });
+    fireEvent.change(within(modalSegredo).getByLabelText('Revelado na sessão'), {
+      target: { value: '3' },
+    });
+    fireEvent.click(within(modalSegredo).getByRole('button', { name: 'Salvar' }));
     expect(screen.getByText('Revelado na sessão 3')).toBeDefined();
 
     // Virar o escudo oculta salas/segredos e deixa só Regras na mão.
@@ -262,14 +286,163 @@ describe('Escudo do mestre', () => {
 
     // Restaurar modelo volta relógio para 0/6.
     fireEvent.click(screen.getByRole('button', { name: 'Restaurar modelo' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar restauração' }));
-    expect(screen.getByText('0/6 segmentos')).toBeDefined();
+    const restaurar = await screen.findByRole('dialog', { name: 'Restaurar o modelo do escudo?' });
+    fireEvent.click(within(restaurar).getByRole('button', { name: 'Restaurar modelo' }));
+    expect(await screen.findByText('0/6 segmentos')).toBeDefined();
 
     // Montar ficha completa abre modal no próprio Escudo.
     fireEvent.click(screen.getByRole('button', { name: 'Montar ficha completa' }));
     const modalFicha = await screen.findByRole('dialog', { name: 'Montar ficha completa' });
     expect(within(modalFicha).getByRole('button', { name: 'Criar personagem' })).toBeDefined();
     fireEvent.click(within(modalFicha).getByRole('button', { name: 'Fechar' }));
+  });
+
+  it('edita ponto, pista e ameaça em modais, sem abrir nada embaixo do cartão', async () => {
+    const poi = {
+      id: 'poi_mesa',
+      salaId: null,
+      numero: 1,
+      nome: 'Mesa de som',
+      x: 50,
+      y: 50,
+      descricao: '',
+      contextoMestre: '',
+      pericias: [],
+      informacoes: [],
+      desafio: null,
+    };
+    const pista = {
+      id: 'pst_fita',
+      titulo: 'Fita 33',
+      texto: 'Gravada às 3h33.',
+      notaMestre: '',
+      x: 10,
+      y: 10,
+      visivel: false,
+      descoberta: false,
+    };
+    pedirMock.mockResolvedValue({ ...dadosIniciais(), pois: [poi], pistas: [pista] });
+    abrirEscudo();
+
+    // Ponto: o contexto digitado é salvo ao concluir, e o modal fecha.
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar Mesa de som' }));
+    const modalPoi = await screen.findByRole('dialog', { name: 'Editar ponto 1 · Mesa de som' });
+    const contexto = within(modalPoi).getByLabelText('Contexto do mestre (secreto)');
+    contexto.focus();
+    fireEvent.change(contexto, { target: { value: 'O fader 3 está quebrado.' } });
+    fireEvent.click(within(modalPoi).getByRole('button', { name: 'Concluir' }));
+    await waitFor(() => {
+      expect(pedirMock).toHaveBeenCalledWith(
+        '/api/campanhas/cmp_1/escudo/comandos',
+        expect.objectContaining({
+          body: expect.stringContaining('"contextoMestre":"O fader 3 está quebrado."') as string,
+        }),
+      );
+    });
+    expect(screen.queryByRole('dialog', { name: 'Editar ponto 1 · Mesa de som' })).toBeNull();
+
+    // Pista: a edição abre num modal.
+    fireEvent.click(screen.getByRole('button', { name: 'Editar pista Fita 33' }));
+    const modalPista = await screen.findByRole('dialog', { name: 'Editar pista · Fita 33' });
+    expect(within(modalPista).getByLabelText('Texto para o jogador')).toBeDefined();
+    fireEvent.click(within(modalPista).getByRole('button', { name: 'Concluir' }));
+    expect(screen.queryByRole('dialog', { name: 'Editar pista · Fita 33' })).toBeNull();
+
+    // Ameaça: rascunho no modal; Cancelar não muda nada, Salvar grava nas notas.
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Vulto na estática' }));
+    let modalAmeaca = await screen.findByRole('dialog', { name: 'Editar Vulto na estática' });
+    fireEvent.change(within(modalAmeaca).getByLabelText('Título'), {
+      target: { value: 'Vulto no corredor' },
+    });
+    fireEvent.click(within(modalAmeaca).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.getByText('Vulto na estática')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Vulto na estática' }));
+    modalAmeaca = await screen.findByRole('dialog', { name: 'Editar Vulto na estática' });
+    fireEvent.change(within(modalAmeaca).getByLabelText('Título'), {
+      target: { value: 'Vulto no corredor' },
+    });
+    pedirMock.mockResolvedValueOnce({ notas: {} });
+    fireEvent.click(within(modalAmeaca).getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByText('Vulto no corredor')).toBeDefined();
+    expect(screen.queryByRole('dialog', { name: 'Editar Vulto na estática' })).toBeNull();
+  });
+
+  it('perícias e informações numa seção só: cada perícia com as informações embaixo e a pista falsa', async () => {
+    const poi = {
+      id: 'poi_gaveta',
+      salaId: null,
+      numero: 1,
+      nome: 'Gaveta',
+      x: 50,
+      y: 50,
+      descricao: '',
+      contextoMestre: '',
+      pericias: [{ periciaId: 'percepcao' }, { periciaId: 'pesquisa' }],
+      informacoes: [
+        {
+          id: 'inf_1',
+          periciaId: 'percepcao',
+          nivel: 10,
+          texto: 'Chave sob o tampo',
+          descoberta: false,
+        },
+        {
+          id: 'inf_2',
+          periciaId: 'percepcao',
+          nivel: 6,
+          texto: 'Arranhões no cadeado',
+          descoberta: true,
+        },
+      ],
+      desafio: null,
+    };
+    pedirMock.mockResolvedValue({ ...dadosIniciais(), pois: [poi] });
+    abrirEscudo();
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar Gaveta' }));
+    const modal = await screen.findByRole('dialog', { name: 'Editar ponto 1 · Gaveta' });
+
+    // Percepção agrupa as duas informações, da menor DT para a maior.
+    const percepcao = within(modal).getByLabelText('Perícia Percepção');
+    expect(within(percepcao).getByText(/2 informações/)).toBeDefined();
+    const textos = within(percepcao)
+      .getAllByRole('checkbox')
+      .map((c) => c.closest('label')?.textContent ?? '');
+    expect(textos[0]).toContain('Arranhões no cadeado');
+    expect(textos[1]).toContain('Chave sob o tampo');
+    // Percepção tem informação: não sai. Pesquisa não tem: é pista falsa e pode sair.
+    expect(
+      within(percepcao).queryByRole('button', { name: 'Remover perícia Percepção' }),
+    ).toBeNull();
+    const pesquisa = within(modal).getByLabelText('Perícia Pesquisa');
+    expect(within(pesquisa).getByText(/pista falsa/)).toBeDefined();
+    expect(
+      within(pesquisa).getByRole('button', { name: 'Remover perícia Pesquisa' }),
+    ).toBeDefined();
+
+    // "+ Sem informação" oferece a perícia escolhida como pista falsa (desligado se já está).
+    const semInfo = within(modal).getByRole('button', { name: '+ Sem informação' });
+    expect(semInfo.hasAttribute('disabled')).toBe(true);
+    fireEvent.change(within(modal).getByLabelText('Perícia da informação'), {
+      target: { value: 'crime' },
+    });
+    fireEvent.click(semInfo);
+    await waitFor(() => {
+      expect(pedirMock).toHaveBeenCalledWith(
+        '/api/campanhas/cmp_1/escudo/comandos',
+        expect.objectContaining({
+          body: JSON.stringify({
+            type: 'poi.update',
+            poiId: 'poi_gaveta',
+            pericias: [
+              { periciaId: 'percepcao' },
+              { periciaId: 'pesquisa' },
+              { periciaId: 'crime' },
+            ],
+          }),
+        }),
+      );
+    });
   });
 
   it('esconde e revela um ponto de interesse dos jogadores', async () => {
