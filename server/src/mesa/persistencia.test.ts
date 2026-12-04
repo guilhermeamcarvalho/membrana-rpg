@@ -273,6 +273,28 @@ describe('o mapa ativo nas tabelas dele', () => {
     m.sqlite.close();
   });
 
+  it('o ponto escondido continua escondido depois de trocar de mapa e de reiniciar', () => {
+    const m = montar();
+    const segundo = mapaDeTeste(m, m.caso, { nome: 'Porão' });
+    m.mesa.aplicar(m.ana, { type: 'poi.create', nome: 'Alçapão', x: 100, y: 100, oculto: true });
+    m.mesa.aplicar(m.ana, { type: 'poi.create', nome: 'Mesa', x: 200, y: 200 });
+
+    m.mesa.aplicar(m.ana, { type: 'map.activate', mapaId: segundo.id });
+    m.mesa.aplicar(m.ana, { type: 'map.activate', mapaId: m.mapa.id });
+    expect(m.mesa.estado.pois.map((p) => [p.nome, p.oculto])).toEqual([
+      ['Alçapão', true],
+      ['Mesa', false],
+    ]);
+
+    m.mesas.salvarTudo();
+    const relida = new Mesas(m.db).obter(m.caso).estado.pois;
+    expect(relida.map((p) => [p.nome, p.oculto])).toEqual([
+      ['Alçapão', true],
+      ['Mesa', false],
+    ]);
+    m.sqlite.close();
+  });
+
   it('um salvamento antigo, com tokens soltos no estado, não traz esses tokens de volta', () => {
     const m = montar();
     m.mesas.salvarTudo();

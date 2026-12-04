@@ -71,9 +71,12 @@ function registroDoTeste(quem: Espectador, registro: RegistroDeTeste): RegistroD
   return registroParaJogador(registro, { dono });
 }
 
-/** O jogador vê o ponto de interesse que não está sob o breu (como as pistas, RF-41). */
+/**
+ * O jogador vê o ponto de interesse que o mestre não escondeu e que não está sob o breu (como as
+ * pistas, RF-41).
+ */
 export function poiVisivel(quem: Espectador, poi: PoiNaMesa, estado: Pick<EstadoDaMesa, 'breu'>) {
-  return quem.papel === 'mestre' || !sobBreu(estado.breu, poi);
+  return quem.papel === 'mestre' || (!poi.oculto && !sobBreu(estado.breu, poi));
 }
 
 /**
