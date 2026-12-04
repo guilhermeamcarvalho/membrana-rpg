@@ -463,7 +463,7 @@ const groupAdjustPd = comando('group.adjustPd', {
 const sessionStart = comando('session.start', {});
 const sessionEnd = comando('session.end', {});
 
-// Recapitular e Compartilhar (RF-34, livro v1.1 p. 25): ações de investigação da cena, uma vez por
+// Recapitular e Compartilhar (RF-34, livro v1.2 p. 25): ações de investigação da cena, uma vez por
 // cena com sucesso. O texto é o que o personagem diz; o mestre lê.
 const falaDaCena = z
   .string()
@@ -887,7 +887,7 @@ export interface EstadoDaMesa {
   cena?: EstadoDaCena | null;
 }
 
-/** As ações de investigação que valem uma vez por cena com sucesso (livro v1.1, p. 25). */
+/** As ações de investigação que valem uma vez por cena com sucesso (livro v1.2, p. 25). */
 export const ACOES_DA_CENA = ['recapitular', 'compartilhar'] as const;
 export type AcaoDaCena = (typeof ACOES_DA_CENA)[number];
 /** A DT de Recapitular e de Compartilhar é fixa no livro. */

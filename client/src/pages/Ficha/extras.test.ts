@@ -21,9 +21,9 @@ describe('bônus da perícia', () => {
       { tipo: 'd4', origem: 'Foco mental', armado: false, habilidade: 'foco-mental' },
     ]);
     expect(
-      bonusDaPericia({ ...davi, ocupacao: 'Investigador', usadasNaCena: ['faro'] }, 'percepcao', {
+      bonusDaPericia({ ...davi, ocupacao: 'Soldado', usadasNaCena: ['em-posicao'] }, 'luta', {
         impeto: false,
-        habilidades: ['faro'],
+        habilidades: ['em-posicao'],
       }),
     ).toEqual([]);
     expect(

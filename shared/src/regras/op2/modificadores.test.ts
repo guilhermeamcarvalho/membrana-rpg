@@ -5,7 +5,7 @@ import { maximosDeRecursos, montarTeste } from './ficha.ts';
 import {
   aplicarModificador,
   ehHabilidadePassiva,
-  FARO,
+  EM_POSICAO,
   FOCO_MENTAL,
   FOLEGO,
   GAMBIARRA,
@@ -65,14 +65,14 @@ describe('Gambiarra (Técnico)', () => {
     );
   });
 
-  it('habilidade 1 por cena (Faro do Investigador) recusa segunda vez até o fim da cena', () => {
-    const investigador = { ...fichaDoDavi(), ocupacao: 'Investigador' };
-    const percepcao = montarTeste(investigador, 'percepcao');
-    const primeira = aplicarModificador(investigador, percepcao, FARO);
-    expect(primeira.ficha.usadasNaCena).toEqual(['faro']);
-    const e = erroDe(() => aplicarModificador(primeira.ficha, percepcao, FARO));
-    expect(e.message).toBe('Faro já foi usada nesta cena.');
-    expect(() => aplicarModificador(fimDaCena(primeira.ficha), percepcao, FARO)).not.toThrow();
+  it('habilidade 1 por cena (Em posição do Soldado) recusa segunda vez até o fim da cena', () => {
+    const soldado = { ...fichaDoDavi(), ocupacao: 'Soldado' };
+    const luta = montarTeste(soldado, 'luta');
+    const primeira = aplicarModificador(soldado, luta, EM_POSICAO);
+    expect(primeira.ficha.usadasNaCena).toEqual(['em-posicao']);
+    const e = erroDe(() => aplicarModificador(primeira.ficha, luta, EM_POSICAO));
+    expect(e.message).toBe('Em posição já foi usada nesta cena.');
+    expect(() => aplicarModificador(fimDaCena(primeira.ficha), luta, EM_POSICAO)).not.toThrow();
   });
 
   it('custo em PD (Foco mental do Acadêmico) recusa sem saldo suficiente', () => {
@@ -193,7 +193,7 @@ describe('montarTeste e recursos (exemplos das regras)', () => {
     expect(ehHabilidadePassiva(MAO_LEVE)).toBe(true);
     expect(ehHabilidadePassiva(GAMBIARRA)).toBe(true);
     expect(ehHabilidadePassiva(FOCO_MENTAL)).toBe(false);
-    expect(ehHabilidadePassiva(FARO)).toBe(false);
+    expect(ehHabilidadePassiva(EM_POSICAO)).toBe(false);
     expect(ehHabilidadePassiva(FOLEGO)).toBe(false);
     expect(ehHabilidadePassiva({ ...GAMBIARRA, custo: { pv: 1 } })).toBe(false);
   });

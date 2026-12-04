@@ -1,6 +1,6 @@
 # Regras e sistemas de jogo
 
-Esta documentação descreve as regras que o motor do Membrana implementa, alinhadas ao **Ordem Paranormal 2 · Livro de Regras da Mesa — Versão 1.1 (Dezembro de 2026)**.
+Esta documentação descreve as regras que o motor do Membrana implementa, alinhadas ao **Ordem Paranormal 2 · Livro de Regras da Mesa — Versão 1.2 (Dezembro de 2026)**.
 
 ## Como funciona um teste
 
@@ -24,7 +24,7 @@ Um teste soma o dado do **atributo** e o dado da **perícia** contra uma **DT** 
 | Sucesso crítico | 2+ dados que contaram com mesmo valor **≥ 6**: passa sempre; em investigação revela +1 informação; com arma Precisa soma +d6 no dano |
 | Falha crítica | **Todos** os dados em 1 (incluindo descartado): falha sempre e rola **1d8** na tabela abaixo |
 | RA e RB | Rolagem alta (maior dado que contou) e rolagem baixa (menor dado que contou), usadas em dano, cura e desafios |
-| Passos de dado | `d4 < d6 < d8 < d10 < d12` (d20 só em casos paranormais raros). Modificadores somam passos antes de rolar, limitados a `d4..d12` |
+| Passos de dado | `d4 < d6 < d8 < d10 < d12` (d20 só em casos paranormais raros). Modificadores somam passos antes de rolar, limitados a `d4..d12`. Passo que cita um **atributo** entra no dado do atributo; os demais entram no dado da **perícia** |
 | Ajuda | Aliado com perícia ≥ d6 gasta a ação para dar **+1 passo** (ajudante d6/d8) ou **+2 passos** (ajudante d10/d12). Não acumula |
 
 ### Falha crítica (1d8)
@@ -109,9 +109,9 @@ Cada ocupação traz uma habilidade inicial, uma especialização (a partir do n
 | Criminoso | Mão leve | +d4 em Crime + item escondido | Profissional (+Furtividade, +1 destrancar) |
 | Explorador | Golpe furtivo | +d6 dano contra alvo que não te viu/em combate | Golpe certeiro (+d8, Caído/Agarrado) |
 | Gente do campo | Trilhas e rumos | Ignora terreno difícil natural + d4 rastrear/orientar | Conhece a terra (toda Sobrevivência + grupo) |
-| Hacker | Motor de busca | 1×/cena usa Tecnologia ao examinar POI | Acesso remoto (2×/cena, sem toque) |
+| Hacker | Motor de busca | 1×/cena usa Tecnologia ao investigar POI | Acesso remoto (2×/cena, sem toque) |
 | Herdeiro | Patrocínio | +2 itens comuns + 1×/sessão resolve com dinheiro | Portas abertas (2×/sessão, +d4 Persuasão) |
-| Investigador | Faro | 1×/cena +d4 ao examinar (sem perder PD) | Fonte segura (2×/cena) |
+| Investigador | Faro | 1×/cena examinar não custa PD | Fonte segura (2×/cena) |
 | Líder | Comando | Ajuda à distância com Aptidão (Tática) | Leitura de batalha (Mente+Tática DT 7) |
 | Ocultista | Iniciado | NEX 1 + ritual 1º círculo (−2 PD) | Estudo dirigido (+1 ritual mesmo elemento) |
 | Policial | Patrulha | +d4 Percepção (emboscada); tiros contra você DT 8 | Treinamento tático (+d4 esquiva) |
@@ -123,21 +123,22 @@ Cada ocupação traz uma habilidade inicial, uma especialização (a partir do n
 ## Combate, limites e descanso
 
 - **Iniciativa:** **Físico + Percepção**. Em empate, personagem jogador age antes de NPC.
-- **Turno:** 1 ação importante + 1 ação menor (ou 2 menores) + livres; 1 reação/rodada; movimento 6 quadrados (9 m), correr 12 quadrados.
-- **Corpo a corpo:** Luta vs reação do alvo (Esquivar com Acrobacia ou Revidar com Luta), ou vs DT 7 sem reação.
-- **À distância:** Pontaria vs DT 7 (DT 10 cobertura parcial); sem esquiva/revide; −1 passo em corpo a corpo.
-- **Dano:** `RA + bônus da arma` (desarmado `RB`) − Proteção.
+- **Turno:** 1 ação importante + 1 ação menor (ou 2 menores) + livres; 1 reação/rodada (Esquivar, Revidar ou **Bloquear** com escudo); movimento 6 quadrados (9 m), correr 12 quadrados.
+- **Corpo a corpo:** Luta vs reação do alvo (Esquivar com Acrobacia ou Revidar com Luta), ou vs **DT 7** (sem reação, ou com reação **Bloquear** usando escudo, que reduz **3** em vez de 1 somado à outra proteção; não vale contra rituais, fogo e explosões).
+- **À distância:** Pontaria vs DT 7 (DT 10 cobertura parcial); sem esquiva/revide (pode **Bloquear** com escudo, reduzindo **3** se acertar); −1 passo em corpo a corpo.
+- **Alvo indefeso:** acerto automático só no corpo a corpo (dano = soma dos dados de Luta + bônus da arma); tiro continua contra DT 7.
+- **Ordem do cálculo de dano:** `(RA + arma + bônus) → metade, se houver → − proteção (mín. 0) → dobro se fraco ao elemento` (desarmado usa `RB`; arredonde sempre para baixo).
 - **0 PV (PCs):** Inconsciente e morrendo; morre se levar dano ou não estabilizar em **3 rodadas** (Medicina DT 10 ou qualquer cura). NPCs morrem a 0 PV (letal).
-- **Perturbado / 0 PD:** abaixo da metade dos PD rola 1d12; a 0 PD rola **Disciplina DT 7** (+3 por teste) ou entra em colapso mental (volta com trauma; na 2ª vez não volta).
-- **Descanso:** **Pausa** (1 ação: Curativo d4+1/d6+2 PV, Respirar fundo d4+1 PD, Conversar +1 PD cada) ou **Interlúdio** (2 ações diferentes: Dormir d4..2d6, Relaxar d6 PD, Cuidar Medicina DT 7 → 2d6 PV, Comer bem, Revisar, Manutenção, Preparar-se).
+- **Perturbado / 0 PD:** abaixo da metade dos PD (na 1ª vez na cena, até os PD voltarem acima da metade) rola 1d12 na tabela de **Esgotamento mental** (efeito mecânico na mesa); a 0 PD rola **Disciplina DT 7** (+3 por teste) ou entra em colapso mental (volta com trauma; na 2ª vez não volta).
+- **Descanso:** **Pausa** (1 ação: Curativo d4+1/d6+2 PV, Respirar fundo d4+1 PD, Conversar +1 PD cada) ou **Interlúdio** (2 ações diferentes: Dormir d4..2d6, Relaxar d6 PD, Cuidar Medicina DT 7 → 2d6 PV, Comer bem, Revisar o caso como se investigasse, Manutenção, Preparar-se).
 
 ## Investigação e desafios de acesso
 
-- **Investigar:** sem rolagem — revela todas as informações do ponto com `DT ≤ valor máximo do dado da perícia`.
-- **Examinar:** rola a perícia; revela `DT ≤ total` (+1 informação extra em crítico). Sem novidade, perde **1 PD**.
-- **Interagir:** ação livre descrita pelo jogador, resolvida narrativamente pelo mestre.
+- **Investigar:** rola atributo + perícia de graça; revela todas as informações do ponto com `DT ≤ total` (+1 informação extra em crítico). Sem novidade, **não perde PD**.
+- **Examinar:** no lugar do teste, exige perícia em **d6 ou mais** e gasta **1 PD** (0 PD com **Faro** do Investigador 1×/cena, ou 2× com Fonte segura; regra opcional *Investigação generosa*: 1º examinar do ponto não custa PD) para revelar **sem rolar** tudo com `DT ≤ face do dado`.
+- **Interagir:** ação livre descrita pelo jogador depois de investigar ou examinar (tenha achado algo ou não), resolvida narrativamente pelo mestre.
 - **Recapitular / Compartilhar:** Intuição DT 10 / Pesquisa ou Intuição DT 10 (1×/cena em sucesso).
-- **Desafios:** Destrancar (exige Crime **d6** ou mais (casa); adivinha a senha sem rolar; no combate, d6=2..d12=5 tentativas/rodada; o limite de tentativas é da tranca e, passado, ela emperra), Arrombar (**Luta** (casa: o livro usa Atletismo), −1 PV pago antes de tentar (sem PV, não arromba; Força bruta não paga e soma +d4), soma o **RA** de cada sucesso até a PA; vale com a tranca emperrada; não exige Crime; no combate, gasta a ação importante), Hack técnico (Tecnologia + conta em 10s), Hack social (Intuição), Alcançar (Acrobacia seguro/arriscado), Sustentar (Atletismo, 1 PV, −1 passo/rodada).
+- **Desafios:** Destrancar (exige Crime **d6** ou mais e **gazuas**; adivinha a senha sem rolar; no combate, `d6 = 2 .. d12 = 5` tentativas/rodada, `−1` sem gazuas, `±1` por `+d4`/`±1 passo` em Crime, mínimo 1; o limite de tentativas é da tranca e, passado, ela emperra), Arrombar (**Luta** (casa: o livro usa Atletismo), −1 PV pago antes de tentar (sem PV, não arromba; Força bruta não paga e soma +d4), soma o **RA** de cada sucesso até a PA; vale com a tranca emperrada; não exige Crime; no combate, gasta a ação importante), Hack técnico (Tecnologia + conta em 10s), Hack social (Intuição), Alcançar (Acrobacia seguro/arriscado), Sustentar (Atletismo, 1 PV, −1 passo/rodada).
 
 ## Evolução, O Outro Lado e Ameaças
 

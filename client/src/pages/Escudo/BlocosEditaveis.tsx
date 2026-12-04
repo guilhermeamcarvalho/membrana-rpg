@@ -14,7 +14,7 @@ import {
 } from '../../ui/index.ts';
 import { RoladorDeAmeaca } from './Ameacas.tsx';
 
-// Patamares de ameaça conforme Ordem 2 · Livro de Regras da Mesa v1.1 (Cap. 8, p. 53).
+// Patamares de ameaça conforme Ordem 2 · Livro de Regras da Mesa v1.2 (Cap. 8, p. 53).
 // NPCs e criaturas não usam PD nem barra de perfil (usam Disciplina).
 const PRESETS_PATAMAR: Record<'capanga' | 'tenente' | 'chefe', FichaDeAmeaca> = {
   capanga: {

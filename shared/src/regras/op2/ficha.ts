@@ -13,7 +13,7 @@ export interface OpcoesDeRecursos {
 }
 
 /**
- * Ordem 2 · Livro de Regras da Mesa v1.1 (Cap. 1, p. 11):
+ * Ordem 2 · Livro de Regras da Mesa v1.2 (Cap. 1, p. 11):
  * PV = 8 + face máxima do dado de Físico; PD = 28 − PV no nível 1, com ajuste opcional de ±2
  * entre PV e PD. A cada nível após o 1º, +2 pontos em PV ou PD (padrão +1 PV / +1 PD; nível 2
  * soma 30 entre PV e PD). Ocultista começa com −2 PD.

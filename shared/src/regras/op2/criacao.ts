@@ -1,4 +1,4 @@
-// Criação de personagem de Ordem Paranormal II · Livro de Regras da Mesa v1.1 (Cap. 1, pp. 7–12):
+// Criação de personagem de Ordem Paranormal II · Livro de Regras da Mesa v1.2 (Cap. 1, pp. 7–12):
 // perfis, 17 ocupações, passos de atributo e de perícia e os avisos de "fora da regra" (RF-09).
 // Usado pela criação guiada e pela ficha em branco, que assim geram a mesma ficha. Fora da regra é
 // permitido: os avisos nunca bloqueiam o salvar.
@@ -22,7 +22,7 @@ export interface PerfilInfo {
   regra: string;
 }
 
-/** Os três perfis de Ordem 2 · Livro de Regras da Mesa v1.1 (Cap. 1, pp. 7–8). */
+/** Os três perfis de Ordem 2 · Livro de Regras da Mesa v1.2 (Cap. 1, pp. 7–8). */
 export const PERFIS_INFO_OP2: readonly PerfilInfo[] = [
   {
     id: 'executor',
@@ -71,7 +71,7 @@ export interface Ocupacao {
   periciasTexto?: string;
 }
 
-/** As 17 ocupações de Ordem 2 · Livro de Regras da Mesa v1.1 (Cap. 1, pp. 8–9; Cap. 5, pp. 36–37). */
+/** As 17 ocupações de Ordem 2 · Livro de Regras da Mesa v1.2 (Cap. 1, pp. 8–9; Cap. 5, pp. 36–37). */
 export const OCUPACOES_OP2: readonly Ocupacao[] = [
   {
     id: 'academico',
@@ -165,7 +165,7 @@ export const OCUPACOES_OP2: readonly Ocupacao[] = [
     exemplos: 'analista de sistemas, programador, técnico de TI',
     habilidade: 'Motor de busca',
     regra:
-      'Uma vez por cena, com um aparelho conectado, use Tecnologia no lugar de Pesquisa ou de uma Aptidão ao examinar um ponto de interesse.',
+      'Uma vez por cena, com um aparelho conectado, use Tecnologia no lugar de Pesquisa ou de uma Aptidão ao investigar um ponto de interesse.',
     especializacao: {
       nome: 'Acesso remoto',
       regra:
@@ -193,8 +193,7 @@ export const OCUPACOES_OP2: readonly Ocupacao[] = [
     nome: 'Investigador',
     exemplos: 'detetive, jornalista, perito',
     habilidade: 'Faro',
-    regra:
-      'Uma vez por cena, ao examinar um ponto de interesse, some +d4. Se mesmo assim não receber informação nova, não perde o 1 PD.',
+    regra: 'Uma vez por cena, examinar um ponto de interesse não custa PD.',
     especializacao: { nome: 'Fonte segura', regra: 'Funciona duas vezes por cena.' },
     pericias: ['percepcao', 'pesquisa'],
   },
@@ -432,7 +431,7 @@ export interface InicioDaFicha {
 
 /**
  * A ficha de partida, igual na criação guiada e na ficha em branco: atributos em d4, perícias em d4,
- * PV e PD cheios e calculados pela regra de Ordem 2 v1.1 (PV = 8 + Físico, PD = 28 − PV no nível 1).
+ * PV e PD cheios e calculados pela regra de Ordem 2 v1.2 (PV = 8 + Físico, PD = 28 − PV no nível 1).
  */
 export function fichaNova({
   nome = '',

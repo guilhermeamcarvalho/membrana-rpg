@@ -2,11 +2,10 @@
 import {
   aplicarTentativaDeDesafio,
   criarEstadoDoDesafio,
-  dadoEfetivo,
   ehDesafioTranca,
   ehEstadoDaTranca,
   ErroDeRegra,
-  faces,
+  ID_FARO,
   liberarDesafio,
   migrarFicha,
   ocupacaoConhecida,
@@ -14,6 +13,7 @@ import {
   PERICIA_DO_ARROMBAR,
   periciasDoPoi,
   podeConduzirMesa,
+  podeExaminar,
   sobBreu,
   testarPericia,
   TIPOS_DE_DESAFIO,
@@ -79,8 +79,8 @@ function tipoDeDesafio(bruto: string | undefined): TipoDeDesafioSimples {
 }
 
 /**
- * A DT do Examinar (#194): a menor das informações ainda não descobertas **da perícia escolhida**.
- * Sem informação pendente nessa perícia, devolve `null` (Examinar será gravado como falha).
+ * A DT do Investigar (#194, v1.2): a menor das informações ainda não descobertas **da perícia escolhida**.
+ * Sem informação pendente nessa perícia, devolve `null` (Investigar será gravado como falha, sem perder PD).
  */
 function menorDtPendente(poi: PoiNaMesa, periciaId: PericiaOp2): number | null {
   const pendentes = poi.informacoes
@@ -204,7 +204,7 @@ export const tratadoresDeInvestigacao: Tratadores = {
       try {
         const passou =
           teste.resultado.veredito === 'sucesso' || teste.resultado.veredito === 'critico';
-        // Livro v1.1 (p. 26): ao Arrombar, soma-se o Resultado Alto (RA) até atingir os PA.
+        // Livro v1.2 (Cap. 4): ao Arrombar, soma-se o Resultado Alto (RA) até atingir os PA.
         const valorObtido =
           desafioAtual.tipo === 'arrombar' ? teste.resultado.ra : teste.resultado.total;
         poi.estadoDesafio = aplicarTentativaDeDesafio(desafioAtual, {
@@ -224,11 +224,17 @@ export const tratadoresDeInvestigacao: Tratadores = {
 
     const periciaId = resolverPericiaDaInvestigacao(periciaPedida, poi);
 
-    // Livro v1.1 (p. 25, #194): Investigar revela automaticamente toda informação da perícia
-    // escolhida com DT <= face máxima do dado dessa perícia, sem rolar dados.
-    if (modo !== 'examinar') {
-      const limite = faces(dadoEfetivo(ficha, periciaId));
-      const novas = revelarPorTotal(poi, periciaId, limite);
+    // Livro v1.2 (Cap. 4): Examinar exige perícia em d6+, gasta 1 PD (ou Faro 1×/cena) e revela
+    // sem rolar dados todas as informações da perícia escolhida com DT <= face do dado.
+    if (modo === 'examinar') {
+      const exame = podeExaminar(ficha, periciaId);
+      if (!exame.pode) throw new Recusa(exame.motivo);
+      if (exame.usaFaro) {
+        ctx.marcarUsadaNaCena?.(personagemId, ID_FARO);
+      } else {
+        ctx.ajustarRecurso?.(personagemId, 'pd', -1);
+      }
+      const novas = revelarPorTotal(poi, periciaId, exame.limiteDt);
       if (novas.length > 0) {
         saida.push(
           { type: 'poi.changed', poiId: poi.id, poi },
@@ -242,12 +248,17 @@ export const tratadoresDeInvestigacao: Tratadores = {
           },
         );
       }
+      saida.push({
+        type: 'character.changed',
+        campanhaId: ctx.campanha.id,
+        personagemId,
+        removido: false,
+      });
       return saida;
     }
 
-    // Examinar (p. 25, #194): sempre rola a perícia escolhida.
-    // Se não houver mais nada pendente nessa perícia, é falha (qualquer que seja o valor tirado),
-    // entra no registro com o aviso "nada mais a descobrir" (sem esperar DT do mestre) e perde 1 PD.
+    // Investigar (v1.2, Cap. 4): rola atributo + perícia de graça e revela tudo com DT <= total
+    // (+1 informação extra em crítico). Se não achar nada, não perde PD.
     const dt = menorDtPendente(poi, periciaId);
     if (dt === null) {
       const rolado = testarPericia(ficha, { periciaId, dt: null }, ctx.sorteio);
@@ -258,7 +269,7 @@ export const tratadoresDeInvestigacao: Tratadores = {
       const teste = {
         ...rolado,
         resultado: { ...rolado.resultado, veredito },
-        efeitos: [...rolado.efeitos, 'Examinar: nada mais a descobrir (−1 PD).'],
+        efeitos: [...rolado.efeitos, 'Investigar: nada mais a descobrir.'],
       };
       const registro = ctx.gravarTeste({
         personagemId,
@@ -268,7 +279,6 @@ export const tratadoresDeInvestigacao: Tratadores = {
         teste,
       });
       saida.push({ type: 'test.resolved', registro });
-      ctx.ajustarRecurso?.(personagemId, 'pd', -1);
       saida.push({
         type: 'character.changed',
         campanhaId: ctx.campanha.id,
@@ -311,8 +321,6 @@ export const tratadoresDeInvestigacao: Tratadores = {
           texto: `${poi.nome}: ${novas.map((n) => n.texto).join(' · ')}`,
         },
       );
-    } else {
-      ctx.ajustarRecurso?.(personagemId, 'pd', -1);
     }
 
     saida.push({

@@ -4,7 +4,7 @@ Atualizado em 04/12/2026 (até a migração `0032_capa_e_tipo_do_caso.sql`) · @
 
 ## Visão geral
 
-A MEMBRANA roda como um único processo Node com banco SQLite num servidor pequeno, feito para um grupo de amigos jogar RPG de mesa online em **Ordem Paranormal II** (Livro de Regras da Mesa v1.1).
+A MEMBRANA roda como um único processo Node com banco SQLite num servidor pequeno, feito para um grupo de amigos jogar RPG de mesa online em **Ordem Paranormal II** (Livro de Regras da Mesa v1.2).
 
 Premissas:
 
@@ -85,7 +85,7 @@ membrana-rpg/
     src/db/              schema.ts, migrações Drizzle (0000..0032), seed.ts
     src/e2e.ts           servidor em processo único para os testes Playwright
   shared/                código isomórfico compartilhado entre client e server
-    src/regras/op2/      Ordem Paranormal II v1.1 (testes, passos, críticos, perfis, ocupações, criação, desafios, evolução, paranormal)
+    src/regras/op2/      Ordem Paranormal II v1.2 (testes, passos, críticos, perfis, ocupações, criação, desafios, investigação, combate, evolução, paranormal)
     src/schemas/         contratos Zod (mesa, ficha-op2, teste-op2, campanha, convite, dossiê, escudo, itens, personagem)
     src/mesa/            projeção por papel, breu, pistas, bibliotecas prontas, trilha
     src/permissoes.ts    regras de permissão usadas por rotas HTTP e Socket.IO
@@ -114,7 +114,7 @@ export function resolverTeste(
 - **Dados rolados no servidor:** a ficha mostra a prévia, mas o resultado oficial vem do servidor (`test.resolve`) e entra no registro da sessão.
 - **Dados virtuais / Dados físicos:** o seletor da ficha e da mesa usa os rótulos **Dados virtuais** e **Dados físicos** (`modoDados`). No modo físico, o cliente envia `test.report` com os valores rolados (ou o veredito com soma/RA/RB quando aplicável, mais o `d8`/`d4` de falha crítica) e o servidor aplica exatamente as mesmas regras e consequências.
 - **Ficha validada:** guardada como JSON com `versao` e validada por schema Zod na entrada e na saída.
-- **Habilidades como dados:** habilidades como **Gambiarra** (`+d4` em Máquinas ou Tecnologia, sem custo de PV, conforme Ordem Paranormal 2 v1.1) são declaradas como modificadores estruturados, não como casos especiais na tela.
+- **Habilidades como dados:** habilidades como **Gambiarra** (`+d4` em Máquinas ou Tecnologia, sem custo de PV, conforme Ordem Paranormal 2 v1.2) são declaradas como modificadores estruturados, não como casos especiais na tela.
 - **Documentação testada:** os exemplos numéricos de [Regras do jogo](regras-do-jogo.md) são lidos e executados automaticamente por `server/src/exemplos-das-regras.test.ts`.
 
 ## Mesa ao vivo

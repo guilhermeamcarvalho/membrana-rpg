@@ -1,8 +1,8 @@
 // Habilidades de ocupação que somam dado extra (+d4) em testes de perícia, conforme
-// Ordem 2 · Livro de Regras da Mesa v1.1 (Cap. 1, pp. 8–9).
+// Ordem 2 · Livro de Regras da Mesa v1.2 (Cap. 1, pp. 8–9).
 import type { FichaOp2, PerfilOp2 } from '../../schemas/ficha-op2.ts';
 import { ErroDeRegra, type Dado } from '../dados.ts';
-import { IDS_DAS_PERICIAS_OP2, nomeDaPericia, PERICIAS_OP2, type PericiaOp2 } from './pericias.ts';
+import { nomeDaPericia, PERICIAS_OP2, type PericiaOp2 } from './pericias.ts';
 import { MAX_DADOS_NO_TESTE, type TesteOp2 } from './teste.ts';
 
 export interface Habilidade {
@@ -83,18 +83,6 @@ export const TRILHAS_E_RUMOS = {
   de: { ocupacao: 'gente do campo', nomeDaOcupacao: 'Gente do campo' },
 } as const satisfies Habilidade;
 
-/** Investigador: uma vez por cena, ao examinar um ponto de interesse, some +d4. */
-export const FARO = {
-  id: 'faro',
-  nome: 'Faro',
-  dado: 'd4',
-  pericias: IDS_DAS_PERICIAS_OP2,
-  custo: {},
-  limite: 'cena',
-  condicao: 'Ao examinar um ponto de interesse (sem informação nova, não perde 1 PD).',
-  de: { ocupacao: 'investigador', nomeDaOcupacao: 'Investigador' },
-} as const satisfies Habilidade;
-
 /** Policial: +d4 em Percepção para notar uma emboscada. */
 export const PATRULHA = {
   id: 'patrulha',
@@ -148,7 +136,6 @@ export const HABILIDADES_OP2: readonly Habilidade[] = [
   FOLEGO,
   MAO_LEVE,
   TRILHAS_E_RUMOS,
-  FARO,
   PATRULHA,
   EM_POSICAO,
   GAMBIARRA,

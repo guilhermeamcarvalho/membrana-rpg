@@ -1,5 +1,5 @@
 // Evolução (Cap. 5, pp. 33–39): limites por nível, caminhos de perfil, preço do NEX e caminhos
-// paranormais de Ordem 2 · Livro de Regras da Mesa v1.1.
+// paranormais de Ordem 2 · Livro de Regras da Mesa v1.2.
 import type { PerfilOp2 } from '../../schemas/ficha-op2.ts';
 import type { Dado } from '../dados.ts';
 

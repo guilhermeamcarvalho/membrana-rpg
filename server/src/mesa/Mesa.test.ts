@@ -1166,7 +1166,7 @@ describe('salas e pontos de interesse (#82, #83)', () => {
     );
   });
 
-  it('investigar, examinar (−1 PD sem novidade), interagir e desafio travado (#84, #85, #86)', () => {
+  it('investigar (grátis), examinar (sem rolar, −1 PD), interagir e desafio travado (#84, #85, #86)', () => {
     // Semente com rolagem baixa para testar falha/sucesso previsíveis.
     const m = montar({ sorteio: () => 0.1 });
     eventos(
@@ -1185,7 +1185,13 @@ describe('salas e pontos de interesse (#82, #83)', () => {
     );
     const poiId = m.mesa.estado.pois[0]?.id ?? '';
 
-    // 1. Investigar revela informação com nível <= total e grava no session_log.
+    const pdAntes = (
+      m.db.select().from(characters).where(eq(characters.id, m.davi)).get()?.ficha as {
+        pd: number;
+      }
+    ).pd;
+
+    // 1. Investigar (grátis): rola e revela informação com nível <= total; mesmo sem alcançar inf_dificil, não perde PD.
     const inv = eventos(
       m.mesa.aplicar(m.bia, {
         type: 'poi.investigate',
@@ -1194,17 +1200,19 @@ describe('salas e pontos de interesse (#82, #83)', () => {
         periciaId: 'percepcao',
       }),
     );
+    expect(inv.some((e) => e.type === 'test.resolved')).toBe(true);
     expect(inv.some((e) => e.type === 'poi.infoRevealed')).toBe(true);
     expect(m.mesa.estado.pois[0]?.informacoes[0]?.descoberta).toBe(true);
     expect(m.mesa.estado.pois[0]?.informacoes[1]?.descoberta).toBeFalsy();
-
-    // 2. Bia Examina sem achar nada novo -> perde 1 PD.
-    const pdAntes = (
+    const pdAposInv = (
       m.db.select().from(characters).where(eq(characters.id, m.davi)).get()?.ficha as {
         pd: number;
       }
     ).pd;
-    eventos(
+    expect(pdAposInv).toBe(pdAntes);
+
+    // 2. Bia Examina (sem rolar): gasta 1 PD mesmo quando nada abaixo da face do dado está pendente.
+    const ex = eventos(
       m.mesa.aplicar(m.bia, {
         type: 'poi.investigate',
         poiId,
@@ -1212,6 +1220,7 @@ describe('salas e pontos de interesse (#82, #83)', () => {
         periciaId: 'percepcao',
       }),
     );
+    expect(ex.some((e) => e.type === 'test.resolved')).toBe(false);
     const pdDepois = (
       m.db.select().from(characters).where(eq(characters.id, m.davi)).get()?.ficha as {
         pd: number;
@@ -1232,7 +1241,7 @@ describe('salas e pontos de interesse (#82, #83)', () => {
       { type: 'chat.message', texto: '[Armário de fitas] Lanço luz por baixo da fresta' },
     ]);
 
-    // 4. Esgotar tentativas no desafio (6 padrão na v1.1) trava o ponto até o mestre liberar.
+    // 4. Esgotar tentativas no desafio (6 padrão na v1.2) trava o ponto até o mestre liberar.
     for (let i = 0; i < 6; i++) {
       eventos(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId, modo: 'desafio' }));
     }
@@ -1246,15 +1255,18 @@ describe('salas e pontos de interesse (#82, #83)', () => {
     expect(m.mesa.estado.pois[0]?.estadoDesafio).toMatchObject({ travado: false });
   });
 
-  it('Investigar e Examinar filtram pela perícia escolhida, recusam perícia fora do ponto e tratam esgotamento (#194)', () => {
+  it('Investigar e Examinar filtram pela perícia escolhida, exigem d6+ e PD/Faro no Examinar e tratam esgotamento (#194)', () => {
     const atualizarFicha = (
       db: ReturnType<typeof montar>['db'],
       charId: string,
       patch: {
+        ocupacao?: string;
+        especializado?: boolean;
         atributos?: Record<string, unknown>;
         pericias?: Record<string, unknown>;
         pd?: number;
         pdMax?: number;
+        usadasNaCena?: string[];
       },
     ) => {
       const atual = db.select().from(characters).where(eq(characters.id, charId)).get()
@@ -1263,8 +1275,11 @@ describe('salas e pontos de interesse (#82, #83)', () => {
         .set({
           ficha: {
             ...atual,
+            ...(patch.ocupacao !== undefined && { ocupacao: patch.ocupacao }),
+            ...(patch.especializado !== undefined && { especializado: patch.especializado }),
             ...(patch.pd !== undefined && { pd: patch.pd }),
             ...(patch.pdMax !== undefined && { pdMax: patch.pdMax }),
+            ...(patch.usadasNaCena !== undefined && { usadasNaCena: patch.usadasNaCena }),
             ...(patch.atributos && {
               atributos: { ...(atual.atributos as Record<string, unknown>), ...patch.atributos },
             }),
@@ -1277,11 +1292,11 @@ describe('salas e pontos de interesse (#82, #83)', () => {
         .run();
     };
 
-    // 1. Investigar com Pesquisa d6 libera só Pesquisa DT 6 (nunca Percepção DT 6), e com d8 libera DTs 6 e 8.
+    // 1. Examinar (1 PD, sem rolar) libera só a perícia escolhida com DT <= face do dado.
     const m = montar({ sorteio: () => 0.99 });
     atualizarFicha(m.db, m.davi, {
       atributos: { fisico: 'd6', mente: 'd8', emocao: 'd6' },
-      pericias: { pesquisa: 'd6', percepcao: 'd8' },
+      pericias: { pesquisa: 'd6', percepcao: 'd8', ocultismo: 'd4' },
       pd: 5,
       pdMax: 12,
     });
@@ -1291,7 +1306,11 @@ describe('salas e pontos de interesse (#82, #83)', () => {
         nome: 'Mesa do radialista',
         x: 160,
         y: 390,
-        pericias: [{ periciaId: 'pesquisa' }, { periciaId: 'percepcao' }],
+        pericias: [
+          { periciaId: 'pesquisa' },
+          { periciaId: 'percepcao' },
+          { periciaId: 'ocultismo' },
+        ],
         informacoes: [
           { id: 'pesq_6', periciaId: 'pesquisa', nivel: 6, texto: 'Registro de 1998.' },
           { id: 'pesq_8', periciaId: 'pesquisa', nivel: 8, texto: 'Assinatura rasurada.' },
@@ -1311,27 +1330,66 @@ describe('salas e pontos de interesse (#82, #83)', () => {
           type: 'poi.investigate',
           poiId,
           modo: 'investigar',
-          periciaId: 'ocultismo',
+          periciaId: 'crime',
         }),
       ),
     ).toBe('Escolha uma das perícias disponíveis neste ponto.');
 
-    // Pesquisa d6 -> libera apenas pesq_6.
-    eventos(
+    // Examinar com Ocultismo d4 -> recusado (exige d6+), sem gastar PD.
+    expect(
+      motivo(
+        m.mesa.aplicar(m.bia, {
+          type: 'poi.investigate',
+          poiId,
+          modo: 'examinar',
+          periciaId: 'ocultismo',
+        }),
+      ),
+    ).toBe('Examinar exige a perícia em d6 ou mais.');
+
+    // Examinar Pesquisa d6 -> libera apenas pesq_6 e gasta 1 PD (5 -> 4).
+    const exPesq = eventos(
       m.mesa.aplicar(m.bia, {
         type: 'poi.investigate',
         poiId,
-        modo: 'investigar',
+        modo: 'examinar',
         periciaId: 'pesquisa',
       }),
     );
-    const descobertas1 = m.mesa.estado.pois[0]?.informacoes
-      .filter((i) => i.descoberta)
-      .map((i) => i.id);
-    expect(descobertas1).toEqual(['pesq_6']);
+    expect(exPesq.some((e) => e.type === 'test.resolved')).toBe(false);
+    expect(m.mesa.estado.pois[0]?.informacoes.filter((i) => i.descoberta).map((i) => i.id)).toEqual(
+      ['pesq_6'],
+    );
+    expect(
+      (
+        m.db.select().from(characters).where(eq(characters.id, m.davi)).get()?.ficha as {
+          pd: number;
+        }
+      ).pd,
+    ).toBe(4);
 
-    // Percepção d8 -> libera perc_6 e perc_8 (não pesq_8 nem perc_10).
+    // Examinar Percepção d8 -> libera perc_6 e perc_8 (não pesq_8 nem perc_10) e gasta 1 PD (4 -> 3).
     eventos(
+      m.mesa.aplicar(m.bia, {
+        type: 'poi.investigate',
+        poiId,
+        modo: 'examinar',
+        periciaId: 'percepcao',
+      }),
+    );
+    expect(m.mesa.estado.pois[0]?.informacoes.filter((i) => i.descoberta).map((i) => i.id)).toEqual(
+      ['pesq_6', 'perc_6', 'perc_8'],
+    );
+    expect(
+      (
+        m.db.select().from(characters).where(eq(characters.id, m.davi)).get()?.ficha as {
+          pd: number;
+        }
+      ).pd,
+    ).toBe(3);
+
+    // 2. Investigar (grátis, rolando) com total alto (mente d8=8 + percepcao d8=8 = 16) libera perc_10 e perc_12, nunca pesq_8, sem gastar PD.
+    const invPerc = eventos(
       m.mesa.aplicar(m.bia, {
         type: 'poi.investigate',
         poiId,
@@ -1339,63 +1397,89 @@ describe('salas e pontos de interesse (#82, #83)', () => {
         periciaId: 'percepcao',
       }),
     );
-    const descobertas2 = m.mesa.estado.pois[0]?.informacoes
-      .filter((i) => i.descoberta)
-      .map((i) => i.id);
-    expect(descobertas2).toEqual(['pesq_6', 'perc_6', 'perc_8']);
+    expect(invPerc.some((e) => e.type === 'poi.infoRevealed')).toBe(true);
+    expect(m.mesa.estado.pois[0]?.informacoes.filter((i) => i.descoberta).map((i) => i.id)).toEqual(
+      ['pesq_6', 'perc_6', 'perc_8', 'perc_10', 'perc_12'],
+    );
+    expect(
+      (
+        m.db.select().from(characters).where(eq(characters.id, m.davi)).get()?.ficha as {
+          pd: number;
+        }
+      ).pd,
+    ).toBe(3);
 
-    // 2. Examinar com total alto (mente d8=8 + percepcao d8=8 = 16) libera perc_10 e perc_12, nunca pesq_8.
-    const exPerc = eventos(
+    // 3. Investigar Percepção já esgotada (mesmo com rolagem máxima / crítico): falha, sem perder PD, aviso e sem esperar DT.
+    const invEsgotada = eventos(
       m.mesa.aplicar(m.bia, {
         type: 'poi.investigate',
         poiId,
-        modo: 'examinar',
+        modo: 'investigar',
         periciaId: 'percepcao',
       }),
     );
-    expect(exPerc.some((e) => e.type === 'poi.infoRevealed')).toBe(true);
-    const descobertas3 = m.mesa.estado.pois[0]?.informacoes
-      .filter((i) => i.descoberta)
-      .map((i) => i.id);
-    expect(descobertas3).toEqual(['pesq_6', 'perc_6', 'perc_8', 'perc_10', 'perc_12']);
-
-    // 3. Examinar Percepção já esgotada (mesmo com rolagem máxima / crítico): falha, -1 PD, aviso e sem esperar DT.
-    const exEsgotada = eventos(
-      m.mesa.aplicar(m.bia, {
-        type: 'poi.investigate',
-        poiId,
-        modo: 'examinar',
-        periciaId: 'percepcao',
-      }),
-    );
-    const regEsgotada = exEsgotada.find((e) => e.type === 'test.resolved')?.registro;
+    const regEsgotada = invEsgotada.find((e) => e.type === 'test.resolved')?.registro;
     expect(regEsgotada?.resultado.veredito).toBe('falha');
     expect(regEsgotada?.efeitos.some((e) => /nada mais a descobrir/i.test(e))).toBe(true);
-    const pdAposEsgotada = (
-      m.db.select().from(characters).where(eq(characters.id, m.davi)).get()?.ficha as {
-        pd: number;
-      }
-    ).pd;
-    expect(pdAposEsgotada).toBe(4);
+    expect(
+      (
+        m.db.select().from(characters).where(eq(characters.id, m.davi)).get()?.ficha as {
+          pd: number;
+        }
+      ).pd,
+    ).toBe(3);
 
-    // 4. Com 0 PD, Examinar continua funcionando e o PD não fica negativo.
+    // 4. Com 0 PD: Técnico não pode Examinar; Investigador usa Faro 1×/cena (2×/cena especializado) sem gastar PD.
     atualizarFicha(m.db, m.davi, { pd: 0 });
-    eventos(
+    expect(
+      motivo(
+        m.mesa.aplicar(m.bia, {
+          type: 'poi.investigate',
+          poiId,
+          modo: 'examinar',
+          periciaId: 'percepcao',
+        }),
+      ),
+    ).toBe('Examinar custa 1 PD, e o personagem está sem PD.');
+
+    atualizarFicha(m.db, m.davi, { ocupacao: 'Investigador', usadasNaCena: [] });
+    expect(
       m.mesa.aplicar(m.bia, {
         type: 'poi.investigate',
         poiId,
         modo: 'examinar',
         periciaId: 'percepcao',
-      }),
-    );
-    const pdZero = (
+      }).ok,
+    ).toBe(true);
+    expect(
       m.db.select().from(characters).where(eq(characters.id, m.davi)).get()?.ficha as {
+        usadasNaCena: string[];
         pd: number;
-      }
-    ).pd;
-    expect(pdZero).toBe(0);
+      },
+    ).toMatchObject({ usadasNaCena: ['faro'], pd: 0 });
+    // Segundo Examinar com 0 PD falha até especializar (Fonte segura: 2×/cena).
+    expect(
+      motivo(
+        m.mesa.aplicar(m.bia, {
+          type: 'poi.investigate',
+          poiId,
+          modo: 'examinar',
+          periciaId: 'percepcao',
+        }),
+      ),
+    ).toBe('Examinar custa 1 PD, e o personagem está sem PD.');
+    atualizarFicha(m.db, m.davi, { especializado: true });
+    expect(
+      m.mesa.aplicar(m.bia, {
+        type: 'poi.investigate',
+        poiId,
+        modo: 'examinar',
+        periciaId: 'percepcao',
+      }).ok,
+    ).toBe(true);
 
     // 5. No combate, Investigar gasta a ação importante da rodada (segunda ação no mesmo turno é recusada).
+    atualizarFicha(m.db, m.davi, { pd: 3 });
     eventos(
       m.mesa.aplicar(m.ana, {
         type: 'combat.start',
@@ -1433,7 +1517,7 @@ describe('salas e pontos de interesse (#82, #83)', () => {
     ).toBe(false);
   });
 
-  it('no crítico em Examinar, a informação extra sai apenas da mesma perícia (#194)', () => {
+  it('no crítico em Investigar, a informação extra sai apenas da mesma perícia (#194)', () => {
     // Dois 6 em d6+d6 -> total 12, sucesso crítico.
     const m = montar({ sorteio: () => 0.99 });
     const atual = m.db.select().from(characters).where(eq(characters.id, m.davi)).get()
@@ -1473,7 +1557,7 @@ describe('salas e pontos de interesse (#82, #83)', () => {
       m.mesa.aplicar(m.bia, {
         type: 'poi.investigate',
         poiId,
-        modo: 'examinar',
+        modo: 'investigar',
         periciaId: 'pesquisa',
       }),
     );

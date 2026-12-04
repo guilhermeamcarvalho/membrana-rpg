@@ -824,6 +824,26 @@ export function ajustarRecursoDaFicha(
     .run();
 }
 
+/** Marca uma habilidade de 1×/cena (ex.: Faro ao Examinar) como usada na ficha do personagem. */
+export function marcarHabilidadeUsadaNaCena(db: Banco, personagemId: string, habilidadeId: string) {
+  const linha = db
+    .select({ ficha: characters.ficha })
+    .from(characters)
+    .where(eq(characters.id, personagemId))
+    .get();
+  if (!linha) return;
+  const ficha = migrarFicha(linha.ficha);
+  if (ficha.usadasNaCena.length >= 20) return;
+  const fichaNova: FichaOp2 = {
+    ...ficha,
+    usadasNaCena: [...ficha.usadasNaCena, habilidadeId],
+  };
+  db.update(characters)
+    .set({ ficha: fichaNova, atualizadoEm: new Date() })
+    .where(eq(characters.id, personagemId))
+    .run();
+}
+
 /** Por que a DT não foi definida: o teste não existe (ou é de outro caso), ou já tem veredito. */
 export type FalhaDoJulgamento = 'nao-encontrado' | 'ja-julgado';
 

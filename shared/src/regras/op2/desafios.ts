@@ -4,9 +4,9 @@ import type { FichaOp2 } from '../../schemas/ficha-op2.ts';
 import { ErroDeRegra, rolar, type Dado, type Rng } from '../dados.ts';
 import { GAMBIARRA, MAO_LEVE, temHabilidade } from './modificadores.ts';
 
-/** Padrão de porta comum no livro v1.1 (Cap. 4, p. 26). */
+/** Padrão de porta comum no livro v1.2 (Cap. 4, p. 26). */
 export const TENTATIVAS_MAXIMAS_PADRAO = 6;
-/** PA padrão de porta comum no livro v1.1 (Cap. 4, p. 26). */
+/** PA padrão de porta comum no livro v1.2 (Cap. 4, p. 26). */
 export const PA_ARROMBAR_PADRAO = 10;
 
 export const FACES_DA_TRANCA = [4, 6, 8, 10, 12] as const;
@@ -117,8 +117,7 @@ export function ehEstadoDaTranca(
 }
 
 /**
- * Tentativas por rodada pelo dado de Crime (p. 26). O d4 fica de fora: na mesa, Destrancar exige
- * Crime d6 ou mais (casa).
+ * Tentativas por rodada pelo dado de Crime (v1.2, Cap. 4). Destrancar exige Crime d6 ou mais.
  */
 const TENTATIVAS_CRIME: Record<Dado, number | null> = {
   d4: null,
@@ -128,7 +127,7 @@ const TENTATIVAS_CRIME: Record<Dado, number | null> = {
   d12: 5,
 };
 
-/** O dado mínimo de Crime para Destrancar (casa: o livro permite d4 com 1 tentativa). */
+/** O dado mínimo de Crime para Destrancar (v1.2, Cap. 4). */
 export const CRIME_MINIMO_PARA_DESTRANCAR: Dado = 'd6';
 
 /** Tentativas por rodada para Destrancar pelo dado de Crime; `null` com d4 (não destranca). */
@@ -192,7 +191,9 @@ export function tentativasPorRodada(ficha: FichaOp2): TentativasPorRodada {
   for (const m of ficha.modificadores) {
     if (m.alvo === 'crime') parcelas.push({ rotulo: m.origem, valor: m.passos });
   }
-  if (temMarca(ficha, 'Mão trêmula')) parcelas.push({ rotulo: 'Mão trêmula', valor: -1 });
+  if (temMarca(ficha, 'Mão trêmula') || temMarca(ficha, 'Mãos trêmulas')) {
+    parcelas.push({ rotulo: 'Mão trêmula', valor: -1 });
+  }
 
   const soma = parcelas.reduce((t, p) => t + p.valor, 0);
   const total = Math.max(1, soma);

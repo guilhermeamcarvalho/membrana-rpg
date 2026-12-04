@@ -97,7 +97,7 @@ function Premissa({ r, mudar, erro, capa }: PropsDoPasso & { capa: CapaEscolhida
               <b className="h3">Ordem Paranormal II</b>
               <span className="small muted">
                 Ficha, 20 perícias, 3 perfis, 17 ocupações, testes, falha crítica com d8 e regras da
-                v1.1.
+                v1.2.
               </span>
             </span>
           </label>

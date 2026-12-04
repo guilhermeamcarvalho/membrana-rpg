@@ -1,5 +1,5 @@
 // Fichas de exemplo, usadas pelos testes e pelas telas de desenvolvimento. Davi Rocha é o
-// personagem de exemplo: Executor e Técnico (nível 2, Físico d8 → PV 17, PD 13 pela v1.1).
+// personagem de exemplo: Executor e Técnico (nível 2, Físico d8 → PV 17, PD 13 pela v1.2).
 import type { FichaOp2 } from '../../schemas/ficha-op2.ts';
 
 export function fichaDoDavi(): FichaOp2 {

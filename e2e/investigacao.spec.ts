@@ -142,45 +142,63 @@ test('jornada de investigação e tranca: mestre e jogador, sem sorte e sem vaza
     await expect(cartao).toBeVisible();
     const pericia = (nome: string) => cartao.getByRole('radio', { name: new RegExp(`^${nome}`) });
 
-    // 5. Investigar com Percepção (d6): de graça, só a informação de DT 6.
-    await expect(pericia('Percepção')).toHaveText('Percepção · d6');
-    await pericia('Percepção').click();
-    await cartao.getByRole('button', { name: /^Investigar/ }).click();
-    const descobertasPercepcao = cartao.locator('[aria-label="Descobertas de Percepção"]');
-    await expect(descobertasPercepcao.getByText(INFO_PERCEPCAO_6)).toBeVisible();
-    await expect(cartao.getByText(INFO_PERCEPCAO_10)).toHaveCount(0);
-
-    //    Investigar com Pesquisa (d4 < DT 6): nada.
+    // 5. Examinar vs Investigar (v1.2):
+    //    Com Pesquisa d4, Examinar fica desabilitado (exige d6+) e Investigar rola de graça sem perder PD.
     await pericia('Pesquisa').click();
+    await expect(cartao.getByRole('button', { name: /^Examinar/ })).toBeDisabled();
+    await expect(cartao.getByText(/Examinar exige a perícia em d6 ou mais\./)).toBeVisible();
+
+    const antesDePesquisa = await recursosDaFicha(page.request, personagemId);
+    await viciarDados(apiMestre, [
+      { valor: 2, faces: 8 },
+      { valor: 2, faces: 4 },
+    ]);
     await cartao.getByRole('button', { name: /^Investigar/ }).click();
-    await expect(cartao.getByText(/nada novo se revelou de graça/)).toBeVisible();
+    await page.getByRole('button', { name: 'Fechar resultado' }).click();
     await expect(cartao.getByText(INFO_PESQUISA_6)).toHaveCount(0);
+    await expect
+      .poll(async () => (await recursosDaFicha(page.request, personagemId)).pd)
+      .toBe(antesDePesquisa.pd);
     // Até aqui, a informação de DT 10 não pode ter chegado ao jogador.
     expect(trafego.join('\n')).not.toContain(INFO_PERCEPCAO_10);
 
-    // 6. Examinar com Percepção: Mente 5 + Percepção 5 = 10, alcança a DT 10.
+    //    Examinar com Percepção (d6): custa 1 PD e revela sem rolar só a informação de DT 6.
+    await expect(pericia('Percepção')).toHaveText('Percepção · d6');
     await pericia('Percepção').click();
+    const antesDoExame = await recursosDaFicha(page.request, personagemId);
+    await cartao.getByRole('button', { name: /^Examinar/ }).click();
+    const descobertasPercepcao = cartao.locator('[aria-label="Descobertas de Percepção"]');
+    await expect(descobertasPercepcao.getByText(INFO_PERCEPCAO_6)).toBeVisible();
+    await expect(cartao.getByText(INFO_PERCEPCAO_10)).toHaveCount(0);
+    await expect
+      .poll(async () => (await recursosDaFicha(page.request, personagemId)).pd)
+      .toBe(antesDoExame.pd - 1);
+
+    // 6. Investigar com Percepção: Mente 5 + Percepção 5 = 10, alcança a DT 10, de graça.
+    const antesDeInvestigar = await recursosDaFicha(page.request, personagemId);
     await viciarDados(apiMestre, [
       { valor: 5, faces: 8 },
       { valor: 5, faces: 6 },
     ]);
-    await cartao.getByRole('button', { name: /^Examinar/ }).click();
+    await cartao.getByRole('button', { name: /^Investigar/ }).click();
     await expect(descobertasPercepcao.getByText(INFO_PERCEPCAO_10)).toBeVisible();
     await expect(cartao.getByText(/Nada mais a descobrir com esta perícia/)).toBeVisible();
     await page.getByRole('button', { name: 'Fechar resultado' }).click();
+    await expect
+      .poll(async () => (await recursosDaFicha(page.request, personagemId)).pd)
+      .toBe(antesDeInvestigar.pd);
 
-    //    Examinar de novo: nada pendente em Percepção, falha e custa 1 PD.
-    const antesDoExame = await recursosDaFicha(page.request, personagemId);
+    //    Investigar de novo: nada pendente em Percepção, falha no registro mas NÃO perde PD.
     await viciarDados(apiMestre, [
       { valor: 3, faces: 8 },
       { valor: 3, faces: 6 },
     ]);
-    await cartao.getByRole('button', { name: /^Examinar/ }).click();
+    await cartao.getByRole('button', { name: /^Investigar/ }).click();
     const resultado = page.getByRole('region', { name: 'Resultado do teste na mesa' });
-    await expect(resultado.getByText(/nada mais a descobrir \(−1 PD\)/)).toBeVisible();
+    await expect(resultado.getByText(/nada mais a descobrir\./i)).toBeVisible();
     await expect
       .poll(async () => (await recursosDaFicha(page.request, personagemId)).pd)
-      .toBe(antesDoExame.pd - 1);
+      .toBe(antesDeInvestigar.pd);
     await page.getByRole('button', { name: 'Fechar resultado' }).click();
 
     // 7. Destrancar com um palpite errado em cada número (a senha vem da tela do mestre).
