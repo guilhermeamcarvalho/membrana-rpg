@@ -119,16 +119,16 @@ categoria: Investigação
 resumo: recebe as informações que o dado alcança, sem rolar
 etiquetas: 1 ação; Sem rolagem
 
-Escolha uma perícia da tabela do ponto de interesse. Você recebe imediatamente todas as informações cuja DT seja **menor ou igual ao valor máximo do dado** dessa perícia, **sem rolar dados**. Depois pode escolher **Examinar** ou **Interagir**.
+Escolha uma perícia da tabela do ponto de interesse. Você recebe imediatamente todas as informações cuja DT seja **menor ou igual ao valor máximo do dado** dessa perícia, **sem rolar dados**. Depois pode escolher **Examinar**.
 
-## Examinar e Interagir
+## Examinar
 
 categoria: Investigação
-resumo: Examinar rola (perde 1 PD sem novidade); Interagir é narrativo
+resumo: rola a perícia (perde 1 PD sem novidade)
 etiquetas: −1 PD sem novidade; Crítico: +1 info
 
 - **Examinar:** role a perícia escolhida e receba todas as informações com `DT ≤ total`. Em **sucesso crítico**, revela 1 informação extra. Se não revelar nenhuma informação nova, perde **1 PD**.
-- **Interagir:** descreva uma ação simples no ponto; o mestre resolve pela cena, sem precisar de teste.
+- **Ação simples:** para algo que não pede teste (abrir uma gaveta destrancada, ler um bilhete), descreva no chat; o mestre resolve pela cena.
 
 ## Recapitular e Compartilhar
 

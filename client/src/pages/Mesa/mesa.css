@@ -1728,22 +1728,92 @@
   box-shadow: var(--shadow-lg);
 }
 
+/* Cabeçalho: número, nome e o estado do ponto num relance; a descrição vem abaixo, como documento. */
 .cartao-poi-topo {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
-  gap: 10px;
+  gap: 12px;
   align-items: flex-start;
-  padding: 12px 14px;
-  background: var(--paper);
-  color: var(--ink);
+  padding: 14px 10px 12px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-2);
+}
+
+.cartao-poi-numero {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--red-hi);
+  border-radius: var(--r-full);
+  background: var(--red-a10);
+  font: 400 var(--t-lg) / 1 var(--f-disp);
+  color: var(--text);
+}
+
+.cartao-poi-numero.completo {
+  border-color: var(--green-hi);
+  background: var(--green-a10);
+}
+
+.cartao-poi-cabeca {
+  gap: 2px;
+  min-width: 0;
+}
+
+.cartao-poi-sobre {
+  font-size: var(--t-2xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 .cartao-poi-titulo {
-  font-weight: 900;
+  margin: 0;
+  font: 400 var(--t-h3) / 1.15 var(--f-disp);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.cartao-poi-meta {
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.cartao-poi-selo {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-full);
+  background: var(--panel);
+  font-size: var(--t-xs);
+  color: var(--muted);
+}
+
+.cartao-poi-selo.ok {
+  border-color: var(--green-a50);
+  color: var(--green-hi);
+}
+
+.cartao-poi-selo.alerta {
+  border-color: var(--red-a40);
+  color: var(--red-hi);
 }
 
 .cartao-poi-desc {
-  margin: 0;
+  margin: 12px 14px 0;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--paper);
+  font: var(--t-sm) / 1.45 var(--f-doc);
   color: var(--ink-2);
+  white-space: pre-wrap;
 }
 
 .cartao-poi-corpo {
@@ -1823,6 +1893,50 @@
 .poi-info.destaque {
   border-color: var(--gold);
   background: var(--panel);
+}
+
+/* Destrancar (issue 196): um campo por dado e o histórico de palpites. */
+.fechadura-campos {
+  gap: 6px;
+  align-items: center;
+}
+
+.fechadura-campos select {
+  width: 4.5em;
+  min-height: 40px;
+}
+
+.fechadura-historico {
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fechadura-palpite {
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.fechadura-dica {
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  font-size: var(--t-xs);
+  color: var(--muted);
+}
+
+.fechadura-dica b {
+  color: var(--text);
+}
+
+.fechadura-dica.exato {
+  border-color: var(--green);
+}
+
+.fechadura-dica.alto {
+  border-color: var(--red);
 }
 
 /* ---------- Modo de Combate ---------- */

@@ -75,6 +75,39 @@ export function gastarAcaoImportante(
 }
 
 /**
+ * Uma tentativa de Destrancar (#196): no combate, só na sua vez. A primeira do turno gasta a ação
+ * importante; as seguintes vêm junto, até `limite` tentativas no turno. Fora do combate, é livre.
+ */
+export function gastarTentativaDeDestrancar(
+  ctx: Contexto,
+  personagemId: string,
+  limite: number,
+): EventoDaMesaSemSeq[] {
+  const s = situacao(ctx, peloPersonagem(personagemId));
+  if (s.tipo === 'fora') return [];
+  if (s.tipo === 'esperando') {
+    throw new Recusa('Não é o seu turno. Espere a sua vez no combate.');
+  }
+  const { combate } = s;
+  const turno = combate.turno ?? TURNO_NOVO;
+  const feitas = turno.destrancar ?? 0;
+  if (feitas === 0 && turno.acaoImportante) {
+    throw new Recusa('Você já usou a ação importante deste turno. Mova-se ou encerre o turno.');
+  }
+  if (feitas >= limite) {
+    throw new Recusa(
+      `No combate, você faz até ${String(limite)} ${limite === 1 ? 'tentativa' : 'tentativas'} de destrancar por rodada. Tente de novo no próximo turno.`,
+    );
+  }
+  const atualizado: EstadoDoCombate = {
+    ...combate,
+    turno: { ...turno, acaoImportante: true, destrancar: feitas + 1 },
+  };
+  ctx.estado.combate = atualizado;
+  return [{ type: 'combat.updated', combate: atualizado }];
+}
+
+/**
  * Um teste: na sua vez, é a ação importante; fora dela, é uma reação (esquivar, resistir) e passa
  * sem gastar nada.
  */

@@ -502,3 +502,11 @@
     transition: none;
   }
 }
+
+/* Marcas permanentes na edição da ficha (issue 196). */
+.ficha-marcas {
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

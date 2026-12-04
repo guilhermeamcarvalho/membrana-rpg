@@ -379,6 +379,15 @@ const poiLock = comando('poi.lock', {
   poiId: id,
   acao: z.enum(['sortear', 'abrirChave', 'reiniciar']),
 });
+/** Destrancar (#196): o jogador coloca um número por dado, sem rolar. */
+const poiUnlock = comando('poi.unlock', {
+  poiId: id,
+  personagemId: id.optional(),
+  palpite: z
+    .array(z.int({ error: 'Cada número da senha precisa ser inteiro.' }).min(1).max(12))
+    .min(1)
+    .max(6),
+});
 
 const volume = z.number().min(0).max(1, { error: 'O volume vai de 0 a 1.' });
 const audioPlay = comando('audio.play', { faixaId: id, volume: volume.optional() });
@@ -491,6 +500,7 @@ export const esquemaComando = z.discriminatedUnion(
     testJudge,
     poiInvestigate,
     poiLock,
+    poiUnlock,
     audioPlay,
     audioStop,
     audioVolume,
@@ -802,6 +812,8 @@ export interface TurnoNoCombate {
   acaoImportante: boolean;
   /** Onde o token estava ao se mover pela primeira vez no turno; `null` se ainda não se moveu. */
   inicio: Ponto | null;
+  /** Tentativas de Destrancar já feitas neste turno (#196); sem o campo, nenhuma. */
+  destrancar?: number;
 }
 
 /** Um turno que acabou de começar: nada gasto. */

@@ -12,13 +12,22 @@ import {
   sortearNovaSenhaDaTranca,
   sortearSenhaDaTranca,
   TENTATIVAS_MAXIMAS_PADRAO,
+  tentarDestrancar,
   tentativasDeDestrancar,
+  tentativasPorRodada,
+  compararPalpite,
+  type ConfigDaTranca,
+  type DicaDaTranca,
+  type EstadoDaTranca,
 } from './desafios.ts';
+import { fichaDoDavi } from './exemplos.ts';
+import type { FichaOp2 } from '../../schemas/ficha-op2.ts';
 
 describe('desafios de acesso (#84)', () => {
   it('define tentativas por dado de Crime e usa o mesmo teto padrão', () => {
     expect(TENTATIVAS_MAXIMAS_PADRAO).toBe(6);
-    expect(tentativasDeDestrancar('d4')).toBe(1);
+    expect(tentativasDeDestrancar('d4')).toBeNull();
+    expect(tentativasDeDestrancar('d6')).toBe(2);
     expect(tentativasDeDestrancar('d8')).toBe(3);
     expect(tentativasDeDestrancar('d12')).toBe(5);
   });
@@ -105,7 +114,7 @@ describe('tranca configurada (#195)', () => {
       historico: [
         {
           palpite: [1, 2, 3],
-          dicas: ['errado', 'errado', 'errado'] as ('certo' | 'outroLugar' | 'errado')[],
+          dicas: ['baixo', 'alto', 'baixo'] as DicaDaTranca[],
         },
       ],
     };
@@ -127,5 +136,138 @@ describe('tranca configurada (#195)', () => {
     expect(reiniciada.progressoArrombar).toBe(0);
     expect(reiniciada.historico).toEqual([]);
     expect(reiniciada.senha).toHaveLength(3);
+  });
+});
+
+describe('destrancar: adivinhar a senha (#196)', () => {
+  const cadeado: ConfigDaTranca = {
+    dados: { quantidade: 2, faces: 4 },
+    tentativasMaximas: 6,
+    arrombar: { dt: 6, pa: 6 },
+  };
+  const trancada = (senha: number[]): EstadoDaTranca => ({
+    tipo: 'tranca',
+    senha,
+    tentativasUsadas: 0,
+    emperrada: false,
+    progressoArrombar: 0,
+    aberta: false,
+    historico: [],
+  });
+
+  it('responde baixo, alto ou exato em cada número, na ordem', () => {
+    expect(compararPalpite([2, 4], [3, 1])).toEqual(['baixo', 'alto']);
+    expect(compararPalpite([4, 1], [3, 1])).toEqual(['alto', 'exato']);
+    expect(() => compararPalpite([1], [3, 1])).toThrow(ErroDeRegra);
+  });
+
+  it('segue o exemplo do livro: 3-1 abre na 3ª tentativa e guarda o histórico', () => {
+    let r = tentarDestrancar(trancada([3, 1]), cadeado, [2, 2], 'p1');
+    expect(r.dicas).toEqual(['baixo', 'alto']);
+    expect(r.abriu).toBe(false);
+    r = tentarDestrancar(r.estado, cadeado, [4, 1], 'p2');
+    expect(r.dicas).toEqual(['alto', 'exato']);
+    r = tentarDestrancar(r.estado, cadeado, [3, 1], 'p1');
+    expect(r.abriu).toBe(true);
+    expect(r.estado.aberta).toBe(true);
+    expect(r.estado.tentativasUsadas).toBe(3);
+    expect(r.estado.historico.map((h) => h.personagemId)).toEqual(['p1', 'p2', 'p1']);
+    expect(() => tentarDestrancar(r.estado, cadeado, [3, 1])).toThrow('já está aberta');
+  });
+
+  it('recusa palpite com tamanho ou números fora do dado', () => {
+    expect(() => tentarDestrancar(trancada([3, 1]), cadeado, [1, 2, 3])).toThrow('2 números');
+    expect(() => tentarDestrancar(trancada([3, 1]), cadeado, [0, 2])).toThrow('de 1 a 4');
+    expect(() => tentarDestrancar(trancada([3, 1]), cadeado, [5, 2])).toThrow('de 1 a 4');
+    const umDado: ConfigDaTranca = { ...cadeado, dados: { quantidade: 1, faces: 6 } };
+    expect(() => tentarDestrancar(trancada([4]), umDado, [1, 2])).toThrow(
+      'Coloque 1 número, um por dado.',
+    );
+  });
+
+  it('errou as 6: a 7ª emperra sem conferir, e daí em diante recusa', () => {
+    let estado = trancada([3, 1]);
+    for (let i = 0; i < 6; i++) estado = tentarDestrancar(estado, cadeado, [1, 1]).estado;
+    expect(estado.emperrada).toBe(false);
+    const setima = tentarDestrancar(estado, cadeado, [3, 1]);
+    expect(setima.emperrou).toBe(true);
+    expect(setima.abriu).toBe(false);
+    expect(setima.estado.emperrada).toBe(true);
+    expect(setima.estado.historico).toHaveLength(6);
+    expect(() => tentarDestrancar(setima.estado, cadeado, [3, 1])).toThrow('emperrou');
+  });
+});
+
+describe('tentativas de destrancar por rodada (#196)', () => {
+  const gazuas = { id: 'gazuas', nome: 'Gazuas', descricao: '', espacos: 0 };
+  const ficha = (mudar: Partial<FichaOp2> = {}, crime: FichaOp2['pericias']['crime'] = 'd6') => {
+    const base = fichaDoDavi();
+    return {
+      ...base,
+      ocupacao: 'Policial',
+      pericias: { ...base.pericias, crime },
+      itens: [gazuas],
+      ...mudar,
+    };
+  };
+  const total = (f: FichaOp2) => {
+    const r = tentativasPorRodada(f);
+    if (!r.pode) throw new Error(r.motivo);
+    return r.total;
+  };
+
+  it('Crime d4 não destranca', () => {
+    const r = tentativasPorRodada(ficha({}, 'd4'));
+    expect(r.pode).toBe(false);
+  });
+
+  it('base pelo Crime, −1 sem gazuas', () => {
+    expect(total(ficha())).toBe(2);
+    expect(total(ficha({}, 'd12'))).toBe(5);
+    expect(total(ficha({ itens: [] }))).toBe(1);
+    const r = tentativasPorRodada(ficha({ itens: [] }));
+    expect(r.pode && r.texto).toBe('Crime d6: 2 · sem gazuas: -1 → 1 por rodada');
+  });
+
+  it('acha as gazuas pelo nome, sem acento nem maiúscula', () => {
+    expect(total(ficha({ itens: [{ ...gazuas, nome: 'Kit de GAZUA' }] }))).toBe(2);
+  });
+
+  it('Criminoso com Mão leve e Profissional, Crime d6 e gazuas: 4 por rodada', () => {
+    expect(total(ficha({ ocupacao: 'Criminoso' }))).toBe(3);
+    expect(total(ficha({ ocupacao: 'Criminoso', especializado: true }))).toBe(4);
+  });
+
+  it('Técnico com Tudo tem um jeito: +1 da especialização e +1 do +d4 só com gazuas', () => {
+    expect(total(ficha({ ocupacao: 'Técnico' }))).toBe(2);
+    expect(total(ficha({ ocupacao: 'Técnico', especializado: true }))).toBe(4);
+    expect(total(ficha({ ocupacao: 'Técnico', especializado: true, itens: [] }))).toBe(2);
+  });
+
+  it('passos em Crime somam ou tiram, e a Mão trêmula tira 1', () => {
+    const machucado = {
+      alvo: 'crime' as const,
+      passos: -1,
+      origem: 'Machucado',
+      duracao: 'cena' as const,
+    };
+    expect(total(ficha({ modificadores: [machucado] }))).toBe(1);
+    expect(total(ficha({ modificadores: [{ ...machucado, passos: 2, origem: 'Bênção' }] }))).toBe(
+      4,
+    );
+    expect(total(ficha({ marcas: ['Mão trêmula'] }, 'd8'))).toBe(2);
+    // Passo em outra perícia não mexe no destrancar.
+    expect(total(ficha({ modificadores: [{ ...machucado, alvo: 'luta' }] }))).toBe(2);
+  });
+
+  it('nunca menos que 1', () => {
+    const f = ficha({
+      itens: [],
+      marcas: ['Mão trêmula'],
+      modificadores: [{ alvo: 'crime', passos: -3, origem: 'Pânico', duracao: 'cena' }],
+    });
+    expect(total(f)).toBe(1);
+    const r = tentativasPorRodada(f);
+    expect(r.pode && r.texto).toContain('(mínimo 1)');
   });
 });

@@ -1,6 +1,6 @@
 // Cartão flutuante do ponto de interesse (artboard 10 · Mesa, #84, #85, #86, issue 194):
 // - Na visão do jogador: escolhe a perícia antes de agir (mostrando o dado nela), avisa quando
-//   não há mais nada a descobrir, oferece Investigar/Examinar/Interagir/Desafio e agrupa
+//   não há mais nada a descobrir, oferece Investigar/Examinar/Desafio e agrupa
 //   descobertas por perícia (mantendo as pendentes como tarjas).
 // - Na visão do mestre: mostra o segredo do mestre (`contextoMestre`), todas as informações
 //   disponíveis agrupadas por perícia (com DT, texto completo e botão para revelar/ocultar)
@@ -25,7 +25,8 @@ import {
   type RespostaDoComando,
 } from '@membrana/shared';
 import { pedir } from '../auth/api.ts';
-import { Button, cx, Icon, Input, Tag, useCarga, useToast } from '../ui/index.ts';
+import { FechaduraDoJogador, HistoricoDaTranca, rotuloDaTranca } from './Fechadura.tsx';
+import { Button, cx, Icon, Tag, useCarga, useToast } from '../ui/index.ts';
 
 const rotuloPericia = (id: string) => PERICIAS_OP2.find((p) => p.id === id)?.nome ?? id;
 
@@ -126,8 +127,6 @@ export function CartaoPoi({
 }) {
   const avisos = useToast();
   const [pericia, setPericia] = useState(poi.pericias[0]?.periciaId ?? '');
-  const [interagindo, setInteragindo] = useState(false);
-  const [textoInteracao, setTextoInteracao] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [retornoInvestigar, setRetornoInvestigar] = useState<{
     texto: string;
@@ -175,6 +174,7 @@ export function CartaoPoi({
   const escondidas = poi.informacoes.filter((i) => !i.descoberta);
   const ocultas = escondidas.length;
   const descobertasTotal = poi.informacoes.length - ocultas;
+  const completo = poi.informacoes.length > 0 && ocultas === 0;
   const mensagemRetorno =
     retornoInvestigar && retornoInvestigar.descobertasNaHora === descobertasTotal
       ? retornoInvestigar.texto
@@ -221,11 +221,49 @@ export function CartaoPoi({
       role="dialog"
       aria-label={`Ponto ${String(poi.numero)}: ${poi.nome}`}
     >
-      <div className="cartao-poi-topo">
-        <Tag tone={ocultas === 0 && poi.informacoes.length > 0 ? 'green' : 'red'}>{poi.numero}</Tag>
-        <div className="grow col" style={{ gap: 2 }}>
-          <b className="cartao-poi-titulo">{poi.nome}</b>
-          {poi.descricao && <p className="doc small cartao-poi-desc">{poi.descricao}</p>}
+      <header className="cartao-poi-topo">
+        <span className={cx('cartao-poi-numero', completo && 'completo')} aria-hidden="true">
+          {poi.numero}
+        </span>
+        <div className="grow col cartao-poi-cabeca">
+          <span className="cartao-poi-sobre">Ponto de interesse</span>
+          <h2 className="cartao-poi-titulo">{poi.nome}</h2>
+          {(poi.informacoes.length > 0 || poi.desafio) && (
+            <div className="row wrapx cartao-poi-meta">
+              {poi.informacoes.length > 0 && (
+                <span className={cx('cartao-poi-selo', completo && 'ok')}>
+                  <Icon name={completo ? 'check' : 'search'} size="sm" />
+                  {descobertasTotal} de {poi.informacoes.length}{' '}
+                  {poi.informacoes.length === 1 ? 'informação' : 'informações'}
+                </span>
+              )}
+              {poi.desafio &&
+                (poi.desafio.tipo === 'tranca' ? (
+                  <span
+                    className={cx(
+                      'cartao-poi-selo',
+                      estadoTranca?.aberta && 'ok',
+                      estadoTranca?.emperrada && 'alerta',
+                    )}
+                  >
+                    <Icon name={estadoTranca?.aberta ? 'key' : 'lock'} size="sm" />
+                    {rotuloDaTranca(estadoTranca)}
+                  </span>
+                ) : (
+                  <span
+                    className={cx(
+                      'cartao-poi-selo',
+                      estadoSimples?.resolvido && 'ok',
+                      travado && 'alerta',
+                    )}
+                  >
+                    <Icon name="target" size="sm" />
+                    {ROTULO_DESAFIO[poi.desafio.tipo] ?? poi.desafio.tipo}
+                    {estadoSimples?.resolvido ? ' · superado' : travado ? ' · travado' : ''}
+                  </span>
+                ))}
+            </div>
+          )}
         </div>
         <Button
           size="sm"
@@ -234,7 +272,8 @@ export function CartaoPoi({
           aria-label="Fechar ponto de interesse"
           onClick={aoFechar}
         />
-      </div>
+      </header>
+      {poi.descricao && <p className="cartao-poi-desc">{poi.descricao}</p>}
 
       <div className="col cartao-poi-corpo">
         {travado && estadoSimples && (
@@ -307,6 +346,7 @@ export function CartaoPoi({
                       Senha: <b>{poi.estadoDesafio.senha.join(' · ')}</b>
                     </span>
                   )}
+                  <HistoricoDaTranca historico={estadoTranca?.historico ?? []} />
                   <div className="row wrapx" style={{ gap: 6 }}>
                     <Button
                       size="sm"
@@ -525,72 +565,23 @@ export function CartaoPoi({
                 </span>
               </button>
 
-              <button
-                type="button"
-                className="opt"
-                disabled={enviando || travado}
-                onClick={() => {
-                  setInteragindo((v) => !v);
-                }}
-              >
-                <b>Interagir</b>
-                <span>Descreva a ação; o mestre decide o teste</span>
-              </button>
-
-              {interagindo && (
-                <form
-                  className="row"
-                  style={{ gap: 6 }}
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const limpo = textoInteracao.trim();
-                    if (!limpo) return;
-                    void disparar({
-                      type: 'poi.investigate',
-                      poiId: poi.id,
-                      modo: 'interagir',
-                      texto: limpo,
-                    }).then((ok) => {
-                      if (ok) {
-                        setTextoInteracao('');
-                        setInteragindo(false);
-                      }
-                    });
-                  }}
-                >
-                  <Input
-                    aria-label="Descrever interação"
-                    placeholder="Ex.: Forço a gaveta com o pé de cabra…"
-                    value={textoInteracao}
-                    onChange={(e) => {
-                      setTextoInteracao(e.target.value);
-                    }}
-                  />
-                  <Button type="submit" size="sm" variant="primary" disabled={enviando}>
-                    Enviar
-                  </Button>
-                </form>
-              )}
-
               {poi.desafio &&
                 (poi.desafio.tipo === 'tranca' && 'dados' in poi.desafio ? (
-                  <div className="col poi-info" style={{ gap: 4 }}>
-                    <div className="row between" style={{ gap: 6 }}>
-                      <b>Tranca</b>
-                      <Tag {...(tomTranca && { tone: tomTranca })}>
-                        {estadoTranca?.aberta
-                          ? 'Aberta'
-                          : estadoTranca?.emperrada
-                            ? 'Emperrada'
-                            : 'Trancada'}
-                      </Tag>
-                    </div>
-                    <span className="small muted">
-                      {poi.desafio.dados.quantidade}d{poi.desafio.dados.faces} ·{' '}
-                      {String(estadoTranca?.tentativasUsadas ?? 0)}/
-                      {String(poi.desafio.tentativasMaximas)} tentativas
-                    </span>
-                  </div>
+                  <FechaduraDoJogador
+                    dados={poi.desafio.dados}
+                    tentativasMaximas={poi.desafio.tentativasMaximas}
+                    estado={estadoTranca}
+                    ficha={fichaAtiva}
+                    enviando={enviando}
+                    aoTentar={(palpite) =>
+                      disparar({
+                        type: 'poi.unlock',
+                        poiId: poi.id,
+                        palpite,
+                        ...(meuPersonagemId && { personagemId: meuPersonagemId }),
+                      })
+                    }
+                  />
                 ) : (
                   <button
                     type="button"

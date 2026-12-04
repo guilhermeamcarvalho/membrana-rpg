@@ -149,6 +149,7 @@ describe('validarComando', () => {
         'test.judge',
         'poi.investigate',
         'poi.lock',
+        'poi.unlock',
         'audio.play',
         'audio.stop',
         'audio.volume',
