@@ -22,6 +22,7 @@ import {
   useConfirmacao,
   useToast,
 } from '../../ui/index.ts';
+import { SeloDoPoi } from '../SeloDoPoi.tsx';
 
 const GUIA_VAZIO: GuiaDaCena = { abertura: '', roteiro: [] };
 
@@ -474,9 +475,14 @@ export function Guia({
                 >
                   <div className="row between" style={{ gap: 6, alignItems: 'center' }}>
                     <div className="row" style={{ gap: 6, minWidth: 0, alignItems: 'center' }}>
-                      <b className="small">
-                        #{poi.numero} {poi.nome}
-                      </b>
+                      <SeloDoPoi
+                        numero={poi.numero}
+                        descoberto={
+                          poi.informacoes.length > 0 && poi.informacoes.every((i) => i.descoberta)
+                        }
+                        oculto={Boolean(poi.oculto)}
+                      />
+                      <b className="small">{poi.nome}</b>
                       <span className={`tag ${st.classe}`.trim()}>{st.rotulo}</span>
                     </div>
                     <div className="row" style={{ gap: 4 }}>

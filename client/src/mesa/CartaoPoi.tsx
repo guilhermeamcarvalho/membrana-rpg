@@ -32,6 +32,7 @@ import {
   rotuloDaTranca,
 } from './Fechadura.tsx';
 import { Button, cx, Icon, Tag, useCarga, useToast } from '../ui/index.ts';
+import { SeloDoPoi } from './SeloDoPoi.tsx';
 
 const rotuloPericia = (id: string) => PERICIAS_OP2.find((p) => p.id === id)?.nome ?? id;
 
@@ -227,9 +228,12 @@ export function CartaoPoi({
       aria-label={`Ponto ${String(poi.numero)}: ${poi.nome}`}
     >
       <header className="cartao-poi-topo">
-        <span className={cx('cartao-poi-numero', completo && 'completo')} aria-hidden="true">
-          {poi.numero}
-        </span>
+        <SeloDoPoi
+          numero={poi.numero}
+          descoberto={completo}
+          oculto={'oculto' in poi && Boolean(poi.oculto)}
+          tamanho="md"
+        />
         <div className="grow col cartao-poi-cabeca">
           <span className="cartao-poi-sobre">Ponto de interesse</span>
           <h2 className="cartao-poi-titulo">{poi.nome}</h2>

@@ -4,9 +4,11 @@
 // - Não descoberto: borda dourada acesa, brilho leve e um pulso lento em volta (dá para investigar).
 // - Descoberto: esmeralda fechado, 70% de opacidade, sem brilho nem pulso, e um selo ✓ no canto, para
 //   o estado não depender só da cor.
+// - Oculto dos jogadores (só o mestre vê): contorno tracejado, apagado, sem brilho nem pulso.
 // O tamanho é fixo na tela (o grupo de fora compensa o zoom). No hover, cresce um pouco, fica opaco
-// e mostra uma etiqueta com o número, o nome e o estado.
-import { useEffect, useRef } from 'react';
+// e mostra uma etiqueta ao lado com o número, o nome e o estado. A etiqueta vai à direita (longe da
+// barra de ferramentas, que fica à esquerda do mapa) e vira para a esquerda perto da borda direita.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Konva from 'konva';
 import { Circle, Group, Label, Rect, Tag, Text } from 'react-konva';
 import { cores } from '../cores.ts';
@@ -17,6 +19,13 @@ const ANEL = LADO + 5;
 const CICLO_DO_PULSO_MS = 2600;
 const ESCALA_NO_HOVER = 1.15;
 const OPACIDADE_DESCOBERTO = 0.7;
+const OPACIDADE_OCULTO = 0.55;
+/** Do centro até a ponta do anel girado: a meia-diagonal, não o meio lado. */
+const MEIA_DIAGONAL = (ANEL / 2) * Math.SQRT2;
+/** Espaço entre a ponta do losango (já crescido no hover) e a etiqueta. */
+const DISTANCIA_DA_ETIQUETA = MEIA_DIAGONAL * ESCALA_NO_HOVER + 4;
+/** Largura que a etiqueta precisa à direita antes de virar para a esquerda. */
+const FOLGA_DA_ETIQUETA = 220;
 
 function menosMovimento(): boolean {
   return (
@@ -26,8 +35,14 @@ function menosMovimento(): boolean {
   );
 }
 
-export function rotuloDoPoi(numero: number, nome: string, descoberto: boolean): string {
-  return `Ponto ${String(numero)} · ${nome}\n${descoberto ? 'Descoberto' : 'Não investigado'}`;
+export function rotuloDoPoi(
+  numero: number,
+  nome: string,
+  descoberto: boolean,
+  oculto = false,
+): string {
+  const estado = descoberto ? 'Descoberto' : 'Não investigado';
+  return `Ponto ${String(numero)} · ${nome}\n${estado}${oculto ? ' · Oculto dos jogadores' : ''}`;
 }
 
 /** Um quadrado girado 45° em volta do centro: o losango. */
@@ -44,18 +59,32 @@ export function MarcadorDePoi({
   numero,
   nome,
   descoberto,
+  oculto = false,
   hover,
 }: {
   numero: number;
   nome: string;
   descoberto: boolean;
+  /** Escondido dos jogadores: só o mestre recebe o ponto assim. */
+  oculto?: boolean;
   hover: boolean;
 }) {
   const c = cores();
   const corpo = useRef<Konva.Group>(null);
   const pulso = useRef<Konva.Rect>(null);
   const cor = descoberto ? c['map-poi-descoberto'] : c.gold;
-  const pulsa = !descoberto && !menosMovimento();
+  const pulsa = !descoberto && !oculto && !menosMovimento();
+  const brilha = !descoberto && !oculto;
+  const opacidade = hover ? 1 : oculto ? OPACIDADE_OCULTO : descoberto ? OPACIDADE_DESCOBERTO : 1;
+  const [etiquetaAEsquerda, setEtiquetaAEsquerda] = useState(false);
+
+  // Perto da borda direita do mapa, a etiqueta vai para a esquerda do losango.
+  useLayoutEffect(() => {
+    const no = corpo.current;
+    const palco = no?.getStage();
+    if (!hover || !no || !palco) return;
+    setEtiquetaAEsquerda(no.getAbsolutePosition().x + FOLGA_DA_ETIQUETA > palco.width());
+  }, [hover]);
 
   // Pulso lento em volta do ponto ainda por investigar.
   useEffect(() => {
@@ -97,7 +126,7 @@ export function MarcadorDePoi({
 
   return (
     <>
-      <Group ref={corpo} opacity={descoberto && !hover ? OPACIDADE_DESCOBERTO : 1}>
+      <Group ref={corpo} opacity={opacidade}>
         {pulsa && (
           <Rect
             ref={pulso}
@@ -121,7 +150,8 @@ export function MarcadorDePoi({
           fill={c['map-poi-vidro']}
           stroke={cor}
           strokeWidth={1.5}
-          {...(!descoberto && { shadowColor: c.gold, shadowBlur: 10, shadowOpacity: 0.55 })}
+          {...(oculto && { dash: [3, 2] })}
+          {...(brilha && { shadowColor: c.gold, shadowBlur: 10, shadowOpacity: 0.55 })}
         />
         <Text
           x={-LADO}
@@ -156,13 +186,16 @@ export function MarcadorDePoi({
         )}
       </Group>
       {hover && (
-        <Label y={-(ANEL / 2) * ESCALA_NO_HOVER - 8} listening={false}>
+        <Label
+          x={etiquetaAEsquerda ? -DISTANCIA_DA_ETIQUETA : DISTANCIA_DA_ETIQUETA}
+          listening={false}
+        >
           <Tag
             fill={c['map-poi-vidro']}
             stroke={cor}
             strokeWidth={1}
             cornerRadius={4}
-            pointerDirection="down"
+            pointerDirection={etiquetaAEsquerda ? 'right' : 'left'}
             pointerWidth={8}
             pointerHeight={5}
             shadowColor={c.black}
@@ -170,12 +203,11 @@ export function MarcadorDePoi({
             shadowOpacity={0.8}
           />
           <Text
-            text={rotuloDoPoi(numero, nome, descoberto)}
+            text={rotuloDoPoi(numero, nome, descoberto, oculto)}
             fontSize={11}
             lineHeight={1.3}
             fill={c.text}
             padding={6}
-            align="center"
           />
         </Label>
       )}

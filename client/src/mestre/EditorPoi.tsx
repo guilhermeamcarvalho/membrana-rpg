@@ -32,6 +32,7 @@ import {
   useConfirmacao,
   useToast,
 } from '../ui/index.ts';
+import { SeloDoPoi } from '../mesa/SeloDoPoi.tsx';
 import { MiniMapaSeletor } from './MiniMapaSeletor.tsx';
 import '../pages/Escudo/escudo.css';
 
@@ -691,28 +692,36 @@ function CartaoDoPoi({
   return (
     <div className="mesa-bloco card" style={{ padding: '10px 12px' }}>
       <div className="row between" style={{ gap: 8 }}>
-        <div className="row" style={{ gap: 8, minWidth: 0 }}>
-          <Tag tone={tudoDescoberto ? 'green' : 'red'}>{poi.numero}</Tag>
-          <b className="small" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {poi.nome}
-          </b>
-          {mapaDestino && <Tag tone="gold">→ {mapaDestino.nome}</Tag>}
-          {poi.oculto && <Tag>Oculto</Tag>}
+        <div className="row" style={{ gap: 8, minWidth: 0, flex: 1 }}>
+          <SeloDoPoi numero={poi.numero} descoberto={tudoDescoberto} oculto={Boolean(poi.oculto)} />
+          <div className="col" style={{ gap: 2, minWidth: 0 }}>
+            <div className="row" style={{ gap: 6, minWidth: 0 }}>
+              <b
+                className="small"
+                title={poi.nome}
+                style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              >
+                {poi.nome}
+              </b>
+              {mapaDestino && <Tag tone="gold">→ {mapaDestino.nome}</Tag>}
+              {poi.oculto && <Tag>Oculto</Tag>}
+            </div>
+            {poi.informacoes.length > 0 && (
+              <span
+                className="small muted"
+                title={`${String(descobertas)}/${String(poi.informacoes.length)} descobertas`}
+              >
+                {descobertasPorPericia(poi.informacoes)
+                  .map(
+                    (d) =>
+                      `${rotuloPericia(d.periciaId)} ${String(d.descobertas)}/${String(d.total)}`,
+                  )
+                  .join(' · ')}
+              </span>
+            )}
+          </div>
         </div>
-        <div className="row" style={{ gap: 4 }}>
-          {poi.informacoes.length > 0 && (
-            <span
-              className="small muted"
-              title={`${String(descobertas)}/${String(poi.informacoes.length)} descobertas`}
-            >
-              {descobertasPorPericia(poi.informacoes)
-                .map(
-                  (d) =>
-                    `${rotuloPericia(d.periciaId)} ${String(d.descobertas)}/${String(d.total)}`,
-                )
-                .join(' · ')}
-            </span>
-          )}
+        <div className="row" style={{ gap: 4, flexShrink: 0 }}>
           <Button
             size="sm"
             variant="ghost"
