@@ -1,6 +1,8 @@
 // Regras dos desafios de acesso (Cap. 4, pp. 26–27): tranca (destrancar e arrombar), hack
 // (técnico e social), alcançar e sustentar.
+import type { FichaOp2 } from '../../schemas/ficha-op2.ts';
 import { ErroDeRegra, rolar, type Dado, type Rng } from '../dados.ts';
+import { GAMBIARRA, MAO_LEVE, temHabilidade } from './modificadores.ts';
 
 /** Padrão de porta comum no livro v1.1 (Cap. 4, p. 26). */
 export const TENTATIVAS_MAXIMAS_PADRAO = 6;
@@ -76,9 +78,12 @@ export interface ConfigDaTranca {
   arrombar: { dt: number; pa: number };
 }
 
+/** A resposta da fechadura a cada número do palpite (livro: "tic", "toc" e "click"). */
+export type DicaDaTranca = 'baixo' | 'alto' | 'exato';
+
 export interface TentativaDeTranca {
   palpite: number[];
-  dicas: ('certo' | 'outroLugar' | 'errado')[];
+  dicas: DicaDaTranca[];
   personagemId?: string;
 }
 
@@ -111,17 +116,170 @@ export function ehEstadoDaTranca(
   return estado?.tipo === 'tranca';
 }
 
-const TENTATIVAS_CRIME: Record<Dado, number> = {
-  d4: 1,
+/**
+ * Tentativas por rodada pelo dado de Crime (p. 26). O d4 fica de fora: na mesa, Destrancar exige
+ * Crime d6 ou mais (casa).
+ */
+const TENTATIVAS_CRIME: Record<Dado, number | null> = {
+  d4: null,
   d6: 2,
   d8: 3,
   d10: 4,
   d12: 5,
 };
 
-/** Tentativas por rodada para Destrancar conforme o dado de Crime. */
-export function tentativasDeDestrancar(dadoCrime: Dado): number {
+/** O dado mínimo de Crime para Destrancar (casa: o livro permite d4 com 1 tentativa). */
+export const CRIME_MINIMO_PARA_DESTRANCAR: Dado = 'd6';
+
+/** Tentativas por rodada para Destrancar pelo dado de Crime; `null` com d4 (não destranca). */
+export function tentativasDeDestrancar(dadoCrime: Dado): number | null {
   return TENTATIVAS_CRIME[dadoCrime];
+}
+
+/** Uma parcela da conta de tentativas por rodada, para o cartão mostrar. */
+export interface ParcelaDeTentativas {
+  rotulo: string;
+  valor: number;
+}
+
+export type TentativasPorRodada =
+  | { pode: false; motivo: string }
+  | { pode: true; total: number; parcelas: ParcelaDeTentativas[]; texto: string };
+
+const normalizar = (texto: string) =>
+  texto
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+
+/** Gazuas (kit de Crime, p. 13): um item com "gazua" no nome. */
+export function temGazuas(ficha: FichaOp2): boolean {
+  return ficha.itens.some((i) => normalizar(i.nome).includes('gazua'));
+}
+
+const temMarca = (ficha: FichaOp2, nome: string) =>
+  ficha.marcas.some((m) => normalizar(m).includes(normalizar(nome)));
+
+const sinal = (n: number) => (n > 0 ? `+${String(n)}` : String(n));
+
+/**
+ * Quantas tentativas de Destrancar o personagem faz por rodada no combate (p. 26, casa):
+ * base pelo Crime (d6 = 2 … d12 = 5), −1 sem gazuas, +1 por +d4 em Crime (Mão leve; no Técnico
+ * especializado, o +d4 do Tudo tem um jeito com ferramentas), +1 das especializações com
+ * "1 tentativa a mais" (Profissional, Tudo tem um jeito), ±1 por passo em Crime (modificadores,
+ * Mão trêmula). Nunca menos que 1. Com Crime d4, não destranca.
+ */
+export function tentativasPorRodada(ficha: FichaOp2): TentativasPorRodada {
+  const crime = ficha.pericias.crime;
+  const base = tentativasDeDestrancar(crime);
+  if (base === null) {
+    return {
+      pode: false,
+      motivo: `Destrancar exige Crime ${CRIME_MINIMO_PARA_DESTRANCAR} ou mais.`,
+    };
+  }
+  const parcelas: ParcelaDeTentativas[] = [{ rotulo: `Crime ${crime}`, valor: base }];
+  const gazuas = temGazuas(ficha);
+  if (!gazuas) parcelas.push({ rotulo: 'sem gazuas', valor: -1 });
+  if (temHabilidade(ficha, MAO_LEVE)) {
+    parcelas.push({ rotulo: 'Mão leve', valor: 1 });
+    if (ficha.especializado) parcelas.push({ rotulo: 'Profissional', valor: 1 });
+  }
+  if (temHabilidade(ficha, GAMBIARRA) && ficha.especializado) {
+    if (gazuas) parcelas.push({ rotulo: 'Tudo tem um jeito (+d4)', valor: 1 });
+    parcelas.push({ rotulo: 'Tudo tem um jeito', valor: 1 });
+  }
+  for (const m of ficha.modificadores) {
+    if (m.alvo === 'crime') parcelas.push({ rotulo: m.origem, valor: m.passos });
+  }
+  if (temMarca(ficha, 'Mão trêmula')) parcelas.push({ rotulo: 'Mão trêmula', valor: -1 });
+
+  const soma = parcelas.reduce((t, p) => t + p.valor, 0);
+  const total = Math.max(1, soma);
+  const conta = parcelas
+    .map((p, i) => (i === 0 ? `${p.rotulo}: ${String(p.valor)}` : `${p.rotulo}: ${sinal(p.valor)}`))
+    .join(' · ');
+  const texto = `${conta} → ${String(total)} por rodada${soma < 1 ? ' (mínimo 1)' : ''}`;
+  return { pode: true, total, parcelas, texto };
+}
+
+/** Compara o palpite com a senha, número a número: baixo, alto ou exato. */
+export function compararPalpite(
+  palpite: readonly number[],
+  senha: readonly number[],
+): DicaDaTranca[] {
+  if (palpite.length !== senha.length) {
+    throw new ErroDeRegra(
+      'tranca',
+      `Coloque ${String(senha.length)} ${senha.length === 1 ? 'número' : 'números'}, um por dado.`,
+    );
+  }
+  return palpite.map((n, i) => {
+    const certo = senha[i] ?? 0;
+    return n < certo ? 'baixo' : n > certo ? 'alto' : 'exato';
+  });
+}
+
+export interface ResultadoDoPalpite {
+  estado: EstadoDaTranca;
+  /** O palpite acertou: a tranca abriu. */
+  abriu: boolean;
+  /** A tentativa passou do limite da tranca: ela emperrou, sem conferir o palpite. */
+  emperrou: boolean;
+  /** As dicas do palpite; vazio quando a tranca emperrou. */
+  dicas: DicaDaTranca[];
+}
+
+/**
+ * Uma tentativa de Destrancar (p. 26). Dentro do limite da tranca, confere o palpite, guarda no
+ * histórico e abre se acertar tudo. Esgotado o limite, a próxima tentativa emperra a tranca.
+ */
+export function tentarDestrancar(
+  atual: EstadoDaTranca,
+  config: ConfigDaTranca,
+  palpite: readonly number[],
+  personagemId?: string,
+): ResultadoDoPalpite {
+  if (atual.aberta) throw new ErroDeRegra('tranca', 'Esta tranca já está aberta.');
+  if (atual.emperrada) {
+    throw new ErroDeRegra('tranca', 'A tranca emperrou: agora só arrombando ou com a chave.');
+  }
+  const { quantidade, faces } = config.dados;
+  if (palpite.length !== quantidade) {
+    throw new ErroDeRegra(
+      'tranca',
+      `Coloque ${String(quantidade)} ${quantidade === 1 ? 'número' : 'números'}, um por dado.`,
+    );
+  }
+  if (palpite.some((n) => !Number.isInteger(n) || n < 1 || n > faces)) {
+    throw new ErroDeRegra('tranca', `Cada número vai de 1 a ${String(faces)}.`);
+  }
+
+  if (atual.tentativasUsadas >= config.tentativasMaximas) {
+    return {
+      estado: { ...atual, tentativasUsadas: atual.tentativasUsadas + 1, emperrada: true },
+      abriu: false,
+      emperrou: true,
+      dicas: [],
+    };
+  }
+
+  const dicas = compararPalpite(palpite, atual.senha);
+  const abriu = dicas.every((d) => d === 'exato');
+  return {
+    estado: {
+      ...atual,
+      tentativasUsadas: atual.tentativasUsadas + 1,
+      aberta: abriu,
+      historico: [
+        ...atual.historico,
+        { palpite: [...palpite], dicas, ...(personagemId !== undefined && { personagemId }) },
+      ],
+    },
+    abriu,
+    emperrou: false,
+    dicas,
+  };
 }
 
 /** Sorteia a combinação da tranca: `quantidade` dados de `faces` lados. */

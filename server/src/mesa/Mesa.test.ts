@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import {
   TIPOS_DE_COMANDO,
   fichaDoDavi,
+  ID_OP2,
   rngComSemente,
   type EventoDaMesa,
   type FichaOp2,
@@ -13,6 +14,7 @@ import { campaigns, characters, memberships, sessionLog, testLog, tracks } from 
 import { bancoDeTeste, casoDeTeste, mapaDeTeste } from '../teste/apoio.ts';
 import type { ResultadoDoComando } from './Mesa.ts';
 import { temTratador } from './comandos/index.ts';
+import { projetarEventos } from './projecao.ts';
 import { casasEmVolta } from './comandos/tokens.ts';
 import { Mesas } from './mesas.ts';
 
@@ -1804,5 +1806,261 @@ describe('trilha sonora (RF-70 a RF-74)', () => {
       .all()
       .map((l) => l.tipo);
     expect(tipos).toEqual(['audio.changed']);
+  });
+});
+
+describe('Destrancar: adivinhar a senha (#196)', () => {
+  const CADEADO = {
+    tipo: 'tranca',
+    tranca: {
+      dados: { quantidade: 2, faces: 4 },
+      tentativasMaximas: 6,
+      arrombar: { dt: 6, pa: 6 },
+    },
+  } as const;
+
+  /** Cria o cadeado e fixa a senha em 3-1. */
+  function comCadeado(m: ReturnType<typeof montar>) {
+    eventos(
+      m.mesa.aplicar(m.ana, {
+        type: 'poi.create',
+        nome: 'Gaveta',
+        x: 100,
+        y: 100,
+        desafio: CADEADO,
+      }),
+    );
+    const poi = m.mesa.estado.pois[0];
+    if (poi?.estadoDesafio?.tipo !== 'tranca') throw new Error('Esperava tranca');
+    poi.estadoDesafio.senha = [3, 1];
+    return poi.id;
+  }
+
+  function mudarFicha(
+    m: ReturnType<typeof montar>,
+    personagemId: string,
+    mudar: Partial<FichaOp2>,
+  ) {
+    const atual = fichaDoDavi();
+    m.db
+      .update(characters)
+      .set({ ficha: { ...atual, ...mudar } })
+      .where(eq(characters.id, personagemId))
+      .run();
+  }
+
+  const gazuas = { id: 'gazuas', nome: 'Gazuas', descricao: '', espacos: 0 };
+  const tranca = (m: ReturnType<typeof montar>) => {
+    const e = m.mesa.estado.pois[0]?.estadoDesafio;
+    if (e?.tipo !== 'tranca') throw new Error('Esperava tranca');
+    return e;
+  };
+
+  it('responde baixo/alto/exato, abre com a senha e registra só o "abriu"', () => {
+    const m = montar();
+    const poiId = comCadeado(m);
+    mudarFicha(m, m.davi, { itens: [gazuas] });
+
+    eventos(m.mesa.aplicar(m.bia, { type: 'poi.unlock', poiId, palpite: [2, 4] }));
+    expect(tranca(m).historico).toEqual([
+      { palpite: [2, 4], dicas: ['baixo', 'alto'], personagemId: m.davi },
+    ]);
+    const abriu = eventos(m.mesa.aplicar(m.bia, { type: 'poi.unlock', poiId, palpite: [3, 1] }));
+    expect(abriu).toContainEqual(
+      expect.objectContaining({
+        type: 'poi.lockChanged',
+        estado: 'aberta',
+        motivo: 'destrancar',
+      }),
+    );
+    expect(tranca(m)).toMatchObject({ aberta: true, tentativasUsadas: 2 });
+    expect(motivo(m.mesa.aplicar(m.bia, { type: 'poi.unlock', poiId, palpite: [3, 1] }))).toBe(
+      'Esta tranca já está aberta.',
+    );
+    const registro = m.db.select().from(sessionLog).all();
+    expect(registro.map((r) => r.tipo)).toEqual(['poi.lockChanged']);
+  });
+
+  it('a senha nunca vai para o jogador', () => {
+    const m = montar();
+    const poiId = comCadeado(m);
+    const r = m.mesa.aplicar(m.bia, { type: 'poi.unlock', poiId, palpite: [2, 4] });
+    if (!r.ok) throw new Error(r.motivo);
+    const paraBia = projetarEventos(
+      { id: m.bia.id, papel: 'jogador', personagemId: m.davi },
+      r.eventos,
+      r.antes,
+      r.depois,
+    );
+    const poiChanged = paraBia.find((e) => e.type === 'poi.changed');
+    expect(poiChanged).toBeDefined();
+    expect(JSON.stringify(paraBia)).not.toContain('senha');
+  });
+
+  it('recusa Crime d4, palpite fora do dado e quem não tem personagem', () => {
+    const m = montar();
+    const poiId = comCadeado(m);
+    mudarFicha(m, m.davi, {
+      pericias: { ...fichaDoDavi().pericias, crime: 'd4' },
+    });
+    expect(motivo(m.mesa.aplicar(m.bia, { type: 'poi.unlock', poiId, palpite: [3, 1] }))).toBe(
+      'Destrancar exige Crime d6 ou mais.',
+    );
+    mudarFicha(m, m.davi, {});
+    expect(motivo(m.mesa.aplicar(m.bia, { type: 'poi.unlock', poiId, palpite: [5, 1] }))).toBe(
+      'Cada número vai de 1 a 4.',
+    );
+    expect(motivo(m.mesa.aplicar(m.bia, { type: 'poi.unlock', poiId, palpite: [1] }))).toBe(
+      'Coloque 2 números, um por dado.',
+    );
+    expect(motivo(m.mesa.aplicar(m.caio, { type: 'poi.unlock', poiId, palpite: [3, 1] }))).toBe(
+      'Escolha um personagem neste caso para investigar.',
+    );
+  });
+
+  it('o limite é da tranca: dois jogadores somam, e a 7ª tentativa emperra', () => {
+    const m = montar();
+    const poiId = comCadeado(m);
+    const { id: rita } = m.db
+      .insert(characters)
+      .values({
+        ownerId: m.caio.id,
+        campaignId: m.caso,
+        systemId: ID_OP2,
+        ficha: { ...fichaDoDavi(), nome: 'Rita' },
+      })
+      .returning({ id: characters.id })
+      .get();
+    m.db
+      .update(memberships)
+      .set({ characterId: rita })
+      .where(eq(memberships.userId, m.caio.id))
+      .run();
+
+    for (let i = 0; i < 3; i++) {
+      eventos(m.mesa.aplicar(m.bia, { type: 'poi.unlock', poiId, palpite: [1, 1] }));
+      eventos(m.mesa.aplicar(m.caio, { type: 'poi.unlock', poiId, palpite: [2, 2] }));
+    }
+    expect(tranca(m).tentativasUsadas).toBe(6);
+    expect(tranca(m).historico.map((h) => h.personagemId)).toEqual([
+      m.davi,
+      rita,
+      m.davi,
+      rita,
+      m.davi,
+      rita,
+    ]);
+    const emperrou = eventos(m.mesa.aplicar(m.bia, { type: 'poi.unlock', poiId, palpite: [3, 1] }));
+    expect(emperrou).toContainEqual(
+      expect.objectContaining({
+        type: 'poi.lockChanged',
+        estado: 'emperrada',
+        motivo: 'tentativas',
+      }),
+    );
+    expect(tranca(m)).toMatchObject({ emperrada: true, aberta: false });
+    expect(motivo(m.mesa.aplicar(m.caio, { type: 'poi.unlock', poiId, palpite: [3, 1] }))).toBe(
+      'A tranca emperrou: agora só arrombando ou com a chave.',
+    );
+  });
+
+  it('no combate: a 1ª tentativa gasta a ação importante; Crime d6 com gazuas faz 2 por rodada', () => {
+    const m = montar();
+    const poiId = comCadeado(m);
+    mudarFicha(m, m.davi, {
+      ocupacao: 'Policial',
+      pericias: { ...fichaDoDavi().pericias, crime: 'd6' },
+      itens: [gazuas],
+    });
+    const token = criarToken(m, { personagemId: m.davi });
+    eventos(
+      m.mesa.aplicar(m.ana, {
+        type: 'combat.start',
+        participantes: [
+          {
+            id: 'p_davi',
+            tipo: 'jogador',
+            nome: 'Davi',
+            tokenId: token.id,
+            donoId: m.bia.id,
+            personagemId: m.davi,
+            iniciativa: 15,
+            oculto: false,
+            incapacitado: false,
+            condicoes: [],
+          },
+        ],
+      }),
+    );
+    const tentar = { type: 'poi.unlock', poiId, palpite: [1, 1] };
+    expect(eventos(m.mesa.aplicar(m.bia, tentar)).map((e) => e.type)).toEqual([
+      'combat.updated',
+      'poi.changed',
+    ]);
+    expect(m.mesa.estado.combate?.turno).toMatchObject({ acaoImportante: true, destrancar: 1 });
+    eventos(m.mesa.aplicar(m.bia, tentar));
+    expect(motivo(m.mesa.aplicar(m.bia, tentar))).toBe(
+      'No combate, você faz até 2 tentativas de destrancar por rodada. Tente de novo no próximo turno.',
+    );
+    // Já gastou a ação importante: não ataca (nem investiga) no mesmo turno.
+    expect(
+      motivo(
+        m.mesa.aplicar(m.bia, { type: 'test.resolve', personagemId: m.davi, periciaId: 'luta' }),
+      ),
+    ).toBe('Você já usou a ação importante deste turno. Mova-se ou encerre o turno.');
+
+    // Turno novo: mais 2.
+    eventos(m.mesa.aplicar(m.ana, { type: 'combat.nextTurn' }));
+    eventos(m.mesa.aplicar(m.bia, tentar));
+    eventos(m.mesa.aplicar(m.bia, tentar));
+    expect(tranca(m).tentativasUsadas).toBe(4);
+
+    // Com a ação importante já gasta em outra coisa, não destranca.
+    eventos(m.mesa.aplicar(m.ana, { type: 'combat.nextTurn' }));
+    eventos(
+      m.mesa.aplicar(m.bia, { type: 'test.resolve', personagemId: m.davi, periciaId: 'luta' }),
+    );
+    expect(motivo(m.mesa.aplicar(m.bia, tentar))).toBe(
+      'Você já usou a ação importante deste turno. Mova-se ou encerre o turno.',
+    );
+
+    // Fora do combate, sem limite por rodada (só o da tranca).
+    eventos(m.mesa.aplicar(m.ana, { type: 'combat.end' }));
+    eventos(m.mesa.aplicar(m.bia, tentar));
+    eventos(m.mesa.aplicar(m.bia, tentar));
+    expect(tranca(m).tentativasUsadas).toBe(6);
+  });
+
+  it('sem gazuas, Crime d6 faz 1 por rodada no combate', () => {
+    const m = montar();
+    const poiId = comCadeado(m);
+    mudarFicha(m, m.davi, {
+      ocupacao: 'Policial',
+      pericias: { ...fichaDoDavi().pericias, crime: 'd6' },
+      itens: [],
+    });
+    const token = criarToken(m, { personagemId: m.davi });
+    eventos(
+      m.mesa.aplicar(m.ana, {
+        type: 'combat.start',
+        participantes: [
+          {
+            id: 'p_davi',
+            tipo: 'jogador',
+            nome: 'Davi',
+            tokenId: token.id,
+            donoId: m.bia.id,
+            personagemId: m.davi,
+            iniciativa: 15,
+            oculto: false,
+            incapacitado: false,
+            condicoes: [],
+          },
+        ],
+      }),
+    );
+    const tentar = { type: 'poi.unlock', poiId, palpite: [1, 1] };
+    eventos(m.mesa.aplicar(m.bia, tentar));
+    expect(motivo(m.mesa.aplicar(m.bia, tentar))).toContain('até 1 tentativa de destrancar');
   });
 });

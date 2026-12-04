@@ -55,7 +55,7 @@ function resolverPericiaDaInvestigacao(pedida: string | undefined, poi: PoiNaMes
   return escolhida;
 }
 
-function resolverPersonagemId(ctx: Contexto, pedido: string | undefined): string {
+export function resolverPersonagemId(ctx: Contexto, pedido: string | undefined): string {
   if (pedido) {
     const dono = ctx.personagem(pedido);
     if (!dono) throw new Recusa('Esse personagem não está neste caso.');

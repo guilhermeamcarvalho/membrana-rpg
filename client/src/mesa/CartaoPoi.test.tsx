@@ -290,8 +290,91 @@ describe('CartaoPoi (issue 194)', () => {
       </ToastProvider>,
     );
 
-    expect(screen.getByText('Trancada')).toBeTruthy();
-    expect(screen.getByText(/3d8 · 1\/10 tentativas/)).toBeTruthy();
+    // No selo do cabeçalho e no quadro da tranca.
+    expect(screen.getAllByText('Trancada')).toHaveLength(2);
+    expect(screen.getByText(/3d8 · tentativas: 1 de 10/)).toBeTruthy();
     expect(screen.queryByText(/DT 10|PA 4\/25|Senha/)).toBeNull();
+  });
+
+  it('destrancar: um campo por dado, Tentar envia o palpite e o histórico mostra tic/toc/click (issue 196)', async () => {
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    const davi = {
+      ...fichaDoDavi(),
+      itens: [{ id: 'g', nome: 'Gazuas', descricao: '', espacos: 0 }],
+    };
+    const poi = poiExemplo({
+      desafio: { tipo: 'tranca', dados: { quantidade: 2, faces: 4 }, tentativasMaximas: 6 },
+      estadoDesafio: {
+        tipo: 'tranca',
+        tentativasUsadas: 1,
+        emperrada: false,
+        progressoArrombar: 0,
+        aberta: false,
+        historico: [{ palpite: [2, 4], dicas: ['baixo', 'alto'], personagemId: 'chr_rita' }],
+      },
+    });
+    render(
+      <ToastProvider>
+        <CartaoPoi
+          poi={poi}
+          papel="jogador"
+          meuPersonagemId="chr_davi"
+          ficha={davi}
+          novasInfoIds={[]}
+          enviar={enviar}
+          aoFechar={vi.fn()}
+        />
+      </ToastProvider>,
+    );
+
+    expect(screen.getByText(/2d4 · tentativas: 1 de 6/)).toBeTruthy();
+    expect(screen.getByLabelText('2: baixo').textContent).toContain('tic');
+    expect(screen.getByLabelText('4: alto').textContent).toContain('toc');
+    // Davi: Crime d8 (3), com gazuas.
+    expect(screen.getByText(/Crime d8: 3 → 3 por rodada/)).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Número 1 da senha'), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'poi.unlock',
+        poiId: 'poi_1',
+        palpite: [3, 1],
+        personagemId: 'chr_davi',
+      });
+    });
+  });
+
+  it('destrancar: desligado com Crime d4; avisa que a próxima emperra (issue 196)', () => {
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    const base = fichaDoDavi();
+    const semCrime = { ...base, pericias: { ...base.pericias, crime: 'd4' as const } };
+    const poi = poiExemplo({
+      desafio: { tipo: 'tranca', dados: { quantidade: 2, faces: 4 }, tentativasMaximas: 6 },
+      estadoDesafio: {
+        tipo: 'tranca',
+        tentativasUsadas: 6,
+        emperrada: false,
+        progressoArrombar: 0,
+        aberta: false,
+        historico: [],
+      },
+    });
+    render(
+      <ToastProvider>
+        <CartaoPoi
+          poi={poi}
+          papel="jogador"
+          meuPersonagemId="chr_davi"
+          ficha={semCrime}
+          novasInfoIds={[]}
+          enviar={enviar}
+          aoFechar={vi.fn()}
+        />
+      </ToastProvider>,
+    );
+    expect(screen.getByRole('button', { name: 'Tentar' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText('Destrancar exige Crime d6 ou mais.')).toBeTruthy();
+    expect(screen.getByText('A próxima tentativa emperra a tranca.')).toBeTruthy();
   });
 });

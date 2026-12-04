@@ -6,12 +6,14 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   ATRIBUTOS_OP2,
   DADOS,
+  MARCAS_OP2,
   OCUPACOES_OP2,
   PERFIS_OP2,
   PERICIAS_OP2,
   avisosDaCriacao,
   esquemaFichaOp2,
   maximosDeRecursos,
+  ocupacaoConhecida,
   type Dado,
   type FichaOp2,
   type PerfilOp2,
@@ -21,6 +23,7 @@ import {
   Banner,
   Button,
   Card,
+  Checkbox,
   cx,
   Field,
   Icon,
@@ -376,6 +379,7 @@ export function EdicaoDaFicha({
     texto(campo, rotulo, { type: 'number', inputMode: 'numeric', min });
 
   const totalDeErros = tentou ? Object.keys(erros).length : 0;
+  const especializacao = ocupacaoConhecida(f.ocupacao)?.especializacao;
 
   return (
     <form
@@ -488,6 +492,45 @@ export function EdicaoDaFicha({
                 {inteiro('pd', 'PD atual')}
                 {inteiro('pdMax', 'PD máximo', 1)}
               </div>
+            </Card>
+
+            <Card pad className="col">
+              <h2 className="h3">Especialização e marcas</h2>
+              <Checkbox
+                checked={f.especializado}
+                onChange={(e) => {
+                  mudar({ especializado: e.target.checked });
+                }}
+                label={
+                  especializacao
+                    ? `Especializado: ${especializacao.nome}`
+                    : 'Especializado (opção Especializar, a partir do nível 3)'
+                }
+              />
+              {especializacao && f.especializado && (
+                <span className="help">{especializacao.regra}</span>
+              )}
+              <fieldset className="col ficha-marcas">
+                <legend className="flabel">Marcas permanentes</legend>
+                {MARCAS_OP2.map((m) => (
+                  <Checkbox
+                    key={m.nome}
+                    checked={f.marcas.includes(m.nome)}
+                    onChange={(e) => {
+                      mudar({
+                        marcas: e.target.checked
+                          ? [...f.marcas, m.nome]
+                          : f.marcas.filter((x) => x !== m.nome),
+                      });
+                    }}
+                    label={
+                      <span>
+                        <b>{m.nome}</b>: {m.efeito}
+                      </span>
+                    }
+                  />
+                ))}
+              </fieldset>
             </Card>
 
             <Card pad className="col">

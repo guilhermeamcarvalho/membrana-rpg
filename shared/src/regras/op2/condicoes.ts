@@ -140,6 +140,14 @@ export const MARCAS_PERMANENTES_OP2 = [
   },
 ] as const;
 
+/** As marcas permanentes pelo nome ("Mão trêmula", "Insônia"...), na ordem da tabela: ferimento e trauma. */
+export const MARCAS_OP2 = MARCAS_PERMANENTES_OP2.flatMap((m) =>
+  [m.ferimento, m.trauma].map((texto) => {
+    const [nome = texto, ...efeito] = texto.split(':');
+    return { nome: nome.trim(), efeito: efeito.join(':').trim(), d6: m.d6 };
+  }),
+);
+
 export const AREAS_APTIDAO_OP2 = [
   'Artes',
   'Atualidades',

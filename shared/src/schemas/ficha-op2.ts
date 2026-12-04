@@ -106,6 +106,10 @@ export const esquemaFichaOp2 = z
     usadasNaCena: z.array(z.string().min(1).max(40)).max(20),
     condicoes: z.array(z.string().min(1).max(40)).max(20).default([]),
     aptidoes: z.array(esquemaAptidaoDaFicha).max(6).default([]),
+    /** Escolheu a opção Especializar (uma vez, a partir do nível 3 — Cap. 5): a habilidade da ocupação melhora. */
+    especializado: z.boolean().default(false),
+    /** Marcas permanentes (casa, Cap. 7), pelo nome: "Mão trêmula", "Insônia"... */
+    marcas: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
 
     itens: z.array(esquemaItemDaFicha).max(100),
     anotacoes: z.string().max(20000),

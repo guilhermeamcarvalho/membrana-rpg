@@ -47,6 +47,8 @@ export function fichaDoDavi(): FichaOp2 {
     usadasNaCena: [],
     condicoes: [],
     aptidoes: [],
+    especializado: false,
+    marcas: [],
     itens: [
       {
         id: 'kit',

@@ -465,6 +465,8 @@ export function fichaNova({
     usadasNaCena: [],
     condicoes: [],
     aptidoes: [],
+    especializado: false,
+    marcas: [],
     itens: [],
     anotacoes: '',
     modoDados: 'virtual',
