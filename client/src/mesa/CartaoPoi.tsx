@@ -25,7 +25,12 @@ import {
   type RespostaDoComando,
 } from '@membrana/shared';
 import { pedir } from '../auth/api.ts';
-import { FechaduraDoJogador, HistoricoDaTranca, rotuloDaTranca } from './Fechadura.tsx';
+import {
+  FechaduraDoJogador,
+  HistoricoDaTranca,
+  ProgressoDoArrombar,
+  rotuloDaTranca,
+} from './Fechadura.tsx';
 import { Button, cx, Icon, Tag, useCarga, useToast } from '../ui/index.ts';
 
 const rotuloPericia = (id: string) => PERICIAS_OP2.find((p) => p.id === id)?.nome ?? id;
@@ -338,9 +343,12 @@ export function CartaoPoi({
                   <span className="small">
                     {poi.desafio.tranca.dados.quantidade}d{poi.desafio.tranca.dados.faces} ·{' '}
                     {estadoTranca?.tentativasUsadas ?? 0}/{poi.desafio.tranca.tentativasMaximas}{' '}
-                    tentativas · Arrombar DT {poi.desafio.tranca.arrombar.dt} · PA{' '}
-                    {estadoTranca?.progressoArrombar ?? 0}/{poi.desafio.tranca.arrombar.pa}
+                    tentativas · Arrombar DT {poi.desafio.tranca.arrombar.dt}
                   </span>
+                  <ProgressoDoArrombar
+                    progresso={estadoTranca?.progressoArrombar ?? 0}
+                    pa={poi.desafio.tranca.arrombar.pa}
+                  />
                   {ehEstadoDaTranca(poi.estadoDesafio) && (
                     <span className="small">
                       Senha: <b>{poi.estadoDesafio.senha.join(' · ')}</b>
@@ -578,6 +586,13 @@ export function CartaoPoi({
                         type: 'poi.unlock',
                         poiId: poi.id,
                         palpite,
+                        ...(meuPersonagemId && { personagemId: meuPersonagemId }),
+                      })
+                    }
+                    aoArrombar={() =>
+                      void disparar({
+                        type: 'poi.force',
+                        poiId: poi.id,
                         ...(meuPersonagemId && { personagemId: meuPersonagemId }),
                       })
                     }

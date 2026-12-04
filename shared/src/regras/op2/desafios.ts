@@ -314,6 +314,32 @@ export function sortearNovaSenhaDaTranca(
   };
 }
 
+/** A perícia do Arrombar na mesa (casa: o livro, p. 26, usa Atletismo). */
+export const PERICIA_DO_ARROMBAR = 'luta' as const;
+
+export interface ResultadoDoArrombar {
+  estado: EstadoDaTranca;
+  /** A soma das RAs chegou à PA: o objeto cedeu. */
+  abriu: boolean;
+}
+
+/**
+ * Uma tentativa de Arrombar (p. 26): se o teste passou, soma o RA; quando a soma chega à PA, o
+ * objeto cede e fica aberto. Vale também com a tranca emperrada (o Destrancar não abre mais, a
+ * força sim). Não conta nas tentativas do Destrancar.
+ */
+export function tentarArrombar(
+  atual: EstadoDaTranca,
+  config: ConfigDaTranca,
+  teste: { passou: boolean; ra: number },
+): ResultadoDoArrombar {
+  if (atual.aberta) throw new ErroDeRegra('tranca', 'Esta tranca já está aberta.');
+  if (!teste.passou) return { estado: atual, abriu: false };
+  const progressoArrombar = Math.min(config.arrombar.pa, atual.progressoArrombar + teste.ra);
+  const abriu = progressoArrombar >= config.arrombar.pa;
+  return { estado: { ...atual, progressoArrombar, aberta: abriu }, abriu };
+}
+
 export function abrirTrancaComChave(atual: EstadoDaTranca): EstadoDaTranca {
   return {
     ...atual,

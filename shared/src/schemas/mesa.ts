@@ -388,6 +388,8 @@ const poiUnlock = comando('poi.unlock', {
     .min(1)
     .max(6),
 });
+/** Arrombar (#197): teste de Luta contra a DT da tranca, somando o RA até a PA. */
+const poiForce = comando('poi.force', { poiId: id, personagemId: id.optional() });
 
 const volume = z.number().min(0).max(1, { error: 'O volume vai de 0 a 1.' });
 const audioPlay = comando('audio.play', { faixaId: id, volume: volume.optional() });
@@ -501,6 +503,7 @@ export const esquemaComando = z.discriminatedUnion(
     poiInvestigate,
     poiLock,
     poiUnlock,
+    poiForce,
     audioPlay,
     audioStop,
     audioVolume,

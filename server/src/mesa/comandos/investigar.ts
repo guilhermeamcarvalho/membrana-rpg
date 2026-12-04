@@ -11,6 +11,7 @@ import {
   migrarFicha,
   ocupacaoConhecida,
   PERICIAS_OP2,
+  PERICIA_DO_ARROMBAR,
   periciasDoPoi,
   podeConduzirMesa,
   sobBreu,
@@ -166,11 +167,15 @@ export const tratadoresDeInvestigacao: Tratadores = {
         throw new Recusa('Use Destrancar ou Arrombar para abrir esta tranca.');
       }
       const desafioSimples = poi.desafio && !ehDesafioTranca(poi.desafio) ? poi.desafio : null;
-      const periciaId = resolverPericiaDoDesafio(periciaPedida, poi);
       const desafioAtual =
         poi.estadoDesafio && !ehEstadoDaTranca(poi.estadoDesafio)
           ? poi.estadoDesafio
           : criarEstadoDoDesafio(tipoDeDesafio(desafioSimples?.tipo));
+      // Arrombar é sempre com Luta (casa, #197), qualquer que seja a perícia pedida ou a do ponto.
+      const periciaId =
+        desafioAtual.tipo === 'arrombar'
+          ? PERICIA_DO_ARROMBAR
+          : resolverPericiaDoDesafio(periciaPedida, poi);
       // A DT do desafio é do mestre: sem ela, não há como saber se a tentativa passou.
       const dt = desafioSimples?.dt;
       if (dt === undefined) {

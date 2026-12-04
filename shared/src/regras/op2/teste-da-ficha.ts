@@ -23,6 +23,7 @@ import {
   resolverTesteInformado,
   resolverTesteSoVeredito,
   definirDtDoTeste,
+  type ExtraDeTeste,
   type ResultadoDeTeste,
   type TesteOp2,
   type VereditoInformado,
@@ -38,6 +39,8 @@ export interface PedidoDeTesteOp2 {
   impeto?: boolean | undefined;
   /** Ids das habilidades usadas neste teste, como "gambiarra". */
   habilidades?: readonly string[] | undefined;
+  /** Dados a mais que vêm da regra da ação, não do jogador (Força bruta ao Arrombar, #197). */
+  extras?: readonly ExtraDeTeste[] | undefined;
 }
 
 /** O efeito da falha crítica, com o d4 da perda quando houve. */
@@ -84,6 +87,11 @@ export function prepararTeste(ficha: FichaOp2, pedido: PedidoDeTesteOp2): TesteP
     ajuda: pedido.ajuda ?? false,
   });
   const efeitos: string[] = [];
+
+  for (const extra of pedido.extras ?? []) {
+    teste = { ...teste, extras: [...teste.extras, extra] };
+    efeitos.push(`${extra.origem}: +${extra.tipo}.`);
+  }
 
   if (pedido.impeto) {
     const gasto = gastarImpetoNoTeste(atual);

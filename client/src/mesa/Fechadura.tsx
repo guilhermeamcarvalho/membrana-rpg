@@ -1,14 +1,17 @@
 // A tranca do ponto de interesse no cartão (issue 196): o minijogo do Destrancar. O jogador coloca um
 // número por dado (sem rolar), e a fechadura responde, número a número, "tic" (baixo), "toc" (alto)
 // ou "click" (exato). O histórico de palpites é de todos na mesa, e o mestre vê o mesmo.
+// Arrombar (issue 197): teste de Luta que custa 1 PV e soma o RA; funciona também com a tranca emperrada.
 import { useState } from 'react';
 import {
+  FORCA_BRUTA,
+  temHabilidade,
   tentativasPorRodada,
   type DicaDaTranca,
   type FichaOp2,
   type TentativaDeTranca,
 } from '@membrana/shared';
-import { Button, cx, Select, Tag } from '../ui/index.ts';
+import { Button, cx, Meter, Select, Tag } from '../ui/index.ts';
 
 const SOM: Record<DicaDaTranca, string> = { baixo: 'tic', alto: 'toc', exato: 'click' };
 
@@ -16,6 +19,7 @@ export interface EstadoDaFechadura {
   tentativasUsadas: number;
   emperrada: boolean;
   aberta: boolean;
+  progressoArrombar: number;
   historico: TentativaDeTranca[];
 }
 
@@ -64,6 +68,7 @@ export function FechaduraDoJogador({
   ficha,
   enviando,
   aoTentar,
+  aoArrombar,
 }: {
   dados: { quantidade: number; faces: number };
   tentativasMaximas: number;
@@ -71,6 +76,7 @@ export function FechaduraDoJogador({
   ficha: FichaOp2 | null;
   enviando: boolean;
   aoTentar: (palpite: number[]) => Promise<boolean | undefined>;
+  aoArrombar: () => void;
 }) {
   const [palpite, setPalpite] = useState<number[]>(() =>
     Array.from({ length: dados.quantidade }, () => 1),
@@ -150,7 +156,61 @@ export function FechaduraDoJogador({
         <span className="small muted">Emperrou: agora só arrombando ou com a chave.</span>
       )}
 
+      {!aberta && (
+        <ArrombarDoJogador
+          progresso={estado?.progressoArrombar ?? 0}
+          ficha={ficha}
+          enviando={enviando}
+          aoArrombar={aoArrombar}
+        />
+      )}
+
       <HistoricoDaTranca historico={estado?.historico ?? []} />
+    </div>
+  );
+}
+
+/**
+ * O botão de Arrombar do jogador. Ele não sabe a PA (só o mestre), então vê a força que já somou.
+ * Sem PV, o botão desliga; quem tem Força bruta não paga e arromba mesmo assim.
+ */
+function ArrombarDoJogador({
+  progresso,
+  ficha,
+  enviando,
+  aoArrombar,
+}: {
+  progresso: number;
+  ficha: FichaOp2 | null;
+  enviando: boolean;
+  aoArrombar: () => void;
+}) {
+  const forcaBruta = ficha ? temHabilidade(ficha, FORCA_BRUTA) : false;
+  const semPv = ficha !== null && !forcaBruta && ficha.pv <= 0;
+  return (
+    <div className="col fechadura-arrombar" style={{ gap: 4 }}>
+      <Button size="sm" variant="secondary" disabled={enviando || semPv} onClick={aoArrombar}>
+        {forcaBruta ? 'Arrombar (Luta + d4 · sem PV)' : 'Arrombar (Luta · −1 PV)'}
+      </Button>
+      {semPv ? (
+        <span className="small muted">Sem PV para o esforço.</span>
+      ) : (
+        progresso > 0 && (
+          <span className="small muted">Força acumulada: {progresso}. Cada sucesso soma o RA.</span>
+        )
+      )}
+    </div>
+  );
+}
+
+/** O progresso do arrombar até a PA, na versão do mestre. */
+export function ProgressoDoArrombar({ progresso, pa }: { progresso: number; pa: number }) {
+  return (
+    <div className="col" style={{ gap: 4 }}>
+      <span className="small">
+        Arrombar: {progresso}/{pa} PA
+      </span>
+      <Meter value={progresso} max={pa} label="Progresso do arrombar" />
     </div>
   );
 }

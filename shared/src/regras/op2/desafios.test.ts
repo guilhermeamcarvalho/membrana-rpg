@@ -12,6 +12,7 @@ import {
   sortearNovaSenhaDaTranca,
   sortearSenhaDaTranca,
   TENTATIVAS_MAXIMAS_PADRAO,
+  tentarArrombar,
   tentarDestrancar,
   tentativasDeDestrancar,
   tentativasPorRodada,
@@ -269,5 +270,47 @@ describe('tentativas de destrancar por rodada (#196)', () => {
     expect(total(f)).toBe(1);
     const r = tentativasPorRodada(f);
     expect(r.pode && r.texto).toContain('(mínimo 1)');
+  });
+});
+
+describe('arrombar com Luta (#197)', () => {
+  const gaveta: ConfigDaTranca = {
+    dados: { quantidade: 2, faces: 4 },
+    tentativasMaximas: 6,
+    arrombar: { dt: 6, pa: 6 },
+  };
+  const trancada: EstadoDaTranca = {
+    tipo: 'tranca',
+    senha: [3, 1],
+    tentativasUsadas: 0,
+    emperrada: false,
+    progressoArrombar: 0,
+    aberta: false,
+    historico: [],
+  };
+
+  it('gaveta (DT 6, PA 6): duas tentativas que passam com RA 3 abrem', () => {
+    let r = tentarArrombar(trancada, gaveta, { passou: true, ra: 3 });
+    expect(r).toMatchObject({ abriu: false, estado: { progressoArrombar: 3, aberta: false } });
+    r = tentarArrombar(r.estado, gaveta, { passou: true, ra: 3 });
+    expect(r).toMatchObject({ abriu: true, estado: { progressoArrombar: 6, aberta: true } });
+    expect(r.estado.tentativasUsadas).toBe(0);
+  });
+
+  it('falhar não soma; a soma para na PA', () => {
+    expect(tentarArrombar(trancada, gaveta, { passou: false, ra: 4 }).estado).toBe(trancada);
+    const r = tentarArrombar({ ...trancada, progressoArrombar: 5 }, gaveta, {
+      passou: true,
+      ra: 4,
+    });
+    expect(r.estado.progressoArrombar).toBe(6);
+  });
+
+  it('a tranca emperrada ainda se arromba; a aberta, não', () => {
+    const emperrada = { ...trancada, emperrada: true, progressoArrombar: 4 };
+    expect(tentarArrombar(emperrada, gaveta, { passou: true, ra: 2 }).abriu).toBe(true);
+    expect(() =>
+      tentarArrombar({ ...trancada, aberta: true }, gaveta, { passou: true, ra: 2 }),
+    ).toThrow('já está aberta');
   });
 });
