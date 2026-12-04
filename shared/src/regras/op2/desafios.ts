@@ -203,19 +203,23 @@ export function tentativasPorRodada(ficha: FichaOp2): TentativasPorRodada {
   return { pode: true, total, parcelas, texto };
 }
 
+/** Um número por dado: recusa o palpite com números de mais ou de menos. */
+function conferirTamanho(palpite: readonly number[], quantidade: number) {
+  if (palpite.length !== quantidade) {
+    const numeros = quantidade === 1 ? 'número' : 'números';
+    throw new ErroDeRegra('tranca', `Coloque ${String(quantidade)} ${numeros}, um por dado.`);
+  }
+}
+
 /** Compara o palpite com a senha, número a número: baixo, alto ou exato. */
 export function compararPalpite(
   palpite: readonly number[],
   senha: readonly number[],
 ): DicaDaTranca[] {
-  if (palpite.length !== senha.length) {
-    throw new ErroDeRegra(
-      'tranca',
-      `Coloque ${String(senha.length)} ${senha.length === 1 ? 'número' : 'números'}, um por dado.`,
-    );
-  }
+  conferirTamanho(palpite, senha.length);
   return palpite.map((n, i) => {
-    const certo = senha[i] ?? 0;
+    // O tamanho foi conferido: cada número do palpite tem o seu na senha.
+    const certo = senha[i] as number;
     return n < certo ? 'baixo' : n > certo ? 'alto' : 'exato';
   });
 }
@@ -245,12 +249,7 @@ export function tentarDestrancar(
     throw new ErroDeRegra('tranca', 'A tranca emperrou: agora só arrombando ou com a chave.');
   }
   const { quantidade, faces } = config.dados;
-  if (palpite.length !== quantidade) {
-    throw new ErroDeRegra(
-      'tranca',
-      `Coloque ${String(quantidade)} ${quantidade === 1 ? 'número' : 'números'}, um por dado.`,
-    );
-  }
+  conferirTamanho(palpite, quantidade);
   if (palpite.some((n) => !Number.isInteger(n) || n < 1 || n > faces)) {
     throw new ErroDeRegra('tranca', `Cada número vai de 1 a ${String(faces)}.`);
   }

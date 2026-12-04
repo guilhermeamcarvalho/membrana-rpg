@@ -179,6 +179,10 @@ describe('destrancar: adivinhar a senha (#196)', () => {
     expect(() => tentarDestrancar(trancada([3, 1]), cadeado, [1, 2, 3])).toThrow('2 números');
     expect(() => tentarDestrancar(trancada([3, 1]), cadeado, [0, 2])).toThrow('de 1 a 4');
     expect(() => tentarDestrancar(trancada([3, 1]), cadeado, [5, 2])).toThrow('de 1 a 4');
+    const umDado: ConfigDaTranca = { ...cadeado, dados: { quantidade: 1, faces: 6 } };
+    expect(() => tentarDestrancar(trancada([4]), umDado, [1, 2])).toThrow(
+      'Coloque 1 número, um por dado.',
+    );
   });
 
   it('errou as 6: a 7ª emperra sem conferir, e daí em diante recusa', () => {
@@ -252,6 +256,8 @@ describe('tentativas de destrancar por rodada (#196)', () => {
       4,
     );
     expect(total(ficha({ marcas: ['Mão trêmula'] }, 'd8'))).toBe(2);
+    // Passo em outra perícia não mexe no destrancar.
+    expect(total(ficha({ modificadores: [{ ...machucado, alvo: 'luta' }] }))).toBe(2);
   });
 
   it('nunca menos que 1', () => {
