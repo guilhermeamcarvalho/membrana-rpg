@@ -10,6 +10,7 @@ import {
   EmptyState,
   Icon,
   Input,
+  useConfirmacao,
   useToast,
   type UsoDaCarga,
 } from '../../ui/index.ts';
@@ -37,6 +38,8 @@ export function Objetivos({
       text: erro instanceof ErroDaApi ? erro.message : 'Sem conexão. Tente de novo.',
     });
   }
+
+  const { confirmar, janela } = useConfirmacao();
 
   async function criar() {
     const texto = novo.trim();
@@ -85,6 +88,7 @@ export function Objetivos({
   const abertos = objetivos.filter((o) => !o.feito).length;
   return (
     <div className="col objetivos">
+      {janela}
       {objetivos.length === 0 ? (
         <EmptyState icon={<Icon name="flag" size="xl" />} title="Nenhum objetivo ainda">
           {mestre
@@ -120,7 +124,14 @@ export function Objetivos({
                     variant="ghost"
                     icon={<Icon name="trash" size="sm" />}
                     aria-label={`Apagar objetivo: ${o.texto}`}
-                    onClick={() => void apagar(o)}
+                    onClick={() => {
+                      confirmar({
+                        titulo: 'Apagar o objetivo?',
+                        mensagem: `“${o.texto}” sai dos objetivos do caso.`,
+                        rotulo: 'Apagar',
+                        aoConfirmar: () => apagar(o),
+                      });
+                    }}
                   />
                 )}
               </li>

@@ -21,6 +21,7 @@ import {
   Icon,
   Input,
   Modal,
+  useConfirmacao,
   useToast,
   type UsoDaCarga,
 } from '../../ui/index.ts';
@@ -117,6 +118,7 @@ function QuadroDeCortica({ campanhaId, uso, dados, meuId, nomes }: QuadroProps) 
   const [escolhida, setEscolhida] = useState<string | null>(null);
   const [anotando, setAnotando] = useState(false);
   const [editando, setEditando] = useState<AnotacaoDoQuadro | null>(null);
+  const { confirmar, janela } = useConfirmacao();
 
   const notas = notasDo(dados);
   const posicaoDe = (id: string, indice: number): PosicaoNoQuadro =>
@@ -199,6 +201,7 @@ function QuadroDeCortica({ campanhaId, uso, dados, meuId, nomes }: QuadroProps) 
   const notaEscolhida = escolhida ? notas.find((x) => x.id === escolhida) : undefined;
   return (
     <div className="col quadro-aba">
+      {janela}
       <div className="row between wrapx" style={{ gap: 10 }}>
         <p className="type small" role="status">
           {notaEscolhida
@@ -317,7 +320,14 @@ function QuadroDeCortica({ campanhaId, uso, dados, meuId, nomes }: QuadroProps) 
                     variant="ghost"
                     icon={<Icon name="trash" size="sm" />}
                     aria-label="Apagar anotação"
-                    onClick={() => void operar({ tipo: 'apagarAnotacao', id: nota.id })}
+                    onClick={() => {
+                      confirmar({
+                        titulo: 'Apagar a anotação?',
+                        mensagem: 'A anotação sai do quadro do caso.',
+                        rotulo: 'Apagar',
+                        aoConfirmar: () => operar({ tipo: 'apagarAnotacao', id: nota.id }),
+                      });
+                    }}
                   />
                 </span>
               )}

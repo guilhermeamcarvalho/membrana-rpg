@@ -29,6 +29,7 @@ import {
   Select,
   Tag,
   Textarea,
+  useConfirmacao,
   useToast,
 } from '../ui/index.ts';
 import { MiniMapaSeletor } from './MiniMapaSeletor.tsx';
@@ -195,6 +196,7 @@ function EdicaoDoPoi({
   const [novoTextoInfo, setNovoTextoInfo] = useState('');
   const [modeloNovo, setModeloNovo] = useState('1');
   const [enviandoTranca, setEnviandoTranca] = useState(false);
+  const { confirmar, janela } = useConfirmacao();
 
   const tranca = ehDesafioTranca(poi.desafio) ? poi.desafio.tranca : null;
   const estadoTranca = ehEstadoDaTranca(poi.estadoDesafio) ? poi.estadoDesafio : null;
@@ -270,6 +272,7 @@ function EdicaoDoPoi({
 
   return (
     <div className="col" style={{ gap: 10 }}>
+      {janela}
       <Field label="Nome do ponto">
         <Input
           value={nome}
@@ -365,8 +368,14 @@ function EdicaoDoPoi({
                     icon={<Icon name="close" size="sm" />}
                     aria-label={`Remover perícia ${rotuloPericia(periciaId)}`}
                     onClick={() => {
-                      void atualizar({
-                        pericias: poi.pericias.filter((p) => p.periciaId !== periciaId),
+                      confirmar({
+                        titulo: `Remover a perícia ${rotuloPericia(periciaId)}?`,
+                        mensagem: 'A perícia sai deste ponto de interesse.',
+                        rotulo: 'Remover',
+                        aoConfirmar: () =>
+                          atualizar({
+                            pericias: poi.pericias.filter((p) => p.periciaId !== periciaId),
+                          }),
                       });
                     }}
                   />
@@ -438,8 +447,14 @@ function EdicaoDoPoi({
                     icon={<Icon name="close" size="sm" />}
                     aria-label="Remover informação"
                     onClick={() => {
-                      void atualizar({
-                        informacoes: poi.informacoes.filter((i) => i.id !== info.id),
+                      confirmar({
+                        titulo: 'Remover a informação?',
+                        mensagem: `“${info.texto}” sai deste ponto de interesse.`,
+                        rotulo: 'Remover',
+                        aoConfirmar: () =>
+                          atualizar({
+                            informacoes: poi.informacoes.filter((i) => i.id !== info.id),
+                          }),
                       });
                     }}
                   />
@@ -625,7 +640,13 @@ function EdicaoDoPoi({
                     variant="ghost"
                     disabled={enviandoTranca}
                     onClick={() => {
-                      void atualizar({ desafio: null });
+                      confirmar({
+                        titulo: 'Remover a tranca?',
+                        mensagem:
+                          'O ponto fica sem tranca: some a senha, as tentativas e o progresso do arrombar.',
+                        rotulo: 'Remover',
+                        aoConfirmar: () => atualizar({ desafio: null }),
+                      });
                     }}
                   >
                     Remover tranca
@@ -653,6 +674,7 @@ function CartaoDoPoi({
 }) {
   const avisos = useToast();
   const [aberto, setAberto] = useState(false);
+  const { confirmar, janela } = useConfirmacao();
 
   const descobertas = poi.informacoes.filter((i) => i.descoberta).length;
   const tudoDescoberto = poi.informacoes.length > 0 && descobertas === poi.informacoes.length;
@@ -707,12 +729,19 @@ function CartaoDoPoi({
             icon={<Icon name="trash" size="sm" />}
             aria-label={`Remover ponto ${poi.nome}`}
             onClick={() => {
-              void aoExecutar({ type: 'poi.delete', poiId: poi.id }).then((r) => {
-                if (!r.ok)
-                  avisos.show({ type: 'err', title: 'Não deu para remover', text: r.motivo });
+              confirmar({
+                titulo: `Remover o ponto ${poi.nome}?`,
+                mensagem: 'O ponto de interesse sai do mapa, com as informações e a tranca.',
+                rotulo: 'Remover',
+                aoConfirmar: () =>
+                  aoExecutar({ type: 'poi.delete', poiId: poi.id }).then((r) => {
+                    if (!r.ok)
+                      avisos.show({ type: 'err', title: 'Não deu para remover', text: r.motivo });
+                  }),
               });
             }}
           />
+          {janela}
         </div>
       </div>
 

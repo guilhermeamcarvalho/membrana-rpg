@@ -11,7 +11,7 @@ import {
   type TrilhaTocando,
 } from '@membrana/shared';
 import { ErroDaApi, pedir } from '../../auth/api.ts';
-import { Button, cx, Icon, useCarga, useToast } from '../../ui/index.ts';
+import { Button, cx, Icon, useCarga, useConfirmacao, useToast } from '../../ui/index.ts';
 import { ESPERA_DA_REGUA_MS } from './Nevoa.tsx';
 
 interface Props {
@@ -24,6 +24,7 @@ const MB = Math.round(LIMITE_DA_MUSICA / (1024 * 1024));
 
 export function FerramentaDaTrilha({ campanhaId, trilha, enviar }: Props) {
   const avisos = useToast();
+  const { confirmar, janela } = useConfirmacao();
   const id = useId();
   const entrada = useRef<HTMLInputElement>(null);
   const [enviando, setEnviando] = useState(false);
@@ -140,6 +141,7 @@ export function FerramentaDaTrilha({ campanhaId, trilha, enviar }: Props) {
 
   return (
     <>
+      {janela}
       <p className="small muted">
         Toca para a mesa inteira, em repetição. Cada jogador ajusta o próprio volume no topo da
         mesa.
@@ -209,7 +211,14 @@ export function FerramentaDaTrilha({ campanhaId, trilha, enviar }: Props) {
                 icon={<Icon name="trash" size="sm" />}
                 aria-label={`Apagar ${f.nome}`}
                 disabled={trilha?.faixaId === f.id}
-                onClick={() => void apagar(f)}
+                onClick={() => {
+                  confirmar({
+                    titulo: `Apagar ${f.nome}?`,
+                    mensagem: 'A música sai do caso.',
+                    rotulo: 'Apagar',
+                    aoConfirmar: () => apagar(f),
+                  });
+                }}
               />,
             ),
           )}

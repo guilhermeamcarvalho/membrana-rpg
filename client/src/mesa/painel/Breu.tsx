@@ -11,7 +11,7 @@ import {
   type SalaNaMesa,
   type VisaoDaMesa,
 } from '@membrana/shared';
-import { Button, Icon, Segmented, useToast } from '../../ui/index.ts';
+import { Button, Icon, Segmented, useConfirmacao, useToast } from '../../ui/index.ts';
 import { formaDaSala, mapaInteiro, meioDaSala } from '../interacao.ts';
 import type { ModoDoBreu, PincelDoBreu, TracoDoBreu } from '../Breu.tsx';
 
@@ -62,6 +62,7 @@ export function FerramentaDoBreu({ visao, pincel, aoMudarPincel, enviar }: Props
   const { breu, mapa } = visao;
   const salas = (visao.salas ?? []).filter((s) => formaDaSala(s) !== null);
   const ultima = breu.at(-1);
+  const { confirmar, janela } = useConfirmacao();
 
   async function mandar(comando: ComandoDaMesa) {
     const r = await enviar(comando);
@@ -116,11 +117,17 @@ export function FerramentaDoBreu({ visao, pincel, aoMudarPincel, enviar }: Props
           size="sm"
           disabled={breu.length === 0}
           onClick={() => {
-            void mandar({ type: 'darkness.remove', tudo: true });
+            confirmar({
+              titulo: 'Limpar o breu?',
+              mensagem: 'Todo o breu do mapa some, e os jogadores passam a ver o mapa inteiro.',
+              rotulo: 'Limpar',
+              aoConfirmar: () => mandar({ type: 'darkness.remove', tudo: true }),
+            });
           }}
         >
           Limpar breu
         </Button>
+        {janela}
         <Button
           size="sm"
           variant="ghost"

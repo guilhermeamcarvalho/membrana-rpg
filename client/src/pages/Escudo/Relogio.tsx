@@ -1,7 +1,17 @@
 // Relógios de segmentos (2 a 12) e lista de segredos do Escudo (#93).
 import { useState } from 'react';
 import type { RelogioDoEscudo, SegredoDoEscudo } from '@membrana/shared';
-import { Button, Field, Icon, Input, Modal, Select, Tag, Textarea } from '../../ui/index.ts';
+import {
+  Button,
+  Field,
+  Icon,
+  Input,
+  Modal,
+  Select,
+  Tag,
+  Textarea,
+  useConfirmacao,
+} from '../../ui/index.ts';
 
 function arcoSegmento(indice: number, total: number, raio: number, centro: number): string {
   const passo = (Math.PI * 2) / total;
@@ -68,6 +78,7 @@ export function PainelRelogiosESegredos({
   const [tituloSegredo, setTituloSegredo] = useState('');
   const [textoSegredo, setTextoSegredo] = useState('');
   const [abertoSegredoId, setAbertoSegredoId] = useState<string | null>(null);
+  const { confirmar, janela } = useConfirmacao();
 
   function criarRelogio() {
     const titulo = tituloRelogio.trim() || `Relógio ${String(relogios.length + 1)}`;
@@ -114,6 +125,7 @@ export function PainelRelogiosESegredos({
 
   return (
     <div className="col" style={{ gap: 16 }}>
+      {janela}
       <div className="col" style={{ gap: 10 }}>
         <div className="row between" style={{ gap: 8 }}>
           <span className="lab">Relógios ({relogios.length})</span>
@@ -179,7 +191,14 @@ export function PainelRelogiosESegredos({
                       icon={<Icon name="trash" size="sm" />}
                       aria-label={`Remover relógio ${rel.titulo}`}
                       onClick={() => {
-                        aoMudarRelogios(relogios.filter((r) => r.id !== rel.id));
+                        confirmar({
+                          titulo: `Remover o relógio ${rel.titulo}?`,
+                          mensagem: 'O relógio sai do escudo, com o progresso marcado.',
+                          rotulo: 'Remover',
+                          aoConfirmar: () => {
+                            aoMudarRelogios(relogios.filter((r) => r.id !== rel.id));
+                          },
+                        });
                       }}
                     />
                   </div>
@@ -238,7 +257,14 @@ export function PainelRelogiosESegredos({
                         icon={<Icon name="trash" size="sm" />}
                         aria-label={`Remover segredo ${seg.titulo}`}
                         onClick={() => {
-                          aoMudarSegredos(segredos.filter((s) => s.id !== seg.id));
+                          confirmar({
+                            titulo: `Remover o segredo ${seg.titulo}?`,
+                            mensagem: 'O segredo sai do escudo.',
+                            rotulo: 'Remover',
+                            aoConfirmar: () => {
+                              aoMudarSegredos(segredos.filter((s) => s.id !== seg.id));
+                            },
+                          });
                         }}
                       />
                     </div>
