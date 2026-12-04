@@ -192,11 +192,35 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const [salaFocada, setSalaFocada] = useState<{ salaId: string; seq: number } | null>(null);
   const focoSalaSeq = useRef(0);
   const salaInicialFocada = useRef<string | null>(null);
+  const [pontoFocado, setPontoFocado] = useState<{ x: number; y: number; seq: number } | null>(
+    null,
+  );
+  const focoPontoSeq = useRef(0);
+  const [pistaEmEdicao, setPistaEmEdicao] = useState<{ pistaId: string; seq: number } | null>(null);
+  const edicaoPistaSeq = useRef(0);
   const centroRef = useRef<Ponto | null>(null);
 
   function mostrarSalaNoMapa(salaId: string) {
     focoSalaSeq.current += 1;
     setSalaFocada({ salaId, seq: focoSalaSeq.current });
+  }
+
+  function abrirPistaDaGuia(pistaId: string) {
+    const pista = visao?.pistas.find((p) => p.id === pistaId);
+    if (pista) {
+      focoPontoSeq.current += 1;
+      setPontoFocado({ x: pista.x, y: pista.y, seq: focoPontoSeq.current });
+    }
+    setPoiAbertoId(null);
+    setPistaAbertaId(pistaId);
+    setAbaCelular('mapa');
+  }
+
+  function editarPistaDaGuia(pistaId: string) {
+    edicaoPistaSeq.current += 1;
+    setPistaEmEdicao({ pistaId, seq: edicaoPistaSeq.current });
+    setPainel('pistas');
+    setConversaMovel(false);
   }
 
   const caso = useCarga(`/api/campanhas/${campanhaId}`, (signal) =>
@@ -317,6 +341,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           setModo('mover');
         } else {
           setPainel(null);
+          setPistaEmEdicao(null);
         }
         return;
       }
@@ -606,6 +631,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           setSalaFocada((prev) => ({ salaId, seq: (prev?.seq ?? 0) + 1 }));
         }}
         aoAbrirPoi={setPoiAbertoId}
+        aoAbrirPista={abrirPistaDaGuia}
+        aoEditarPista={editarPistaDaGuia}
       />
     );
   const edicaoDeSalas: EdicaoDeSalas = {
@@ -695,6 +722,9 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               campanhaId={campanhaId}
               salas={atual.salas ?? []}
               pois={atual.pois.filter((p): p is PoiNaMesa => 'contextoMestre' in p)}
+              pistas={atual.pistas.filter((p) => 'notaMestre' in p)}
+              inventario={atual.inventario}
+              nomesDePersonagens={nomesDePersonagens}
               enviar={enviar}
               aoFocarSala={(salaId) => {
                 mostrarSalaNoMapa(salaId);
@@ -705,6 +735,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                 setPoiAbertoId(poiId);
                 setAbaCelular('mapa');
               }}
+              aoAbrirPista={abrirPistaDaGuia}
             />
           ),
         };
@@ -1046,6 +1077,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               }}
               turnoTokenId={turnoTokenId}
               salaFocada={salaFocada}
+              pontoFocado={pontoFocado}
               salaHoverId={aberta?.id === 'salas' ? salaHoverId : null}
             />
           ) : (
@@ -1264,6 +1296,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                   aria-label={`Fechar ${aberta.titulo.toLowerCase()}`}
                   onClick={() => {
                     setPainel(null);
+                    setPistaEmEdicao(null);
                   }}
                 />
               </div>
@@ -1303,6 +1336,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                   aoEscolherPista={(aoClicar) => {
                     setEscolhendoPista(() => aoClicar);
                   }}
+                  pistaEmEdicao={painel === 'pistas' ? pistaEmEdicao : null}
                 />
               )}
             </aside>

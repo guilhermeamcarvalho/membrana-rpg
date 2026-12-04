@@ -104,6 +104,8 @@ export interface PalcoProps {
   turnoTokenId?: string | null;
   /** Sala que o mestre pediu para mostrar/focar no mapa. */
   salaFocada?: { salaId: string; seq: number } | null;
+  /** Ponto (como uma pista vinda da Guia) que o mestre pediu para centralizar no mapa. */
+  pontoFocado?: { x: number; y: number; seq: number } | null;
   /** Sala sob o cursor do mouse na lista, para destaque suave no mapa. */
   salaHoverId?: string | null;
 }
@@ -145,6 +147,7 @@ export function Palco({
   aoAbrirPista,
   turnoTokenId = null,
   salaFocada = null,
+  pontoFocado = null,
   salaHoverId = null,
 }: PalcoProps) {
   const { mapa } = visao;
@@ -154,6 +157,7 @@ export function Palco({
   const [camera, setCamera] = useState<Camera | null>(null);
   const [salaDestacadaId, setSalaDestacadaId] = useState<string | null>(null);
   const [ultimoFocoSalaSeq, setUltimoFocoSalaSeq] = useState(0);
+  const [ultimoFocoPontoSeq, setUltimoFocoPontoSeq] = useState(0);
   const [espaco, setEspaco] = useState(false);
   const [arrastandoMapa, setArrastandoMapa] = useState(false);
   const [selecao, setSelecao] = useState<Selecao>(null);
@@ -228,6 +232,11 @@ export function Palco({
       setCamera((c) => (c ? centralizarEm(c, centro, tamanho) : c));
       setSalaDestacadaId(sala.id);
     }
+  }
+
+  if (pontoFocado && tamanho && camera && pontoFocado.seq !== ultimoFocoPontoSeq) {
+    setUltimoFocoPontoSeq(pontoFocado.seq);
+    setCamera((c) => (c ? centralizarEm(c, pontoFocado, tamanho) : c));
   }
 
   useEffect(() => {

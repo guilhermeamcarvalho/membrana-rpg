@@ -7,6 +7,7 @@ import type {
   ComandoDaMesa,
   EventoDaMesa,
   PersonagemNaMesa,
+  PistaNaMesa,
   PoiNaMesa,
   RespostaDoComando,
   VisaoDaMesa,
@@ -41,6 +42,8 @@ export interface PainelLateralProps {
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   aoFocarSala: (salaId: string) => void;
   aoAbrirPoi: (poiId: string) => void;
+  aoAbrirPista: (pistaId: string) => void;
+  aoEditarPista: (pistaId: string) => void;
 }
 
 export function PainelLateral({
@@ -62,6 +65,8 @@ export function PainelLateral({
   enviar,
   aoFocarSala,
   aoAbrirPoi,
+  aoAbrirPista,
+  aoEditarPista,
 }: PainelLateralProps) {
   const mestre = visao.papel === 'mestre';
   const membros = detalhe?.membros ?? [];
@@ -141,9 +146,14 @@ export function PainelLateral({
             campanhaId={campanhaId}
             salas={visao.salas ?? []}
             pois={visao.pois.filter((p): p is PoiNaMesa => 'contextoMestre' in p)}
+            pistas={visao.pistas.filter((p): p is PistaNaMesa => 'notaMestre' in p)}
+            inventario={visao.inventario}
+            nomesDePersonagens={nomesDePersonagens}
             enviar={enviar}
             aoFocarSala={aoFocarSala}
             aoAbrirPoi={aoAbrirPoi}
+            aoAbrirPista={aoAbrirPista}
+            aoEditarPista={aoEditarPista}
           />
         )}
       </TabPanel>

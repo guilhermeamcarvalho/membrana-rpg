@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { modeloPadraoDoEscudo, type PoiNaMesa, type SalaNaMesa } from '@membrana/shared';
+import {
+  modeloPadraoDoEscudo,
+  type ItemDoInventario,
+  type PistaNaMesa,
+  type PoiNaMesa,
+  type SalaNaMesa,
+} from '@membrana/shared';
 import { json, servidor } from '../../teste/apoio.tsx';
 import { ToastProvider } from '../../ui/index.ts';
 import { Guia } from './Guia.tsx';
@@ -114,5 +120,91 @@ describe('Guia de cena na mesa (#95)', () => {
         }),
       );
     });
+  });
+
+  it('lista as pistas da cena com visibilidade, posse e atalhos Abrir e Editar (RF-53)', async () => {
+    const notasIniciais = modeloPadraoDoEscudo();
+    servidor({
+      'GET /api/campanhas/cmp_1/escudo': json(200, { notas: notasIniciais }),
+    });
+    const pistas: PistaNaMesa[] = [
+      {
+        id: 'pst_1',
+        titulo: 'Fita 33',
+        texto: 'Gravação de 1998.',
+        notaMestre: 'Escondida no gravador.',
+        x: 120,
+        y: 240,
+        visivel: true,
+        descoberta: true,
+      },
+      {
+        id: 'pst_2',
+        titulo: 'Bilhete queimado',
+        texto: 'Resto de endereço.',
+        notaMestre: '',
+        x: 300,
+        y: 400,
+        visivel: false,
+        descoberta: false,
+      },
+    ];
+    const inventario: ItemDoInventario[] = [
+      {
+        pistaId: 'pst_1',
+        personagemId: 'chr_davi',
+        apresentada: true,
+        em: '2026-12-04T12:00:00Z',
+        titulo: 'Fita 33',
+        texto: 'Gravação de 1998.',
+      },
+    ];
+    const aoAbrirPista = vi.fn();
+    const aoEditarPista = vi.fn();
+
+    const { rerender } = render(
+      <ToastProvider>
+        <Guia
+          campanhaId="cmp_1"
+          salas={[SALA]}
+          pois={[POI]}
+          pistas={pistas}
+          inventario={inventario}
+          nomesDePersonagens={{ chr_davi: 'Davi Rocha' }}
+          enviar={vi.fn().mockResolvedValue({ ok: true })}
+          aoAbrirPista={aoAbrirPista}
+          aoEditarPista={aoEditarPista}
+        />
+      </ToastProvider>,
+    );
+
+    const secaoPistas = await screen.findByRole('region', { name: 'Pistas da cena' });
+    expect(within(secaoPistas).getByText('Fita 33')).toBeDefined();
+    expect(within(secaoPistas).getByText('Visível')).toBeDefined();
+    expect(within(secaoPistas).getByText('Com: Davi Rocha (apresentada)')).toBeDefined();
+    expect(within(secaoPistas).getByText('Bilhete queimado')).toBeDefined();
+    expect(within(secaoPistas).getByText('Oculta')).toBeDefined();
+    expect(within(secaoPistas).getByText('Com ninguém ainda')).toBeDefined();
+
+    fireEvent.click(within(secaoPistas).getByRole('button', { name: 'Abrir pista Fita 33' }));
+    expect(aoAbrirPista).toHaveBeenCalledWith('pst_1');
+
+    fireEvent.click(
+      within(secaoPistas).getByRole('button', { name: 'Editar pista Bilhete queimado' }),
+    );
+    expect(aoEditarPista).toHaveBeenCalledWith('pst_2');
+
+    rerender(
+      <ToastProvider>
+        <Guia
+          campanhaId="cmp_1"
+          salas={[SALA]}
+          pois={[POI]}
+          pistas={[]}
+          enviar={vi.fn().mockResolvedValue({ ok: true })}
+        />
+      </ToastProvider>,
+    );
+    expect(within(secaoPistas).getByText('Nenhuma pista cadastrada neste mapa.')).toBeDefined();
   });
 });
