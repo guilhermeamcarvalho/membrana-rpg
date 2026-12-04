@@ -11,7 +11,7 @@ import {
   type ComandoDaMesa,
   type RespostaDoComando,
 } from '@membrana/shared';
-import { Button, Icon, Segmented, useToast } from '../../ui/index.ts';
+import { Button, Icon, Segmented, useConfirmacao, useToast } from '../../ui/index.ts';
 import type { TracoDoBreu } from '../Breu.tsx';
 import { descreverNevoa } from '../NevoaDaMembrana.tsx';
 
@@ -59,6 +59,7 @@ function NevoaPorArea({
 }: Pick<Props, 'areas' | 'temMapa' | 'pincel' | 'aoMudarPincel'> & {
   mandar: (comando: ComandoDaMesa) => void;
 }) {
+  const { confirmar, janela } = useConfirmacao();
   if (!temMapa) {
     return <p className="small muted">Ponha um mapa na mesa para desenhar áreas de névoa.</p>;
   }
@@ -132,7 +133,14 @@ function NevoaPorArea({
                     icon={<Icon name="close" size="sm" />}
                     aria-label={`Apagar ${nome}`}
                     onClick={() => {
-                      mandar({ type: 'mist.removeArea', areaId: area.id });
+                      confirmar({
+                        titulo: `Apagar a ${nome}?`,
+                        mensagem: 'A área de névoa sai do mapa.',
+                        rotulo: 'Apagar',
+                        aoConfirmar: () => {
+                          mandar({ type: 'mist.removeArea', areaId: area.id });
+                        },
+                      });
                     }}
                   />
                 </div>
@@ -145,12 +153,20 @@ function NevoaPorArea({
         <Button
           size="sm"
           onClick={() => {
-            mandar({ type: 'mist.removeArea', tudo: true });
+            confirmar({
+              titulo: 'Apagar todas as áreas?',
+              mensagem: `As ${String(areas.length)} áreas de névoa saem do mapa.`,
+              rotulo: 'Apagar todas',
+              aoConfirmar: () => {
+                mandar({ type: 'mist.removeArea', tudo: true });
+              },
+            });
           }}
         >
           Apagar todas as áreas
         </Button>
       )}
+      {janela}
     </>
   );
 }

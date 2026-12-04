@@ -90,6 +90,7 @@ describe('barra do token', () => {
     rerender(barraDoToken(token({ oculto: true }), true, enviar));
     fireEvent.click(screen.getByRole('button', { name: 'Revelar para os jogadores' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remover' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remover' }));
     expect(comandos).toEqual([
       { type: 'token.update', tokenId: 'tok_1', oculto: true },
       { type: 'token.update', tokenId: 'tok_1', oculto: false },
@@ -167,6 +168,7 @@ describe('barra do prop', () => {
       'true',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Remover' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remover' }));
     await waitFor(() => {
       expect(aoRemover).toHaveBeenCalled();
     });

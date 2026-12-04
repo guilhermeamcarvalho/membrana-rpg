@@ -29,6 +29,7 @@ import {
   Select,
   Tag,
   Textarea,
+  useConfirmacao,
   useEnvio,
   useToast,
 } from '../../ui/index.ts';
@@ -222,6 +223,7 @@ function CartaoDaPistaNoPainel({
 }) {
   const avisos = useToast();
   const [aberto, setAberto] = useState(false);
+  const { confirmar, janela } = useConfirmacao();
 
   const possesDesta = inventario.filter((i) => i.pistaId === pista.id);
 
@@ -271,12 +273,19 @@ function CartaoDaPistaNoPainel({
             icon={<Icon name="trash" size="sm" />}
             aria-label={`Remover pista ${pista.titulo}`}
             onClick={() => {
-              void enviar({ type: 'clue.delete', pistaId: pista.id }).then((r) => {
-                if (!r.ok)
-                  avisos.show({ type: 'err', title: 'Não deu para remover', text: r.motivo });
+              confirmar({
+                titulo: `Remover a pista ${pista.titulo}?`,
+                mensagem: 'A pista sai do caso, também para quem já a recebeu.',
+                rotulo: 'Remover',
+                aoConfirmar: () =>
+                  enviar({ type: 'clue.delete', pistaId: pista.id }).then((r) => {
+                    if (!r.ok)
+                      avisos.show({ type: 'err', title: 'Não deu para remover', text: r.motivo });
+                  }),
               });
             }}
           />
+          {janela}
         </div>
       </div>
 

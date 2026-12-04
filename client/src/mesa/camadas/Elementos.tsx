@@ -328,6 +328,8 @@ export const CamadaDePois = memo(function CamadaDePois({
           key={poi.id}
           x={poi.x}
           y={poi.y}
+          // Escondido dos jogadores: o mestre vê o marcador apagado.
+          opacity={'oculto' in poi && poi.oculto ? 0.45 : 1}
           scaleX={inv}
           scaleY={inv}
           draggable={arrastavel}

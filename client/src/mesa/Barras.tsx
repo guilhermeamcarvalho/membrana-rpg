@@ -13,7 +13,7 @@ import {
   type RespostaDoComando,
   type TokenNaMesa,
 } from '@membrana/shared';
-import { cx, Icon, Modal, useToast } from '../ui/index.ts';
+import { cx, Icon, Modal, useConfirmacao, useToast } from '../ui/index.ts';
 import { enviarImagemDaMesa } from './imagens.ts';
 import { dentroDoMapa, girar, proximaOrdem } from './interacao.ts';
 import { SeletorDePronto } from './painel/SeletorDePronto.tsx';
@@ -70,6 +70,7 @@ export function BarraDoToken({
   const ok = useResposta();
   const arquivo = useRef<HTMLInputElement>(null);
   const [escolhendoModelo, setEscolhendoModelo] = useState(false);
+  const { confirmar, janela } = useConfirmacao();
   const mudar = (
     campos: Omit<Extract<ComandoDaMesa, { type: 'token.update' }>, 'type' | 'tokenId'>,
   ) => void enviar({ type: 'token.update', tokenId: token.id, ...campos }).then(ok);
@@ -129,10 +130,18 @@ export function BarraDoToken({
           <Botao
             rotulo="Remover"
             icone="trash"
-            aoClicar={() => void enviar({ type: 'token.delete', tokenId: token.id }).then(ok)}
+            aoClicar={() => {
+              confirmar({
+                titulo: `Remover ${token.nome}?`,
+                mensagem: `O token de ${token.nome} sai do mapa.`,
+                rotulo: 'Remover',
+                aoConfirmar: () => enviar({ type: 'token.delete', tokenId: token.id }).then(ok),
+              });
+            }}
           />
         </>
       )}
+      {janela}
       <Modal
         open={escolhendoModelo}
         onClose={() => {
@@ -176,6 +185,7 @@ export function BarraDoProp({
   aoRemover: () => void;
 }) {
   const ok = useResposta();
+  const { confirmar, janela } = useConfirmacao();
   const mudar = (
     campos: Omit<Extract<ComandoDaMesa, { type: 'prop.update' }>, 'type' | 'propId'>,
   ) => void enviar({ type: 'prop.update', propId: prop.id, ...campos }).then(ok);
@@ -223,12 +233,19 @@ export function BarraDoProp({
       <Botao
         rotulo="Remover"
         icone="trash"
-        aoClicar={() =>
-          void enviar({ type: 'prop.delete', propId: prop.id }).then((r) => {
-            if (ok(r)) aoRemover();
-          })
-        }
+        aoClicar={() => {
+          confirmar({
+            titulo: `Remover ${nomeDoProp(prop)}?`,
+            mensagem: 'O prop sai do mapa.',
+            rotulo: 'Remover',
+            aoConfirmar: () =>
+              enviar({ type: 'prop.delete', propId: prop.id }).then((r) => {
+                if (ok(r)) aoRemover();
+              }),
+          });
+        }}
       />
+      {janela}
     </div>
   );
 }

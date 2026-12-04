@@ -1,0 +1,1 @@
+ALTER TABLE `pois` ADD `oculto` integer DEFAULT false NOT NULL;

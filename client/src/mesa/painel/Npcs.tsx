@@ -26,6 +26,7 @@ import {
   Select,
   Skeleton,
   useCarga,
+  useConfirmacao,
   useEnvio,
   useToast,
 } from '../../ui/index.ts';
@@ -224,6 +225,7 @@ function TokenNaLista({
     if (!r.ok) avisos.show({ type: 'err', title: 'Não deu', text: r.motivo });
   };
   const dono = token.donoId === null ? 'NPC' : `de ${nomes[token.donoId] ?? 'um jogador'}`;
+  const { confirmar, janela } = useConfirmacao();
   return (
     <li className="mapa-na-lista">
       <span className="mesa-avatar" aria-hidden="true">
@@ -256,8 +258,16 @@ function TokenNaLista({
         icon={<Icon name="trash" size="sm" />}
         aria-label={`Remover ${token.nome}`}
         title="Remover da cena"
-        onClick={() => void enviar({ type: 'token.delete', tokenId: token.id }).then(responder)}
+        onClick={() => {
+          confirmar({
+            titulo: `Remover ${token.nome}?`,
+            mensagem: `O token de ${token.nome} sai da cena e do mapa.`,
+            rotulo: 'Remover',
+            aoConfirmar: () => enviar({ type: 'token.delete', tokenId: token.id }).then(responder),
+          });
+        }}
       />
+      {janela}
     </li>
   );
 }

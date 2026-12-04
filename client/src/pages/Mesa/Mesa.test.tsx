@@ -531,6 +531,7 @@ describe('ferramentas de tokens e props (mestre)', () => {
     expect(await within(painel).findByText('Dê um nome.')).toBeDefined();
     fireEvent.click(within(painel).getByRole('button', { name: 'Ocultar Davi' }));
     fireEvent.click(within(painel).getByRole('button', { name: 'Remover Davi' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remover' }));
     await waitFor(() => {
       expect(socket().comandos).toEqual([
         { type: 'token.update', tokenId: 'tok_1', oculto: true },
@@ -722,6 +723,7 @@ describe('breu (mestre)', () => {
     fireEvent.click(within(painel).getByRole('button', { name: 'Cobrir tudo' }));
     fireEvent.click(within(painel).getByRole('button', { name: 'Desfazer a última' }));
     fireEvent.click(within(painel).getByRole('button', { name: 'Limpar breu' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Limpar' }));
     await waitFor(() => {
       expect(socket().comandos).toEqual([
         {
@@ -857,6 +859,7 @@ describe('névoa da Membrana', () => {
     });
     fireEvent.click(within(painel).getByRole('button', { name: 'Área 1: Fina' }));
     fireEvent.click(within(painel).getByRole('button', { name: 'Apagar Área 1' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Apagar' }));
     await waitFor(() => {
       expect(socket().comandos).toEqual([
         { type: 'mist.addArea', forma: area.forma, nivel: 100 },

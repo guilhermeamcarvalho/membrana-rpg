@@ -20,6 +20,7 @@ import {
   Input,
   Skeleton,
   useCarga,
+  useConfirmacao,
   useEnvio,
   useToast,
 } from '../ui/index.ts';
@@ -111,8 +112,10 @@ function MapaNaLista({
 }) {
   const usar = useEnvio(aoUsar);
   const apagar = useEnvio(aoApagar);
+  const { confirmar, janela } = useConfirmacao();
   return (
     <li className="mapa-na-lista">
+      {janela}
       <img className="mapa-miniatura" src={urlDaImagem(mapa.imagem)} alt="" loading="lazy" />
       <div className="mapa-info">
         <b title={mapa.nome}>{mapa.nome}</b>
@@ -131,7 +134,14 @@ function MapaNaLista({
             icon={<Icon name="trash" size="sm" />}
             aria-label={`Apagar ${mapa.nome}`}
             loading={apagar.enviando}
-            onClick={() => void apagar.enviar()}
+            onClick={() => {
+              confirmar({
+                titulo: `Apagar ${mapa.nome}?`,
+                mensagem: 'O mapa sai da lista do caso, com a imagem.',
+                rotulo: 'Apagar',
+                aoConfirmar: () => apagar.enviar(),
+              });
+            }}
           />
         </div>
       )}

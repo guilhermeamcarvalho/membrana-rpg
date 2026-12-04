@@ -16,7 +16,7 @@ import {
 import { pedir } from '../../auth/api.ts';
 import { iniciais, linkDoConvite } from '../../casos/formatos.ts';
 import { primeiroNome, TOM_DO_PERFIL } from '../../personagens/formatos.ts';
-import { Avatar, Button, cx, Icon, Input, Tag, useToast } from '../../ui/index.ts';
+import { Avatar, Button, cx, Icon, Input, Tag, useConfirmacao, useToast } from '../../ui/index.ts';
 import { ehMinhaVez, resumoDoTurno, turnoAtual } from '../turno.ts';
 
 export interface OrdemDaRodadaProps {
@@ -41,6 +41,7 @@ export function OrdemDaRodada({
   enviar,
 }: OrdemDaRodadaProps & { campanhaId?: string; papel?: Papel }) {
   const avisos = useToast();
+  const { confirmar, janela } = useConfirmacao();
   const [copiando, setCopiando] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const [adicionando, setAdicionando] = useState(false);
@@ -185,6 +186,7 @@ export function OrdemDaRodada({
           </div>
         )}
 
+        {janela}
         <div className="list" role="list" aria-label="Ordem de iniciativa">
           {combate.participantes.map((p, idx) => {
             const ativo = idx === combate.turnoIndex;
@@ -276,9 +278,15 @@ export function OrdemDaRodada({
                       type="button"
                       className="btn ghost sm"
                       aria-label={`Remover ${p.nome}`}
-                      onClick={() =>
-                        void cmdCombate({ type: 'combat.removeParticipant', id: p.id })
-                      }
+                      onClick={() => {
+                        confirmar({
+                          titulo: `Remover ${p.nome} do combate?`,
+                          mensagem: `${p.nome} sai da ordem de iniciativa.`,
+                          rotulo: 'Remover',
+                          aoConfirmar: () =>
+                            cmdCombate({ type: 'combat.removeParticipant', id: p.id }),
+                        });
+                      }}
                     >
                       <Icon name="close" size="sm" />
                     </button>

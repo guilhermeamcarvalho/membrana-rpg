@@ -70,8 +70,11 @@ export const tratadoresDeTranca: Tratadores = {
   'poi.unlock'(ctx, { poiId, personagemId: pidPedido, palpite }) {
     const poi = ctx.estado.pois.find((p) => p.id === poiId);
     if (!poi) throw new Recusa('Esse ponto de interesse não existe neste mapa.');
-    // Sob o breu, o jogador nem recebe o ponto: responde como se não existisse.
-    if (!podeConduzirMesa(ctx.quem, ctx.campanha) && sobBreu(ctx.estado.breu, poi)) {
+    // Escondido pelo mestre ou sob o breu, o jogador nem recebe o ponto: responde como se não existisse.
+    if (
+      !podeConduzirMesa(ctx.quem, ctx.campanha) &&
+      (poi.oculto || sobBreu(ctx.estado.breu, poi))
+    ) {
       throw new Recusa('Esse ponto de interesse não existe neste mapa.');
     }
     if (!ehDesafioTranca(poi.desafio)) {
@@ -122,7 +125,10 @@ export const tratadoresDeTranca: Tratadores = {
   'poi.force'(ctx, { poiId, personagemId: pidPedido }) {
     const poi = ctx.estado.pois.find((p) => p.id === poiId);
     if (!poi) throw new Recusa('Esse ponto de interesse não existe neste mapa.');
-    if (!podeConduzirMesa(ctx.quem, ctx.campanha) && sobBreu(ctx.estado.breu, poi)) {
+    if (
+      !podeConduzirMesa(ctx.quem, ctx.campanha) &&
+      (poi.oculto || sobBreu(ctx.estado.breu, poi))
+    ) {
       throw new Recusa('Esse ponto de interesse não existe neste mapa.');
     }
     if (!ehDesafioTranca(poi.desafio)) {

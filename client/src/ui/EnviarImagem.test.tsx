@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { LIMITE_DA_IMAGEM, type Personagem } from '@membrana/shared';
 import { json, personagem, servidor } from '../teste/apoio.tsx';
 import { EnviarImagem, problemaDoArquivo, recorteDe } from './EnviarImagem.tsx';
@@ -130,6 +130,11 @@ describe('EnviarImagem', () => {
     montar({ foto: FOTO });
 
     fireEvent.click(screen.getByRole('button', { name: 'Tirar foto' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Tirar a foto?' })).getByRole('button', {
+        name: 'Tirar',
+      }),
+    );
     await waitFor(() => {
       expect(chamadas.some((c) => c.metodo === 'DELETE')).toBe(true);
     });
