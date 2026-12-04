@@ -1,4 +1,4 @@
-// Recapitular e Compartilhar (RF-34, livro v1.1 p. 25): uma vez por cena com sucesso, DT 10, o
+// Recapitular e Compartilhar (RF-34, livro v1.2 p. 25): uma vez por cena com sucesso, DT 10, o
 // teste rola pelo servidor e o jogador não recebe a recapitulação dos outros.
 import { afterEach, describe, expect, it } from 'vitest';
 import { fichaDoDavi, ID_OP2, type EventoDaMesa, type Rng } from '@membrana/shared';

@@ -1,4 +1,4 @@
-// Barra de perfil de Ordem 2 · Livro de Regras da Mesa v1.1 (Cap. 1, pp. 7–8; Cap. 5, pp. 34–36):
+// Barra de perfil de Ordem 2 · Livro de Regras da Mesa v1.2 (Cap. 1, pp. 7–8; Cap. 5, pp. 34–36):
 // - Executor: Ímpeto (falhar em teste de Físico enche 1; 1 = +d4 num teste, 3 = +1 passo em um atributo até o fim da cena; máx. 4 no nível 7 com Insistente).
 // - Analista: Plano (falhar em teste de Mente enche 1; 1 = +d4 num teste, 3 = revelar próxima informação de um ponto de interesse já investigado, sem teste e sem ação).
 // - Vigilante: Reflexo (ser atacado ou surpreendido enche 1; 1 = +d4 em esquiva, 3 = uma ação importante fora do seu turno; máx. 4 no nível 10 com Sentinela, ação fora do turno por 2).

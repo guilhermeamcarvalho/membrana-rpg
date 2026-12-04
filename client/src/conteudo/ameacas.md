@@ -5,7 +5,7 @@
 icone: sword
 ordem: 5
 
-Patamares, 12 criaturas paranormais, pessoas/animais e perigos do Livro de Regras v1.1 (Cap. 8). NPCs e criaturas não usam PD nem barra de perfil — resistem com **Disciplina**. Para grupos acima do nível 2, some **+4 PV** e **+1 passo de ataque** a cada 2 níveis extras.
+Patamares, 12 criaturas paranormais, pessoas/animais e perigos do Livro de Regras v1.2 (Cap. 8). NPCs e criaturas não usam PD nem barra de perfil — resistem com **Disciplina**. Para grupos acima do nível 2, some **+4 PV** e **+1 passo de ataque** a cada 2 níveis extras.
 
 ## Patamares de ameaça
 

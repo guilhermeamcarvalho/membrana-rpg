@@ -213,18 +213,18 @@ describe('POST /api/personagens/:id/testes', () => {
   it('regra recusada é 422 no campo, sem gravar nada', async () => {
     const { a, bia, davi } = await mesaPronta({
       ...fichaDoDavi(),
-      ocupacao: 'Investigador',
-      usadasNaCena: ['faro'],
+      ocupacao: 'Soldado',
+      usadasNaCena: ['em-posicao'],
     });
 
-    const r = await testar(a, bia, davi.id, { periciaId: 'percepcao', habilidades: ['faro'] });
+    const r = await testar(a, bia, davi.id, { periciaId: 'luta', habilidades: ['em-posicao'] });
 
     expect(r.statusCode).toBe(422);
     expect(r.json()).toEqual({
       erro: {
         codigo: 'TESTE_RECUSADO',
-        mensagem: 'Faro já foi usada nesta cena.',
-        campos: { habilidade: 'Faro já foi usada nesta cena.' },
+        mensagem: 'Em posição já foi usada nesta cena.',
+        campos: { habilidade: 'Em posição já foi usada nesta cena.' },
       },
     });
     expect(a.db.select().from(testLog).all()).toEqual([]);

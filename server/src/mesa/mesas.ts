@@ -15,6 +15,7 @@ import {
   lerFaixa,
   lerFichaNoCaso,
   lerMapa,
+  marcarHabilidadeUsadaNaCena,
   personagensDoGrupo,
   registrarEventos,
   ultimoSeqRegistrado,
@@ -135,6 +136,9 @@ export class Mesas {
         julgarTeste: (testeId, dt) => julgarTeste(db, campanhaId, testeId, dt),
         ajustarRecurso: (personagemId, campo, delta) => {
           ajustarRecursoDaFicha(db, personagemId, campo, delta);
+        },
+        marcarUsadaNaCena: (personagemId, habilidadeId) => {
+          marcarHabilidadeUsadaNaCena(db, personagemId, habilidadeId);
         },
         ...(this.#sorteio && { sorteio: this.#sorteio }),
         guardarMapa: (estado) => {

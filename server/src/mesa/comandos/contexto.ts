@@ -44,6 +44,8 @@ export interface Contexto {
   faixa: (faixaId: string) => { nome: string; arquivo: string } | null;
   /** Ajusta PV ou PD da ficha em ações de investigação/desafio (#84, #85). */
   ajustarRecurso?: (personagemId: string, campo: 'pv' | 'pd', delta: number) => void;
+  /** Marca uma habilidade de 1×/cena usada pela mesa (ex.: Faro ao Examinar). */
+  marcarUsadaNaCena?: (personagemId: string, habilidadeId: string) => void;
 }
 
 export type ComandoDo<T extends TipoDeComando> = Extract<ComandoValidado, { type: T }>;

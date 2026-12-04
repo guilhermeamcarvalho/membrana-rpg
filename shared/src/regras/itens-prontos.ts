@@ -1,4 +1,4 @@
-// Catálogo de itens prontos de Ordem 2 · Livro de Regras da Mesa v1.1 (Cap. 3, pp. 17–20;
+// Catálogo de itens prontos de Ordem 2 · Livro de Regras da Mesa v1.2 (Cap. 3, pp. 17–20;
 // Cap. 6, pp. 46–47). Todo mestre recebe esta lista em "Meus itens" uma vez só, para editar,
 // excluir ou entregar às fichas do caso.
 import type { DadoDoItem } from '../schemas/itens.ts';
@@ -121,7 +121,8 @@ export const ITENS_PRONTOS: readonly ItemPronto[] = [
     nome: 'Escudo',
     categoria: 'Proteções',
     espacos: 2,
-    descricao: 'Cat. 0 · Redução de dano +1 · Ocupa uma mão; soma 1 a qualquer outra proteção.',
+    descricao:
+      'Cat. 0 · Redução de dano +1 (3 ao bloquear) · Ocupa uma mão; soma 1 a qualquer outra proteção; com a reação Bloquear, reduz 3 nesse golpe.',
     dados: [],
   },
   {
@@ -272,7 +273,7 @@ export const ITENS_PRONTOS: readonly ItemPronto[] = [
     categoria: 'Ocultismo',
     espacos: 1,
     descricao:
-      'Cat. III · Utensílio: +d6 em Percepção e Pesquisa ao examinar pontos de interesse. Maldição: a cada uso, Disciplina DT 7 ou sofre 1 de dano mental.',
+      'Cat. III · Utensílio: +d6 em Percepção e Pesquisa ao investigar pontos de interesse. Maldição: a cada uso, Disciplina DT 7 ou sofre 1 de dano mental.',
     dados: [{ rotulo: 'Bônus', expressao: 'd6' }],
   },
 ];

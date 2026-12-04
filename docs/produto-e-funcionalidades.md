@@ -4,13 +4,13 @@ Atualizado em 02/12/2026 (conferência pós-Fase 4) · @Guilherme
 
 ## Visão do produto
 
-A **MEMBRANA** é uma mesa virtual para um grupo de amigos jogar RPG de mesa online em **Ordem Paranormal II** (Livro de Regras da Mesa v1.1). Ela reúne ficha, mapa, breu, névoa, pistas, pontos de interesse, dados (virtuais e físicos), combate, chat, dossiê do caso e trilha sonora num só lugar.
+A **MEMBRANA** é uma mesa virtual para um grupo de amigos jogar RPG de mesa online em **Ordem Paranormal II** (Livro de Regras da Mesa v1.2). Ela reúne ficha, mapa, breu, névoa, pistas, pontos de interesse, dados (virtuais e físicos), combate, chat, dossiê do caso e trilha sonora num só lugar.
 
 A documentação do produto é composta por:
 
 - **Produto e funcionalidades** (este documento): o que o sistema faz, requisitos com status real, ator, critério de aceite e matriz de permissões.
 - **[Arquitetura técnica](arquitetura-tecnica.md):** pilha, estrutura do código, mesa ao vivo, modelo de dados, hospedagem e testes.
-- **[Regras do jogo](regras-do-jogo.md):** regras de Ordem Paranormal II v1.1 implementadas pelo motor (com exemplos testados no CI).
+- **[Regras do jogo](regras-do-jogo.md):** regras de Ordem Paranormal II v1.2 implementadas pelo motor (com exemplos testados no CI).
 - **[Guia do design](guia-do-design.md):** tokens, regras de cor, catálogo de componentes (espelhando `/dev/componentes`), acessibilidade e limitações.
 - **[Conferência requisito por requisito](conferencia-requisitos.md):** relatório final de verificação de cada RF no produto real e leitura cruzada dos documentos.
 
@@ -90,7 +90,7 @@ São 12 rotas principais autenticadas (além das telas de acesso `/entrar`, `/cr
 
 | Código | Ator | Requisito | Critério de aceite | Status |
 | --- | --- | --- | --- | --- |
-| RF-07 | Jogador | Criação guiada em 5 etapas (perfil, ocupação, atributos, perícias e toques finais) com prévia ao lado | Fluxo `/personagens/novo` aplica limites da regra v1.1 (`d10` em atributos, `d8` em perícias, trava de passos) e cria o personagem | **Feito** |
+| RF-07 | Jogador | Criação guiada em 5 etapas (perfil, ocupação, atributos, perícias e toques finais) com prévia ao lado | Fluxo `/personagens/novo` aplica limites da regra v1.2 (`d10` em atributos, `d8` em perícias, trava de passos) e cria o personagem | **Feito** |
 | RF-08 | Jogador / Mestre | Ficha em branco com todos os campos numa página, dados de `d4` a `d12`, habilidade livre e PV/PD | Rota `/personagens/novo/ficha` e modal no Escudo criam personagem completo sem passar pelo assistente | **Feito** |
 | RF-09 | Jogador | A ficha em branco avisa, sem bloquear, quando atributos ou perícias fogem da regra de criação | Avisos de validação aparecem nos campos fora do padrão, mantendo o botão de salvar habilitado | **Feito** |
 | RF-10 | Jogador | Enviar arte do personagem (foto) e imagem do token (ou gerar token a partir da foto) | Upload em WebP salva `foto` e `token_img` em `characters` com recorte no modal | **Feito** |
@@ -138,8 +138,8 @@ São 12 rotas principais autenticadas (além das telas de acesso `/entrar`, `/cr
 
 | Código | Ator | Requisito | Critério de aceite | Status |
 | --- | --- | --- | --- | --- |
-| RF-30 | Jogador | Abrir POI, escolher perícia e Investigar (revela infos com `DT ≤ máximo do dado`) | `poi.investigate` (`modo: 'investigar'`) persiste descobertas em `poi_discoveries` | **Feito** |
-| RF-31 | Jogador | Examinar (rola teste; sem info nova perde 1 PD) e Interagir (texto livre) | `poi.investigate` (`examinar`/`interagir`) aplica custo de 1 PD quando não revela informação nova | **Feito** |
+| RF-30 | Jogador | Abrir POI, escolher perícia e Investigar (rola atributo + perícia de graça e revela infos com `DT ≤ total`) | `poi.investigate` (`modo: 'investigar'`) rola no servidor sem perder PD e persiste descobertas em `poi_discoveries` | **Feito** |
+| RF-31 | Jogador | Examinar (perícia d6+, gasta 1 PD — 0 PD com Faro — e revela até a face do dado sem rolar) e Interagir (texto livre) | `poi.investigate` (`examinar`/`interagir`) exige d6+, cobra 1 PD (ou consome Faro) e revela até `faces(dado)` | **Feito** |
 | RF-32 | Jogador | Informações ainda não descobertas aparecem como tarjas pretas, sem o texto | `PoiParaJogador` envia `{ id, descoberta: false }` sem `texto` nem `nivel` | **Feito** |
 | RF-33 | Jogador | Desafios de acesso (destrancar, arrombar, hack técnico, hack social, alcançar) com estado persistido | Motor em `shared/src/regras/op2/desafios.ts` e `poi_challenges` resolvem e salvam progresso | **Feito** |
 | RF-34 | Jogador | Recapitular (Intuição DT 10) e Compartilhar (Pesquisa ou Intuição DT 10, a melhor do aliado) para gerar pistas de grupo | Botões no painel esquerdo da mesa: Recapitular espera o mestre julgar a coerência e rola Intuição pelo servidor; Compartilhar rola a melhor perícia do aliado sem gastar a ação dele; no sucesso, o mestre é avisado para entregar a pista e a ação fica desligada para todos até a próxima cena (troca de mapa, sessão nova ou “Nova cena”) | **Feito** |
@@ -181,7 +181,7 @@ São 12 rotas principais autenticadas (além das telas de acesso `/entrar`, `/cr
 
 | Código | Ator | Requisito | Critério de aceite | Status |
 | --- | --- | --- | --- | --- |
-| RF-80 | Todos / Mestre | Arquivo pesquisável (20 perícias, perfis, 17 ocupações, ameaças, desafios, falha crítica) e “Meus itens” no Escudo | `/arquivo` lista e filtra o livro v1.1; `gm_items` guarda catálogo pessoal do mestre e entrega às fichas | **Feito** |
+| RF-80 | Todos / Mestre | Arquivo pesquisável (20 perícias, perfis, 17 ocupações, ameaças, desafios, falha crítica) e “Meus itens” no Escudo | `/arquivo` lista e filtra o livro v1.2; `gm_items` guarda catálogo pessoal do mestre e entrega às fichas | **Feito** |
 | RF-81 | Jogador / Mestre | Itens vão para o inventário do personagem respeitando limite de carga (`5 + faces(Físico)`) | Ficha e aba Itens da mesa calculam espaços ocupados e alertam sobrecarga | **Feito** |
 | RF-82 | Todos | Perfil com conta, preferências de dados/mesa, som e privacidade | `/perfil` gerencia Conta, Dados e mesa, Som e Privacidade (conquistas, tema papel, estilo de dados e avisos de conteúdo foram simplificados fora do escopo) | **Parcial** |
 

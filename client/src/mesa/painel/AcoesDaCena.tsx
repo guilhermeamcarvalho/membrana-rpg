@@ -1,4 +1,4 @@
-// Recapitular e Compartilhar na mesa (RF-34, livro v1.1 p. 25). O jogador pede; o servidor rola.
+// Recapitular e Compartilhar na mesa (RF-34, livro v1.2 p. 25). O jogador pede; o servidor rola.
 //   - Jogador: Recapitular (o mestre julga se é coerente antes do teste) e Compartilhar (escolhe o
 //     aliado, que rola a melhor entre Pesquisa e Intuição sem gastar ação).
 //   - Mestre: as recapitulações esperando, o que já deu certo na cena (entregar a pista nova) e o

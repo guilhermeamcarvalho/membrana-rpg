@@ -89,17 +89,20 @@ describe('CartaoPoi (issue 194)', () => {
       'false',
     );
 
-    // Pesquisa está esgotada -> exibe o aviso de que examinar vai falhar e custar 1 PD.
+    // Pesquisa está esgotada -> exibe o aviso de que examinar ainda custa 1 PD sem revelar nada.
     expect(
       screen.getByText(
-        /Nada mais a descobrir com esta perícia — examinar vai falhar e custar 1 PD/i,
+        /Nada mais a descobrir com esta perícia — examinar ainda custa 1 PD sem revelar nada/i,
       ),
     ).toBeTruthy();
 
-    // Trocar para Percepção (que ainda tem pendência) remove o aviso e atualiza o botão Investigar.
+    // Trocar para Percepção (que ainda tem pendência) remove o aviso e atualiza Investigar e Examinar.
     fireEvent.click(screen.getByRole('radio', { name: 'Percepção · d8' }));
     expect(screen.queryByText(/Nada mais a descobrir com esta perícia/i)).toBeNull();
-    expect(screen.getByText(/Percepção \(d8\) · libera até DT 8 sem rolar/)).toBeTruthy();
+    expect(
+      screen.getByText(/Percepção \(d8\) · rola o teste \(grátis, não perde PD\)/),
+    ).toBeTruthy();
+    expect(screen.getByText(/Percepção \(d8\) · libera até DT 8 sem rolar \(−1 PD\)/)).toBeTruthy();
 
     // Clicar em Investigar envia a perícia escolhida.
     fireEvent.click(screen.getByRole('button', { name: /Investigar/ }));
@@ -111,10 +114,24 @@ describe('CartaoPoi (issue 194)', () => {
       personagemId: 'chr_davi',
     });
 
-    // Quando Investigar não revela nada novo, mostra aviso orientando a tentar Examinar.
+    // Clicar em Examinar envia modo 'examinar' e, quando nada novo revela, orienta a tentar Investigar.
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Examinar/ }).hasAttribute('disabled')).toBe(false);
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Examinar/ }));
+    expect(enviar).toHaveBeenCalledWith({
+      type: 'poi.investigate',
+      poiId: 'poi_1',
+      modo: 'examinar',
+      periciaId: 'percepcao',
+      personagemId: 'chr_davi',
+    });
+
     await waitFor(() => {
       expect(
-        screen.getByText(/Com Percepção \(d8\) nada novo se revelou de graça — tente Examinar/i),
+        screen.getByText(
+          /Com Percepção \(d8\) nada novo até DT 8 — tente Investigar para rolar o teste/i,
+        ),
       ).toBeTruthy();
     });
 
@@ -128,6 +145,47 @@ describe('CartaoPoi (issue 194)', () => {
     expect(screen.getByLabelText('Informação oculta').textContent).toContain(
       'informação escondida',
     );
+  });
+
+  it('Examinar desabilita com perícia d4 ou 0 PD e libera com Faro do Investigador (v1.2)', () => {
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    const davi = fichaDoDavi();
+    const cartao = (ficha: ReturnType<typeof fichaDoDavi>) => (
+      <ToastProvider>
+        <CartaoPoi
+          poi={poiExemplo({ periciasEsgotadas: [] })}
+          papel="jogador"
+          meuPersonagemId="chr_davi"
+          ficha={ficha}
+          novasInfoIds={[]}
+          enviar={enviar}
+          aoFechar={vi.fn()}
+        />
+      </ToastProvider>
+    );
+
+    const { rerender } = render(
+      cartao({ ...davi, pericias: { ...davi.pericias, pesquisa: 'd4' } }),
+    );
+    expect(screen.getByRole('button', { name: /Examinar/ }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText(/Examinar exige a perícia em d6 ou mais\./)).toBeTruthy();
+
+    rerender(cartao({ ...davi, pd: 0, pericias: { ...davi.pericias, pesquisa: 'd6' } }));
+    expect(screen.getByRole('button', { name: /Examinar/ }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText(/Examinar custa 1 PD, e o personagem está sem PD\./)).toBeTruthy();
+
+    rerender(
+      cartao({
+        ...davi,
+        ocupacao: 'Investigador',
+        pd: 0,
+        pericias: { ...davi.pericias, pesquisa: 'd6' },
+      }),
+    );
+    expect(screen.getByRole('button', { name: /Examinar/ }).hasAttribute('disabled')).toBe(false);
+    expect(
+      screen.getByText(/Pesquisa \(d6\) · libera até DT 6 sem rolar \(Faro: 0 PD\)/),
+    ).toBeTruthy();
   });
 
   it('na visão do mestre mostra o segredo do mestre e todas as informações disponíveis, sem botões de teste do jogador', async () => {

@@ -1436,8 +1436,10 @@ describe('layout recolhível, painel do jogador e quem está na mesa', () => {
     });
 
     const cartao = await screen.findByRole('dialog', { name: 'Ponto 2: Mesa de som' });
-    expect(within(cartao).getByText(/recebe o que o dado alcança \(sem rolar\)/)).toBeDefined();
-    expect(within(cartao).getByText(/custa 1 PD se não houver nada novo/)).toBeDefined();
+    expect(within(cartao).getByText(/rola o teste \(grátis, não perde PD\)/)).toBeDefined();
+    expect(
+      within(cartao).getByText(/libera até a face do dado sem rolar \(−1 PD, exige d6\+\)/),
+    ).toBeDefined();
     expect(within(cartao).queryByRole('button', { name: /Interagir/ })).toBeNull();
     expect(within(cartao).getByText('Fita marcada 33.')).toBeDefined();
     expect(within(cartao).getByLabelText('Informação oculta')).toBeDefined();

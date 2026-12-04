@@ -346,9 +346,10 @@ function EdicaoDoPoi({
       <div className="escudo-poi-bloco" aria-label="Perícias e informações">
         <span className="lab">Perícias e informações ({poi.informacoes.length})</span>
         <span className="small muted">
-          O que cada perícia revela neste ponto. Investigar dá de graça as informações com DT até a
-          face do dado do jogador; Examinar rola o teste. Marque a caixa para revelar ou ocultar na
-          mão. Uma perícia sem informação é pista falsa: o jogador pode tentar, mas não acha nada.
+          O que cada perícia revela neste ponto. Investigar rola o teste de graça; Examinar (perícia
+          d6+) custa 1 PD e dá sem rolar as informações com DT até a face do dado do jogador. Marque
+          a caixa para revelar ou ocultar na mão. Uma perícia sem informação é pista falsa: o
+          jogador pode tentar, mas não acha nada.
         </span>
         {infosPorPericia.length > 0 && (
           <div className="escudo-poi-lista">

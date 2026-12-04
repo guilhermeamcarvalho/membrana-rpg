@@ -257,6 +257,7 @@ describe('tentativas de destrancar por rodada (#196)', () => {
       4,
     );
     expect(total(ficha({ marcas: ['Mão trêmula'] }, 'd8'))).toBe(2);
+    expect(total(ficha({ marcas: ['Mãos trêmulas'] }, 'd8'))).toBe(2);
     // Passo em outra perícia não mexe no destrancar.
     expect(total(ficha({ modificadores: [{ ...machucado, alvo: 'luta' }] }))).toBe(2);
   });

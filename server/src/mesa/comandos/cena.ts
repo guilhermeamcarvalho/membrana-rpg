@@ -1,4 +1,4 @@
-// Recapitular e Compartilhar (RF-34, livro v1.1 p. 25, "Ações de investigação").
+// Recapitular e Compartilhar (RF-34, livro v1.2 p. 25, "Ações de investigação").
 //   - Recapitular: o jogador resume em personagem o que o grupo sabe; se o mestre achar coerente,
 //     o servidor rola Intuição DT 10. Passou: ganha uma pista nova (o mestre entrega).
 //   - Compartilhar: o jogador explica uma pista a um aliado; o aliado faz, sem gastar ação, a melhor

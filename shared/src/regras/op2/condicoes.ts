@@ -1,4 +1,4 @@
-// Constantes de Ordem 2 · Livro de Regras da Mesa v1.1: condições, tabela de insanidade,
+// Constantes de Ordem 2 · Livro de Regras da Mesa v1.2: condições, tabela de esgotamento mental,
 // marcas permanentes, escala de DT, áreas de Aptidão, pesos de carga, patamares de ameaça e XP.
 
 export interface CondicaoOp2 {
@@ -55,7 +55,8 @@ export const CONDICOES_OP2: readonly CondicaoOp2[] = [
   {
     id: 'inconsciente',
     nome: 'Inconsciente',
-    resumo: 'Não age, não reage; ataques contra você acertam automaticamente.',
+    resumo:
+      'Não age, não reage; ataques corpo a corpo contra você acertam automaticamente (tiros continuam contra DT 7).',
     comoSai: 'Em personagens, cura de 1 PV ou mais acorda (NPCs a 0 PV não acordam).',
   },
   {
@@ -85,25 +86,30 @@ export const CONDICOES_OP2: readonly CondicaoOp2[] = [
   {
     id: 'perturbado',
     nome: 'Perturbado',
-    resumo: 'PD abaixo da metade do máximo: role efeito de insanidade (d12).',
+    resumo:
+      'PD abaixo da metade do máximo: na 1ª vez na cena, role Esgotamento mental (d12); dura até os PD voltarem acima da metade.',
     comoSai: 'Recuperar PD acima da metade.',
   },
 ] as const;
 
-/** Tabela de efeitos de insanidade (d12) ao ficar Perturbado (Cap. 4, p. 30). */
-export const TABELA_INSANIDADE_OP2 = [
-  { d12: 1, efeito: 'Você ouve seu nome sussurrado sempre que fica em silêncio.' },
-  { d12: 2, efeito: 'Os relógios parecem andar para trás quando você não está olhando.' },
-  { d12: 3, efeito: 'Tudo tem gosto de terra molhada.' },
-  { d12: 4, efeito: 'Você tem certeza de que um dos seus aliados é uma cópia.' },
-  { d12: 5, efeito: 'Suas mãos tremem e você precisa contar os dedos o tempo todo.' },
-  { d12: 6, efeito: 'Sombras se mexem um instante depois de você.' },
-  { d12: 7, efeito: 'Você só consegue falar sussurrando, com medo de ser ouvido.' },
-  { d12: 8, efeito: 'Cheiro de queimado em todo lugar; você procura o fogo.' },
-  { d12: 9, efeito: 'Você anota tudo que vê, compulsivamente, e se irrita se for interrompido.' },
-  { d12: 10, efeito: 'Espelhos e vidros mostram o lugar como estava muito tempo atrás.' },
-  { d12: 11, efeito: 'Você ri nos piores momentos e não consegue parar.' },
-  { d12: 12, efeito: 'Você sente que algo dentro de você quer sair, e dá vontade de deixar.' },
+/** Tabela de Esgotamento mental (d12) ao ficar Perturbado (Cap. 4, p. 31, casa). */
+export const TABELA_ESGOTAMENTO_MENTAL_OP2 = [
+  { d12: 1, nome: 'Mãos trêmulas', efeito: '−1 passo em Pontaria e Crime.' },
+  { d12: 2, nome: 'Branco', efeito: 'Não pode examinar, só investigar.' },
+  {
+    d12: 3,
+    nome: 'Gatilho',
+    efeito: '−1 passo em todo teste contra o que você enfrentava quando ficou Perturbado.',
+  },
+  { d12: 4, nome: 'Disperso', efeito: '−1 passo em testes que usam kit, ferramenta ou aparelho.' },
+  { d12: 5, nome: 'Esquecido', efeito: 'Na primeira rodada de cada combate, fica Lento.' },
+  { d12: 6, nome: 'Pavio curto', efeito: '−1 passo em Persuasão e Enganação.' },
+  { d12: 7, nome: 'Exausto', efeito: '−1 passo em Atletismo e Vigor.' },
+  { d12: 8, nome: 'Visão de túnel', efeito: '−1 passo em Percepção.' },
+  { d12: 9, nome: 'Reflexo lento', efeito: 'Não pode revidar.' },
+  { d12: 10, nome: 'Sobrecarga', efeito: 'Habilidades e rituais custam +1 PD.' },
+  { d12: 11, nome: 'Fechado', efeito: 'Não pode ajudar nem receber ajuda.' },
+  { d12: 12, nome: 'À beira do colapso', efeito: '−1 passo em Disciplina.' },
 ] as const;
 
 /** Marcas permanentes (d6) após sobreviver a 0 PV ou 0 PD (Cap. 7, pp. 51–52). */
@@ -136,7 +142,7 @@ export const MARCAS_PERMANENTES_OP2 = [
   {
     d6: 6,
     ferimento: 'Marca estranha que não cicatriza: criaturas do mesmo elemento te reconhecem',
-    trauma: 'O efeito de insanidade que você tinha vira permanente',
+    trauma: 'Esgotamento permanente: o efeito de esgotamento mental que você tinha vira permanente',
   },
 ] as const;
 

@@ -177,7 +177,7 @@ describe('Modo de combate na mesa', () => {
     expect(fim.eventos.map((e) => e.type)).toEqual(['combat.updated', 'combat.ended']);
   });
 
-  it('em empate de iniciativa, personagem de jogador age antes de NPC (v1.1)', () => {
+  it('em empate de iniciativa, personagem de jogador age antes de NPC (v1.2)', () => {
     const { mesa, ana, bia } = montar();
     const empatados: ParticipanteDoCombate[] = [
       {

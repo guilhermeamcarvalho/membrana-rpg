@@ -5,7 +5,7 @@
 icone: dice
 ordem: 1
 
-Como o Livro de Regras v1.1 de Ordem Paranormal II resolve testes, combate, investigação, desafios de acesso, descanso e perseguições.
+Como o Livro de Regras v1.2 de Ordem Paranormal II resolve testes, combate, investigação, desafios de acesso, descanso e perseguições.
 
 ## Como funciona um teste
 
@@ -68,10 +68,12 @@ A **RA** (rolagem alta) é o maior dado que contou no teste; a **RB** (rolagem b
 ## Passos de dado
 
 categoria: Dados
-resumo: d4 → d6 → d8 → d10 → d12
+resumo: d4 → d6 → d8 → d10 → d12 (atributo vs perícia)
 etiquetas: d4 a d12; d20 só paranormal raro
 
 Subir ou descer um passo troca o dado pelo vizinho na escada `d4 < d6 < d8 < d10 < d12` (o `d20` só existe em casos paranormais raros). Some todos os passos antes de rolar e limite entre `d4` e `d12`.
+
+- **Em qual dado entra o passo:** um passo que cita um **atributo** (`−1 passo em Físico`) entra no dado do atributo; todos os outros (`em Luta`, `em ataques`, `em tudo`, `no teste`) entram no dado da perícia.
 
 ## Ajuda
 
@@ -98,37 +100,38 @@ etiquetas: Físico + Percepção; Empate: jogador primeiro
 A **iniciativa** é um teste de **Físico + Percepção**. Criaturas idênticas rolam uma vez pelo grupo. Em empate, personagens de jogadores agem antes de NPCs (entre jogadores, o grupo escolhe).
 
 - **Turno:** 1 ação importante + 1 ação menor (ou 2 ações menores) + ações livres.
-- **Reação:** 1 por rodada (Esquivar ou Revidar).
+- **Reação:** 1 por rodada (Esquivar, Revidar ou Bloquear com escudo).
 - **Movimento:** 6 quadrados (9 m) com 1 ação menor; correr percorre 12 quadrados (2 ações menores).
 
 ## Ataques, dano e manobras
 
 categoria: Combate
-resumo: Luta (corpo a corpo), Pontaria (à distância) e dano RA + arma
-etiquetas: DT 7; Cobertura DT 10; Dano RA + arma
+resumo: Luta (corpo a corpo), Pontaria (tiro), Bloquear e ordem do dano
+etiquetas: DT 7; Bloquear (escudo −3); Ordem do dano
 
-- **Corpo a corpo:** atacante rola **Luta**. O alvo pode gastar sua reação para **Revidar** (Luta; quem vencer causa dano) ou **Esquivar** (Acrobacia; evita o dano). Sem reação, ataque contra **DT 7**.
-- **À distância:** **Pontaria** contra **DT 7** (DT 10 com cobertura parcial; cobertura total impede o tiro). Não há esquiva nem revide contra tiros. Atirar adjacente ou em corpo a corpo sofre **−1 passo**.
-- **Dano:** `RA + bônus da arma` (desarmado causa `RB`), menos a **Proteção** do alvo.
+- **Corpo a corpo:** atacante rola **Luta**. O alvo pode gastar sua reação para **Revidar** (Luta; quem vencer causa dano), **Esquivar** (Acrobacia; evita o dano) ou **Bloquear** (só com escudo: o defensor não rola, o ataque é contra **DT 7** e, se acertar, o escudo reduz **3** em vez de 1, somado à outra proteção; não vale contra rituais, fogo e explosões). Sem reação, ataque contra **DT 7**.
+- **À distância:** **Pontaria** contra **DT 7** (DT 10 com cobertura parcial; cobertura total impede o tiro). Não há esquiva nem revide contra tiros, mas o alvo pode **Bloquear** com escudo (se o tiro acertar, o escudo reduz **3**). Atirar adjacente ou em corpo a corpo sofre **−1 passo**.
+- **Alvo indefeso:** acerto automático vale **só no corpo a corpo** (dano = soma dos dados de Luta + bônus da arma); **um tiro continua contra DT 7**.
+- **Ordem do cálculo de dano:** 1) some a `RA` (ou `RB` desarmado), o bônus da arma e os bônus de dano; 2) se algo corta o dano à metade (ex.: arma Dispersa longe), divida; 3) subtraia a **Proteção** (nunca fica abaixo de 0); 4) se o alvo é fraco ao elemento, dobre. Arredonde sempre para baixo.
 - **Dano não letal:** **−1 passo** com armas (sem penalidade desarmado). A 0 PV o alvo cai **Inconsciente** até o fim da cena.
 - **Manobras:** Agarrar (Luta vs Atletismo/Acrobacia), Derrubar (Luta/Atletismo vs Atletismo/Acrobacia → Caído), Desarmar (Luta vs Luta), Empurrar (Atletismo vs Atletismo), Fintar (Enganação vs Intuição → Exposto).
 
 ## Investigar
 
 categoria: Investigação
-resumo: recebe as informações que o dado alcança, sem rolar
-etiquetas: 1 ação; Sem rolagem
+resumo: rola atributo + perícia de graça (não perde PD)
+etiquetas: 1 ação; Rola grátis; Crítico: +1 info
 
-Escolha uma perícia da tabela do ponto de interesse. Você recebe imediatamente todas as informações cuja DT seja **menor ou igual ao valor máximo do dado** dessa perícia, **sem rolar dados**. Depois pode escolher **Examinar**.
+Escolha uma perícia da tabela do ponto de interesse e role **atributo + perícia**. Você recebe todas as informações dessa perícia com `DT ≤ total` (**+1 informação extra** em sucesso crítico). Se não alcançar nenhuma, não acha nada, mas **não perde PD** — a descrição básica sempre chega, e na rodada seguinte você pode usar a mesma perícia para tentar de novo.
 
 ## Examinar
 
 categoria: Investigação
-resumo: rola a perícia (perde 1 PD sem novidade)
-etiquetas: −1 PD sem novidade; Crítico: +1 info
+resumo: perícia d6+ gasta 1 PD e recebe até a face do dado sem rolar
+etiquetas: Exige d6+; −1 PD; Sem rolagem
 
-- **Examinar:** role a perícia escolhida e receba todas as informações com `DT ≤ total`. Em **sucesso crítico**, revela 1 informação extra. Se não revelar nenhuma informação nova, perde **1 PD**.
-- **Ação simples:** para algo que não pede teste (abrir uma gaveta destrancada, ler um bilhete), descreva no chat; o mestre resolve pela cena.
+- **Examinar:** no lugar do teste, quem tem a perícia em **d6 ou mais** pode gastar **1 PD** e receber **sem rolar** todas as informações dessa perícia com `DT ≤ face do dado` (ex.: `d8` alcança até `8`). Investigar é uma aposta grátis; examinar é a certeza de quem estudou.
+- **Interagir (ação simples):** depois de investigar ou examinar, tenha achado algo ou não, descreva no chat o que faz no ponto (abrir gaveta destrancada, ler bilhete…); o mestre resolve pela cena.
 
 ## Recapitular e Compartilhar
 
@@ -142,10 +145,10 @@ etiquetas: 1×/cena em sucesso; DT 10
 ## Destrancar
 
 categoria: Desafio
-resumo: Crime; adivinhar dados secretos do cadeado
-etiquetas: Crime; d4=1 até d12=5 por rodada
+resumo: Crime d6+ e gazuas; adivinhar dados secretos do cadeado
+etiquetas: Crime d6+; Gazuas; d6=2 até d12=5 por rodada
 
-O mestre rola em segredo os dados da fechadura (2d4 a 4d8). A cada tentativa o jogador propõe os valores e ouve **baixo**, **alto** ou **exato** (ou _tic / toc / click_). Tentativas por rodada pelo dado de Crime: `d4 = 1`, `d6 = 2`, `d8 = 3`, `d10 = 4`, `d12 = 5`. Passar do limite máximo trava a fechadura.
+Só quem tem **Crime d6 ou mais e gazuas** (kit de perícia) pode destrancar — sem treino, a saída é arrombar ou achar a chave. O mestre rola em segredo os dados da fechadura (2d4 a 4d8); a cada tentativa, o jogador propõe os valores e ouve **baixo**, **alto** ou **exato** (_tic / toc / click_). Tentativas por rodada: `d6 = 2`, `d8 = 3`, `d10 = 4`, `d12 = 5`; **sem gazuas** (grampo, clipe, ponta de faca) faz **−1 tentativa** (mínimo 1); cada `+d4` ou `+1 passo` em Crime dá `+1` tentativa e cada `−1 passo` tira `1` (mínimo 1). Passar do limite máximo emperra a fechadura.
 
 ## Arrombar
 
@@ -193,7 +196,7 @@ etiquetas: Recuperação de PV e PD
   - **Relaxar:** `d6` PD (+1 por aliado que relaxar junto).
   - **Cuidar de alguém:** Medicina DT 7 → `2d6` PV.
   - **Comer bem:** favorito (+2 PD com Relaxar), nutritivo (+2 PV com Dormir), energético (+2 PD com Dormir), rápido (+1 passo com Revisar).
-  - **Revisar o caso**, **Manutenção** (Máquinas/Tecnologia DT 7) ou **Preparar-se** (+d4 no primeiro teste seguindo o plano).
+  - **Revisar o caso** (teste como se **investigasse** um ponto de interesse), **Manutenção** (Máquinas/Tecnologia DT 7) ou **Preparar-se** (+d4 no primeiro teste seguindo o plano).
 
 ## Perseguição e ambiente
 

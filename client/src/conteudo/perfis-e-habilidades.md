@@ -5,7 +5,7 @@
 icone: user
 ordem: 2
 
-Os 3 perfis e as 17 ocupações oficiais do Livro de Regras v1.1, com habilidades iniciais, especializações (a partir do nível 3) e perícias sugeridas.
+Os 3 perfis e as 17 ocupações oficiais do Livro de Regras v1.2, com habilidades iniciais, especializações (a partir do nível 3) e perícias sugeridas.
 
 ## Executor
 
@@ -137,13 +137,13 @@ _Exemplos:_ agricultor, pescador, sertanejo.
 ## Hacker
 
 categoria: Ocupação
-resumo: Motor de busca · usa Tecnologia ao examinar
+resumo: Motor de busca · usa Tecnologia ao investigar
 selo: Oficial
 etiquetas: Tecnologia; Pesquisa
 
 _Exemplos:_ analista de sistemas, programador, técnico de TI.
 
-**Motor de busca.** Uma vez por cena, com um aparelho conectado, use **Tecnologia** no lugar de Pesquisa ou de uma Aptidão ao examinar um ponto de interesse.
+**Motor de busca.** Uma vez por cena, com um aparelho conectado, use **Tecnologia** no lugar de Pesquisa ou de uma Aptidão ao **investigar** um ponto de interesse.
 
 **Especialização — Acesso remoto:** duas vezes por cena, e o hack técnico funciona sem tocar no aparelho se estiver na mesma rede.
 
@@ -163,13 +163,13 @@ _Exemplos:_ empresário, filho de família rica, colecionador.
 ## Investigador
 
 categoria: Ocupação
-resumo: Faro · +d4 ao examinar sem perder PD (1×/cena)
+resumo: Faro · examinar não custa PD (1×/cena)
 selo: Oficial
 etiquetas: Percepção; Pesquisa
 
 _Exemplos:_ detetive, jornalista, perito.
 
-**Faro.** Uma vez por cena, ao examinar um ponto de interesse, some **+d4**. Se mesmo assim não receber informação nova, não perde o 1 PD.
+**Faro.** Uma vez por cena, **examinar um ponto de interesse não custa PD**.
 
 **Especialização — Fonte segura:** funciona duas vezes por cena.
 

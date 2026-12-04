@@ -4,7 +4,7 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 
 ## Resumo da validação
 
-- **Base verificada:** `main` depois da Fase 3 (migração `0031_poi_oculto.sql`, regras **Ordem Paranormal 2 v1.1**).
+- **Base verificada:** `main` depois da Fase 3 (migração `0031_poi_oculto.sql`, regras **Ordem Paranormal 2 v1.2**).
 - **Evidências automatizadas executadas:**
   - `pnpm test:coverage`: **116 arquivos / 1208 testes** passando, com **100% de cobertura** em `shared/src/regras/**/*.ts` e `shared/src/schemas/ficha-op2.ts`, incluindo `server/src/exemplos-das-regras.test.ts` (exemplos de `docs/regras-do-jogo.md`).
   - `pnpm test:e2e`: **5/5 cenários Playwright** passando contra o servidor real:
@@ -50,8 +50,8 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 | RF-22 | **Feito** | `client/src/mesa/painel/Breu.tsx`, `darkness.*` | `mestre.spec.ts` (cobrir tudo e revelar por sala) |
 | RF-23 | **Feito** | `client/src/mesa/Breu.tsx`, `shared/src/mesa/projecao.ts` | `projecao.test.ts` (oculta tokens/props sob breu) |
 | RF-24 | **Feito** | `client/src/mesa/Palco.tsx` (`onDrop`) | Arrastar e soltar imagem cria token (mestre) ou troca imagem (jogador) |
-| RF-30 | **Feito** | `client/src/mesa/CartaoPoi.tsx`, `poi.investigate` | Revelação automática por `DT ≤ faces(perícia)` gravada em `poi_discoveries`; `investigacao.spec.ts` (Percepção d6 revela só a DT 6, Pesquisa d4 não revela nada) |
-| RF-31 | **Feito** | `client/src/mesa/CartaoPoi.tsx`, `poi.investigate` | Examinar (−1 PD sem novidade) e Interagir; `investigacao.spec.ts` (Examinar alcança a DT 10 e, sem nada pendente, falha com −1 PD) |
+| RF-30 | **Feito** | `client/src/mesa/CartaoPoi.tsx`, `poi.investigate` | Investigar rola atributo + perícia de graça e grava `DT ≤ total` em `poi_discoveries`; `investigacao.spec.ts` (Pesquisa d4 falha sem perder PD, Percepção alcança DT 10 de graça e esgotada não perde PD) |
+| RF-31 | **Feito** | `client/src/mesa/CartaoPoi.tsx`, `poi.investigate` | Examinar (perícia d6+, −1 PD ou Faro, revela até `faces(dado)` sem rolar) e Interagir; `investigacao.spec.ts` (Pesquisa d4 bloqueada em Examinar; Percepção d6 revela DT 6 gastando 1 PD) |
 | RF-32 | **Feito** | `shared/src/mesa/projecao.ts` (`PoiParaJogador`) | `projecao.test.ts` (tarja sem texto nem DT); `investigacao.spec.ts` confere o tráfego Socket.IO do jogador |
 | RF-33 | **Feito** | `shared/src/regras/op2/desafios.ts`, `poi_challenges` | `desafios.test.ts` (100% cobertura); tranca com senha, Destrancar e Arrombar (`#195` a `#197`) na `investigacao.spec.ts` |
 | RF-34 | **Feito** | `server/src/mesa/comandos/cena.ts`, `shared/src/regras/op2/acoes-da-cena.ts`, `client/src/mesa/painel/AcoesDaCena.tsx` | `cena.test.ts` (Intuição DT 10 depois do julgamento do mestre, melhor entre Pesquisa e Intuição do aliado sem gastar a ação dele, uma vez por cena com sucesso, cena nova ao trocar de mapa), `acoes-da-cena.test.ts`, `AcoesDaCena.test.tsx` |
@@ -77,7 +77,7 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 | RF-57 | **Feito** | `client/src/pages/Escudo/index.tsx` | `Escudo.test.tsx`, `mestre.spec.ts` (`403` para jogador) |
 | RF-58 | **Feito** | `client/src/pages/Escudo/BlocosEditaveis.tsx` | `Escudo.test.tsx` |
 | RF-59 | **Feito** | `client/src/pages/Escudo/index.tsx` (Socket.IO + comandos) | `mestre.spec.ts` (sala criada no Escudo revelada na Mesa) |
-| RF-60 | **Feito** | `client/src/pages/Escudo/Ameacas.tsx`, `BlocosEditaveis.tsx` | `Ameacas.test.tsx` (presets v1.1 e rolador integrado) |
+| RF-60 | **Feito** | `client/src/pages/Escudo/Ameacas.tsx`, `BlocosEditaveis.tsx` | `Ameacas.test.tsx` (presets v1.2 e rolador integrado) |
 | RF-61 | **Parcial** | `client/src/pages/Escudo/Relogio.tsx`, `FichasDoMestre.tsx` | Segredos e relógios (2–12) estão no Escudo (`Escudo.test.tsx`); PV/PD do grupo fica no painel esquerdo da Mesa e ganchos nos blocos editáveis |
 | RF-62 | **Feito** | `client/src/pages/Escudo/index.tsx` | `Escudo.test.tsx` (Virar o escudo oculta segredos) |
 | RF-63 | **Parcial** | `client/src/mestre/EditorPoi.tsx` | Edita POIs na mesa e no Escudo; **não** exibe caixa de prévia separada no layout impresso do livro |

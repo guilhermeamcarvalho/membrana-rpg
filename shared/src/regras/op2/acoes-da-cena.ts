@@ -1,4 +1,4 @@
-// Recapitular e Compartilhar (livro v1.1, p. 25, "Ações de investigação"; resumo na p. 4):
+// Recapitular e Compartilhar (livro v1.2, p. 25, "Ações de investigação"; resumo na p. 4):
 // Intuição (ou Pesquisa) DT 10, uma vez por cena com sucesso.
 import type { FichaOp2 } from '../../schemas/ficha-op2.ts';
 import { faces } from '../dados.ts';

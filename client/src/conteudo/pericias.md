@@ -24,9 +24,9 @@ Força e fôlego: correr, escalar, nadar, empurrar e resistir a força bruta. É
 ## Crime
 
 categoria: Físico
-resumo: fechaduras, furtos e destrancar
+resumo: fechaduras, furtos e destrancar (exige d6+ e gazuas)
 
-Abrir fechaduras, bater carteiras, sabotar trancas e mexer no que não é seu. O dado de Crime define quantas tentativas por rodada você tem ao **Destrancar** (`d4 = 1` até `d12 = 5`).
+Abrir fechaduras, bater carteiras, sabotar trancas e mexer no que não é seu. **Destrancar** exige **Crime d6 ou mais** e **gazuas** (`d6 = 2` até `d12 = 5` tentativas/rodada; −1 sem gazuas; ±1 por bônus/penalidade em Crime, mínimo 1).
 
 ## Furtividade
 

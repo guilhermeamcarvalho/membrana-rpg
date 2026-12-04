@@ -1,6 +1,6 @@
 // Modal rápido para o mestre iniciar o combate:
 // Inclui apenas personagens de jogadores com ficha e ameaças/NPCs do mestre que tenham ficha montada no Escudo.
-// Todos rolam Físico + Percepção da própria ficha (Ordem 2 v1.1, p. 27).
+// Todos rolam Físico + Percepção da própria ficha (Ordem 2 v1.2, p. 27).
 import { useEffect, useRef, useState } from 'react';
 import {
   dadoEfetivo,

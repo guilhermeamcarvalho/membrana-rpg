@@ -71,6 +71,8 @@ export interface DependenciasDaMesa {
   julgarTeste?: Contexto['julgarTeste'];
   /** Ajusta PV ou PD da ficha em ações de investigação/desafio. */
   ajustarRecurso?: Contexto['ajustarRecurso'];
+  /** Marca uma habilidade de 1×/cena usada pela mesa (ex.: Faro). */
+  marcarUsadaNaCena?: Contexto['marcarUsadaNaCena'];
   /** O sorteio dos dados; sem ele, usa o criptográfico. */
   sorteio?: Rng;
   /**
@@ -143,6 +145,7 @@ export class Mesa {
           faixa: this.#deps.faixa ?? (() => null),
           julgarTeste: this.#deps.julgarTeste ?? (() => 'nao-encontrado'),
           ...(this.#deps.ajustarRecurso && { ajustarRecurso: this.#deps.ajustarRecurso }),
+          ...(this.#deps.marcarUsadaNaCena && { marcarUsadaNaCena: this.#deps.marcarUsadaNaCena }),
         },
         validacao.comando,
       );

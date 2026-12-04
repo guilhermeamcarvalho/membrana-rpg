@@ -5,7 +5,7 @@
 icone: eye
 ordem: 4
 
-Progressão de níveis 1 a 10, caminhos de perfil, caminhos paranormais, os 5 elementos, poderes, rituais e itens amaldiçoados do Livro de Regras v1.1.
+Progressão de níveis 1 a 10, caminhos de perfil, caminhos paranormais, os 5 elementos, poderes, rituais e itens amaldiçoados do Livro de Regras v1.2.
 
 ## Tabela de níveis (1 a 10)
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { periciaDoCompartilhar, PERICIA_DO_RECAPITULAR } from './acoes-da-cena.ts';
 import { fichaDoDavi } from './exemplos.ts';
 
-describe('Recapitular e Compartilhar (livro v1.1, p. 25)', () => {
+describe('Recapitular e Compartilhar (livro v1.2, p. 25)', () => {
   it('Recapitular é com Intuição', () => {
     expect(PERICIA_DO_RECAPITULAR).toBe('intuicao');
   });

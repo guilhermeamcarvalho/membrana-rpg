@@ -1,5 +1,5 @@
 // O Outro Lado (Cap. 6, pp. 40–47): elementos, ciclo de oposição, poderes paranormais, rituais
-// e itens amaldiçoados de Ordem 2 · Livro de Regras da Mesa v1.1.
+// e itens amaldiçoados de Ordem 2 · Livro de Regras da Mesa v1.2.
 
 export const ELEMENTOS_OP2 = [
   {
@@ -175,7 +175,7 @@ export interface RitualOp2 {
   ampliado: string;
 }
 
-/** Os 28 rituais de Ordem 2 · Livro de Regras da Mesa v1.1 (Cap. 6, pp. 43–46). */
+/** Os 28 rituais de Ordem 2 · Livro de Regras da Mesa v1.2 (Cap. 6, pp. 43–46). */
 export const RITUAIS_OP2: readonly RitualOp2[] = [
   // Conhecimento (7)
   {
@@ -543,7 +543,7 @@ export const ITENS_AMALDICOADOS_OP2: readonly ItemAmaldicoadoOp2[] = [
     id: 'lente-da-verdade',
     nome: 'Lente da verdade',
     elemento: 'conhecimento',
-    beneficio: 'Utensílio: +d6 em Percepção e Pesquisa ao examinar pontos de interesse.',
+    beneficio: 'Utensílio: +d6 em Percepção e Pesquisa ao investigar pontos de interesse.',
     maldicao: 'Cada vez que usar, Disciplina DT 7; se falhar, sofre 1 de dano mental.',
   },
   {

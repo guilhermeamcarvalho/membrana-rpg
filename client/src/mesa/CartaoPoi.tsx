@@ -10,8 +10,8 @@ import {
   dadoEfetivo,
   ehDesafioTranca,
   ehEstadoDaTranca,
-  faces,
   PERICIAS_OP2,
+  podeExaminar,
   TENTATIVAS_MAXIMAS_PADRAO,
   type ComandoDaMesa,
   type Dado,
@@ -134,11 +134,11 @@ export function CartaoPoi({
   const avisos = useToast();
   const [pericia, setPericia] = useState(poi.pericias[0]?.periciaId ?? '');
   const [enviando, setEnviando] = useState(false);
-  const [retornoInvestigar, setRetornoInvestigar] = useState<{
+  const [retornoExaminar, setRetornoExaminar] = useState<{
     texto: string;
     descobertasNaHora: number;
   } | null>(null);
-  const investigacaoPendente = useRef<{ qtdAntes: number; timer: number | null } | null>(null);
+  const examePendente = useRef<{ qtdAntes: number; timer: number | null } | null>(null);
 
   const mestre = papel === 'mestre' && 'contextoMestre' in poi;
   const urlFicha =
@@ -174,6 +174,8 @@ export function CartaoPoi({
   const dadoDa = (id: string): Dado | null =>
     fichaAtiva && ehPericiaOp2(id) ? dadoEfetivo(fichaAtiva, id) : null;
   const dadoEscolhido = dadoDa(periciaAtiva);
+  const exame =
+    fichaAtiva && ehPericiaOp2(periciaAtiva) ? podeExaminar(fichaAtiva, periciaAtiva) : null;
   const esgotada = periciaEsgotada(poi, periciaAtiva);
 
   const gruposDescobertos = agruparDescobertas(poi);
@@ -182,21 +184,21 @@ export function CartaoPoi({
   const descobertasTotal = poi.informacoes.length - ocultas;
   const completo = poi.informacoes.length > 0 && ocultas === 0;
   const mensagemRetorno =
-    retornoInvestigar && retornoInvestigar.descobertasNaHora === descobertasTotal
-      ? retornoInvestigar.texto
+    retornoExaminar && retornoExaminar.descobertasNaHora === descobertasTotal
+      ? retornoExaminar.texto
       : null;
 
   useEffect(() => {
-    const pend = investigacaoPendente.current;
+    const pend = examePendente.current;
     if (pend && descobertasTotal > pend.qtdAntes) {
       if (pend.timer !== null) window.clearTimeout(pend.timer);
-      investigacaoPendente.current = null;
+      examePendente.current = null;
     }
   }, [descobertasTotal]);
 
   useEffect(
     () => () => {
-      const pend = investigacaoPendente.current;
+      const pend = examePendente.current;
       if (pend?.timer !== null && pend?.timer !== undefined) window.clearTimeout(pend.timer);
     },
     [],
@@ -504,7 +506,7 @@ export function CartaoPoi({
                         className={cx('chip', ativa && 'on')}
                         onClick={() => {
                           setPericia(p.periciaId);
-                          setRetornoInvestigar(null);
+                          setRetornoExaminar(null);
                         }}
                       >
                         {rotuloPericia(p.periciaId)}
@@ -515,7 +517,9 @@ export function CartaoPoi({
                 </div>
                 {esgotada && (
                   <div className="cartao-poi-aviso small" role="status">
-                    Nada mais a descobrir com esta perícia — examinar vai falhar e custar 1 PD.
+                    {exame?.pode && exame.usaFaro
+                      ? 'Nada mais a descobrir com esta perícia — examinar ainda gastará seu Faro sem revelar nada.'
+                      : 'Nada mais a descobrir com esta perícia — examinar ainda custa 1 PD sem revelar nada.'}
                   </div>
                 )}
                 {mensagemRetorno && !esgotada && (
@@ -532,33 +536,13 @@ export function CartaoPoi({
                 className="opt red"
                 disabled={enviando || travado || !periciaAtiva}
                 onClick={() => {
-                  setRetornoInvestigar(null);
-                  const qtdAntes = descobertasTotal;
-                  investigacaoPendente.current = { qtdAntes, timer: null };
+                  setRetornoExaminar(null);
                   void disparar({
                     type: 'poi.investigate',
                     poiId: poi.id,
                     modo: 'investigar',
                     periciaId: periciaAtiva,
                     ...(meuPersonagemId && { personagemId: meuPersonagemId }),
-                  }).then((ok) => {
-                    if (!ok) {
-                      investigacaoPendente.current = null;
-                      return;
-                    }
-                    const timer = window.setTimeout(() => {
-                      if (!investigacaoPendente.current) return;
-                      investigacaoPendente.current = null;
-                      setRetornoInvestigar({
-                        descobertasNaHora: qtdAntes,
-                        texto: esgotada
-                          ? `Nada mais a descobrir com ${periciaNome}.`
-                          : `Com ${periciaNome}${dadoEscolhido ? ` (${dadoEscolhido})` : ''} nada novo se revelou de graça — tente Examinar para rolar o teste.`,
-                      });
-                    }, 150);
-                    if (investigacaoPendente.current) {
-                      investigacaoPendente.current.timer = timer;
-                    }
                   });
                 }}
               >
@@ -566,8 +550,8 @@ export function CartaoPoi({
                 <span>
                   {periciaAtiva
                     ? dadoEscolhido
-                      ? `${periciaNome} (${dadoEscolhido}) · libera até DT ${String(faces(dadoEscolhido))} sem rolar`
-                      : `${periciaNome} · recebe o que o dado alcança (sem rolar)`
+                      ? `${periciaNome} (${dadoEscolhido}) · rola o teste (grátis, não perde PD)`
+                      : `${periciaNome} · rola o teste (grátis, não perde PD)`
                     : 'Nenhuma perícia disponível neste ponto'}
                 </span>
               </button>
@@ -575,24 +559,47 @@ export function CartaoPoi({
               <button
                 type="button"
                 className="opt"
-                disabled={enviando || travado || !periciaAtiva}
-                onClick={() =>
+                disabled={enviando || travado || !periciaAtiva || (exame !== null && !exame.pode)}
+                onClick={() => {
+                  setRetornoExaminar(null);
+                  const qtdAntes = descobertasTotal;
+                  examePendente.current = { qtdAntes, timer: null };
                   void disparar({
                     type: 'poi.investigate',
                     poiId: poi.id,
                     modo: 'examinar',
                     periciaId: periciaAtiva,
                     ...(meuPersonagemId && { personagemId: meuPersonagemId }),
-                  })
-                }
+                  }).then((ok) => {
+                    if (!ok) {
+                      examePendente.current = null;
+                      return;
+                    }
+                    const timer = window.setTimeout(() => {
+                      if (!examePendente.current) return;
+                      examePendente.current = null;
+                      setRetornoExaminar({
+                        descobertasNaHora: qtdAntes,
+                        texto: esgotada
+                          ? `Nada mais a descobrir com ${periciaNome}.`
+                          : `Com ${periciaNome}${dadoEscolhido ? ` (${dadoEscolhido})` : ''} nada novo até DT ${exame?.pode ? String(exame.limiteDt) : '?'} — tente Investigar para rolar o teste.`,
+                      });
+                    }, 150);
+                    if (examePendente.current) {
+                      examePendente.current.timer = timer;
+                    }
+                  });
+                }}
               >
                 <b>Examinar</b>
                 <span>
-                  {periciaAtiva
-                    ? dadoEscolhido
-                      ? `${periciaNome} (${dadoEscolhido}) · rola o teste (−1 PD se não achar nada novo)`
-                      : `${periciaNome} · custa 1 PD se não houver nada novo`
-                    : 'Nenhuma perícia disponível neste ponto'}
+                  {!periciaAtiva
+                    ? 'Nenhuma perícia disponível neste ponto'
+                    : exame && !exame.pode
+                      ? exame.motivo
+                      : exame
+                        ? `${periciaNome} (${exame.dado}) · libera até DT ${String(exame.limiteDt)} sem rolar (${exame.usaFaro ? 'Faro: 0 PD' : '−1 PD'})`
+                        : `${periciaNome} · libera até a face do dado sem rolar (−1 PD, exige d6+)`}
                 </span>
               </button>
 
