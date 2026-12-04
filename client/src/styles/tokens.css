@@ -121,6 +121,9 @@
   --map-prop-line: #4a3b35;
   --map-grid: rgba(236, 230, 223, 0.05);
   --map-darkness: #000;
+  /* Marcador de ponto de interesse: vidro escuro, legível sobre qualquer piso */
+  --map-poi-vidro: rgba(15, 15, 18, 0.88);
+  --map-poi-descoberto: #3f8a6c; /* esmeralda fechado e dessaturado: ponto já investigado */
   /* Névoa da Membrana: um véu claro e nuvens que derivam por cima do palco. */
   --map-mist-veil: rgba(160, 152, 145, 0.22);
   --map-mist-clouds:

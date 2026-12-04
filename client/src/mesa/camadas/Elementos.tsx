@@ -1,8 +1,8 @@
 // Camadas que só mostram: salas (só o mestre recebe) e pistas. As ferramentas delas chegam na
 // Fase 3. Tokens e props, que se arrastam, ficam em Tokens.tsx e Props.tsx.
-import { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import type Konva from 'konva';
-import { Circle, Group, Image, Layer, Line, Path, Rect, Text, Transformer } from 'react-konva';
+import { Group, Image, Layer, Line, Path, Rect, Text, Transformer } from 'react-konva';
 import type {
   PistaNaMesa,
   PistaParaJogador,
@@ -12,6 +12,7 @@ import type {
 } from '@membrana/shared';
 import { cores } from '../cores.ts';
 import { useImagem } from '../useImagem.ts';
+import { MarcadorDePoi } from './MarcadorDePoi.tsx';
 
 /* ---------- Salas (só o mestre recebe) ---------- */
 
@@ -313,66 +314,62 @@ export const CamadaDePois = memo(function CamadaDePois({
   aoAbrirPoi?: (poiId: string) => void;
   aoMoverPoi?: (poiId: string, ponto: { x: number; y: number }) => void;
 }) {
-  const c = cores();
+  const [hoverId, setHoverId] = useState<string | null>(null);
   if (pois.length === 0) return null;
+  // Tamanho fixo na tela: o marcador e o número não encolhem com o zoom afastado.
   const inv = 1 / Math.max(0.1, escala);
   const interativo = Boolean(!bloqueado && aoAbrirPoi);
   const arrastavel = Boolean(mestre && !bloqueado && aoMoverPoi);
 
   return (
     <Layer listening={interativo || arrastavel}>
-      {pois.map((poi) => {
-        const cor = poiTudoDescoberto(poi) ? c.green : c.red;
-        return (
-          <Group
-            key={poi.id}
-            x={poi.x}
-            y={poi.y}
-            scaleX={inv}
-            scaleY={inv}
-            draggable={arrastavel}
-            listening={interativo || arrastavel}
-            onMouseEnter={(e) => {
-              if (arrastavel) definirCursor(e.target, 'grab');
-              else if (interativo) definirCursor(e.target, 'pointer');
-            }}
-            onMouseLeave={(e) => {
-              definirCursor(e.target, '');
-            }}
-            onDragStart={(e) => {
-              if (arrastavel) definirCursor(e.target, 'grabbing');
-            }}
-            onDragEnd={(e) => {
-              if (!arrastavel) return;
-              definirCursor(e.target, 'grab');
-              aoMoverPoi?.(poi.id, { x: e.target.x(), y: e.target.y() });
-            }}
-            onClick={(e) => {
-              if (!interativo) return;
-              e.cancelBubble = true;
-              aoAbrirPoi?.(poi.id);
-            }}
-            onTap={(e) => {
-              if (!interativo) return;
-              e.cancelBubble = true;
-              aoAbrirPoi?.(poi.id);
-            }}
-          >
-            <Circle radius={13} fill={cor} stroke={c.bg} strokeWidth={1} />
-            <Text
-              x={-13}
-              y={-6}
-              width={26}
-              align="center"
-              text={String(poi.numero)}
-              fill={c.white}
-              fontSize={12}
-              fontStyle="bold"
-              listening={false}
-            />
-          </Group>
-        );
-      })}
+      {pois.map((poi) => (
+        <Group
+          key={poi.id}
+          x={poi.x}
+          y={poi.y}
+          scaleX={inv}
+          scaleY={inv}
+          draggable={arrastavel}
+          listening={interativo || arrastavel}
+          onMouseEnter={(e) => {
+            if (arrastavel) definirCursor(e.target, 'grab');
+            else if (interativo) definirCursor(e.target, 'pointer');
+            // Por cima dos vizinhos, para a etiqueta não ficar atrás de outro marcador.
+            e.currentTarget.moveToTop();
+            setHoverId(poi.id);
+          }}
+          onMouseLeave={(e) => {
+            definirCursor(e.target, '');
+            setHoverId((atual) => (atual === poi.id ? null : atual));
+          }}
+          onDragStart={(e) => {
+            if (arrastavel) definirCursor(e.target, 'grabbing');
+          }}
+          onDragEnd={(e) => {
+            if (!arrastavel) return;
+            definirCursor(e.target, 'grab');
+            aoMoverPoi?.(poi.id, { x: e.target.x(), y: e.target.y() });
+          }}
+          onClick={(e) => {
+            if (!interativo) return;
+            e.cancelBubble = true;
+            aoAbrirPoi?.(poi.id);
+          }}
+          onTap={(e) => {
+            if (!interativo) return;
+            e.cancelBubble = true;
+            aoAbrirPoi?.(poi.id);
+          }}
+        >
+          <MarcadorDePoi
+            numero={poi.numero}
+            nome={poi.nome}
+            descoberto={poiTudoDescoberto(poi)}
+            hover={hoverId === poi.id}
+          />
+        </Group>
+      ))}
     </Layer>
   );
 });

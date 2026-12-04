@@ -7,6 +7,8 @@ const NOMES = [
   'map-room',
   'map-grid',
   'map-darkness',
+  'map-poi-vidro',
+  'map-poi-descoberto',
   'red-a40',
   'red-hi',
   'red',
@@ -19,6 +21,7 @@ const NOMES = [
   'text',
   'white',
   'black',
+  'black-a85',
   'paper',
   'ink',
 ] as const;
