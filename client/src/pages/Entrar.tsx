@@ -33,6 +33,8 @@ import {
 const extraDaRecusa = (mensagem: string) =>
   mensagem.includes('não conferem') ? ' Depois de 5 tentativas, espere 1 minuto.' : '';
 
+const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 /** Erros que o login pelo Discord manda de volta em ?erro=. */
 const ERROS_DO_DISCORD: Record<string, string> = {
   'estado-invalido': 'O login expirou ou veio de outra aba. Tente de novo.',
@@ -44,63 +46,138 @@ const ERROS_DO_DISCORD: Record<string, string> = {
 };
 
 /**
- * "Esqueci a senha" com SMTP (4.21): manda um link de uso único, que vale 30 minutos. A resposta é
- * a mesma exista a conta ou não.
+ * Visualização dedicada de "Recuperar senha" (4.21): substitui o formulário de login e manda
+ * um link de uso único válido por 30 minutos. A resposta é a mesma exista a conta ou não.
  */
-function PedirLink({ emailInicial }: { emailInicial: string }) {
-  const [email, setEmail] = useState(emailInicial);
+function VistaRecuperarSenha({
+  emailInicial,
+  comSmtp,
+  aoVoltar,
+}: {
+  emailInicial: string;
+  comSmtp: boolean;
+  aoVoltar: () => void;
+}) {
+  const [email, setEmail] = useState(emailInicial.trim());
   const [enviado, setEnviado] = useState<string | null>(null);
   const [falha, setFalha] = useState<Falha | null>(null);
+  const campoEmail = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    document.title = tituloDaPagina('Recuperar senha');
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    if (comSmtp && !emailInicial.trim()) {
+      campoEmail.current?.focus();
+    }
+  }, [comSmtp, emailInicial]);
+
+  const emailLimpo = email.trim();
+  const emailValido = EMAIL_VALIDO.test(emailLimpo);
+
   const envio = useEnvio(async () => {
     setFalha(null);
     try {
       await pedir('/api/auth/esqueci', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email: emailLimpo }),
       });
-      setEnviado(email.trim());
+      setEnviado(emailLimpo);
     } catch (erro) {
       setFalha(interpretarFalha(erro));
     }
   });
 
-  if (enviado) {
-    return (
-      <Note>
-        Se houver uma conta com {enviado}, mandamos um link para criar uma senha nova. Ele vale por
-        30 minutos e funciona uma vez só. Confira também a caixa de spam.
-      </Note>
-    );
-  }
   const camposComErro = falha?.tipo === 'campos' ? falha.campos : {};
+
   return (
-    <div className="col" style={{ gap: 10 }} role="group" aria-label="Recuperar a senha">
-      <Field
-        label="E-mail da conta"
-        help="Mandamos um link para você criar uma senha nova."
-        error={camposComErro['email']}
-      >
-        <Input
-          type="email"
-          autoComplete="email"
-          value={email}
-          onChange={(e) => {
-            setEmail(e.target.value);
-          }}
-        />
-      </Field>
-      <Button
-        size="sm"
-        icon={<Icon name="send" size="sm" />}
-        loading={envio.enviando}
-        disabled={!email.trim()}
-        onClick={() => void envio.enviar()}
-      >
-        Mandar link
-      </Button>
-      <AvisoDeFalha falha={falha} tentarDeNovo={() => void envio.enviar()} />
-    </div>
+    <>
+      {comSmtp && !enviado && (
+        <button type="button" className="acesso-voltar" onClick={aoVoltar}>
+          <Icon name="back" size="sm" />
+          <span>Voltar para o login</span>
+        </button>
+      )}
+
+      <div className="col acesso-titulo" style={{ gap: 6 }}>
+        <h1 className="h1">Recuperar senha</h1>
+        <p className="muted">
+          Informe o e-mail da sua conta. Enviaremos um link para você criar uma nova senha.
+        </p>
+      </div>
+
+      {!comSmtp ? (
+        <div className="col" style={{ gap: 16 }}>
+          <Note>
+            Peça ao mestre do seu grupo para redefinir sua senha. Ele recebe uma senha provisória
+            para mandar a você.
+          </Note>
+          <Button
+            type="button"
+            variant="secondary"
+            wide
+            className="grande"
+            icon={<Icon name="back" size="sm" />}
+            onClick={aoVoltar}
+          >
+            Voltar para o login
+          </Button>
+        </div>
+      ) : enviado ? (
+        <div className="col" style={{ gap: 16 }}>
+          <Banner tone="ok">
+            Link enviado para {enviado}. Verifique sua caixa de entrada e spam.
+          </Banner>
+          <p className="small muted">O link vale por 30 minutos e funciona uma vez só.</p>
+          <Button
+            type="button"
+            variant="secondary"
+            wide
+            className="grande"
+            icon={<Icon name="back" size="sm" />}
+            onClick={aoVoltar}
+          >
+            Voltar para o login
+          </Button>
+        </div>
+      ) : (
+        <>
+          <form
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (emailValido) void envio.enviar();
+            }}
+          >
+            <Field label="E-mail da conta" error={camposComErro['email']}>
+              <Input
+                ref={campoEmail}
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                }}
+              />
+            </Field>
+            <Button
+              type="submit"
+              variant="primary"
+              wide
+              className="grande"
+              icon={<Icon name="send" size="sm" />}
+              loading={envio.enviando}
+              disabled={!emailValido}
+            >
+              Enviar link
+            </Button>
+          </form>
+          <AvisoDeFalha falha={falha} tentarDeNovo={() => void envio.enviar()} />
+        </>
+      )}
+    </>
   );
 }
 
@@ -115,13 +192,28 @@ export function Entrar() {
   const [manter, setManter] = useState(true);
   const { email, setEmail, senha, setSenha, enviando, falha, enviar, camposComErro } =
     useEntrarPorEmail(manter);
-  const [esqueci, setEsqueci] = useState(false);
+  const [modo, setModo] = useState<'login' | 'recuperar'>('login');
   const primeiroCampo = useRef<HTMLInputElement>(null);
+  const emailRef = useRef(email);
 
   useEffect(() => {
+    emailRef.current = email;
+  }, [email]);
+
+  useEffect(() => {
+    if (modo !== 'login') return;
     document.title = tituloDaPagina('Entrar');
-    primeiroCampo.current?.focus();
-  }, []);
+    if (!emailRef.current.trim()) {
+      primeiroCampo.current?.focus();
+    }
+  }, [modo]);
+
+  function trocarModo(proximo: 'login' | 'recuperar') {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    setModo(proximo);
+  }
 
   // Ao entrar, a sessão vira "logado" e este <Navigate> leva à página pedida.
   if (sessao.estado === 'logado') return <Navigate to={voltar} replace />;
@@ -142,113 +234,116 @@ export function Entrar() {
       <div className="so-cel">
         <Marca />
       </div>
-      <div className="col acesso-titulo" style={{ gap: 6 }}>
-        <h1 className="h1">Entrar</h1>
-        <p className="muted so-pc">Bem-vindo de volta à MEMBRANA.</p>
-        <p className="small muted so-cel">Uma conta serve para jogar e para mestrar.</p>
-      </div>
 
-      {erroDoDiscord && (
-        <Banner tone="err">
-          {ERROS_DO_DISCORD[erroDoDiscord] ?? 'Não deu para entrar. Tente de novo.'}
-        </Banner>
-      )}
-
-      {discord !== false && (
+      {modo === 'recuperar' ? (
+        <VistaRecuperarSenha
+          emailInicial={email}
+          comSmtp={opcoes?.recuperarSenha === true}
+          aoVoltar={() => {
+            trocarModo('login');
+          }}
+        />
+      ) : (
         <>
-          <BotaoDiscord href={linkDoDiscord(manter, voltar)}>Entrar com Discord</BotaoDiscord>
-          <Ou />
+          <div className="col acesso-titulo" style={{ gap: 6 }}>
+            <h1 className="h1">Entrar</h1>
+            <p className="muted so-pc">Bem-vindo de volta à MEMBRANA.</p>
+            <p className="small muted so-cel">Uma conta serve para jogar e para mestrar.</p>
+          </div>
+
+          {erroDoDiscord && (
+            <Banner tone="err">
+              {ERROS_DO_DISCORD[erroDoDiscord] ?? 'Não deu para entrar. Tente de novo.'}
+            </Banner>
+          )}
+
+          {discord !== false && (
+            <>
+              <BotaoDiscord href={linkDoDiscord(manter, voltar)}>Entrar com Discord</BotaoDiscord>
+              <Ou />
+            </>
+          )}
+
+          <form noValidate onSubmit={(e) => void enviar(e)}>
+            <Field label="E-mail" error={camposComErro['email']}>
+              <Input
+                ref={primeiroCampo}
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                }}
+              />
+            </Field>
+            <Field
+              label="Senha"
+              error={camposComErro['senha']}
+              labelExtra={
+                <button
+                  type="button"
+                  className="acesso-link"
+                  onClick={() => {
+                    trocarModo('recuperar');
+                  }}
+                >
+                  <span className="so-pc">Esqueci a senha</span>
+                  <span className="so-cel">Esqueci</span>
+                </button>
+              }
+            >
+              <CampoSenha
+                autoComplete="current-password"
+                value={senha}
+                onChange={(e) => {
+                  setSenha(e.target.value);
+                }}
+              />
+            </Field>
+            <div className="so-pc">
+              <Checkbox
+                label="Manter conectado neste aparelho"
+                checked={manter}
+                onChange={(e) => {
+                  setManter(e.target.checked);
+                }}
+              />
+            </div>
+            <Button type="submit" variant="primary" wide loading={enviando} className="grande">
+              Entrar
+            </Button>
+          </form>
+
+          <AvisoDeFalha falha={falha} tentarDeNovo={() => void enviar()} extra={extraDaRecusa} />
+
+          <hr className="hr so-pc" />
+          <div className="rodape">
+            <p>
+              <span className="so-pc">Ainda não tem conta? </span>
+              <span className="so-cel">Não tem conta? </span>
+              <Link
+                to={`/criar-conta${voltar === '/' ? '' : `?voltar=${encodeURIComponent(voltar)}`}`}
+              >
+                Criar conta
+              </Link>
+            </p>
+            <p className="small muted">
+              <span className="so-pc">Recebeu um convite? Abra o link do convite ou </span>
+              <span className="so-cel">Tem convite? </span>
+              <Link to="/convite">
+                <span className="so-pc">digite o código</span>
+                <span className="so-cel">Digite o código</span>
+              </Link>
+              <span className="so-pc">.</span>
+            </p>
+            {opcoes?.demo && (
+              <p className="small muted">
+                Quer testar com contas prontas? <Link to="/demo">Abrir modo demo</Link>.
+              </p>
+            )}
+          </div>
         </>
       )}
-
-      <form noValidate onSubmit={(e) => void enviar(e)}>
-        <Field label="E-mail" error={camposComErro['email']}>
-          <Input
-            ref={primeiroCampo}
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-            }}
-          />
-        </Field>
-        <div className="col" style={{ gap: 10 }}>
-          <Field
-            label="Senha"
-            error={camposComErro['senha']}
-            labelExtra={
-              <button
-                type="button"
-                className="acesso-link"
-                aria-expanded={esqueci}
-                onClick={() => {
-                  setEsqueci(!esqueci);
-                }}
-              >
-                <span className="so-pc">Esqueci a senha</span>
-                <span className="so-cel">Esqueci</span>
-              </button>
-            }
-          >
-            <CampoSenha
-              autoComplete="current-password"
-              value={senha}
-              onChange={(e) => {
-                setSenha(e.target.value);
-              }}
-            />
-          </Field>
-          {esqueci &&
-            (opcoes?.recuperarSenha ? (
-              <PedirLink emailInicial={email} />
-            ) : (
-              <Note>
-                Peça ao mestre do seu grupo para redefinir sua senha. Ele recebe uma senha
-                provisória para mandar a você.
-              </Note>
-            ))}
-        </div>
-        <div className="so-pc">
-          <Checkbox
-            label="Manter conectado neste aparelho"
-            checked={manter}
-            onChange={(e) => {
-              setManter(e.target.checked);
-            }}
-          />
-        </div>
-        <Button type="submit" variant="primary" wide loading={enviando} className="grande">
-          Entrar
-        </Button>
-      </form>
-
-      <AvisoDeFalha falha={falha} tentarDeNovo={() => void enviar()} extra={extraDaRecusa} />
-
-      <hr className="hr so-pc" />
-      <div className="rodape">
-        <p>
-          <span className="so-pc">Ainda não tem conta? </span>
-          <span className="so-cel">Não tem conta? </span>
-          <Link to={`/criar-conta${voltar === '/' ? '' : `?voltar=${encodeURIComponent(voltar)}`}`}>
-            Criar conta
-          </Link>
-        </p>
-        <p className="small muted">
-          <span className="so-pc">Recebeu um convite? Abra o link do convite ou </span>
-          <span className="so-cel">Tem convite? </span>
-          <Link to="/convite">
-            <span className="so-pc">digite o código</span>
-            <span className="so-cel">Digite o código</span>
-          </Link>
-          <span className="so-pc">.</span>
-        </p>
-        {opcoes?.demo && (
-          <p className="small muted">
-            Quer testar com contas prontas? <Link to="/demo">Abrir modo demo</Link>.
-          </p>
-        )}
-      </div>
     </TelaDeAcesso>
   );
 }

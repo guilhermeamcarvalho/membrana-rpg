@@ -219,6 +219,28 @@ textarea.fld {
   color: var(--ink);
   font-family: var(--f-doc);
 }
+/* Corrige o fundo azul-acinzentado padrão do preenchimento automático do navegador. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover {
+  box-shadow: 0 0 0 1000px var(--field) inset;
+  -webkit-text-fill-color: var(--text);
+  caret-color: var(--text);
+  transition: background-color 9999s ease-out 0s;
+}
+input:-webkit-autofill:focus {
+  box-shadow:
+    0 0 0 1000px var(--field) inset,
+    0 0 0 2px var(--focus-ring);
+  -webkit-text-fill-color: var(--text);
+  caret-color: var(--text);
+}
+input.fld.paper:-webkit-autofill,
+input.fld.paper:-webkit-autofill:hover,
+input.fld.paper:-webkit-autofill:focus {
+  box-shadow: 0 0 0 1000px var(--paper-2) inset;
+  -webkit-text-fill-color: var(--ink);
+  caret-color: var(--ink);
+}
 .help {
   font-size: var(--t-sm);
   color: var(--muted);

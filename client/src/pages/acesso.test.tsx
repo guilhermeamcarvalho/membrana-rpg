@@ -140,16 +140,23 @@ describe('Entrar', () => {
     expect(senha.getAttribute('type')).toBe('text');
   });
 
-  it('"Esqueci a senha" explica que o mestre redefine', async () => {
+  it('"Esqueci a senha" troca para Recuperar senha, explica que o mestre redefine e volta ao login', async () => {
     servidor({});
     abrir('/entrar');
 
     fireEvent.click(await screen.findByRole('button', { name: /Esqueci/ }));
 
+    expect(screen.getByRole('heading', { name: 'Recuperar senha' })).toBeDefined();
+    expect(screen.queryByLabelText('Senha')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Entrar' })).toBeNull();
     expect(screen.getByText(/Peça ao mestre/)).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar para o login' }));
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeDefined();
+    expect(screen.getByLabelText('Senha')).toBeDefined();
   });
 
-  it('com SMTP, "Esqueci a senha" manda o link para o e-mail digitado', async () => {
+  it('com SMTP, "Esqueci a senha" pré-preenche o e-mail, envia o link e permite voltar ao login', async () => {
     const chamadas = servidor({
       '/api/auth/opcoes': [{ status: 200, corpo: { discord: false, recuperarSenha: true } }],
       '/api/auth/esqueci': [{ status: 200 }],
@@ -158,16 +165,51 @@ describe('Entrar', () => {
 
     digitar('E-mail', 'marta@exemplo.com');
     fireEvent.click(await screen.findByRole('button', { name: /Esqueci/ }));
-    expect(screen.queryByText(/Peça ao mestre/)).toBeNull();
-    expect(screen.getByLabelText<HTMLInputElement>('E-mail da conta').value).toBe(
-      'marta@exemplo.com',
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Mandar link' }));
 
-    expect(await screen.findByText(/mandamos um link para criar uma senha nova/)).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'Recuperar senha' })).toBeDefined();
+    expect(screen.queryByText(/Peça ao mestre/)).toBeNull();
+    expect(screen.queryByLabelText('Senha')).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Entrar' })).toBeNull();
+
+    const campo = screen.getByLabelText<HTMLInputElement>('E-mail da conta');
+    expect(campo.value).toBe('marta@exemplo.com');
+    expect(document.activeElement).not.toBe(campo);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar link' }));
+
+    expect(
+      await screen.findByText(
+        'Link enviado para marta@exemplo.com. Verifique sua caixa de entrada e spam.',
+      ),
+    ).toBeDefined();
     expect(chamadas.find((c) => c.url === '/api/auth/esqueci')?.corpo).toEqual({
       email: 'marta@exemplo.com',
     });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar para o login' }));
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeDefined();
+    expect(screen.getByLabelText('Senha')).toBeDefined();
+  });
+
+  it('em Recuperar senha com e-mail vazio, foca o campo e só libera Enviar link com e-mail válido', async () => {
+    servidor({
+      '/api/auth/opcoes': [{ status: 200, corpo: { discord: false, recuperarSenha: true } }],
+    });
+    abrir('/entrar');
+
+    fireEvent.click(await screen.findByRole('button', { name: /Esqueci/ }));
+
+    const campo = screen.getByLabelText<HTMLInputElement>('E-mail da conta');
+    expect(document.activeElement).toBe(campo);
+    const botao = screen.getByRole('button', { name: 'Enviar link' });
+    expect(botao.hasAttribute('disabled')).toBe(true);
+
+    fireEvent.change(campo, { target: { value: 'nao-e-email' } });
+    expect(botao.hasAttribute('disabled')).toBe(true);
+
+    fireEvent.change(campo, { target: { value: 'marta@exemplo.com' } });
+    expect(botao.hasAttribute('disabled')).toBe(false);
   });
 
   it('leva para Criar conta', async () => {
