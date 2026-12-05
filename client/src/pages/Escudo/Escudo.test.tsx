@@ -569,7 +569,7 @@ describe('Escudo do mestre', () => {
     expect(await screen.findByText('Aberta')).toBeDefined();
   });
 
-  it('edita título e segmentos de um relógio em modal, mantendo o progresso limitado ao novo total (#218)', async () => {
+  it('edita título e segmentos de um relógio em modal, mantendo o progresso limitado ao novo total (issue 218)', async () => {
     abrirEscudo();
     expect(await screen.findByText('A Membrana afina')).toBeDefined();
     expect(screen.getByText('0/6 segmentos')).toBeDefined();

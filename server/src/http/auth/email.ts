@@ -99,9 +99,16 @@ export function rotasDeEmail(app: FastifyInstance) {
       return criado;
     });
 
+    if (app.correio) {
+      // Com SMTP, a conta precisa confirmar o e-mail antes de entrar.
+      await enviarConfirmacao(app, request, usuario);
+      return reply.status(201).send({
+        usuario: { ...usuario, emailConfirmado: false },
+        precisaConfirmar: true,
+      });
+    }
+
     gravarCookie(reply, app.config, criarSessao(app.db, usuario.id, dados.manter), dados.manter);
-    // Com SMTP, o link de confirmação vai agora; sem ele, nada muda.
-    await enviarConfirmacao(app, request, usuario);
     return reply.status(201).send({ usuario: { ...usuario, emailConfirmado: false } });
   });
 
@@ -113,6 +120,14 @@ export function rotasDeEmail(app: FastifyInstance) {
     // se o e-mail existe. A mensagem é a mesma para e-mail e para senha errados.
     const confere = await conferirSenha(dados.senha, conta?.hash ?? (await hashParaComparar()));
     if (!conta || !confere) throw CREDENCIAIS;
+
+    if (app.correio && conta.emailConfirmadoEm === null) {
+      throw new ErroDaApi(
+        403,
+        'EMAIL_NAO_CONFIRMADO',
+        'Confirme seu e-mail antes de entrar. Verifique sua caixa de entrada e spam.',
+      );
+    }
 
     const usuario = {
       id: conta.id,

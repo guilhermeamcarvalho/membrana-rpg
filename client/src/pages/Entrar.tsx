@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { tituloDaPagina } from '@membrana/shared';
 import { useMe } from '../auth/sessao.tsx';
-import { pedir } from '../auth/api.ts';
+import { ErroDaApi, pedir } from '../auth/api.ts';
 import {
   Banner,
   Button,
@@ -186,6 +186,7 @@ export function Entrar() {
   const [params] = useSearchParams();
   const voltar = caminhoSeguro(params.get('voltar'));
   const erroDoDiscord = params.get('erro');
+  const statusEmail = params.get('email');
   const opcoes = useOpcoesDeAcesso();
   const discord = opcoes ? opcoes.discord : null;
 
@@ -193,6 +194,9 @@ export function Entrar() {
   const { email, setEmail, senha, setSenha, enviando, falha, enviar, camposComErro } =
     useEntrarPorEmail(manter);
   const [modo, setModo] = useState<'login' | 'recuperar'>('login');
+  const [reenvioLogin, setReenvioLogin] = useState<
+    { estado: 'ocioso' | 'enviando' | 'enviado' } | { estado: 'erro'; mensagem: string }
+  >({ estado: 'ocioso' });
   const primeiroCampo = useRef<HTMLInputElement>(null);
   const emailRef = useRef(email);
 
@@ -213,6 +217,28 @@ export function Entrar() {
       document.activeElement.blur();
     }
     setModo(proximo);
+  }
+
+  async function reenviarDoLogin() {
+    const limpo = email.trim();
+    if (!limpo || reenvioLogin.estado === 'enviando') return;
+    setReenvioLogin({ estado: 'enviando' });
+    try {
+      await pedir('/api/auth/reenviar-confirmacao', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: limpo }),
+      });
+      setReenvioLogin({ estado: 'enviado' });
+    } catch (erro) {
+      setReenvioLogin({
+        estado: 'erro',
+        mensagem:
+          erro instanceof ErroDaApi
+            ? erro.message
+            : 'Não deu para reenviar o e-mail. Tente de novo.',
+      });
+    }
   }
 
   // Ao entrar, a sessão vira "logado" e este <Navigate> leva à página pedida.
@@ -251,6 +277,15 @@ export function Entrar() {
             <p className="small muted so-cel">Uma conta serve para jogar e para mestrar.</p>
           </div>
 
+          {statusEmail === 'confirmado' && (
+            <Banner tone="ok">E-mail confirmado! Agora você já pode entrar na sua conta.</Banner>
+          )}
+          {statusEmail === 'invalido' && (
+            <Banner tone="err">
+              Este link de confirmação é inválido ou expirou. Tente entrar para pedir um novo link.
+            </Banner>
+          )}
+
           {erroDoDiscord && (
             <Banner tone="err">
               {ERROS_DO_DISCORD[erroDoDiscord] ?? 'Não deu para entrar. Tente de novo.'}
@@ -264,7 +299,13 @@ export function Entrar() {
             </>
           )}
 
-          <form noValidate onSubmit={(e) => void enviar(e)}>
+          <form
+            noValidate
+            onSubmit={(e) => {
+              setReenvioLogin({ estado: 'ocioso' });
+              void enviar(e);
+            }}
+          >
             <Field label="E-mail" error={camposComErro['email']}>
               <Input
                 ref={primeiroCampo}
@@ -273,6 +314,7 @@ export function Entrar() {
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
+                  setReenvioLogin({ estado: 'ocioso' });
                 }}
               />
             </Field>
@@ -315,6 +357,32 @@ export function Entrar() {
           </form>
 
           <AvisoDeFalha falha={falha} tentarDeNovo={() => void enviar()} extra={extraDaRecusa} />
+
+          {falha?.tipo === 'recusa' && falha.codigo === 'EMAIL_NAO_CONFIRMADO' && (
+            <div className="col" style={{ gap: 8 }}>
+              <Button
+                type="button"
+                variant="secondary"
+                wide
+                loading={reenvioLogin.estado === 'enviando'}
+                disabled={!email.trim() || reenvioLogin.estado === 'enviado'}
+                onClick={() => {
+                  void reenviarDoLogin();
+                }}
+              >
+                Reenviar e-mail de confirmação
+              </Button>
+              {reenvioLogin.estado === 'enviado' && (
+                <Note>
+                  Enviamos um novo link de confirmação para {email.trim()}. Confira a caixa de
+                  entrada e o spam.
+                </Note>
+              )}
+              {reenvioLogin.estado === 'erro' && (
+                <Banner tone="err">{reenvioLogin.mensagem}</Banner>
+              )}
+            </div>
+          )}
 
           <hr className="hr so-pc" />
           <div className="rodape">

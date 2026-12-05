@@ -30,11 +30,22 @@ function servidor(rotas: Record<string, Resposta[]>) {
     const proxima = fila && fila.length > 1 ? fila.shift() : fila?.[0];
     if (!proxima) return Promise.resolve(new Response('{}', { status: 404 }));
     if (proxima === 'sem-rede') return Promise.reject(new TypeError('Failed to fetch'));
-    if (proxima.status < 300 && url !== '/api/auth/opcoes' && url !== '/api/auth/esqueci') {
+    const precisaConfirmar =
+      url === '/api/auth/cadastro' &&
+      Boolean((proxima.corpo as { precisaConfirmar?: boolean } | undefined)?.precisaConfirmar);
+    if (
+      proxima.status < 300 &&
+      url !== '/api/auth/opcoes' &&
+      url !== '/api/auth/esqueci' &&
+      url !== '/api/auth/reenviar-confirmacao' &&
+      !precisaConfirmar
+    ) {
       logado = true;
     }
     return Promise.resolve(
-      new Response(JSON.stringify(proxima.corpo ?? {}), { status: proxima.status }),
+      proxima.status === 204
+        ? new Response(null, { status: 204 })
+        : new Response(JSON.stringify(proxima.corpo ?? {}), { status: proxima.status }),
     );
   });
   return chamadas;
@@ -112,6 +123,42 @@ describe('Entrar', () => {
     const aviso = await screen.findByRole('alert');
     expect(aviso.textContent).toContain('E-mail ou senha não conferem.');
     expect(aviso.textContent).toContain('Depois de 5 tentativas, espere 1 minuto.');
+  });
+
+  it('mostra aviso de e-mail confirmado e permite reenviar quando recebe 403 EMAIL_NAO_CONFIRMADO', async () => {
+    const chamadas = servidor({
+      '/api/auth/entrar': [
+        {
+          status: 403,
+          corpo: {
+            erro: {
+              codigo: 'EMAIL_NAO_CONFIRMADO',
+              mensagem: 'Confirme seu e-mail antes de entrar.',
+            },
+          },
+        },
+      ],
+      '/api/auth/reenviar-confirmacao': [{ status: 204 }],
+    });
+    abrir('/entrar?email=confirmado');
+
+    expect(
+      await screen.findByText('E-mail confirmado! Agora você já pode entrar na sua conta.'),
+    ).toBeDefined();
+
+    digitar('E-mail', 'marta@exemplo.com');
+    digitar('Senha', 'mare-de-concreto');
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Confirme seu e-mail antes de entrar.',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reenviar e-mail de confirmação' }));
+    expect(await screen.findByText(/Enviamos um novo link de confirmação/)).toBeDefined();
+    expect(chamadas.find((c) => c.url === '/api/auth/reenviar-confirmacao')?.corpo).toEqual({
+      email: 'marta@exemplo.com',
+    });
   });
 
   it('erro de rede mostra o aviso com "tentar de novo", que reenvia', async () => {
@@ -225,10 +272,11 @@ describe('Entrar', () => {
 });
 
 describe('Criar conta', () => {
-  async function preencher(senha = 'mare-de-concreto-7') {
+  async function preencher(senha = 'mare-de-concreto-7', confirmacao = senha) {
     digitar('Nome que aparece na mesa', 'Marta Quintela');
     digitar('E-mail', 'marta@exemplo.com');
     digitar('Senha', senha);
+    digitar('Confirmar senha', confirmacao);
     await Promise.resolve();
   }
 
@@ -250,10 +298,15 @@ describe('Criar conta', () => {
     expect(screen.getByText(/Senha fraca: use pelo menos 10 caracteres/)).toBeDefined();
 
     digitar('Senha', 'mare-de-concreto-7');
-    expect(botao.hasAttribute('disabled')).toBe(true);
+    digitar('Confirmar senha', 'outra-senha-diferente');
     expect(screen.getByText('Senha boa')).toBeDefined();
+    expect(screen.getByText('As duas senhas não são iguais.')).toBeDefined();
 
     fireEvent.click(screen.getByRole('checkbox'));
+    expect(botao.hasAttribute('disabled')).toBe(true);
+
+    digitar('Confirmar senha', 'mare-de-concreto-7');
+    expect(screen.queryByText('As duas senhas não são iguais.')).toBeNull();
     expect(botao.hasAttribute('disabled')).toBe(false);
   });
 
@@ -302,6 +355,31 @@ describe('Criar conta', () => {
     expect(chamadas.find((c) => c.url === '/api/auth/cadastro')?.corpo).toMatchObject({
       nome: 'Marta Quintela',
       aceite: true,
+    });
+  });
+
+  it('quando exige confirmação, mostra tela de confirmar e-mail sem entrar e permite reenviar', async () => {
+    const chamadas = servidor({
+      '/api/auth/cadastro': [{ status: 201, corpo: { precisaConfirmar: true } }],
+      '/api/auth/reenviar-confirmacao': [{ status: 204 }],
+    });
+    abrir('/criar-conta');
+    await screen.findByLabelText('E-mail');
+    await preencher();
+    fireEvent.click(screen.getByRole('checkbox'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Criar conta' }));
+
+    expect(await screen.findByRole('heading', { name: 'Confirme seu e-mail' })).toBeDefined();
+    expect(screen.getByTestId('endereco').textContent).toBe('/criar-conta');
+    expect(screen.getByRole('link', { name: 'Ir para o login' }).getAttribute('href')).toBe(
+      '/entrar',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reenviar e-mail de confirmação' }));
+    expect(await screen.findByText(/Enviamos outro link de confirmação/)).toBeDefined();
+    expect(chamadas.find((c) => c.url === '/api/auth/reenviar-confirmacao')?.corpo).toEqual({
+      email: 'marta@exemplo.com',
     });
   });
 });

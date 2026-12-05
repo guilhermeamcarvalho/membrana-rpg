@@ -28,9 +28,13 @@ async function montar(comCorreio = true) {
 const sessao = (r: { cookies: { name: string; value: string }[] }) =>
   r.cookies.find((c) => c.name === 'membrana_sessao')?.value ?? '';
 
-/** Cria a conta da Marta; devolve o cookie da sessão aberta no cadastro. */
-async function cadastrar(a: FastifyInstance) {
-  return sessao(await a.inject({ method: 'POST', url: '/api/auth/cadastro', payload: MARTA }));
+/** Cria a conta da Marta; quando informado `enviadas`, confirma o e-mail e entra para devolver a sessão. */
+async function cadastrar(a: FastifyInstance, enviadas?: { texto: string }[]) {
+  const r = await a.inject({ method: 'POST', url: '/api/auth/cadastro', payload: MARTA });
+  if (!enviadas) return sessao(r);
+  const codigo = /codigo=([\w-]+)/.exec(enviadas.at(-1)?.texto ?? '')?.[1] ?? '';
+  await a.inject({ method: 'GET', url: `/api/auth/confirmar-email?codigo=${codigo}` });
+  return sessao(await entrar(a, MARTA.senha));
 }
 
 const esqueci = (a: FastifyInstance, email: string, ip = '10.0.0.1') =>
@@ -53,7 +57,7 @@ function codigoDoLink(enviadas: { texto: string }[]): string {
 describe('esqueci a senha', () => {
   it('manda o link; ele troca a senha, derruba as outras sessões e já entra', async () => {
     const { a, correio } = await montar();
-    const antiga = await cadastrar(a);
+    const antiga = await cadastrar(a, correio.enviadas);
     correio.enviadas.length = 0;
 
     expect((await esqueci(a, ' Marta@Exemplo.com ')).statusCode).toBe(204);

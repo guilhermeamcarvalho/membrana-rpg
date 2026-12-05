@@ -30,12 +30,23 @@ async function cadastrar(a: FastifyInstance) {
   return { r, cookies: { membrana_sessao: sessao } };
 }
 
+function entrar(a: FastifyInstance, email = MARTA.email, senha = MARTA.senha) {
+  return a.inject({ method: 'POST', url: '/api/auth/entrar', payload: { email, senha } });
+}
+
 const codigoDo = (texto: string) => /codigo=([\w-]+)/.exec(texto)?.[1] ?? '';
 
 describe('confirmação de e-mail (com SMTP)', () => {
-  it('o cadastro manda o link; abrir o link confirma o e-mail', async () => {
+  it('o cadastro manda o link sem abrir sessão; só entra depois de confirmar', async () => {
     const { a, enviadas } = await montar();
-    const { cookies } = await cadastrar(a);
+    const { r: cadastro, cookies } = await cadastrar(a);
+
+    expect(cadastro.statusCode).toBe(201);
+    expect(cadastro.json()).toMatchObject({
+      precisaConfirmar: true,
+      usuario: { email: MARTA.email, emailConfirmado: false },
+    });
+    expect(cookies.membrana_sessao).toBe('');
 
     expect(enviadas).toHaveLength(1);
     expect(enviadas[0]).toMatchObject({
@@ -44,19 +55,39 @@ describe('confirmação de e-mail (com SMTP)', () => {
     });
     expect(enviadas[0]?.texto).toContain('http://localhost:5173/api/auth/confirmar-email?codigo=');
 
+    // Antes de confirmar, senha errada continua 401 e senha certa bloqueia com 403.
+    const senhaErrada = await entrar(a, MARTA.email, 'errada');
+    expect(senhaErrada.statusCode).toBe(401);
+    const bloqueado = await entrar(a);
+    expect(bloqueado.statusCode).toBe(403);
+    expect(bloqueado.json()).toMatchObject({ erro: { codigo: 'EMAIL_NAO_CONFIRMADO' } });
+    expect(bloqueado.cookies.find((c) => c.name === 'membrana_sessao')).toBeUndefined();
+
+    // Abrir o link confirma e redireciona para o login; depois disso entra normalmente.
     const r = await a.inject({
       method: 'GET',
       url: `/api/auth/confirmar-email?codigo=${codigoDo(enviadas[0]?.texto ?? '')}`,
     });
-    expect(r.headers.location).toBe('/perfil?email=confirmado');
-    const eu = await a.inject({ method: 'GET', url: '/api/me', cookies });
+    expect(r.headers.location).toBe('/entrar?email=confirmado');
+
+    const login = await entrar(a);
+    expect(login.statusCode).toBe(200);
+    const sessao = login.cookies.find((c) => c.name === 'membrana_sessao')?.value ?? '';
+    expect(sessao.length).toBeGreaterThan(10);
+
+    const eu = await a.inject({
+      method: 'GET',
+      url: '/api/me',
+      cookies: { membrana_sessao: sessao },
+    });
     expect(eu.json()).toMatchObject({ usuario: { emailConfirmado: true } });
+
     // O código vale uma vez só.
     const deNovo = await a.inject({
       method: 'GET',
       url: `/api/auth/confirmar-email?codigo=${codigoDo(enviadas[0]?.texto ?? '')}`,
     });
-    expect(deNovo.headers.location).toBe('/perfil?email=invalido');
+    expect(deNovo.headers.location).toBe('/entrar?email=invalido');
   });
 
   it('código vencido ou inventado não confirma', async () => {
@@ -75,45 +106,57 @@ describe('confirmação de e-mail (com SMTP)', () => {
         method: 'GET',
         url: `/api/auth/confirmar-email?codigo=${codigo}`,
       });
-      expect(r.headers.location).toBe('/perfil?email=invalido');
+      expect(r.headers.location).toBe('/entrar?email=invalido');
     }
     expect(a.db.select().from(schema.users).get()?.emailConfirmadoEm).toBeNull();
   });
 
-  it('SMTP fora do ar não impede o cadastro; reenviar avisa que falhou', async () => {
+  it('SMTP fora do ar não impede o cadastro; reenviar por e-mail avisa que falhou', async () => {
     const correio = correioDeTeste();
     correio.falharDaquiPraFrente();
     const { a } = await montar(correio);
 
-    const { r, cookies } = await cadastrar(a);
+    const { r } = await cadastrar(a);
     expect(r.statusCode).toBe(201);
     const reenvio = await a.inject({
       method: 'POST',
       url: '/api/auth/reenviar-confirmacao',
-      cookies,
+      payload: { email: MARTA.email },
     });
     expect(reenvio.statusCode).toBe(502);
   });
 
-  it('reenviar manda outro link; depois de confirmado, recusa; e tem limite', async () => {
+  it('reenviar sem login manda outro link, respeita limite e não revela e-mails desconhecidos', async () => {
     const { a, enviadas } = await montar();
-    const { cookies } = await cadastrar(a);
+    await cadastrar(a);
+
+    const desconhecido = await a.inject({
+      method: 'POST',
+      url: '/api/auth/reenviar-confirmacao',
+      payload: { email: 'ninguem@exemplo.com' },
+    });
+    expect(desconhecido.statusCode).toBe(204);
+    expect(enviadas).toHaveLength(1);
 
     const reenvio = await a.inject({
       method: 'POST',
       url: '/api/auth/reenviar-confirmacao',
-      cookies,
+      payload: { email: MARTA.email },
     });
     expect(reenvio.statusCode).toBe(204);
     expect(enviadas).toHaveLength(2);
 
     for (let i = 0; i < 2; i++) {
-      await a.inject({ method: 'POST', url: '/api/auth/reenviar-confirmacao', cookies });
+      await a.inject({
+        method: 'POST',
+        url: '/api/auth/reenviar-confirmacao',
+        payload: { email: MARTA.email },
+      });
     }
     const quarta = await a.inject({
       method: 'POST',
       url: '/api/auth/reenviar-confirmacao',
-      cookies,
+      payload: { email: MARTA.email },
     });
     expect(quarta.statusCode).toBe(429);
 
@@ -144,10 +187,11 @@ describe('confirmação de e-mail (com SMTP)', () => {
 });
 
 describe('sem SMTP', () => {
-  it('nada sai e reenviar avisa que o servidor não manda e-mail', async () => {
+  it('nada sai, cadastro já entra e reenviar avisa que o servidor não manda e-mail', async () => {
     app = await appDeTeste({ discord: null });
     await app.ready();
     const { cookies } = await cadastrar(app);
+    expect(cookies.membrana_sessao.length).toBeGreaterThan(10);
     const r = await app.inject({ method: 'POST', url: '/api/auth/reenviar-confirmacao', cookies });
     expect(r.statusCode).toBe(503);
   });

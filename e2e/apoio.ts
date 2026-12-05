@@ -73,6 +73,7 @@ export async function cadastrarPelaTela(
   await page.getByLabel('Nome que aparece na mesa').fill(nome);
   await page.getByLabel('E-mail').fill(email);
   await page.getByLabel('Senha', { exact: true }).fill(senha);
+  await page.getByLabel('Confirmar senha', { exact: true }).fill(senha);
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Criar conta' }).click();
 }

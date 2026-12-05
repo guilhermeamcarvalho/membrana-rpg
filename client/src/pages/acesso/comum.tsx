@@ -65,13 +65,13 @@ export function linkDoDiscord(manter: boolean, voltar: string): string {
 /** Falha ao enviar o formulário, já traduzida para o que a tela mostra. */
 export type Falha =
   | { tipo: 'campos'; campos: Record<string, string>; mensagem: string }
-  | { tipo: 'recusa'; mensagem: string }
+  | { tipo: 'recusa'; mensagem: string; codigo?: string }
   | { tipo: 'rede' };
 
 export function interpretarFalha(erro: unknown): Falha {
   if (erro instanceof ErroDaApi && erro.status < 500) {
     if (erro.campos) return { tipo: 'campos', campos: erro.campos, mensagem: erro.message };
-    return { tipo: 'recusa', mensagem: erro.message };
+    return { tipo: 'recusa', mensagem: erro.message, codigo: erro.codigo };
   }
   // fetch rejeitado (sem rede) ou erro 5xx: vale tentar de novo.
   return { tipo: 'rede' };
