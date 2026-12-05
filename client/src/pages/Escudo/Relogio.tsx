@@ -13,6 +13,15 @@ import {
   useConfirmacao,
 } from '../../ui/index.ts';
 
+const SEGMENTOS_DISPONIVEIS = [2, 3, 4, 5, 6, 8, 10, 12] as const;
+
+function opcoesDeSegmentos(atual?: number): number[] {
+  if (atual === undefined || SEGMENTOS_DISPONIVEIS.some((n) => n === atual)) {
+    return [...SEGMENTOS_DISPONIVEIS];
+  }
+  return [...SEGMENTOS_DISPONIVEIS, atual].sort((a, b) => a - b);
+}
+
 function arcoSegmento(indice: number, total: number, raio: number, centro: number): string {
   const passo = (Math.PI * 2) / total;
   const inicio = -Math.PI / 2 + indice * passo;
@@ -73,6 +82,12 @@ export function PainelRelogiosESegredos({
   const [modalRelogio, setModalRelogio] = useState(false);
   const [tituloRelogio, setTituloRelogio] = useState('');
   const [segmentosRelogio, setSegmentosRelogio] = useState('6');
+  /** O relógio em edição no modal, com o rascunho dos campos. */
+  const [edicaoRelogio, setEdicaoRelogio] = useState<{
+    id: string;
+    titulo: string;
+    segmentos: string;
+  } | null>(null);
 
   const [modalSegredo, setModalSegredo] = useState(false);
   const [tituloSegredo, setTituloSegredo] = useState('');
@@ -113,6 +128,21 @@ export function PainelRelogiosESegredos({
     );
   }
 
+  function salvarRelogio() {
+    if (!edicaoRelogio) return;
+    const titulo = edicaoRelogio.titulo.trim();
+    if (!titulo) return;
+    const segmentos = Math.min(12, Math.max(2, Number(edicaoRelogio.segmentos) || 6));
+    aoMudarRelogios(
+      relogios.map((r) =>
+        r.id === edicaoRelogio.id
+          ? { ...r, titulo, segmentos, preenchidos: Math.min(r.preenchidos, segmentos) }
+          : r,
+      ),
+    );
+    setEdicaoRelogio(null);
+  }
+
   function criarSegredo() {
     const titulo = tituloSegredo.trim() || `Segredo ${String(segredos.length + 1)}`;
     aoMudarSegredos([
@@ -143,6 +173,10 @@ export function PainelRelogiosESegredos({
     );
     setEdicao(null);
   }
+
+  const relogioEmEdicao = edicaoRelogio
+    ? relogios.find((r) => r.id === edicaoRelogio.id)
+    : undefined;
 
   return (
     <div className="col" style={{ gap: 16 }}>
@@ -204,6 +238,21 @@ export function PainelRelogiosESegredos({
                       }}
                     >
                       +
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Editar ${rel.titulo}`}
+                      aria-haspopup="dialog"
+                      onClick={() => {
+                        setEdicaoRelogio({
+                          id: rel.id,
+                          titulo: rel.titulo,
+                          segmentos: String(rel.segmentos),
+                        });
+                      }}
+                    >
+                      Editar
                     </Button>
                     <Button
                       size="sm"
@@ -307,6 +356,74 @@ export function PainelRelogiosESegredos({
       </div>
 
       <Modal
+        open={edicaoRelogio !== null}
+        title={`Editar relógio · ${relogioEmEdicao?.titulo ?? ''}`}
+        onClose={() => {
+          setEdicaoRelogio(null);
+        }}
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setEdicaoRelogio(null);
+              }}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!edicaoRelogio?.titulo.trim()}
+              onClick={salvarRelogio}
+            >
+              Salvar
+            </Button>
+          </>
+        }
+      >
+        {edicaoRelogio && (
+          <form
+            className="col"
+            style={{ gap: 10 }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              salvarRelogio();
+            }}
+          >
+            <Field label="Título do relógio">
+              <Input
+                maxLength={120}
+                value={edicaoRelogio.titulo}
+                onChange={(e) => {
+                  setEdicaoRelogio({ ...edicaoRelogio, titulo: e.target.value });
+                }}
+              />
+            </Field>
+            <Field label="Segmentos">
+              <Select
+                value={edicaoRelogio.segmentos}
+                onChange={(e) => {
+                  setEdicaoRelogio({ ...edicaoRelogio, segmentos: e.target.value });
+                }}
+              >
+                {opcoesDeSegmentos(relogioEmEdicao?.segmentos).map((n) => (
+                  <option key={n} value={String(n)}>
+                    {n} segmentos
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            {relogioEmEdicao && relogioEmEdicao.preenchidos > Number(edicaoRelogio.segmentos) && (
+              <p className="small muted">
+                O progresso atual ({relogioEmEdicao.preenchidos}) será ajustado para{' '}
+                {edicaoRelogio.segmentos}.
+              </p>
+            )}
+          </form>
+        )}
+      </Modal>
+
+      <Modal
         open={edicao !== null}
         title={`Editar segredo · ${segredos.find((s) => s.id === edicao?.id)?.titulo ?? ''}`}
         onClose={() => {
@@ -384,7 +501,7 @@ export function PainelRelogiosESegredos({
                 setSegmentosRelogio(e.target.value);
               }}
             >
-              {[2, 3, 4, 5, 6, 8, 10, 12].map((n) => (
+              {SEGMENTOS_DISPONIVEIS.map((n) => (
                 <option key={n} value={String(n)}>
                   {n} segmentos
                 </option>

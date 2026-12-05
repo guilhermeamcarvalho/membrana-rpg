@@ -243,6 +243,11 @@ export function Entrar() {
           </Link>
           <span className="so-pc">.</span>
         </p>
+        {opcoes?.demo && (
+          <p className="small muted">
+            Quer testar com contas prontas? <Link to="/demo">Abrir modo demo</Link>.
+          </p>
+        )}
       </div>
     </TelaDeAcesso>
   );

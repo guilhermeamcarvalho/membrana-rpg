@@ -39,6 +39,11 @@ const esquema = z
     EMAIL_REMETENTE: z.string().min(3).optional(),
     /** Escrita pelo deploy (o commit publicado); sem ela, vale a versão do package.json. */
     MEMBRANA_VERSAO: z.string().min(1).optional(),
+    /** Liga ou desliga a rota /demo (contas prontas para testar). Padrão: ligado (`true`). */
+    MODO_DEMO: z
+      .enum(['true', 'false', '1', '0'])
+      .optional()
+      .transform((v) => v === undefined || v === 'true' || v === '1'),
   })
   .refine((c) => Boolean(c.DISCORD_CLIENT_ID) === Boolean(c.DISCORD_CLIENT_SECRET), {
     error: 'DISCORD_CLIENT_ID e DISCORD_CLIENT_SECRET vão juntas: preencha as duas ou nenhuma',

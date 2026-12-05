@@ -17,6 +17,7 @@ export interface OpcoesDeAcesso {
   discord: boolean;
   confirmacaoDeEmail: boolean;
   recuperarSenha: boolean;
+  demo: boolean;
 }
 
 /** As opções de acesso do servidor. `null` enquanto pergunta. */
@@ -29,10 +30,16 @@ export function useOpcoesDeAcesso(): OpcoesDeAcesso | null {
           discord: r.discord === true,
           confirmacaoDeEmail: r.confirmacaoDeEmail === true,
           recuperarSenha: r.recuperarSenha === true,
+          demo: r.demo === true,
         });
       })
       .catch(() => {
-        setOpcoes({ discord: false, confirmacaoDeEmail: false, recuperarSenha: false });
+        setOpcoes({
+          discord: false,
+          confirmacaoDeEmail: false,
+          recuperarSenha: false,
+          demo: false,
+        });
       });
   }, []);
   return opcoes;

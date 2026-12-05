@@ -51,6 +51,7 @@ function pagina<M>(carregar: () => Promise<M>, nome: keyof M) {
 }
 
 const Entrar = pagina(() => import('../pages/Entrar.tsx'), 'Entrar');
+const Demo = pagina(() => import('../pages/Demo.tsx'), 'Demo');
 const CriarConta = pagina(() => import('../pages/CriarConta.tsx'), 'CriarConta');
 const RedefinirSenha = pagina(() => import('../pages/RedefinirSenha.tsx'), 'RedefinirSenha');
 const Convite = pagina(() => import('../pages/Convite.tsx'), 'Convite');
@@ -89,6 +90,7 @@ export function Rotas() {
     <Suspense fallback={<CarregandoPagina />}>
       <Routes>
         <Route path="/entrar" element={<Entrar />} />
+        <Route path="/demo" element={<Demo />} />
         <Route path="/criar-conta" element={<CriarConta />} />
         <Route path="/redefinir-senha" element={<RedefinirSenha />} />
         <Route path="/c/:codigo" element={<Convite />} />

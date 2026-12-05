@@ -50,4 +50,12 @@ describe('carregarConfig', () => {
     ).not.toThrow();
     expect(erroDe({ ...ENV_DE_TESTE, DISCORD_CLIENT_ID: '123' })).toContain('vão juntas');
   });
+
+  it('MODO_DEMO vem ligado por padrão e aceita true/false/1/0', () => {
+    expect(carregarConfig(ENV_DE_TESTE).MODO_DEMO).toBe(true);
+    expect(carregarConfig({ ...ENV_DE_TESTE, MODO_DEMO: 'false' }).MODO_DEMO).toBe(false);
+    expect(carregarConfig({ ...ENV_DE_TESTE, MODO_DEMO: '0' }).MODO_DEMO).toBe(false);
+    expect(carregarConfig({ ...ENV_DE_TESTE, MODO_DEMO: 'true' }).MODO_DEMO).toBe(true);
+    expect(carregarConfig({ ...ENV_DE_TESTE, MODO_DEMO: '1' }).MODO_DEMO).toBe(true);
+  });
 });

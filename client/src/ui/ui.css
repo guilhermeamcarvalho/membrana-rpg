@@ -681,7 +681,7 @@ textarea.fld {
   background: var(--red);
 }
 .meter.pv i {
-  background: var(--text);
+  background: var(--red-soft);
 }
 .meter.pd i {
   background: var(--blue-hi);

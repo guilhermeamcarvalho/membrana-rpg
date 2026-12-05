@@ -568,4 +568,98 @@ describe('Escudo do mestre', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Abrir com a chave' }));
     expect(await screen.findByText('Aberta')).toBeDefined();
   });
+
+  it('edita título e segmentos de um relógio em modal, mantendo o progresso limitado ao novo total (#218)', async () => {
+    abrirEscudo();
+    expect(await screen.findByText('A Membrana afina')).toBeDefined();
+    expect(screen.getByText('0/6 segmentos')).toBeDefined();
+
+    pedirMock.mockResolvedValue({ notas: {} });
+    const btnAvancar = screen.getByRole('button', { name: 'Avançar A Membrana afina' });
+    for (let i = 0; i < 5; i += 1) {
+      fireEvent.click(btnAvancar);
+    }
+    expect(screen.getByText('5/6 segmentos')).toBeDefined();
+
+    // Cancelar com rascunho não altera nem dispara salvamento.
+    fireEvent.click(screen.getByRole('button', { name: 'Editar A Membrana afina' }));
+    const modalCancelar = await screen.findByRole('dialog', {
+      name: 'Editar relógio · A Membrana afina',
+    });
+    fireEvent.change(within(modalCancelar).getByLabelText('Título do relógio'), {
+      target: { value: 'Título descartado' },
+    });
+    fireEvent.change(within(modalCancelar).getByLabelText('Segmentos'), {
+      target: { value: '4' },
+    });
+    const chamadasAntesCancelar = pedirMock.mock.calls.length;
+    fireEvent.click(within(modalCancelar).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog', { name: 'Editar relógio · A Membrana afina' })).toBeNull();
+    expect(pedirMock.mock.calls.length).toBe(chamadasAntesCancelar);
+    expect(screen.getByText('A Membrana afina')).toBeDefined();
+    expect(screen.getByText('5/6 segmentos')).toBeDefined();
+
+    // Editar título e aumentar segmentos; título vazio bloqueia Salvar.
+    fireEvent.click(screen.getByRole('button', { name: 'Editar A Membrana afina' }));
+    const modalEditar = await screen.findByRole('dialog', {
+      name: 'Editar relógio · A Membrana afina',
+    });
+    const inputTitulo = within(modalEditar).getByLabelText<HTMLInputElement>('Título do relógio');
+    const selectSegmentos = within(modalEditar).getByLabelText<HTMLSelectElement>('Segmentos');
+    expect(inputTitulo.value).toBe('A Membrana afina');
+    expect(selectSegmentos.value).toBe('6');
+
+    fireEvent.change(inputTitulo, { target: { value: '   ' } });
+    expect(
+      within(modalEditar).getByRole('button', { name: 'Salvar' }).hasAttribute('disabled'),
+    ).toBe(true);
+
+    fireEvent.change(inputTitulo, { target: { value: 'Sinal no rádio' } });
+    fireEvent.change(selectSegmentos, { target: { value: '8' } });
+    fireEvent.click(within(modalEditar).getByRole('button', { name: 'Salvar' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Editar relógio · A Membrana afina' })).toBeNull();
+    expect(screen.getByText('Sinal no rádio')).toBeDefined();
+    expect(screen.getByText('5/8 segmentos')).toBeDefined();
+
+    const ultimoPutAumentar = pedirMock.mock.calls.at(-1);
+    expect(ultimoPutAumentar?.[0]).toBe('/api/campanhas/cmp_1/escudo/notas');
+    const corpoAumentar = JSON.parse((ultimoPutAumentar?.[1] as { body: string }).body) as {
+      relogios: { id: string; titulo: string; segmentos: number; preenchidos: number }[];
+    };
+    expect(corpoAumentar.relogios[0]).toMatchObject({
+      titulo: 'Sinal no rádio',
+      segmentos: 8,
+      preenchidos: 5,
+    });
+
+    // Diminuir segmentos abaixo do progresso atual limita preenchidos ao novo total.
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Sinal no rádio' }));
+    const modalReduzir = await screen.findByRole('dialog', {
+      name: 'Editar relógio · Sinal no rádio',
+    });
+    fireEvent.change(within(modalReduzir).getByLabelText('Segmentos'), {
+      target: { value: '4' },
+    });
+    expect(
+      within(modalReduzir).getByText(/O progresso atual \(5\) será ajustado para 4\./),
+    ).toBeDefined();
+    fireEvent.click(within(modalReduzir).getByRole('button', { name: 'Salvar' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Editar relógio · Sinal no rádio' })).toBeNull();
+    expect(screen.getByText('4/4 segmentos')).toBeDefined();
+    expect(
+      screen.getByRole('button', { name: 'Avançar Sinal no rádio' }).hasAttribute('disabled'),
+    ).toBe(true);
+
+    const ultimoPutReduzir = pedirMock.mock.calls.at(-1);
+    const corpoReduzir = JSON.parse((ultimoPutReduzir?.[1] as { body: string }).body) as {
+      relogios: { id: string; titulo: string; segmentos: number; preenchidos: number }[];
+    };
+    expect(corpoReduzir.relogios[0]).toMatchObject({
+      titulo: 'Sinal no rádio',
+      segmentos: 4,
+      preenchidos: 4,
+    });
+  });
 });

@@ -83,6 +83,7 @@ describe('GET /api/auth/discord', () => {
       discord: false,
       confirmacaoDeEmail: false,
       recuperarSenha: false,
+      demo: true,
     });
   });
 });

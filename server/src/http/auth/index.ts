@@ -2,6 +2,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { clienteDiscordReal, rotasDoDiscord, type ClienteDiscord } from './discord.ts';
 import { rotasDeConfirmacao } from './confirmacao.ts';
+import { rotasDeDemo } from './demo.ts';
 import { rotasDeEmail } from './email.ts';
 import { rotasDeRecuperacao } from './recuperar.ts';
 import { apagarSessao, COOKIE_DA_SESSAO, exigirLogin, limparCookie } from './sessao.ts';
@@ -27,12 +28,15 @@ export const rotas: FastifyPluginAsync<OpcoesDeAuth> = (app, opcoes) => {
     confirmacaoDeEmail: app.correio !== null,
     /** Se dá para pedir "esqueci a senha" por e-mail (também só com SMTP). */
     recuperarSenha: app.correio !== null,
+    /** Se a rota /demo (contas prontas para testar) está ligada. */
+    demo: config.MODO_DEMO,
   }));
 
   rotasDoDiscord(app, config, discord);
   rotasDeEmail(app);
   rotasDeConfirmacao(app);
   rotasDeRecuperacao(app);
+  rotasDeDemo(app);
 
   app.get('/me', { preHandler: exigirLogin }, (request) => ({ usuario: request.usuario }));
 
