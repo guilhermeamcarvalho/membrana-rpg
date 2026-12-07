@@ -364,7 +364,7 @@ export const tokens = sqliteTable(
     imagem: text('imagem'),
     x: real('x').notNull(),
     y: real('y').notNull(),
-    tamanho: integer('tamanho').notNull().default(1),
+    tamanho: real('tamanho').notNull().default(1),
     oculto: integer('oculto', { mode: 'boolean' }).notNull().default(false),
   },
   (t) => [index('tokens_map').on(t.mapId)],

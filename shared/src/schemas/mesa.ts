@@ -18,8 +18,10 @@ import { esquemaPedidoDeTeste, esquemaTesteInformado, type RegistroDeTeste } fro
 
 /** O maior lado de um mapa depois do upload é 4096 px; a folga cobre token na borda. */
 export const LIMITE_DO_MAPA = 8192;
-/** Token de 1×1 a 3×3 células. */
+/** Token de 1×1 a 3×3 células nos atalhos rápidos; manual vai de 0,25 a 10. */
 export const TAMANHOS_DE_TOKEN = [1, 2, 3] as const;
+export const TAMANHO_MIN_TOKEN = 0.25;
+export const TAMANHO_MAX_TOKEN = 10;
 /** Arquivo enviado pela rota de uploads: o hash do conteúdo, em WebP. */
 export const NOME_DE_ARQUIVO = /^[0-9a-f]{64}\.webp$/;
 
@@ -59,9 +61,9 @@ const imagemDePista = z.string().refine((v) => ehPistaPronta(v) || NOME_DE_ARQUI
   error: 'Use uma pista pronta ou uma imagem enviada pelo app.',
 });
 const tamanhoDeToken = z
-  .int({ error: 'O tamanho vai de 1 a 3.' })
-  .min(1, { error: 'O tamanho vai de 1 a 3.' })
-  .max(3, { error: 'O tamanho vai de 1 a 3.' });
+  .number({ error: 'O tamanho precisa ser um número.' })
+  .min(TAMANHO_MIN_TOKEN, { error: 'O tamanho vai de 0,25 a 10 células.' })
+  .max(TAMANHO_MAX_TOKEN, { error: 'O tamanho vai de 0,25 a 10 células.' });
 const nomeCurto = z
   .string()
   .trim()

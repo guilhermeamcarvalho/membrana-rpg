@@ -57,6 +57,20 @@ describe('validarComando', () => {
     expect(motivo({ type: 'prop.update', propId: 'prp_1' })).toBe('Diga o que mudar.');
   });
 
+  it('tamanho do token aceita valores manuais entre 0,25 e 10 células', () => {
+    expect(
+      validarComando({ type: 'token.create', nome: 'Golem', x: 1, y: 1, tamanho: 0.25 }).ok,
+    ).toBe(true);
+    expect(validarComando({ type: 'token.update', tokenId: 'tok_1', tamanho: 1.5 }).ok).toBe(true);
+    expect(validarComando({ type: 'token.update', tokenId: 'tok_1', tamanho: 10 }).ok).toBe(true);
+    expect(motivo({ type: 'token.update', tokenId: 'tok_1', tamanho: 0.1 })).toBe(
+      'O tamanho vai de 0,25 a 10 células.',
+    );
+    expect(motivo({ type: 'token.update', tokenId: 'tok_1', tamanho: 10.5 })).toBe(
+      'O tamanho vai de 0,25 a 10 células.',
+    );
+  });
+
   it('darkness.remove: uma área ou tudo, nunca os dois nem nenhum', () => {
     expect(validarComando({ type: 'darkness.remove', formaId: 'nev_1' }).ok).toBe(true);
     expect(validarComando({ type: 'darkness.remove', tudo: true }).ok).toBe(true);

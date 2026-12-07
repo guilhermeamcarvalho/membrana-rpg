@@ -7,6 +7,9 @@ import {
   CATEGORIAS_DE_NPCS,
   NPCS_PRONTOS,
   PROPS_PRONTOS,
+  TAMANHO_MAX_TOKEN,
+  TAMANHO_MIN_TOKEN,
+  TAMANHOS_DE_TOKEN,
   type ComandoDaMesa,
   type MapaNaMesa,
   type PropNaMesa,
@@ -53,6 +56,46 @@ function Botao({
   );
 }
 
+function CampoDeTamanho({ valor, aoMudar }: { valor: number; aoMudar: (tamanho: number) => void }) {
+  const [texto, setTexto] = useState(String(valor));
+
+  function aplicar() {
+    const numero = Number(texto.replace(',', '.'));
+    if (!Number.isFinite(numero) || numero < TAMANHO_MIN_TOKEN || numero > TAMANHO_MAX_TOKEN) {
+      setTexto(String(valor));
+      return;
+    }
+    const arredondado = Math.round(numero * 100) / 100;
+    setTexto(String(arredondado));
+    if (arredondado !== valor) aoMudar(arredondado);
+  }
+
+  return (
+    <input
+      type="number"
+      className="barra-tamanho"
+      aria-label="Tamanho manual em células"
+      title={`Tamanho manual (${String(TAMANHO_MIN_TOKEN)} a ${String(TAMANHO_MAX_TOKEN)} células)`}
+      min={TAMANHO_MIN_TOKEN}
+      max={TAMANHO_MAX_TOKEN}
+      step={0.25}
+      value={texto}
+      onChange={(e) => {
+        setTexto(e.target.value);
+      }}
+      onBlur={aplicar}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          aplicar();
+        } else if (e.key === 'Escape') {
+          setTexto(String(valor));
+        }
+      }}
+    />
+  );
+}
+
 export function BarraDoToken({
   token,
   mestre,
@@ -78,7 +121,7 @@ export function BarraDoToken({
   return (
     <div className="barra-do-item" role="toolbar" aria-label={`Token ${token.nome}`} style={estilo}>
       <span className="small barra-nome">{token.nome}</span>
-      {[1, 2, 3].map((tamanho) => (
+      {TAMANHOS_DE_TOKEN.map((tamanho) => (
         <button
           key={tamanho}
           type="button"
@@ -93,6 +136,13 @@ export function BarraDoToken({
           {tamanho}×
         </button>
       ))}
+      <CampoDeTamanho
+        key={`${token.id}:${String(token.tamanho)}`}
+        valor={token.tamanho}
+        aoMudar={(tamanho) => {
+          mudar({ tamanho });
+        }}
+      />
       <input
         ref={arquivo}
         type="file"

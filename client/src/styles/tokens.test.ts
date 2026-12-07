@@ -147,6 +147,46 @@ describe('estilos de dados (RF-82)', () => {
   );
 });
 
+describe('paletas de tokens no mapa', () => {
+  const expandirHex = (hex: string) =>
+    hex.length === 4 ? `#${hex.slice(1).replace(/./g, (c) => c + c)}` : hex;
+
+  function tokenRaiz(nome: string): string {
+    const achado = new RegExp(`--${nome}:\\s*(#[0-9a-f]{3,6})\\s*;`, 'i').exec(tokensCss);
+    if (!achado?.[1]) throw new Error(`Token --${nome} não encontrado em tokens.css`);
+    return expandirHex(achado[1]);
+  }
+
+  it.each(['rubi', 'cobalto', 'esmeralda', 'ambar', 'ametista', 'cobre', 'petroleo', 'bronze'])(
+    '--white sobre --tok-%s-claro e --tok-%s-escuro passa 4,5:1',
+    (paleta) => {
+      const branco = tokenRaiz('white');
+      expect(contraste(branco, tokenRaiz(`tok-${paleta}-claro`))).toBeGreaterThanOrEqual(4.5);
+      expect(contraste(branco, tokenRaiz(`tok-${paleta}-escuro`))).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+});
+
+describe('paletas de tokens no mapa', () => {
+  const expandirHex = (hex: string) =>
+    hex.length === 4 ? `#${hex.slice(1).replace(/./g, (c) => c + c)}` : hex;
+
+  function tokenRaiz(nome: string): string {
+    const achado = new RegExp(`--${nome}:\\s*(#[0-9a-f]{3,6})\\s*;`, 'i').exec(tokensCss);
+    if (!achado?.[1]) throw new Error(`Token --${nome} não encontrado em tokens.css`);
+    return expandirHex(achado[1]);
+  }
+
+  it.each(['rubi', 'cobalto', 'esmeralda', 'ambar', 'ametista', 'cobre', 'petroleo', 'bronze'])(
+    '--white sobre --tok-%s-claro e --tok-%s-escuro passa 4,5:1',
+    (paleta) => {
+      const branco = tokenRaiz('white');
+      expect(contraste(branco, tokenRaiz(`tok-${paleta}-claro`))).toBeGreaterThanOrEqual(4.5);
+      expect(contraste(branco, tokenRaiz(`tok-${paleta}-escuro`))).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+});
+
 describe('fontes', () => {
   const fontsCss = ler('styles/fonts.css');
   const faces = [...fontsCss.matchAll(/@font-face\s*\{([^}]*)\}/g)].map(([, corpo = '']) => corpo);

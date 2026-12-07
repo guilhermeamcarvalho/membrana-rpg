@@ -17,6 +17,7 @@ import {
   rotacaoNormal,
   rotuloDoToken,
   tamanhoDoProp,
+  tamanhoDoToken,
 } from './interacao.ts';
 
 const token = (campos: Partial<TokenNaMesa> = {}): TokenNaMesa => ({
@@ -176,5 +177,12 @@ describe('breu', () => {
     expect(formaDaSala({ area: [] })).toBeNull();
     expect(meioDaSala({ area })).toEqual({ x: 100, y: 50 });
     expect(meioDaSala({ area: [] })).toBeNull();
+  });
+
+  it('tamanhoDoToken multiplica pela escala, arredonda em 2 casas e limita entre 0,25 e 10', () => {
+    expect(tamanhoDoToken(1, 1.5)).toBe(1.5);
+    expect(tamanhoDoToken(2, 1.234)).toBe(2.47);
+    expect(tamanhoDoToken(1, 0.1)).toBe(0.25);
+    expect(tamanhoDoToken(4, 3)).toBe(10);
   });
 });

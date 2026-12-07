@@ -7,6 +7,8 @@ import { Link } from 'react-router';
 import {
   CATEGORIAS_DE_NPCS,
   NPCS_PRONTOS,
+  TAMANHO_MAX_TOKEN,
+  TAMANHO_MIN_TOKEN,
   type ComandoDaMesa,
   type PersonagemNaLista,
   type RespostaDoComando,
@@ -23,7 +25,6 @@ import {
   Field,
   Icon,
   Input,
-  Select,
   Skeleton,
   useCarga,
   useConfirmacao,
@@ -95,7 +96,7 @@ function NovoNpc({
       type: 'token.create',
       nome: nome.trim(),
       ...ponto,
-      tamanho: Number(tamanho),
+      tamanho: Number(tamanho.replace(',', '.')),
       oculto,
       ...(nomeDaImagem && { imagem: nomeDaImagem }),
     });
@@ -134,16 +135,16 @@ function NovoNpc({
       </Field>
       <div className="row" style={{ gap: 10, alignItems: 'flex-end' }}>
         <Field label="Tamanho">
-          <Select
+          <Input
+            type="number"
+            min={TAMANHO_MIN_TOKEN}
+            max={TAMANHO_MAX_TOKEN}
+            step={0.25}
             value={tamanho}
             onChange={(e) => {
               setTamanho(e.target.value);
             }}
-          >
-            <option value="1">1×1</option>
-            <option value="2">2×2</option>
-            <option value="3">3×3</option>
-          </Select>
+          />
         </Field>
         <Checkbox
           label="Começa oculto"

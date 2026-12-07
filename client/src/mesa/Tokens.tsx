@@ -2,24 +2,81 @@
 // Durante o arrasto, a posição vai no máximo 20 vezes por segundo (`token.drag`, não grava); ao
 // soltar, vai o `token.move` e o servidor decide. Recusado (como dentro do breu), o token volta
 // ao lugar e o motivo aparece. Passar o mouse mostra o nome e de quem é.
-import { useMemo, useState, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type Konva from 'konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
-import { Circle, Group, Label, Layer, Tag, Text, type KonvaNodeEvents } from 'react-konva';
-import type { ComandoDaMesa, MapaNaMesa, RespostaDoComando, TokenNaMesa } from '@membrana/shared';
+import {
+  Circle,
+  Group,
+  Label,
+  Layer,
+  Tag,
+  Text,
+  Transformer,
+  type KonvaNodeEvents,
+} from 'react-konva';
+import {
+  TAMANHO_MAX_TOKEN,
+  TAMANHO_MIN_TOKEN,
+  type ComandoDaMesa,
+  type MapaNaMesa,
+  type RespostaDoComando,
+  type TokenNaMesa,
+} from '@membrana/shared';
 import { iniciais } from '../casos/formatos.ts';
 import { cores } from './cores.ts';
-import { criarLimitador, dentroDoMapa, podeArrastar, rotuloDoToken } from './interacao.ts';
+import {
+  criarLimitador,
+  dentroDoMapa,
+  podeArrastar,
+  rotuloDoToken,
+  tamanhoDoToken,
+} from './interacao.ts';
 import { useImagem } from './useImagem.ts';
 
 export const raioDoToken = (token: TokenNaMesa, celula: number) =>
   Math.max(4, (token.tamanho * celula) / 2 - 3);
+
+export type PaletaDeToken =
+  'rubi' | 'cobalto' | 'esmeralda' | 'ambar' | 'ametista' | 'cobre' | 'petroleo' | 'bronze';
+
+const PALETAS_DE_ALIADO: readonly PaletaDeToken[] = ['cobalto', 'esmeralda', 'ambar', 'rubi'];
+const PALETAS_DE_NPC: readonly PaletaDeToken[] = ['cobre', 'petroleo', 'ametista', 'bronze'];
+
+function indiceDaChave(chave: string, total: number): number {
+  let hash = 2166136261;
+  for (let i = 0; i < chave.length; i += 1) {
+    hash ^= chave.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % total;
+}
+
+/**
+ * Escolhe uma paleta viva e determinística para cada token: o próprio jogador usa sempre rubi;
+ * aliados e NPCs ganham tons distintos entre si sem mudar de cor entre sessões.
+ */
+export function paletaDoToken(
+  token: Pick<TokenNaMesa, 'id' | 'nome' | 'personagemId'>,
+  meu: boolean,
+): PaletaDeToken {
+  if (meu) return 'rubi';
+  if (token.personagemId !== null) {
+    return (
+      PALETAS_DE_ALIADO[indiceDaChave(token.personagemId, PALETAS_DE_ALIADO.length)] ?? 'cobalto'
+    );
+  }
+  const chaveNpc = token.nome.trim().toLowerCase() || token.id;
+  return PALETAS_DE_NPC[indiceDaChave(chaveNpc, PALETAS_DE_NPC.length)] ?? 'cobre';
+}
 
 function TokenKonva({
   token,
   celula,
   meu,
   selecionado,
+  comAlcas,
+  emFoco,
   noTurno,
   posicao,
   arrastavel,
@@ -29,6 +86,8 @@ function TokenKonva({
   celula: number;
   meu: boolean;
   selecionado: boolean;
+  comAlcas: boolean;
+  emFoco: boolean;
   noTurno: boolean;
   posicao: { x: number; y: number };
   arrastavel: boolean;
@@ -36,32 +95,51 @@ function TokenKonva({
 }) {
   const imagem = useImagem(token.imagem);
   const c = cores();
-  const npc = token.personagemId === null;
   const raio = raioDoToken(token, celula);
-  const anel = meu ? c['red-hi'] : npc ? c.npc : c.red;
+  const paleta = paletaDoToken(token, meu);
+  const claro = c[`tok-${paleta}-claro`];
+  const escuro = c[`tok-${paleta}-escuro`];
+  const anel = c[`tok-${paleta}-anel`];
   const lado = imagem ? Math.min(imagem.width, imagem.height) : 1;
   const escala = (raio * 2) / Math.max(1, lado);
   const fonte = Math.max(8, raio * 0.6);
 
   return (
     <Group
+      id={token.id}
       x={posicao.x}
       y={posicao.y}
       draggable={arrastavel}
-      opacity={token.oculto ? 0.5 : 1}
+      opacity={token.oculto ? 0.62 : 1}
       {...eventos}
     >
+      <Circle
+        y={Math.min(4, Math.max(1.5, raio * 0.12))}
+        radius={raio + 2}
+        fill={c['tok-sombra']}
+        perfectDrawEnabled={false}
+        listening={false}
+      />
       {noTurno && (
         <Circle
-          radius={raio + 7}
+          radius={raio + 6}
+          fill={c['gold-a14']}
           stroke={c['map-ouro']}
-          strokeWidth={2.5}
-          opacity={0.9}
+          strokeWidth={3}
           strokeScaleEnabled={false}
           listening={false}
         />
       )}
-      {selecionado && (
+      {emFoco && arrastavel && !selecionado && (
+        <Circle
+          radius={raio + 3}
+          stroke={c['tok-hover']}
+          strokeWidth={1.5}
+          strokeScaleEnabled={false}
+          listening={false}
+        />
+      )}
+      {selecionado && !comAlcas && (
         <Circle
           radius={raio + 4}
           stroke={c['red-hi']}
@@ -72,6 +150,14 @@ function TokenKonva({
         />
       )}
       <Circle
+        radius={raio + 1.5}
+        stroke={c['tok-aro-escuro']}
+        strokeWidth={3}
+        strokeScaleEnabled={false}
+        perfectDrawEnabled={false}
+        listening={false}
+      />
+      <Circle
         radius={raio}
         {...(imagem
           ? {
@@ -80,14 +166,49 @@ function TokenKonva({
               fillPatternScale: { x: escala, y: escala },
               fillPatternOffset: { x: imagem.width / 2, y: imagem.height / 2 },
             }
-          : { fill: npc ? c['av-npc'] : c['av-red'] })}
+          : {
+              fillRadialGradientStartPoint: { x: -raio * 0.32, y: -raio * 0.32 },
+              fillRadialGradientStartRadius: raio * 0.08,
+              fillRadialGradientEndPoint: { x: 0, y: 0 },
+              fillRadialGradientEndRadius: raio * 1.05,
+              fillRadialGradientColorStops: [0, claro, 1, escuro],
+            })}
         stroke={anel}
-        strokeWidth={meu ? 2 : 1.5}
+        strokeWidth={meu ? 3 : 2.5}
         strokeScaleEnabled={false}
         // Oculto: o mestre vê com o contorno dourado tracejado.
         {...(token.oculto && { dash: [6, 4], stroke: c['map-ouro'] })}
         perfectDrawEnabled={false}
       />
+      <Circle
+        radius={Math.max(1, raio - 1.2)}
+        fillLinearGradientStartPoint={{ x: -raio, y: -raio }}
+        fillLinearGradientEndPoint={{ x: raio, y: raio }}
+        fillLinearGradientColorStops={[
+          0,
+          c['tok-brilho-topo'],
+          0.45,
+          'transparent',
+          1,
+          c['tok-brilho-base'],
+        ]}
+        stroke={c['tok-brilho-aro']}
+        strokeWidth={1}
+        strokeScaleEnabled={false}
+        perfectDrawEnabled={false}
+        listening={false}
+      />
+      {!imagem && raio >= 14 && (
+        <Circle
+          radius={raio * 0.8}
+          stroke={c['tok-brilho-aro']}
+          strokeWidth={1}
+          opacity={0.6}
+          strokeScaleEnabled={false}
+          perfectDrawEnabled={false}
+          listening={false}
+        />
+      )}
       {!imagem && (
         <Text
           text={iniciais(token.nome)}
@@ -98,6 +219,10 @@ function TokenKonva({
           fontSize={fonte}
           fontStyle="bold"
           fill={c.white}
+          shadowColor={c['black-a85']}
+          shadowBlur={3}
+          shadowOffsetY={1}
+          shadowOpacity={0.9}
           listening={false}
         />
       )}
@@ -144,10 +269,24 @@ export function CamadaDeTokens({
   cancelarArrasto,
 }: CamadaDeTokensProps) {
   const [sobre, setSobre] = useState<string | null>(null);
+  const camada = useRef<Konva.Layer>(null);
+  const alcas = useRef<Konva.Transformer>(null);
   const podeMandar = useMemo(() => criarLimitador(), []);
   const c = cores();
   const celula = mapa.grade.celula;
   const emFoco = tokens.find((t) => t.id === sobre);
+  const escolhido = tokens.find((t) => t.id === selecionado);
+  const comAlcas =
+    escolhido && !bloqueado && podeArrastar(escolhido, meuId, mestre) ? escolhido : undefined;
+
+  // As alças de redimensionar ficam no token selecionado por quem pode mexer nele.
+  useEffect(() => {
+    const transformador = alcas.current;
+    if (!transformador) return;
+    const no = comAlcas ? camada.current?.findOne(`#${comAlcas.id}`) : undefined;
+    transformador.nodes(no ? [no] : []);
+    transformador.getLayer()?.batchDraw();
+  });
 
   const cursor = (e: KonvaEventObject<Event>, valor: string) => {
     const palco = e.target.getStage();
@@ -156,11 +295,12 @@ export function CamadaDeTokens({
 
   if (tokens.length === 0) return null;
   return (
-    <Layer>
+    <Layer ref={camada}>
       {tokens.map((token) => {
         const arrastavel = !bloqueado && podeArrastar(token, meuId, mestre);
         const voltar = (no: Konva.Node) => {
           no.position({ x: token.x, y: token.y });
+          no.scale({ x: 1, y: 1 });
         };
         return (
           <TokenKonva
@@ -169,6 +309,8 @@ export function CamadaDeTokens({
             celula={celula}
             meu={token.donoId === meuId}
             selecionado={selecionado === token.id}
+            comAlcas={comAlcas?.id === token.id}
+            emFoco={sobre === token.id}
             noTurno={turnoTokenId === token.id}
             posicao={arrastando[token.id] ?? token}
             arrastavel={arrastavel}
@@ -215,10 +357,42 @@ export function CamadaDeTokens({
                   aoRecusar(r.motivo);
                 });
               },
+              onTransformStart: () => {
+                setSobre(null);
+              },
+              onTransformEnd: (e: KonvaEventObject<Event>) => {
+                const no = e.target;
+                const escala = Math.max(Math.abs(no.scaleX()), Math.abs(no.scaleY()));
+                no.scale({ x: 1, y: 1 });
+                no.position({ x: token.x, y: token.y });
+                const tamanho = tamanhoDoToken(token.tamanho, escala);
+                if (tamanho === token.tamanho) return;
+                void enviar({ type: 'token.update', tokenId: token.id, tamanho }).then((r) => {
+                  if (!r.ok) aoRecusar(r.motivo);
+                });
+              },
             }}
           />
         );
       })}
+      <Transformer
+        ref={alcas}
+        keepRatio
+        rotateEnabled={false}
+        centeredScaling
+        enabledAnchors={['top-left', 'top-right', 'bottom-left', 'bottom-right']}
+        borderStroke={c['red-hi']}
+        borderDash={[6, 4]}
+        anchorStroke={c['red-hi']}
+        anchorFill={c.bg}
+        anchorSize={10}
+        boundBoxFunc={(antes, depois) =>
+          depois.width < Math.max(8, celula * TAMANHO_MIN_TOKEN) ||
+          depois.width > celula * TAMANHO_MAX_TOKEN
+            ? antes
+            : depois
+        }
+      />
       {emFoco && (
         <Label
           x={(arrastando[emFoco.id] ?? emFoco).x}

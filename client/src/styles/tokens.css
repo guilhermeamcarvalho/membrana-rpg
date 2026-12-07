@@ -104,6 +104,40 @@
   --av-npc: #2b2421;
   --npc: #8c7f77;
 
+  /* Tokens no mapa: sombra, aro externo, brilho vítreo e paletas de medalhão */
+  --tok-sombra: rgba(0, 0, 0, 0.55);
+  --tok-aro-escuro: rgba(5, 4, 4, 0.88);
+  --tok-brilho-topo: rgba(255, 255, 255, 0.24);
+  --tok-brilho-base: rgba(0, 0, 0, 0.28);
+  --tok-brilho-aro: rgba(255, 255, 255, 0.22);
+  --tok-hover: rgba(255, 255, 255, 0.35);
+
+  --tok-rubi-claro: #c93d28;
+  --tok-rubi-escuro: #6e180f;
+  --tok-rubi-anel: #f06449;
+  --tok-cobalto-claro: #2e6db0;
+  --tok-cobalto-escuro: #16365c;
+  --tok-cobalto-anel: #5ea2e8;
+  --tok-esmeralda-claro: #2f7d4b;
+  --tok-esmeralda-escuro: #153d24;
+  --tok-esmeralda-anel: #5bc47f;
+  --tok-ambar-claro: #9c6c18;
+  --tok-ambar-escuro: #4f3409;
+  --tok-ambar-anel: #eab952;
+
+  --tok-ametista-claro: #73428c;
+  --tok-ametista-escuro: #381d47;
+  --tok-ametista-anel: #b884d4;
+  --tok-cobre-claro: #9e532b;
+  --tok-cobre-escuro: #4f2511;
+  --tok-cobre-anel: #de8b5c;
+  --tok-petroleo-claro: #266e75;
+  --tok-petroleo-escuro: #11373b;
+  --tok-petroleo-anel: #58b6bf;
+  --tok-bronze-claro: #7c6343;
+  --tok-bronze-escuro: #3d2f1e;
+  --tok-bronze-anel: #bfa17a;
+
   /* Papel e tinta: só mundo do jogo */
   --paper: #e7e3dc;
   --paper-2: #f2eee8;
