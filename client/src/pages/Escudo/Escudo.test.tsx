@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EventoDaMesa } from '@membrana/shared';
+import { fichaDoDavi, type EventoDaMesa } from '@membrana/shared';
 
 const ouvintes: ((evento: EventoDaMesa) => void)[] = [];
 const socketMock = {
@@ -485,6 +485,67 @@ describe('Escudo do mestre', () => {
         }),
       );
     });
+  });
+
+  it('mostra PV e PD do grupo só para ler e acompanha a ficha ao vivo (RF-61)', async () => {
+    const davi = {
+      id: 'chr_1',
+      donoId: 'usr_1',
+      nome: 'Davi',
+      perfil: 'investigador',
+      pv: 10,
+      pvMax: 12,
+      pd: 5,
+      pdMax: 6,
+    };
+    const ficha = { ...fichaDoDavi(), nome: 'Davi', pv: 4, pvMax: 12, pd: 2, pdMax: 6 };
+    pedirMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        url === '/api/personagens/chr_1'
+          ? { personagem: { id: 'chr_1', donoId: 'usr_1', ficha } }
+          : { ...dadosIniciais(), grupo: [davi] },
+      ),
+    );
+    abrirEscudo();
+
+    const item = await screen.findByRole('listitem', { name: 'Davi' });
+    expect(within(item).getByText('10/12')).toBeDefined();
+    expect(within(item).getByText('5/6')).toBeDefined();
+    // Só leitura: nada de botão para mexer no PV ou no PD.
+    expect(within(item).queryByRole('button')).toBeNull();
+
+    act(() => {
+      for (const ouvir of ouvintes) {
+        ouvir({
+          type: 'character.changed',
+          seq: 2,
+          campanhaId: 'cmp_1',
+          personagemId: 'chr_1',
+          removido: false,
+        });
+      }
+    });
+    await waitFor(() => {
+      expect(
+        within(screen.getByRole('listitem', { name: 'Davi' })).getByText('4/12'),
+      ).toBeDefined();
+    });
+    expect(within(screen.getByRole('listitem', { name: 'Davi' })).getByText('2/6')).toBeDefined();
+
+    // Saiu do caso: some do grupo.
+    act(() => {
+      for (const ouvir of ouvintes) {
+        ouvir({
+          type: 'character.changed',
+          seq: 3,
+          campanhaId: 'cmp_1',
+          personagemId: 'chr_1',
+          removido: true,
+        });
+      }
+    });
+    expect(screen.queryByRole('listitem', { name: 'Davi' })).toBeNull();
+    expect(screen.getByText('Nenhum personagem no caso ainda.')).toBeDefined();
   });
 
   it('a prévia do livro acompanha o editor na hora e continua aberta depois de salvar (RF-63)', async () => {

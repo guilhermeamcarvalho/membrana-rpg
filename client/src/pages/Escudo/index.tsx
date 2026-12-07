@@ -17,6 +17,7 @@ import {
   type Personagem,
   type PersonagemNaLista,
   type PersonagemNaMesa,
+  type PersonagemNoEscudo,
   type PistaNaMesa,
   type PoiNaMesa,
   type RespostaDoComando,
@@ -46,6 +47,7 @@ import {
 import { useSalvar } from '../Ficha/comum.tsx';
 import { EdicaoDaFicha } from '../Ficha/Edicao.tsx';
 import { BlocosEditaveis } from './BlocosEditaveis.tsx';
+import { GrupoDoEscudo } from './GrupoDoEscudo.tsx';
 import { ItensDoEscudo } from './Itens.tsx';
 import { PainelRelogiosESegredos } from './Relogio.tsx';
 import './escudo.css';
@@ -59,6 +61,8 @@ interface DadosDoEscudo {
   pistas?: PistaNaMesa[];
   inventario?: ItemDoInventario[];
   personagens?: PersonagemNaMesa[];
+  /** PV e PD reais de cada personagem do caso (RF-61). */
+  grupo?: PersonagemNoEscudo[];
   notas?: NotasDoEscudo;
 }
 
@@ -621,6 +625,7 @@ export function Escudo() {
   // Sincronização em tempo real: mantém o Escudo atualizado quando a Mesa sofre alterações.
   useEffect(() => {
     if (!id) return;
+    let ativo = true;
     const baseDe = (prev: DadosDoEscudo | null) =>
       prev ?? (cargaRef.current.estado === 'pronto' ? cargaRef.current.dados : null);
     const socket: Socket<EventosDoServidor, EventosDoCliente> = io({ auth: { campanhaId: id } });
@@ -694,9 +699,52 @@ export function Escudo() {
             ),
           };
         });
+      } else if (evento.type === 'character.changed') {
+        // PV e PD do grupo (RF-61): o evento só diz quem mudou; a ficha vem da API.
+        const { personagemId, removido } = evento;
+        const trocarNoGrupo = (novo: PersonagemNoEscudo | null) => {
+          setAtual((prev) => {
+            const base = baseDe(prev);
+            if (!base) return null;
+            const atuais = base.grupo ?? [];
+            if (!novo) return { ...base, grupo: atuais.filter((p) => p.id !== personagemId) };
+            const existe = atuais.some((p) => p.id === personagemId);
+            return {
+              ...base,
+              grupo: existe
+                ? atuais.map((p) => (p.id === personagemId ? novo : p))
+                : [...atuais, novo],
+            };
+          });
+        };
+        if (removido) {
+          trocarNoGrupo(null);
+          return;
+        }
+        void pedir<{ personagem: Personagem }>(
+          `/api/personagens/${encodeURIComponent(personagemId)}`,
+        ).then(
+          ({ personagem: { ficha, ...p } }) => {
+            if (!ativo) return;
+            trocarNoGrupo({
+              id: p.id,
+              donoId: p.donoId,
+              nome: ficha.nome,
+              perfil: ficha.perfil,
+              pv: ficha.pv,
+              pvMax: ficha.pvMax,
+              pd: ficha.pd,
+              pdMax: ficha.pdMax,
+            });
+          },
+          () => {
+            // Sem acesso à ficha (saiu do caso no meio do caminho): o grupo fica como estava.
+          },
+        );
       }
     });
     return () => {
+      ativo = false;
       socket.disconnect();
     };
   }, [id]);
@@ -759,6 +807,7 @@ export function Escudo() {
         {(carregado) => {
           const escudo = atual ?? carregado;
           const notas = escudo.notas ?? modeloPadraoDoEscudo();
+          const grupo = escudo.grupo ?? [];
           return (
             <div className="col" style={{ gap: 24 }}>
               <div className="row between wrapx" style={{ alignItems: 'flex-end', gap: 12 }}>
@@ -844,6 +893,15 @@ export function Escudo() {
                 </div>
               ) : (
                 <div className="escudo-grade">
+                  <SecaoEscudo id="escudo-grupo" titulo={`Grupo (${String(grupo.length)})`}>
+                    <div className="card col" style={{ padding: 16, gap: 12 }}>
+                      <GrupoDoEscudo grupo={grupo} />
+                      <span className="small muted">
+                        Só leitura: ajuste PV e PD na mesa ou na ficha.
+                      </span>
+                    </div>
+                  </SecaoEscudo>
+
                   <SecaoEscudo id="escudo-salas" titulo={`Salas (${String(escudo.salas.length)})`}>
                     <div className="card col" style={{ padding: 16, gap: 12 }}>
                       <PainelDeSalas

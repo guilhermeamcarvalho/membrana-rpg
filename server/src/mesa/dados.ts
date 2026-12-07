@@ -19,6 +19,7 @@ import {
   type PerfilOp2,
   type PericiaOp2,
   type PersonagemNaMesa,
+  type PersonagemNoEscudo,
   type PistaComAlguem,
   type PistaNaMesa,
   type PoiNaMesa,
@@ -693,6 +694,30 @@ export function personagensNaMesa(db: Banco, campanhaId: string): PersonagemNaMe
       ...resto,
       perfil: perfilBruto && PERFIS_VALIDOS.has(perfilBruto) ? (perfilBruto as PerfilOp2) : null,
     }));
+}
+
+/** O grupo do caso com PV e PD reais de cada ficha, para o Escudo do mestre (RF-61). */
+export function grupoNoEscudo(db: Banco, campanhaId: string): PersonagemNoEscudo[] {
+  const personagens = personagensNaMesa(db, campanhaId);
+  if (personagens.length === 0) return [];
+  const fichas = new Map(
+    db
+      .select({ id: characters.id, ficha: characters.ficha })
+      .from(characters)
+      .where(
+        inArray(
+          characters.id,
+          personagens.map((p) => p.id),
+        ),
+      )
+      .all()
+      .map((l) => [l.id, migrarFicha(l.ficha)]),
+  );
+  return personagens.flatMap((p) => {
+    const ficha = fichas.get(p.id);
+    if (!ficha) return [];
+    return [{ ...p, pv: ficha.pv, pvMax: ficha.pvMax, pd: ficha.pd, pdMax: ficha.pdMax }];
+  });
 }
 
 export interface FichaNoCaso {

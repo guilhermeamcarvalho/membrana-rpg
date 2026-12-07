@@ -17,8 +17,8 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 
 | Status | Quantidade | Códigos |
 | --- | --- | --- |
-| **Feito** | **64** | RF-01, RF-03..RF-24, RF-30..RF-38, RF-40..RF-47, RF-50..RF-60, RF-62..RF-63, RF-70..RF-74, RF-80..RF-81, RF-83..RF-93 |
-| **Parcial** | **2** | RF-61, RF-82 |
+| **Feito** | **65** | RF-01, RF-03..RF-24, RF-30..RF-38, RF-40..RF-47, RF-50..RF-63, RF-70..RF-74, RF-80..RF-81, RF-83..RF-93 |
+| **Parcial** | **1** | RF-82 |
 | **Em andamento** | **0** | — |
 | **Simulado** | **0** | — |
 | **Não feito** | **0** | — |
@@ -78,7 +78,7 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 | RF-58 | **Feito** | `client/src/pages/Escudo/BlocosEditaveis.tsx` | `Escudo.test.tsx` |
 | RF-59 | **Feito** | `client/src/pages/Escudo/index.tsx` (Socket.IO + comandos) | `mestre.spec.ts` (sala criada no Escudo revelada na Mesa) |
 | RF-60 | **Feito** | `client/src/pages/Escudo/Ameacas.tsx`, `BlocosEditaveis.tsx` | `Ameacas.test.tsx` (presets v1.2 e rolador integrado) |
-| RF-61 | **Parcial** | `client/src/pages/Escudo/Relogio.tsx`, `FichasDoMestre.tsx` | Segredos e relógios (2–12) estão no Escudo (`Escudo.test.tsx`); PV/PD do grupo fica no painel esquerdo da Mesa e ganchos nos blocos editáveis |
+| RF-61 | **Feito** | `client/src/pages/Escudo/Relogio.tsx`, `GrupoDoEscudo.tsx`, `FichasDoMestre.tsx` | Segredos, relógios (2–12) e PV/PD do grupo ao vivo, só leitura, no Escudo (`Escudo.test.tsx`, `campanhas.test.ts`); ganchos nos blocos editáveis |
 | RF-62 | **Feito** | `client/src/pages/Escudo/index.tsx` | `Escudo.test.tsx` (Virar o escudo oculta segredos) |
 | RF-63 | **Feito** | `client/src/mestre/EditorPoi.tsx`, `PreviaDoPoi.tsx` | `PreviaDoPoi.test.tsx`, `Escudo.test.tsx` (prévia no formato do livro: cabeçalho, quadro de perícias por DT, tranca e descrição contextual; acompanha o editor na hora e copia o texto) |
 | RF-70 | **Feito** | `client/src/mesa/audio/` | 4 ambientes Web Audio sem arquivo externo |
@@ -99,10 +99,9 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 
 ## Diferenças encontradas (itens `Parcial`)
 
-Nenhuma diferença bloqueia uma sessão real de jogo. Todas são simplificações conscientes ou melhorias opcionais para backlog futuro:
+Nenhuma diferença bloqueia uma sessão real de jogo. A que resta é uma simplificação consciente, com melhorias opcionais para backlog futuro:
 
-1. **RF-61 (PV/PD do grupo e ganchos no Escudo):** PV/PD do grupo fica visível ao vivo no painel esquerdo da Mesa (onde é mais consultado durante a sessão), enquanto o Escudo concentra segredos e relógios.
-2. **RF-82 (Perfil simplificado):** removidos do escopo conquistas, tema claro “papel”, estilo visual de dados e avisos de conteúdo para manter foco no essencial da sessão.
+1. **RF-82 (Perfil simplificado):** removidos do escopo conquistas, tema claro “papel”, estilo visual de dados e avisos de conteúdo para manter foco no essencial da sessão.
 
 ## Leitura cruzada dos documentos (contradições corrigidas)
 

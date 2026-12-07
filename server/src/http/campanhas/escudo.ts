@@ -9,7 +9,7 @@ import {
   type NotasDoEscudo,
 } from '@membrana/shared';
 import { gmNotes, maps } from '../../db/schema.ts';
-import { personagensNaMesa } from '../../mesa/dados.ts';
+import { grupoNoEscudo, personagensNaMesa } from '../../mesa/dados.ts';
 import { projetarEstado } from '../../mesa/projecao.ts';
 import { usuarioLogado } from '../auth/sessao.ts';
 import { ErroDaApi } from '../erros.ts';
@@ -57,6 +57,7 @@ export function rotaEscudo(app: FastifyInstance) {
       pistas: visao.pistas,
       inventario: visao.inventario,
       personagens: personagensNaMesa(app.db, campanha.id),
+      grupo: grupoNoEscudo(app.db, campanha.id),
       notas: carregarNotas(app, campanha.id),
     };
   });
