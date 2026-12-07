@@ -1,11 +1,13 @@
 // Regras das interações com o palco (arrastar, setas, girar, redimensionar, desenhar o breu), sem
 // Konva: o palco só chama estas funções.
-import type {
-  FormaDoBreu,
-  MapaNaMesa,
-  PropNaMesa,
-  SalaNaMesa,
-  TokenNaMesa,
+import {
+  TAMANHO_MAX_TOKEN,
+  TAMANHO_MIN_TOKEN,
+  type FormaDoBreu,
+  type MapaNaMesa,
+  type PropNaMesa,
+  type SalaNaMesa,
+  type TokenNaMesa,
 } from '@membrana/shared';
 import type { Ponto } from './camera.ts';
 
@@ -56,6 +58,14 @@ export const girar = (rotacao: number) => rotacaoNormal(rotacao + 45);
 /** O tamanho do prop depois de redimensionar na mão: entre 0,1 e 20 células. */
 export function tamanhoDoProp(atual: number, escala: number): number {
   return Math.min(20, Math.max(0.1, Math.round(atual * Math.abs(escala) * 100) / 100));
+}
+
+/** O tamanho do token depois de redimensionar na mão: entre 0,25 e 10 células. */
+export function tamanhoDoToken(atual: number, escala: number): number {
+  return Math.min(
+    TAMANHO_MAX_TOKEN,
+    Math.max(TAMANHO_MIN_TOKEN, Math.round(atual * Math.abs(escala) * 100) / 100),
+  );
 }
 
 /** "Trazer à frente": uma camada acima de todos. */

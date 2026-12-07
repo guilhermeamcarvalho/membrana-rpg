@@ -325,4 +325,16 @@ describe('o mapa ativo nas tabelas dele', () => {
     expect(recuperada.estado.mapa?.id).toBe(m.mapa.id);
     m.sqlite.close();
   });
+
+  it('tamanho fracionário do token persiste ao salvar e recarregar', () => {
+    const m = montar();
+    m.mesa.aplicar(m.ana, { type: 'token.create', nome: 'Lobo', x: 100, y: 100, tamanho: 1.5 });
+    const tokId = m.mesa.estado.tokens[0]?.id ?? '';
+    m.mesa.aplicar(m.ana, { type: 'token.update', tokenId: tokId, tamanho: 2.75 });
+    m.mesas.salvarTudo();
+
+    const relida = new Mesas(m.db).obter(m.caso);
+    expect(relida.estado.tokens[0]?.tamanho).toBe(2.75);
+    m.sqlite.close();
+  });
 });

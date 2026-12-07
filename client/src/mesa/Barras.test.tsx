@@ -121,6 +121,21 @@ describe('barra do token', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tamanho 3 por 3' }));
     expect(await screen.findByText('Só o mestre pode mudar este token.')).toBeDefined();
   });
+
+  it('tamanho manual envia valor personalizado e descarta fora da faixa', () => {
+    const { comandos, enviar } = comEnvio();
+    render(barraDoToken(token(), false, enviar));
+    const campo = screen.getByLabelText<HTMLInputElement>('Tamanho manual em células');
+    expect(campo.value).toBe('1');
+
+    fireEvent.change(campo, { target: { value: '1.5' } });
+    fireEvent.keyDown(campo, { key: 'Enter' });
+    expect(comandos).toEqual([{ type: 'token.update', tokenId: 'tok_1', tamanho: 1.5 }]);
+
+    fireEvent.change(campo, { target: { value: '99' } });
+    fireEvent.blur(campo);
+    expect(comandos).toHaveLength(1);
+  });
 });
 
 describe('barra do prop', () => {
