@@ -35,6 +35,7 @@ import {
 } from '../ui/index.ts';
 import { SeloDoPoi } from '../mesa/SeloDoPoi.tsx';
 import { MiniMapaSeletor } from './MiniMapaSeletor.tsx';
+import { PreviaDoPoi } from './PreviaDoPoi.tsx';
 import '../pages/Escudo/escudo.css';
 
 const rotuloPericia = (id: string) => PERICIAS_OP2.find((p) => p.id === id)?.nome ?? id;
@@ -176,10 +177,15 @@ function EdicaoDoPoi({
   mapas = [],
   atualizar,
   aoExecutar,
+  mostrarPrevia,
+  aoAlternarPrevia,
 }: {
   poi: PoiNaMesa;
   salas: readonly SalaNaMesa[];
   mapas?: readonly { id: string; nome: string }[];
+  /** Fica no cartão: a edição remonta a cada salvamento e perderia a escolha. */
+  mostrarPrevia: boolean;
+  aoAlternarPrevia: () => void;
   atualizar: (
     campos: Omit<Extract<ComandoDaMesa, { type: 'poi.update' }>, 'type' | 'poiId'>,
   ) => Promise<void>;
@@ -275,6 +281,31 @@ function EdicaoDoPoi({
   return (
     <div className="col" style={{ gap: 10 }}>
       {janela}
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <Button
+          size="sm"
+          variant="secondary"
+          icon={<Icon name="book" size="sm" />}
+          aria-pressed={mostrarPrevia}
+          onClick={aoAlternarPrevia}
+        >
+          {mostrarPrevia ? 'Esconder prévia' : 'Prévia do livro'}
+        </Button>
+      </div>
+      {mostrarPrevia && (
+        <PreviaDoPoi
+          dados={{
+            numero: poi.numero,
+            nome,
+            sala: salas.find((s) => s.id === salaId)?.nome ?? null,
+            descricao,
+            contextoMestre,
+            pericias: poi.pericias,
+            informacoes: poi.informacoes,
+            desafio: poi.desafio,
+          }}
+        />
+      )}
       <Field label="Nome do ponto">
         <Input
           value={nome}
@@ -659,6 +690,7 @@ function CartaoDoPoi({
 }) {
   const avisos = useToast();
   const [aberto, setAberto] = useState(false);
+  const [mostrarPrevia, setMostrarPrevia] = useState(false);
   const { confirmar, janela } = useConfirmacao();
 
   const descobertas = poi.informacoes.filter((i) => i.descoberta).length;
@@ -687,6 +719,10 @@ function CartaoDoPoi({
       mapas={mapas}
       atualizar={atualizar}
       aoExecutar={aoExecutar}
+      mostrarPrevia={mostrarPrevia}
+      aoAlternarPrevia={() => {
+        setMostrarPrevia((v) => !v);
+      }}
     />
   );
 

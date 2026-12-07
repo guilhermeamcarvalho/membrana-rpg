@@ -487,6 +487,69 @@ describe('Escudo do mestre', () => {
     });
   });
 
+  it('a prévia do livro acompanha o editor na hora e continua aberta depois de salvar (RF-63)', async () => {
+    const poi = {
+      id: 'poi_mesa',
+      salaId: null,
+      numero: 1,
+      nome: 'Mesa de som',
+      x: 50,
+      y: 50,
+      descricao: '',
+      contextoMestre: '',
+      pericias: [{ periciaId: 'percepcao' }],
+      informacoes: [
+        {
+          id: 'inf_1',
+          periciaId: 'percepcao',
+          nivel: 8,
+          texto: 'O fader 3 está solto.',
+          descoberta: false,
+        },
+      ],
+      desafio: null,
+    };
+    pedirMock.mockResolvedValue({ ...dadosIniciais(), pois: [poi] });
+    abrirEscudo();
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar Mesa de som' }));
+    const modal = await screen.findByRole('dialog', { name: 'Editar ponto 1 · Mesa de som' });
+
+    expect(within(modal).queryByRole('region', { name: /Prévia do ponto/ })).toBeNull();
+    fireEvent.click(within(modal).getByRole('button', { name: 'Prévia do livro' }));
+    const previa = within(modal).getByRole('region', {
+      name: 'Prévia do ponto no formato do livro',
+    });
+    expect(within(previa).getByText('O fader 3 está solto.')).toBeDefined();
+    // Sem contexto, o bloco do mestre não aparece.
+    expect(within(previa).queryByText('Só para o mestre')).toBeNull();
+
+    // Digitar já muda a prévia, antes de salvar.
+    const contexto = within(modal).getByLabelText('Contexto do mestre (secreto)');
+    contexto.focus();
+    fireEvent.change(contexto, { target: { value: 'A fita está atrás do painel.' } });
+    expect(within(previa).getByText('A fita está atrás do painel.')).toBeDefined();
+    fireEvent.change(within(modal).getByLabelText('Nome do ponto'), {
+      target: { value: 'Mesa velha' },
+    });
+    expect(within(previa).getByRole('heading', { name: '1 Mesa velha' })).toBeDefined();
+
+    // O servidor confirma a mudança: a edição remonta, mas a prévia segue aberta.
+    act(() => {
+      for (const ouvir of ouvintes) {
+        ouvir({
+          type: 'poi.changed',
+          poiId: poi.id,
+          poi: { ...poi, nome: 'Mesa velha', contextoMestre: 'A fita está atrás do painel.' },
+        } as EventoDaMesa);
+      }
+    });
+    const modalDepois = await screen.findByRole('dialog', { name: 'Editar ponto 1 · Mesa velha' });
+    expect(
+      within(modalDepois).getByRole('region', { name: 'Prévia do ponto no formato do livro' }),
+    ).toBeDefined();
+    expect(within(modalDepois).getByRole('button', { name: 'Esconder prévia' })).toBeDefined();
+  });
+
   it('configura tranca no EditorPoi a partir de modelo pronto, mostra senha e dispara ações de mestre (issue 195)', async () => {
     const poiInicial = {
       id: 'poi_cofre',
