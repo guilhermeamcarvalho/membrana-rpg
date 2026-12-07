@@ -7,51 +7,92 @@
   gap: var(--s5);
 }
 
-/* Os 6 painéis quebram em linhas, na mesma ordem, quantos couberem lado a lado. Antes era uma faixa
-   de 6 colunas com rolagem lateral (~2.470 px): numa tela de 1440 px, metade do escudo ficava
-   escondida à direita, cortada no meio, sem nada dizendo que havia mais. */
+/* Os painéis se distribuem em trilhas verticais equilibradas (3, 2 ou 1 coluna conforme a largura)
+   para não abrir buracos vazios entre linhas de alturas diferentes. */
 .escudo-grade {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
-  gap: var(--s4);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s3);
   align-items: start;
 }
 
-.escudo-coluna {
-  gap: var(--s3);
+.escudo-grade.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-/* Título de cada painel do escudo: discreto, com o número do painel em vermelho. */
+.escudo-grade.cols-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.escudo-trilha {
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.escudo-coluna {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-top: 3px solid var(--red);
+  border-radius: var(--r-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Cabeçalho destacado de cada aba do escudo. */
 .escudo-faixa {
   margin: 0;
-  padding-bottom: var(--s2);
-  border-bottom: 2px solid var(--red);
   color: var(--text);
-  font: 700 var(--t-lg) var(--f-ui);
+  font: 700 var(--t-md) var(--f-ui);
 }
 
 .escudo-toggle {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--s2);
   width: 100%;
-  padding-top: 0;
-  padding-inline: 0;
-  border-top: 0;
-  border-right: 0;
-  border-left: 0;
-  background: transparent;
+  min-height: 48px;
+  padding: var(--s3) var(--s4);
+  border: 0;
+  border-bottom: 1px solid var(--line-2);
+  background: var(--panel-2);
   text-align: left;
   cursor: pointer;
 }
 
+.escudo-toggle[aria-expanded='false'] {
+  border-bottom-color: transparent;
+}
+
 .escudo-toggle:hover {
+  background: var(--panel-3);
   color: var(--text-forte);
 }
 
-.escudo-bloco {
+.escudo-faixa-titulo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.escudo-faixa-icone {
+  color: var(--red-soft);
+  flex: none;
+}
+
+.escudo-corpo {
   padding: var(--s4);
   gap: var(--s3);
+}
+
+.escudo-bloco {
+  padding: var(--s3);
+  gap: var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel-2);
 }
 
 .escudo-bloco .kv {
@@ -234,8 +275,7 @@
 
 /* Itens no Escudo: os itens do mestre (por categoria), com "Entregar" à ficha do caso. */
 .escudo-itens {
-  gap: 14px;
-  padding: 16px;
+  gap: var(--s3);
 }
 
 .escudo-itens-lista {

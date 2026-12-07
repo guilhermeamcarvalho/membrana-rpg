@@ -121,7 +121,8 @@
   --map-room-fill: rgba(40, 30, 27, 0.6);
   --map-prop: #2a211e;
   --map-prop-line: #4a3b35;
-  --map-grid: rgba(236, 230, 223, 0.05);
+  --map-grid: rgba(236, 230, 223, 0.04);
+  --map-grid-sombra: rgba(0, 0, 0, 0.04);
   --map-darkness: #000;
   /* Destaque e texto desenhados sobre o mapa: o mapa não muda com o tema, então estes também não
      (o tema papel não os troca). Etiquetas que flutuam sobre o mapa usam --gold e --text. */
@@ -204,6 +205,16 @@
   --dur-enter: 440ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Dados (Perfil, RF-82): padrão "classico" usa as cores do tema. */
+  --dado-atr-bg: var(--red);
+  --dado-atr-fg: var(--white);
+  --dado-per-bg: var(--text);
+  --dado-per-fg: var(--panel-2);
+  --dado-bon-bg: var(--gold);
+  --dado-bon-fg: var(--panel-2);
+  --dado-acabamento: none;
+  --dado-sombra: none;
 }
 
 /*
@@ -279,4 +290,66 @@
   --shadow-lg: 0 18px 40px rgba(60, 40, 25, 0.2);
   --shadow-xl: 0 30px 80px rgba(60, 40, 25, 0.28);
   --shadow-up: 0 -20px 40px rgba(60, 40, 25, 0.2);
+}
+
+/*
+ * Estilos de dados (Perfil, RF-82): sem :root para também funcionar nas amostras da tela de Perfil.
+ */
+[data-estilo-dados='classico'] {
+  --dado-atr-bg: var(--red);
+  --dado-atr-fg: var(--white);
+  --dado-per-bg: var(--text);
+  --dado-per-fg: var(--panel-2);
+  --dado-bon-bg: var(--gold);
+  --dado-bon-fg: var(--panel-2);
+  --dado-acabamento: none;
+  --dado-sombra: none;
+}
+
+[data-estilo-dados='osso'] {
+  --dado-atr-bg: #e6dccb;
+  --dado-atr-fg: #7a1c12;
+  --dado-per-bg: #26211e;
+  --dado-per-fg: #ebe3d8;
+  --dado-bon-bg: #c9a24b;
+  --dado-bon-fg: #1a1510;
+  --dado-acabamento: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    transparent 48%,
+    rgba(0, 0, 0, 0.16) 100%
+  );
+  --dado-sombra: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
+}
+
+[data-estilo-dados='obsidiana'] {
+  --dado-atr-bg: #1d1213;
+  --dado-atr-fg: #f2856d;
+  --dado-per-bg: #191c22;
+  --dado-per-fg: #dde4ee;
+  --dado-bon-bg: #241c0e;
+  --dado-bon-fg: #f0c45c;
+  --dado-acabamento: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    transparent 46%,
+    rgba(0, 0, 0, 0.32) 100%
+  );
+  --dado-sombra: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5));
+}
+
+[data-estilo-dados='membrana'] {
+  --dado-atr-bg: #1f5c4a;
+  --dado-atr-fg: #f4f9f6;
+  --dado-per-bg: #22446b;
+  --dado-per-fg: #edf4fc;
+  --dado-bon-bg: #d99a36;
+  --dado-bon-fg: #18120c;
+  --dado-acabamento: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    transparent 52%,
+    rgba(0, 0, 0, 0.24) 100%
+  );
+  --dado-sombra: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4));
 }

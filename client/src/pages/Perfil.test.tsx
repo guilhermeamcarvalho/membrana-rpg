@@ -181,6 +181,42 @@ describe('Perfil: preferências', () => {
     });
   });
 
+  it('o estilo dos dados vale na hora e fica salvo na conta (RF-82)', async () => {
+    const chamadas = servidor({
+      'PATCH /api/perfil': ({ corpo }) =>
+        json(200, {
+          usuario: {
+            ...MARTA,
+            preferencias: {
+              ...PREFERENCIAS_PADRAO,
+              ...(corpo as { preferencias: object }).preferencias,
+            },
+          },
+        }),
+    });
+    abrir('/perfil');
+    await perfilAberto();
+
+    const estilos = screen.getByRole('group', { name: 'Estilo dos dados' });
+    const classico = within(estilos).getByRole('button', { name: /Clássico/ });
+    const obsidiana = within(estilos).getByRole('button', { name: /Obsidiana/ });
+    expect(classico.getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(obsidiana);
+    await waitFor(() => {
+      expect(document.documentElement.dataset['estiloDados']).toBe('obsidiana');
+    });
+    expect(obsidiana.getAttribute('aria-pressed')).toBe('true');
+    expect(chamadas.filter((c) => c.metodo === 'PATCH').map((c) => c.corpo)).toEqual([
+      { preferencias: { estiloDados: 'obsidiana' } },
+    ]);
+
+    fireEvent.click(classico);
+    await waitFor(() => {
+      expect(document.documentElement.dataset['estiloDados']).toBeUndefined();
+    });
+  });
+
   it('se o servidor recusar, a preferência volta e avisa', async () => {
     servidor({
       'PATCH /api/perfil': json(500, { erro: { codigo: 'ERRO', mensagem: 'Falhou.' } }),

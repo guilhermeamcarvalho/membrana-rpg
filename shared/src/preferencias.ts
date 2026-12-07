@@ -19,10 +19,15 @@ export interface Preferencias {
   fichasVisiveis: boolean;
   /** Cores da interface: o escuro de sempre ou o claro "papel". O mapa e os documentos não mudam. */
   tema: Tema;
+  /** Cor e acabamento dos dados na mesa, na ficha e nas rolagens. */
+  estiloDados: EstiloDeDados;
 }
 
 export const TEMAS = ['escuro', 'papel'] as const;
 export type Tema = (typeof TEMAS)[number];
+
+export const ESTILOS_DE_DADOS = ['classico', 'osso', 'obsidiana', 'membrana'] as const;
+export type EstiloDeDados = (typeof ESTILOS_DE_DADOS)[number];
 
 export const PREFERENCIAS_PADRAO: Preferencias = {
   fuso: null,
@@ -33,6 +38,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   som: false,
   fichasVisiveis: true,
   tema: 'escuro',
+  estiloDados: 'classico',
 };
 
 /** Um fuso que o navegador e o Node conhecem ("America/Sao_Paulo"). */
@@ -54,6 +60,7 @@ const campos = {
   som: z.boolean(),
   fichasVisiveis: z.boolean(),
   tema: z.enum(TEMAS),
+  estiloDados: z.enum(ESTILOS_DE_DADOS),
 };
 
 /** Para gravar: só os campos que mudaram. */

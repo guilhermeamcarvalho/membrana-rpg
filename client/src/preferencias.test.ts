@@ -4,9 +4,11 @@ import { PREFERENCIAS_PADRAO } from '@membrana/shared';
 import { hora, quandoCurto } from './casos/formatos.ts';
 import { mesaAbertaAgora } from './pages/Central.tsx';
 import {
+  aplicarEstiloDados,
   aplicarPreferencias,
   aplicarTema,
   dadosAnimados,
+  estiloDadosGuardado,
   partesNoFuso,
   temaGuardado,
 } from './preferencias.ts';
@@ -91,5 +93,27 @@ describe('tema do Perfil (RF-82)', () => {
 
   it('sem nada guardado, o tema é o escuro', () => {
     expect(temaGuardado()).toBe('escuro');
+  });
+});
+
+describe('estilo dos dados do Perfil (RF-82)', () => {
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('marca a raiz, guarda no aparelho e volta ao padrão quando clássico', () => {
+    aplicarPreferencias({ ...PREFERENCIAS_PADRAO, estiloDados: 'obsidiana' });
+    expect(document.documentElement.dataset['estiloDados']).toBe('obsidiana');
+    expect(estiloDadosGuardado()).toBe('obsidiana');
+
+    aplicarEstiloDados('classico');
+    expect(document.documentElement.dataset['estiloDados']).toBeUndefined();
+    expect(estiloDadosGuardado()).toBe('classico');
+  });
+
+  it('sem valor válido guardado, usa clássico', () => {
+    expect(estiloDadosGuardado()).toBe('classico');
+    localStorage.setItem('membrana:estilo-dados', 'desconhecido');
+    expect(estiloDadosGuardado()).toBe('classico');
   });
 });

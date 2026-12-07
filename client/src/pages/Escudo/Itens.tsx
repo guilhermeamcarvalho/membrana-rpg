@@ -650,7 +650,7 @@ export function ItensDoEscudo({ personagens }: { personagens: readonly Personage
   );
 
   return (
-    <div className="card col escudo-itens">
+    <div className="col escudo-itens">
       <section className="col" aria-label="Meus itens" style={{ gap: 10 }}>
         <div className="row between" style={{ gap: 8 }}>
           <span className="lab">Meus itens</span>

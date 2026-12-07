@@ -24,4 +24,12 @@ describe('cores do canvas', () => {
     expect(cores().text).toBe('tinta');
     expect(cores().bg).toBe('fundo-papel');
   });
+
+  it('lê os dois traços da grade (linha clara e sombra de contraste)', () => {
+    raiz.style.setProperty('--bg', 'fundo');
+    raiz.style.setProperty('--map-grid', 'linha-clara');
+    raiz.style.setProperty('--map-grid-sombra', 'sombra-escura');
+    expect(cores()['map-grid']).toBe('linha-clara');
+    expect(cores()['map-grid-sombra']).toBe('sombra-escura');
+  });
 });

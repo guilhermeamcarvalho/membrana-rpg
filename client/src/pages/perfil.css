@@ -67,6 +67,59 @@
   text-align: right;
 }
 
+.perfil-bloco {
+  gap: var(--s3);
+}
+
+.perfil-bloco-texto {
+  gap: 2px;
+}
+
+.perfil-estilos {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s3);
+}
+
+.perfil-estilo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: var(--s3);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  background: var(--field);
+  color: var(--text);
+  text-align: center;
+  cursor: pointer;
+}
+
+.perfil-estilo:hover {
+  background: var(--panel-3);
+  border-color: var(--line-3);
+}
+
+.perfil-estilo.on {
+  background: var(--panel-4);
+  border-color: var(--red);
+  box-shadow: 0 0 0 1px var(--red-a40);
+  color: var(--text-forte);
+}
+
+.perfil-estilo-amostra {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.perfil-estilo-nome {
+  font: 700 var(--t-sm) var(--f-ui);
+}
+
 @media (max-width: 720px) {
   .perfil-secoes {
     display: none;
@@ -74,5 +127,9 @@
 
   .perfil-controle {
     flex-basis: 100%;
+  }
+
+  .perfil-estilos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

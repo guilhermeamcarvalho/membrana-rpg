@@ -32,6 +32,7 @@ import { MiniMapaSeletor } from '../../mestre/MiniMapaSeletor.tsx';
 import {
   Async,
   Button,
+  cx,
   EmptyState,
   Field,
   Icon,
@@ -43,6 +44,7 @@ import {
   useCarga,
   useConfirmacao,
   useToast,
+  type NomeDoIcone,
 } from '../../ui/index.ts';
 import { useSalvar } from '../Ficha/comum.tsx';
 import { EdicaoDaFicha } from '../Ficha/Edicao.tsx';
@@ -571,13 +573,41 @@ function PainelDeSalas({
   );
 }
 
+function colunasAtuais(): 1 | 2 | 3 {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 3;
+  if (window.matchMedia('(min-width: 1220px)').matches) return 3;
+  if (window.matchMedia('(min-width: 820px)').matches) return 2;
+  return 1;
+}
+
+function useColunasDoEscudo(): 1 | 2 | 3 {
+  const [colunas, setColunas] = useState<1 | 2 | 3>(colunasAtuais);
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const largo = window.matchMedia('(min-width: 1220px)');
+    const medio = window.matchMedia('(min-width: 820px)');
+    const atualizar = () => {
+      setColunas(colunasAtuais());
+    };
+    largo.addEventListener('change', atualizar);
+    medio.addEventListener('change', atualizar);
+    return () => {
+      largo.removeEventListener('change', atualizar);
+      medio.removeEventListener('change', atualizar);
+    };
+  }, []);
+  return colunas;
+}
+
 function SecaoEscudo({
   id,
   titulo,
+  icone,
   children,
 }: {
   id: string;
   titulo: string;
+  icone: NomeDoIcone;
   children: ReactNode;
 }) {
   const [aberta, setAberta] = useState(true);
@@ -592,10 +622,13 @@ function SecaoEscudo({
           setAberta((v) => !v);
         }}
       >
-        <span>{titulo}</span>
-        <Icon name={aberta ? 'down' : 'next'} size="sm" />
+        <span className="escudo-faixa-titulo">
+          <Icon name={icone} size="sm" className="escudo-faixa-icone" />
+          <span>{titulo}</span>
+        </span>
+        <Icon name={aberta ? 'down' : 'next'} size="sm" className="muted" />
       </button>
-      {aberta && children}
+      {aberta && <div className="col escudo-corpo">{children}</div>}
     </section>
   );
 }
@@ -603,6 +636,7 @@ function SecaoEscudo({
 export function Escudo() {
   const { id = '' } = useParams();
   const avisos = useToast();
+  const colunas = useColunasDoEscudo();
   const [atual, setAtual] = useState<DadosDoEscudo | null>(null);
   const [virado, setVirado] = useState(false);
   const [situacaoNotas, setSituacaoNotas] = useState<'ocioso' | 'salvando' | 'salvo'>('ocioso');
@@ -879,8 +913,8 @@ export function Escudo() {
                       Escudo virado: salas, pistas, ameaças, relógios e segredos estão ocultos.
                     </span>
                   </div>
-                  <SecaoEscudo id="escudo-regras" titulo="Regras na mão">
-                    <div className="card col escudo-bloco">
+                  <SecaoEscudo id="escudo-regras" titulo="Regras na mão" icone="book">
+                    <div className="col escudo-bloco">
                       <span className="lab">Dificuldade (DT)</span>
                       {ESCALA_DT_OP2.map((item) => (
                         <div key={item.dt} className="kv">
@@ -892,18 +926,28 @@ export function Escudo() {
                   </SecaoEscudo>
                 </div>
               ) : (
-                <div className="escudo-grade">
-                  <SecaoEscudo id="escudo-grupo" titulo={`Grupo (${String(grupo.length)})`}>
-                    <div className="card col" style={{ padding: 16, gap: 12 }}>
+                (() => {
+                  const secaoGrupo = (
+                    <SecaoEscudo
+                      key="escudo-grupo"
+                      id="escudo-grupo"
+                      titulo={`Grupo (${String(grupo.length)})`}
+                      icone="users"
+                    >
                       <GrupoDoEscudo grupo={grupo} />
                       <span className="small muted">
                         Só leitura: ajuste PV e PD na mesa ou na ficha.
                       </span>
-                    </div>
-                  </SecaoEscudo>
+                    </SecaoEscudo>
+                  );
 
-                  <SecaoEscudo id="escudo-salas" titulo={`Salas (${String(escudo.salas.length)})`}>
-                    <div className="card col" style={{ padding: 16, gap: 12 }}>
+                  const secaoSalas = (
+                    <SecaoEscudo
+                      key="escudo-salas"
+                      id="escudo-salas"
+                      titulo={`Salas (${String(escudo.salas.length)})`}
+                      icone="door"
+                    >
                       <PainelDeSalas
                         campanhaId={id}
                         salas={escudo.salas}
@@ -911,14 +955,16 @@ export function Escudo() {
                         mapa={escudo.mapa}
                         aoExecutar={executar}
                       />
-                    </div>
-                  </SecaoEscudo>
+                    </SecaoEscudo>
+                  );
 
-                  <SecaoEscudo
-                    id="escudo-pistas"
-                    titulo={`Pistas (${String((escudo.pistas ?? []).length)})`}
-                  >
-                    <div className="card col" style={{ padding: 16, gap: 12 }}>
+                  const secaoPistas = (
+                    <SecaoEscudo
+                      key="escudo-pistas"
+                      id="escudo-pistas"
+                      titulo={`Pistas (${String((escudo.pistas ?? []).length)})`}
+                      icone="clue"
+                    >
                       <FerramentaDePistas
                         campanhaId={id}
                         pistas={escudo.pistas ?? []}
@@ -935,18 +981,20 @@ export function Escudo() {
                             : { x: 200, y: 200 }
                         }
                       />
-                    </div>
-                  </SecaoEscudo>
+                    </SecaoEscudo>
+                  );
 
-                  <SecaoEscudo
-                    id="escudo-pois"
-                    titulo={`Pontos de interesse (${String(escudo.pois.length)})`}
-                  >
-                    <p className="small muted">
-                      Lugares clicáveis no mapa. Cada ponto pode pedir perícias e liberar
-                      informações conforme a DT alcançada.
-                    </p>
-                    <div className="card col" style={{ padding: 16, gap: 12 }}>
+                  const secaoPois = (
+                    <SecaoEscudo
+                      key="escudo-pois"
+                      id="escudo-pois"
+                      titulo={`Pontos de interesse (${String(escudo.pois.length)})`}
+                      icone="pin"
+                    >
+                      <p className="small muted" style={{ margin: 0 }}>
+                        Lugares clicáveis no mapa. Cada ponto pode pedir perícias e liberar
+                        informações conforme a DT alcançada.
+                      </p>
                       <EditorPoi
                         salas={escudo.salas}
                         pois={escudo.pois}
@@ -962,14 +1010,16 @@ export function Escudo() {
                             : { x: 200, y: 200 }
                         }
                       />
-                    </div>
-                  </SecaoEscudo>
+                    </SecaoEscudo>
+                  );
 
-                  <SecaoEscudo
-                    id="escudo-ameacas"
-                    titulo={`Ameaças e NPCs (${String(notas.ameacas.length)})`}
-                  >
-                    <div className="card col" style={{ padding: 16, gap: 12 }}>
+                  const secaoAmeacas = (
+                    <SecaoEscudo
+                      key="escudo-ameacas"
+                      id="escudo-ameacas"
+                      titulo={`Ameaças e NPCs (${String(notas.ameacas.length)})`}
+                      icone="sword"
+                    >
                       <FichasCompletasDoMestre
                         campanhaId={escudo.campanha.id}
                         campanhaNome={escudo.campanha.nome}
@@ -986,15 +1036,22 @@ export function Escudo() {
                           void salvarNotas({ ...notas, ameacas });
                         }}
                       />
-                    </div>
-                  </SecaoEscudo>
+                    </SecaoEscudo>
+                  );
 
-                  <SecaoEscudo id="escudo-itens" titulo="Itens">
-                    <ItensDoEscudo personagens={escudo.personagens ?? []} />
-                  </SecaoEscudo>
+                  const secaoItens = (
+                    <SecaoEscudo key="escudo-itens" id="escudo-itens" titulo="Itens" icone="layers">
+                      <ItensDoEscudo personagens={escudo.personagens ?? []} />
+                    </SecaoEscudo>
+                  );
 
-                  <SecaoEscudo id="escudo-segredos" titulo="Segredos e relógios">
-                    <div className="card col" style={{ padding: 16, gap: 12 }}>
+                  const secaoSegredos = (
+                    <SecaoEscudo
+                      key="escudo-segredos"
+                      id="escudo-segredos"
+                      titulo="Segredos e relógios"
+                      icone="clock"
+                    >
                       <PainelRelogiosESegredos
                         relogios={notas.relogios}
                         segredos={notas.segredos}
@@ -1005,20 +1062,25 @@ export function Escudo() {
                           void salvarNotas({ ...notas, segredos });
                         }}
                       />
-                    </div>
-                  </SecaoEscudo>
+                    </SecaoEscudo>
+                  );
 
-                  <SecaoEscudo id="escudo-regras" titulo="Regras na mão">
-                    <div className="card col escudo-bloco">
-                      <span className="lab">Dificuldade (DT)</span>
-                      {ESCALA_DT_OP2.map((item) => (
-                        <div key={item.dt} className="kv">
-                          <span>{item.nome}</span>
-                          <b>{item.dt}</b>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="card col" style={{ padding: 16, gap: 12 }}>
+                  const secaoRegras = (
+                    <SecaoEscudo
+                      key="escudo-regras"
+                      id="escudo-regras"
+                      titulo="Regras na mão"
+                      icone="book"
+                    >
+                      <div className="col escudo-bloco">
+                        <span className="lab">Dificuldade (DT)</span>
+                        {ESCALA_DT_OP2.map((item) => (
+                          <div key={item.dt} className="kv">
+                            <span>{item.nome}</span>
+                            <b>{item.dt}</b>
+                          </div>
+                        ))}
+                      </div>
                       <BlocosEditaveis
                         blocos={notas.regras}
                         rotuloAdicionar="Adicionar regra"
@@ -1030,9 +1092,44 @@ export function Escudo() {
                           void salvarNotas({ ...notas, regras });
                         }}
                       />
+                    </SecaoEscudo>
+                  );
+
+                  const trilhas =
+                    colunas === 3
+                      ? [
+                          [secaoGrupo, secaoSalas, secaoSegredos],
+                          [secaoPistas, secaoPois],
+                          [secaoAmeacas, secaoItens, secaoRegras],
+                        ]
+                      : colunas === 2
+                        ? [
+                            [secaoGrupo, secaoSalas, secaoPois, secaoSegredos],
+                            [secaoPistas, secaoAmeacas, secaoItens, secaoRegras],
+                          ]
+                        : [
+                            [
+                              secaoGrupo,
+                              secaoSalas,
+                              secaoPistas,
+                              secaoPois,
+                              secaoAmeacas,
+                              secaoItens,
+                              secaoSegredos,
+                              secaoRegras,
+                            ],
+                          ];
+
+                  return (
+                    <div className={cx('escudo-grade', `cols-${String(colunas)}`)}>
+                      {trilhas.map((trilha, i) => (
+                        <div key={i} className="col escudo-trilha">
+                          {trilha}
+                        </div>
+                      ))}
                     </div>
-                  </SecaoEscudo>
-                </div>
+                  );
+                })()
               )}
             </div>
           );

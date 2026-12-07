@@ -31,7 +31,9 @@ describe('PATCH /api/perfil', () => {
       preferencias: { modoDados: 'fisico', volumeDaTrilha: 0.4 },
     });
     expect(r.statusCode).toBe(200);
-    await patch(a, marta.cookies, { preferencias: { som: true, tema: 'papel' } });
+    await patch(a, marta.cookies, {
+      preferencias: { som: true, tema: 'papel', estiloDados: 'osso' },
+    });
 
     const eu = await a.inject({ method: 'GET', url: '/api/me', cookies: marta.cookies });
     expect(eu.json<{ usuario: { preferencias: unknown } }>().usuario.preferencias).toEqual({
@@ -40,6 +42,7 @@ describe('PATCH /api/perfil', () => {
       volumeDaTrilha: 0.4,
       som: true,
       tema: 'papel',
+      estiloDados: 'osso',
     });
   });
 
@@ -52,6 +55,9 @@ describe('PATCH /api/perfil', () => {
     expect((await patch(a, marta.cookies, { preferencias: { tema: 'claro' } })).statusCode).toBe(
       400,
     );
+    expect(
+      (await patch(a, marta.cookies, { preferencias: { estiloDados: 'neon' } })).statusCode,
+    ).toBe(400);
     expect(
       (await patch(a, marta.cookies, { preferencias: { fuso: 'America/Manaus' } })).statusCode,
     ).toBe(200);

@@ -7,6 +7,7 @@ import {
   confirmaExclusaoDaConta,
   FUSOS_COMUNS,
   tituloDaPagina,
+  type EstiloDeDados,
   type Preferencias,
 } from '@membrana/shared';
 import { ErroDaApi, pedir } from '../auth/api.ts';
@@ -18,6 +19,8 @@ import {
   Banner,
   Button,
   Card,
+  cx,
+  Die,
   Field,
   Icon,
   Input,
@@ -54,6 +57,13 @@ const SECOES: { id: string; titulo: string; icone: NomeDoIcone }[] = [
   { id: 'dados-e-mesa', titulo: 'Dados e mesa', icone: 'dice' },
   { id: 'som', titulo: 'Som', icone: 'volume' },
   { id: 'privacidade', titulo: 'Privacidade', icone: 'lock' },
+];
+
+const ESTILOS_DADOS: readonly { id: EstiloDeDados; nome: string; descricao: string }[] = [
+  { id: 'classico', nome: 'Clássico', descricao: 'Sangue, osso e ouro' },
+  { id: 'osso', nome: 'Osso e tinta', descricao: 'Marfim, carvão e latão' },
+  { id: 'obsidiana', nome: 'Obsidiana', descricao: 'Pedra escura e brasa' },
+  { id: 'membrana', nome: 'Membrana', descricao: 'Esmeralda, abismo e âmbar' },
 ];
 
 const mensagemDoErro = (erro: unknown) =>
@@ -351,6 +361,39 @@ function Preferencias() {
             />
           </div>
         </Linha>
+        <div className="col perfil-bloco">
+          <div className="col perfil-bloco-texto">
+            <b>Estilo dos dados</b>
+            <span className="small muted">
+              Cor e acabamento dos dados na mesa, na ficha e nas rolagens
+            </span>
+          </div>
+          <div className="perfil-estilos" role="group" aria-label="Estilo dos dados">
+            {ESTILOS_DADOS.map((opcao) => {
+              const ativo = p.estiloDados === opcao.id;
+              return (
+                <button
+                  key={opcao.id}
+                  type="button"
+                  className={cx('perfil-estilo', ativo && 'on')}
+                  aria-pressed={ativo}
+                  data-estilo-dados={opcao.id}
+                  onClick={() => {
+                    if (!ativo) mudar({ estiloDados: opcao.id });
+                  }}
+                >
+                  <span className="perfil-estilo-amostra" aria-hidden="true">
+                    <Die type="d10" value={8} role="atributo" />
+                    <Die type="d8" value={6} role="pericia" />
+                    <Die type="d6" value={4} role="bonus" />
+                  </span>
+                  <span className="perfil-estilo-nome">{opcao.nome}</span>
+                  <span className="small muted">{opcao.descricao}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </Card>
 
       <Card pad id="dados-e-mesa" className="col perfil-secao" aria-labelledby="perfil-dados">
