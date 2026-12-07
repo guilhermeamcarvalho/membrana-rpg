@@ -155,8 +155,9 @@
   --map-room-fill: rgba(40, 30, 27, 0.6);
   --map-prop: #2a211e;
   --map-prop-line: #4a3b35;
-  --map-grid: rgba(236, 230, 223, 0.08);
-  --map-grid-sombra: rgba(0, 0, 0, 0.075);
+  /* Opacidade máxima (100%); CamadaDoMapa multiplica por grade.opacidade / 100 (padrão 20% = 0.08 / 0.075). */
+  --map-grid: rgba(236, 230, 223, 0.4);
+  --map-grid-sombra: rgba(0, 0, 0, 0.375);
   --map-darkness: #000;
   /* Destaque e texto desenhados sobre o mapa: o mapa não muda com o tema, então estes também não
      (o tema papel não os troca). Etiquetas que flutuam sobre o mapa usam --gold e --text. */

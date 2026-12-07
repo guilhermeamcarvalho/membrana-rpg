@@ -1,9 +1,10 @@
 // Ferramenta "Mapa e grade" do mestre (RF-14): envia mapas, troca o mapa da mesa (para todos ao
 // mesmo tempo, pelo comando `map.activate`), apaga os que não estão na mesa e ajusta a grade.
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
 import {
   LIMITE_DO_MAPA_ENVIADO,
   MAPAS_PRONTOS,
+  opacidadeDaGrade,
   type ComandoDaMesa,
   type GradeDoMapa,
   type MapaDoCaso,
@@ -27,6 +28,15 @@ import {
 
 /** O mesmo aviso do servidor (artboard Componentes), dado antes de enviar 20 MB à toa. */
 export const AVISO_DE_MAPA_GRANDE = 'Mapa acima de 20 MB. Reduza para 4096 px.';
+/** Quanto esperar a régua de opacidade parar antes de mandar a grade. */
+export const ESPERA_OPACIDADE_GRADE_MS = 150;
+
+const ATALHOS_OPACIDADE = [
+  { valor: 0, rotulo: 'Oculta' },
+  { valor: 20, rotulo: 'Sutil' },
+  { valor: 50, rotulo: 'Média' },
+  { valor: 100, rotulo: 'Forte' },
+] as const;
 
 interface Props {
   campanhaId: string;
@@ -40,17 +50,84 @@ const mensagem = (erro: unknown) =>
 
 function Grade({ mapa, enviar }: { mapa: MapaNaMesa; enviar: Props['enviar'] }) {
   const avisos = useToast();
+  const idOpacidade = useId();
   const [campos, setCampos] = useState(() => ({
     celula: String(mapa.grade.celula),
     deslocamentoX: String(mapa.grade.deslocamentoX),
     deslocamentoY: String(mapa.grade.deslocamentoY),
   }));
+  const [opacidade, setOpacidade] = useState(() => opacidadeDaGrade(mapa.grade));
   const [erro, setErro] = useState<string | null>(null);
+  const pendente = useRef<{ timer: number; opacidade: number } | null>(null);
+  const gradeAtualRef = useRef(mapa.grade);
+  const enviarRef = useRef(enviar);
+  useEffect(() => {
+    gradeAtualRef.current = mapa.grade;
+    enviarRef.current = enviar;
+  }, [mapa.grade, enviar]);
+
+  const opacidadeDoMapa = opacidadeDaGrade(mapa.grade);
+  useEffect(() => {
+    if (!pendente.current) setOpacidade(opacidadeDoMapa);
+  }, [opacidadeDoMapa]);
+
+  function cancelarPendente() {
+    if (!pendente.current) return null;
+    window.clearTimeout(pendente.current.timer);
+    const { opacidade: guardada } = pendente.current;
+    pendente.current = null;
+    return guardada;
+  }
+
+  async function mandarOpacidade(nova: number) {
+    const atual = gradeAtualRef.current;
+    const r = await enviarRef.current({
+      type: 'map.grid',
+      grade: {
+        celula: atual.celula,
+        deslocamentoX: atual.deslocamentoX,
+        deslocamentoY: atual.deslocamentoY,
+        opacidade: nova,
+      },
+    });
+    if (!r.ok) {
+      avisos.show({ type: 'err', title: 'Não deu para ajustar a opacidade', text: r.motivo });
+    }
+  }
+
+  useEffect(
+    () => () => {
+      const guardada = cancelarPendente();
+      if (guardada !== null) void mandarOpacidade(guardada);
+    },
+    // Flush apenas na saída do painel.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  function aoArrastarOpacidade(nova: number) {
+    setOpacidade(nova);
+    cancelarPendente();
+    const timer = window.setTimeout(() => {
+      pendente.current = null;
+      void mandarOpacidade(nova);
+    }, ESPERA_OPACIDADE_GRADE_MS);
+    pendente.current = { timer, opacidade: nova };
+  }
+
+  function irParaOpacidade(nova: number) {
+    cancelarPendente();
+    setOpacidade(nova);
+    void mandarOpacidade(nova);
+  }
+
   const aplicar = useEnvio(async () => {
+    cancelarPendente();
     const grade: GradeDoMapa = {
       celula: Number(campos.celula),
       deslocamentoX: Number(campos.deslocamentoX),
       deslocamentoY: Number(campos.deslocamentoY),
+      opacidade,
     };
     const r = await enviar({ type: 'map.grid', grade });
     if (r.ok) {
@@ -91,6 +168,49 @@ function Grade({ mapa, enviar }: { mapa: MapaNaMesa; enviar: Props['enviar'] }) 
         <Field label="Deslocamento Y">
           <Input {...campo('deslocamentoY')} max={500} />
         </Field>
+      </div>
+      <div className="col" style={{ gap: 6 }}>
+        <div className="row between">
+          <label className="lab" htmlFor={idOpacidade}>
+            Opacidade da grade
+          </label>
+          <span className="small" aria-hidden="true">
+            {opacidade}%
+          </span>
+        </div>
+        <input
+          id={idOpacidade}
+          type="range"
+          min={0}
+          max={100}
+          step={1}
+          value={opacidade}
+          aria-valuetext={`${String(opacidade)}%`}
+          onChange={(e) => {
+            aoArrastarOpacidade(Number(e.target.value));
+          }}
+        />
+        <div
+          className="row"
+          style={{ gap: 6, flexWrap: 'wrap' }}
+          role="group"
+          aria-label="Atalhos de opacidade da grade"
+        >
+          {ATALHOS_OPACIDADE.map((a) => (
+            <Button
+              key={a.valor}
+              type="button"
+              size="sm"
+              variant={opacidade === a.valor ? 'primary' : 'secondary'}
+              aria-pressed={opacidade === a.valor}
+              onClick={() => {
+                irParaOpacidade(a.valor);
+              }}
+            >
+              {a.rotulo}
+            </Button>
+          ))}
+        </div>
       </div>
       <Button type="submit" size="sm" loading={aplicar.enviando}>
         Aplicar grade

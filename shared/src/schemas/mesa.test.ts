@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  OPACIDADE_PADRAO_DA_GRADE,
   TIPOS_DE_COMANDO,
+  opacidadeDaGrade,
   validarComando,
   type ComandoDaMesa,
   type EventosDoCliente,
@@ -207,6 +209,33 @@ describe('névoa da Membrana', () => {
     expect(motivo({ type: 'mist.set', nivel: 101 })).toBe('O nível da névoa vai de 0 a 100.');
     expect(motivo({ type: 'mist.set', nivel: -1 })).toBe('O nível da névoa vai de 0 a 100.');
     expect(motivo({ type: 'mist.set', nivel: 50.5 })).toBe('O nível da névoa é um número inteiro.');
+  });
+});
+
+describe('opacidade da grade', () => {
+  it('map.grid: aceita opacidade inteira de 0 a 100 ou omitida', () => {
+    const base = { celula: 50, deslocamentoX: 0, deslocamentoY: 0 };
+    expect(validarComando({ type: 'map.grid', grade: base }).ok).toBe(true);
+    expect(validarComando({ type: 'map.grid', grade: { ...base, opacidade: 0 } }).ok).toBe(true);
+    expect(validarComando({ type: 'map.grid', grade: { ...base, opacidade: 20 } }).ok).toBe(true);
+    expect(validarComando({ type: 'map.grid', grade: { ...base, opacidade: 100 } }).ok).toBe(true);
+    expect(motivo({ type: 'map.grid', grade: { ...base, opacidade: -1 } })).toBe(
+      'A opacidade vai de 0 a 100%.',
+    );
+    expect(motivo({ type: 'map.grid', grade: { ...base, opacidade: 101 } })).toBe(
+      'A opacidade vai de 0 a 100%.',
+    );
+    expect(motivo({ type: 'map.grid', grade: { ...base, opacidade: 12.5 } })).toBe(
+      'A opacidade é um número inteiro.',
+    );
+  });
+
+  it('opacidadeDaGrade usa padrão 20% quando omitida e respeita limites', () => {
+    expect(opacidadeDaGrade({})).toBe(OPACIDADE_PADRAO_DA_GRADE);
+    expect(opacidadeDaGrade({ opacidade: 0 })).toBe(0);
+    expect(opacidadeDaGrade({ opacidade: 75 })).toBe(75);
+    expect(opacidadeDaGrade({ opacidade: 150 })).toBe(100);
+    expect(opacidadeDaGrade({ opacidade: -10 })).toBe(0);
   });
 });
 
