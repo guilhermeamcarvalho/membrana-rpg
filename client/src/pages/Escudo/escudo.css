@@ -294,3 +294,109 @@
 .escudo-poi-grupo + .escudo-poi-grupo {
   margin-top: var(--s2);
 }
+
+/* Prévia do ponto de interesse no formato do livro (RF-63): cabeçalho, quadro de perícias e
+   descrição contextual, como as aventuras prontas mostram. */
+.previa-poi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--line-2);
+  border-left: 3px solid var(--gold-dark);
+  border-radius: var(--r);
+  background: var(--panel-2);
+  font-family: var(--f-doc);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.previa-poi-cabeca {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.previa-poi-nome {
+  margin: 0;
+  font-family: var(--f-disp);
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.previa-poi-numero {
+  color: var(--gold);
+}
+
+.previa-poi-sala,
+.previa-poi-rotulo,
+.previa-poi-quadro caption {
+  color: var(--muted);
+  font-family: var(--f-ui);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.previa-poi-descricao,
+.previa-poi-desafio,
+.previa-poi-contexto p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.previa-poi-descricao {
+  font-style: italic;
+}
+
+.previa-poi-quadro {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.previa-poi-quadro caption {
+  padding-bottom: var(--s1);
+  text-align: left;
+}
+
+.previa-poi-quadro th,
+.previa-poi-quadro td {
+  padding: 4px 8px;
+  border: 1px solid var(--line-2);
+  text-align: left;
+  vertical-align: top;
+}
+
+.previa-poi-quadro thead th {
+  background: var(--panel-3);
+  font-family: var(--f-ui);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.previa-poi-quadro tbody th {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.previa-poi-quadro .previa-poi-dt {
+  width: 44px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.previa-poi-nada {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.previa-poi-contexto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding: var(--s2) var(--s3);
+  border: 1px dashed var(--red-a40);
+  border-radius: var(--r-sm);
+  background: var(--red-a08);
+}

@@ -17,8 +17,8 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 
 | Status | Quantidade | Códigos |
 | --- | --- | --- |
-| **Feito** | **63** | RF-01, RF-03..RF-24, RF-30..RF-38, RF-40..RF-47, RF-50..RF-60, RF-62, RF-70..RF-74, RF-80..RF-81, RF-83..RF-93 |
-| **Parcial** | **3** | RF-61, RF-63, RF-82 |
+| **Feito** | **64** | RF-01, RF-03..RF-24, RF-30..RF-38, RF-40..RF-47, RF-50..RF-60, RF-62..RF-63, RF-70..RF-74, RF-80..RF-81, RF-83..RF-93 |
+| **Parcial** | **2** | RF-61, RF-82 |
 | **Em andamento** | **0** | — |
 | **Simulado** | **0** | — |
 | **Não feito** | **0** | — |
@@ -80,7 +80,7 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 | RF-60 | **Feito** | `client/src/pages/Escudo/Ameacas.tsx`, `BlocosEditaveis.tsx` | `Ameacas.test.tsx` (presets v1.2 e rolador integrado) |
 | RF-61 | **Parcial** | `client/src/pages/Escudo/Relogio.tsx`, `FichasDoMestre.tsx` | Segredos e relógios (2–12) estão no Escudo (`Escudo.test.tsx`); PV/PD do grupo fica no painel esquerdo da Mesa e ganchos nos blocos editáveis |
 | RF-62 | **Feito** | `client/src/pages/Escudo/index.tsx` | `Escudo.test.tsx` (Virar o escudo oculta segredos) |
-| RF-63 | **Parcial** | `client/src/mestre/EditorPoi.tsx` | Edita POIs na mesa e no Escudo; **não** exibe caixa de prévia separada no layout impresso do livro |
+| RF-63 | **Feito** | `client/src/mestre/EditorPoi.tsx`, `PreviaDoPoi.tsx` | `PreviaDoPoi.test.tsx`, `Escudo.test.tsx` (prévia no formato do livro: cabeçalho, quadro de perícias por DT, tranca e descrição contextual; acompanha o editor na hora e copia o texto) |
 | RF-70 | **Feito** | `client/src/mesa/audio/` | 4 ambientes Web Audio sem arquivo externo |
 | RF-71 | **Feito** | `server/src/http/uploads/faixas.ts`, `tracks` | Upload MP3/OGG/WAV com streaming `Range` |
 | RF-72 | **Feito** | `client/src/mesa/painel/Trilha.tsx`, `audio.*` | Uma trilha ativa por vez |
@@ -102,8 +102,7 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 Nenhuma diferença bloqueia uma sessão real de jogo. Todas são simplificações conscientes ou melhorias opcionais para backlog futuro:
 
 1. **RF-61 (PV/PD do grupo e ganchos no Escudo):** PV/PD do grupo fica visível ao vivo no painel esquerdo da Mesa (onde é mais consultado durante a sessão), enquanto o Escudo concentra segredos e relógios.
-2. **RF-63 (Prévia de POI no formato do livro):** o editor já mostra todos os campos estruturados e o cartão real da mesa serve de visualização.
-3. **RF-82 (Perfil simplificado):** removidos do escopo conquistas, tema claro “papel”, estilo visual de dados e avisos de conteúdo para manter foco no essencial da sessão.
+2. **RF-82 (Perfil simplificado):** removidos do escopo conquistas, tema claro “papel”, estilo visual de dados e avisos de conteúdo para manter foco no essencial da sessão.
 
 ## Leitura cruzada dos documentos (contradições corrigidas)
 
