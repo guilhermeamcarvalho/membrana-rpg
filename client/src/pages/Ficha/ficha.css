@@ -97,7 +97,7 @@
   text-decoration: none;
 }
 .crumb a:hover {
-  color: var(--white);
+  color: var(--text-forte);
 }
 .crumb b {
   color: var(--text);

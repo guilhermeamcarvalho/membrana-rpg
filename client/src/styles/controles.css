@@ -83,11 +83,11 @@ select.fld option {
   select.fld option:focus-visible {
     outline: none;
     background: var(--panel-3);
-    color: var(--white);
+    color: var(--text-forte);
   }
   select.fld option:checked {
     background: var(--red-a18);
-    color: var(--white);
+    color: var(--text-forte);
   }
   select.fld option::checkmark {
     order: 1;
@@ -178,7 +178,7 @@ input[type='search']::-webkit-search-cancel-button {
   cursor: pointer;
 }
 input[type='search']::-webkit-search-cancel-button:hover {
-  background: var(--white);
+  background: var(--text-forte);
 }
 
 input[type='time']::-webkit-calendar-picker-indicator,
@@ -230,5 +230,5 @@ input[type='range']::-moz-range-thumb {
   background: var(--text);
 }
 input[type='range']:hover::-webkit-slider-thumb {
-  background: var(--white);
+  background: var(--text-forte);
 }

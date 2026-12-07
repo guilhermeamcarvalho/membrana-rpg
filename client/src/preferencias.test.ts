@@ -3,7 +3,13 @@ import { caso } from './teste/apoio.tsx';
 import { PREFERENCIAS_PADRAO } from '@membrana/shared';
 import { hora, quandoCurto } from './casos/formatos.ts';
 import { mesaAbertaAgora } from './pages/Central.tsx';
-import { aplicarPreferencias, dadosAnimados, partesNoFuso } from './preferencias.ts';
+import {
+  aplicarPreferencias,
+  aplicarTema,
+  dadosAnimados,
+  partesNoFuso,
+  temaGuardado,
+} from './preferencias.ts';
 
 afterEach(() => {
   aplicarPreferencias(PREFERENCIAS_PADRAO);
@@ -58,5 +64,32 @@ describe('abrir direto na mesa', () => {
     ];
     expect(mesaAbertaAgora(casos)?.id).toBe('b');
     expect(mesaAbertaAgora([caso({ id: 'd' })])).toBeNull();
+  });
+});
+
+describe('tema do Perfil (RF-82)', () => {
+  afterEach(() => {
+    localStorage.clear();
+    document.head.querySelector('meta[name="theme-color"]')?.remove();
+  });
+
+  it('papel marca a raiz, guarda no aparelho e pinta a barra do navegador', () => {
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    meta.content = 'cor-escura';
+    document.head.append(meta);
+
+    aplicarPreferencias({ ...PREFERENCIAS_PADRAO, tema: 'papel' });
+    expect(document.documentElement.dataset['tema']).toBe('papel');
+    expect(temaGuardado()).toBe('papel');
+
+    aplicarTema('escuro');
+    expect(document.documentElement.dataset['tema']).toBeUndefined();
+    expect(temaGuardado()).toBe('escuro');
+    expect(meta.content).toBe('cor-escura');
+  });
+
+  it('sem nada guardado, o tema é o escuro', () => {
+    expect(temaGuardado()).toBe('escuro');
   });
 });

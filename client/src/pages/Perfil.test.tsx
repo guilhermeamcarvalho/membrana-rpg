@@ -147,6 +147,40 @@ describe('Perfil: preferências', () => {
     });
   });
 
+  it('o tema papel vale na hora no app inteiro e fica salvo na conta (RF-82)', async () => {
+    const chamadas = servidor({
+      'PATCH /api/perfil': ({ corpo }) =>
+        json(200, {
+          usuario: {
+            ...MARTA,
+            preferencias: {
+              ...PREFERENCIAS_PADRAO,
+              ...(corpo as { preferencias: object }).preferencias,
+            },
+          },
+        }),
+    });
+    abrir('/perfil');
+    await perfilAberto();
+
+    const tema = screen.getByRole('group', { name: 'Tema' });
+    expect(within(tema).getByRole('button', { name: 'Escuro' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    fireEvent.click(within(tema).getByRole('button', { name: 'Papel' }));
+    await waitFor(() => {
+      expect(document.documentElement.dataset['tema']).toBe('papel');
+    });
+    expect(chamadas.filter((c) => c.metodo === 'PATCH').map((c) => c.corpo)).toEqual([
+      { preferencias: { tema: 'papel' } },
+    ]);
+
+    fireEvent.click(within(tema).getByRole('button', { name: 'Escuro' }));
+    await waitFor(() => {
+      expect(document.documentElement.dataset['tema']).toBeUndefined();
+    });
+  });
+
   it('se o servidor recusar, a preferência volta e avisa', async () => {
     servidor({
       'PATCH /api/perfil': json(500, { erro: { codigo: 'ERRO', mensagem: 'Falhou.' } }),

@@ -76,7 +76,7 @@
 
 .mesa-rodada-btn:hover {
   background: var(--panel-3);
-  color: var(--white);
+  color: var(--text-forte);
 }
 
 /* Rodada, quantos estão na mesa e a conexão: sempre numa linha; o título é que encolhe. */
@@ -234,7 +234,7 @@
 .mesa-btn-secundario:hover:not(:disabled) {
   border-color: var(--line-3);
   background: var(--panel-3);
-  color: var(--white);
+  color: var(--text-forte);
 }
 
 .tbtn {
@@ -274,7 +274,7 @@
 
 .tbtn:hover:not(:disabled) {
   background: var(--panel-3);
-  color: var(--white);
+  color: var(--text-forte);
 }
 
 .tbtn:focus-visible {
@@ -364,7 +364,7 @@
 
 .sala-nome-btn:hover {
   background: var(--white-a06);
-  color: var(--white);
+  color: var(--text-forte);
 }
 
 .sala-nome-btn span {
@@ -539,7 +539,7 @@
 .prontos-categorias .chip:hover:not(.on) {
   border-color: var(--line-3);
   background: var(--panel-3);
-  color: var(--white);
+  color: var(--text-forte);
 }
 
 .prontos-categorias .chip.on {
@@ -933,7 +933,7 @@
 .jogador-mini-btn:hover:not(:disabled) {
   border-color: var(--line-3);
   background: var(--panel-4);
-  color: var(--white);
+  color: var(--text-forte);
 }
 
 .jogador-mini-btn:disabled {
@@ -966,7 +966,7 @@
   border: 1px solid var(--red);
   border-radius: var(--r-sm);
   background: var(--field);
-  color: var(--white);
+  color: var(--text-forte);
   font: 700 var(--t-xs)/1 var(--f-ui);
   font-variant-numeric: tabular-nums;
   text-align: center;
@@ -1157,7 +1157,7 @@
   font-size: var(--t-lg);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: var(--white);
+  color: var(--text-forte);
 }
 
 .rmsg-hora {
@@ -1615,7 +1615,7 @@
 .dados-pericia:hover:not(:disabled) {
   border-color: var(--red-hi);
   background: var(--panel-3);
-  color: var(--white);
+  color: var(--text-forte);
 }
 
 .dados-pericia:disabled {

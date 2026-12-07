@@ -52,7 +52,7 @@
 .btn.is-hover {
   background: var(--panel-4);
   border-color: var(--line-3);
-  color: var(--white);
+  color: var(--text-forte);
 }
 .btn:active:not(:disabled) {
   translate: 0 1px;
@@ -79,7 +79,7 @@
 }
 /* Sem borda em repouso; no hover, ganha o fundo e a borda de um botão para dizer que é clicável. */
 .btn.ghost:hover {
-  color: var(--white);
+  color: var(--text-forte);
   border-color: transparent;
   background: var(--panel-3);
 }
@@ -89,7 +89,7 @@
 .btn.danger:hover:not(:disabled) {
   border-color: var(--red-hi);
   background: var(--red-a18);
-  color: var(--white);
+  color: var(--text-forte);
 }
 .btn.danger {
   border-color: var(--red-dark);
@@ -343,12 +343,12 @@ input.fld.paper:-webkit-autofill:focus {
   cursor: pointer;
 }
 .seg button:hover {
-  color: var(--white);
+  color: var(--text-forte);
   background: var(--panel-3);
 }
 .seg button.on {
   background: var(--panel-4);
-  color: var(--white);
+  color: var(--text-forte);
   box-shadow: inset 0 -2px 0 var(--red-hi);
 }
 
@@ -393,10 +393,10 @@ input.fld.paper:-webkit-autofill:focus {
   font-variant-numeric: tabular-nums;
 }
 .tabs button:hover {
-  color: var(--white);
+  color: var(--text-forte);
 }
 .tabs .on {
-  color: var(--white);
+  color: var(--text-forte);
   border-bottom-color: var(--red);
 }
 .tabs:focus-visible,
@@ -1398,7 +1398,7 @@ input.fld.paper:-webkit-autofill:focus {
 }
 .dado-opcao:hover {
   background: var(--panel-3);
-  color: var(--white);
+  color: var(--text-forte);
 }
 .dado-opcao.on {
   background: var(--red);

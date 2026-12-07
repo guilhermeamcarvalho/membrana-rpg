@@ -82,11 +82,11 @@
 }
 .nav a:hover {
   background: var(--panel-2);
-  color: var(--white);
+  color: var(--text-forte);
 }
 .nav a.on {
   background: var(--panel-3);
-  color: var(--white);
+  color: var(--text-forte);
   box-shadow: inset 3px 0 0 var(--red-hi);
 }
 .nav a.on .ic {
@@ -167,7 +167,7 @@
 }
 .ctx-voltar:hover {
   background: var(--panel-2);
-  color: var(--white);
+  color: var(--text-forte);
 }
 .ctx-sep {
   color: var(--muted-2);
@@ -323,7 +323,7 @@ a.card:hover {
   font: 800 var(--t-sm) var(--f-ui);
 }
 .step.on {
-  color: var(--white);
+  color: var(--text-forte);
 }
 .step.on .n {
   background: var(--red);
@@ -425,7 +425,7 @@ a.card:hover {
   text-decoration: none;
 }
 .m-tabbar .on {
-  color: var(--white);
+  color: var(--text-forte);
 }
 .m-tabbar .on::before {
   content: '';

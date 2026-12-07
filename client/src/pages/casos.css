@@ -49,7 +49,7 @@ button.chip:hover {
 button.chip[aria-pressed='true'] {
   border-color: var(--red-hi);
   background: var(--red-a18);
-  color: var(--white);
+  color: var(--text-forte);
 }
 button.chip:focus-visible {
   outline: 2px solid var(--red-hi);

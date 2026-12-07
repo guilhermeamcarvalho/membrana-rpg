@@ -79,10 +79,13 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // As preferências valem no app inteiro: fuso, animação e som dos dados (preferencias.ts).
+  // Enquanto a sessão carrega, fica o que main.tsx aplicou (o tema da última visita).
+  const carregando = sessao.estado === 'carregando';
   const preferencias = sessao.estado === 'logado' ? sessao.usuario.preferencias : undefined;
   useEffect(() => {
+    if (carregando) return;
     aplicarPreferencias(lerPreferencias(preferencias));
-  }, [preferencias]);
+  }, [carregando, preferencias]);
 
   const valor = useMemo(
     () => ({ sessao, recarregar, sair, atualizarUsuario }),

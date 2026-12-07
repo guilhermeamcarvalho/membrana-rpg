@@ -17,7 +17,12 @@ export interface Preferencias {
   som: boolean;
   /** Os outros jogadores do caso podem ver minhas fichas (se o mestre deixar). O mestre sempre vê. */
   fichasVisiveis: boolean;
+  /** Cores da interface: o escuro de sempre ou o claro "papel". O mapa e os documentos não mudam. */
+  tema: Tema;
 }
+
+export const TEMAS = ['escuro', 'papel'] as const;
+export type Tema = (typeof TEMAS)[number];
 
 export const PREFERENCIAS_PADRAO: Preferencias = {
   fuso: null,
@@ -27,6 +32,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   volumeDaTrilha: 1,
   som: false,
   fichasVisiveis: true,
+  tema: 'escuro',
 };
 
 /** Um fuso que o navegador e o Node conhecem ("America/Sao_Paulo"). */
@@ -47,6 +53,7 @@ const campos = {
   volumeDaTrilha: z.number().min(0).max(1),
   som: z.boolean(),
   fichasVisiveis: z.boolean(),
+  tema: z.enum(TEMAS),
 };
 
 /** Para gravar: só os campos que mudaram. */

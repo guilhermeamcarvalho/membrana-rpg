@@ -14,7 +14,11 @@ Referência visual e de interface da **MEMBRANA** (anteriormente *Taverna Arcana
 | --- | --- | --- |
 | **Fundos** | `--bg-2` (`#050404`), `--bg` (`#080607`), `--field` (`#0d0a0b`), `--panel` (`#0f0b0c`), `--panel-2` (`#161112`), `--panel-3` (`#1f1819`), `--panel-4` (`#2a2122`), `--panel-glass` | Hierarquia do mais escuro (mesa/página) para o mais claro (elevado). Página usa `--bg`, cartões `--panel`, elementos dentro de cartões `--panel-2`+, campos `--field`, controles sobre o mapa `--panel-glass`. |
 | **Linhas** | `--line` (`#231a1b`), `--line-2` (`#33282a`), `--line-3` (`#4a3b3d`) | Bordas e divisórias, da mais discreta à mais forte. |
-| **Texto** | `--text` (`#ebe3d8`), `--muted` (`#a69c91`), `--muted-2` (`#7f766e`), `--placeholder` (`#8a8178`) | `--text` para conteúdo principal, `--muted` para legendas/rótulos, `--placeholder` (~5:1 sobre `--field`) para dicas de campo e `--muted-2` **apenas** para elementos decorativos. |
+| **Texto** | `--text` (`#ebe3d8`), `--muted` (`#a69c91`), `--muted-2` (`#7f766e`), `--placeholder` (`#8a8178`) | `--text` para conteúdo principal, `--muted` para legendas/rótulos, `--placeholder` (~5:1 sobre `--field`) para dicas de campo e `--muted-2` **apenas** para elementos decorativos. `--text-forte` é o texto mais forte, para hover e item ativo sobre painel; sobre fundo sólido vermelho ou verde, use `--white`. |
+
+### Tema "papel" (claro)
+
+Escolhido no Perfil (Aparência > Tema) e salvo na conta (`preferencias.tema`). Fica no bloco `:root[data-tema='papel']` do `tokens.css`, que troca **só cores**: fundos de papel envelhecido, texto de tinta, dourado, verde e azul mais fechados para passar 4,5:1 sobre o claro, e os `--white-a*` viram tinta translúcida. O mapa, os avatares e o papel do mundo do jogo continuam iguais. Os contrastes do tema estão em `tokens.test.ts`. No canvas da mesa (`mesa/cores.ts`), o que é desenhado no mapa usa os tokens `--map-*` (como `--map-ouro` e `--map-texto`), que o tema não troca; o que flutua sobre o mapa como controle (etiqueta do ponto, régua, ping, nome do token) usa os tokens da interface e segue o tema. A escolha fica guardada no aparelho para a página já abrir no tema certo.
 
 ### Cores com significado
 
@@ -24,7 +28,7 @@ Referência visual e de interface da **MEMBRANA** (anteriormente *Taverna Arcana
 | **Dourado** | `--gold` (`#e3b552`), `--gold-dark`, `--gold-a08`..`a50` | Crítico, bônus (dados extras) e elementos exclusivos do **Mestre** (Escudo, ferramentas do mestre). |
 | **Verde** | `--green` (`#4a9139`), `--green-hi`, `--green-mid`, `--green-dark` | Sucesso e confirmação. |
 | **Azul** | `--blue` (`#3a7fc4`), `--blue-hi`, `--blue-a14`, `--blue-a35` | Informação e barra de **PD** (Pontos de Determinação). |
-| **Papel e tinta** | `--paper` (`#e7e3dc`), `--paper-2`, `--paper-line`, `--ink` (`#1a1715`), `--ink-2`, `--ink-3`, `--typed` | **Apenas** para o que existe dentro do mundo do jogo (pistas, documentos, dossiê, diário). A interface do aplicativo nunca usa papel. |
+| **Papel e tinta** | `--paper` (`#e7e3dc`), `--paper-2`, `--paper-line`, `--ink` (`#1a1715`), `--ink-2`, `--ink-3`, `--typed` | **Apenas** para o que existe dentro do mundo do jogo (pistas, documentos, dossiê, diário). Os tokens `--paper` nunca vestem a interface; o tema claro tem o próprio bloco (abaixo). |
 | **Discord** | `--discord` (`#5865f2`), `--discord-hover` | Exclusivo do botão “Entrar com Discord”. |
 | **Avatares e mapa** | `--av-red`, `--av-blue`, `--av-green`, `--av-gold`, `--av-npc`, `--map-*` | Cores de perfil nos avatares e camadas do palco (grade, salas, breu `#000` e névoa animada). |
 
@@ -71,4 +75,4 @@ Lista única de restrições vigentes na versão atual do produto (consolidada e
 | **Mesa no celular (mestre)** | Ferramentas de desenho/preparação de cena (**Névoa**, **Salas**, **Props**, **Mapa/grade** e **Breu**) existem **só no computador**, porque desenhar polígonos com o dedo em 390 px cobre o mapa e gera erros. | No celular, o mestre conduz a sessão por `Mapa`, `Controle`, `Guia`, `Pistas` e `Chat`; uma faixa fixa abaixo do cabeçalho (`client/src/mesa/celular/Aviso.tsx`) informa a restrição. O jogador não tem nenhuma restrição no celular. |
 | **Dados físicos** | O aplicativo não enxerga dados físicos reais sobre a mesa. | O servidor confia no valor/veredito informado pelo jogador, aplica todas as regras oficiais (críticos, falha crítica, gasto/ganho de recursos) e marca o lançamento no registro como **Dados físicos**. |
 | **Som no navegador** | Navegadores bloqueiam reprodução automática de áudio sem clique prévio do usuário. | A mesa detecta o bloqueio de autoplay e exibe um botão explícito para ativar o som na primeira interação. |
-| **Multiplayer / persistência** | Nenhuma funcionalidade principal é mais simulada (tudo roda em tempo real via Socket.IO + SQLite). | Os itens simplificados em relação ao escopo original do protótipo (ex.: sem tema papel nem conquistas no Perfil) estão documentados na [Conferência requisito por requisito](conferencia-requisitos.md). |
+| **Multiplayer / persistência** | Nenhuma funcionalidade principal é mais simulada (tudo roda em tempo real via Socket.IO + SQLite). | Os itens simplificados em relação ao escopo original do protótipo (ex.: sem conquistas no Perfil) estão documentados na [Conferência requisito por requisito](conferencia-requisitos.md). |

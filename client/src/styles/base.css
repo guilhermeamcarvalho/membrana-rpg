@@ -44,7 +44,7 @@ a {
 }
 
 a:hover {
-  color: var(--white);
+  color: var(--text-forte);
 }
 
 button,

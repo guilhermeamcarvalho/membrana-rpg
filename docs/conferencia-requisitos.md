@@ -88,7 +88,7 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 | RF-74 | **Feito** | `server/src/mesa/`, `Registro.tsx` | Troca de trilha registrada em `session_log` |
 | RF-80 | **Feito** | `client/src/pages/Arquivo/`, `client/src/pages/Escudo/Itens.tsx` | `Arquivo.test.tsx`, `Itens.test.tsx` |
 | RF-81 | **Feito** | `client/src/mesa/Inventario.tsx`, `shared/src/regras/op2/ficha.ts` | Carga `5 + faces(Físico)` com aviso de sobrecarga |
-| RF-82 | **Parcial** | `client/src/pages/Perfil.tsx`, `server/src/http/perfil.ts` | Conta, Dados e mesa, Som e Privacidade (`Perfil.test.tsx`); **fora do escopo:** conquistas, tema papel, estilo de dados e avisos de conteúdo |
+| RF-82 | **Parcial** | `client/src/pages/Perfil.tsx`, `server/src/http/perfil.ts` | Conta, Aparência (tema papel, `tokens.test.ts`), Dados e mesa, Som e Privacidade (`Perfil.test.tsx`); **em andamento (#217):** estilo de dados, avisos de conteúdo e conquistas |
 | RF-83..87 | **Feito** | `client/src/ui/ModoDados.tsx`, `ModalDadosFisicos.tsx`, `test.report` | `ModoDados.test.tsx`, `testes.test.ts` |
 | RF-88 | **Feito** | `client/src/mesa/NevoaDaMembrana.tsx`, `painel/Nevoa.tsx` | `NevoaDaMembrana.test.tsx`, `mestre.spec.ts` |
 | RF-89 | **Feito** | `client/src/mestre/EditorPoi.tsx`, `pois.destino_map_id` | Troca de mapa oculta do jogador (`projecao.test.ts`) |
@@ -101,7 +101,7 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 
 Nenhuma diferença bloqueia uma sessão real de jogo. A que resta é uma simplificação consciente, com melhorias opcionais para backlog futuro:
 
-1. **RF-82 (Perfil simplificado):** removidos do escopo conquistas, tema claro “papel”, estilo visual de dados e avisos de conteúdo para manter foco no essencial da sessão.
+1. **RF-82 (Perfil):** o tema claro “papel” já está no Perfil; estilo visual dos dados, avisos de conteúdo e conquistas estão em andamento na #217.
 
 ## Leitura cruzada dos documentos (contradições corrigidas)
 

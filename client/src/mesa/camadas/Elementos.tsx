@@ -43,7 +43,7 @@ export const CamadaDeSalas = memo(function CamadaDeSalas({
               points={sala.area.flatMap((p) => [p.x, p.y])}
               closed
               {...(fill && { fill })}
-              stroke={destacada ? c['red-hi'] : hover ? c.gold : c['map-room']}
+              stroke={destacada ? c['red-hi'] : hover ? c['map-ouro'] : c['map-room']}
               strokeWidth={destacada ? 3 : hover ? 2 : 1}
               strokeScaleEnabled={false}
             />
@@ -52,7 +52,7 @@ export const CamadaDeSalas = memo(function CamadaDeSalas({
                 x={sala.area[0].x + 8}
                 y={sala.area[0].y + 8}
                 text={sala.nome.toUpperCase()}
-                fill={destacada ? c['red-hi'] : hover ? c.gold : c.text}
+                fill={destacada ? c['red-hi'] : hover ? c['map-ouro'] : c['map-texto']}
                 fontStyle="bold"
                 fontSize={14}
               />
@@ -170,7 +170,7 @@ function MarcadorDePista({
             y={-13.5}
             width={36}
             height={27}
-            stroke={oculta ? c.gold : c.paper}
+            stroke={oculta ? c['map-ouro'] : c.paper}
             strokeWidth={1}
             {...(oculta && { dash: [4, 3] })}
             listening={false}
@@ -184,7 +184,7 @@ function MarcadorDePista({
               y={-16}
               width={28}
               height={32}
-              stroke={c.gold}
+              stroke={c['map-ouro']}
               strokeWidth={1}
               dash={[4, 3]}
               listening={false}
