@@ -41,6 +41,8 @@
   --muted-2: #7f766e;
   /* ~5:1 sobre o campo (--field): legível (WCAG 1.4.3) e ainda mais apagado que o texto digitado. */
   --placeholder: #8a8178;
+  /* O texto mais forte: hover e item ativo sobre painel. Sobre fundo vermelho ou verde, --white. */
+  --text-forte: #fff;
   --white: #fff;
   --black: #000;
 
@@ -121,6 +123,10 @@
   --map-prop-line: #4a3b35;
   --map-grid: rgba(236, 230, 223, 0.05);
   --map-darkness: #000;
+  /* Destaque e texto desenhados sobre o mapa: o mapa não muda com o tema, então estes também não
+     (o tema papel não os troca). Etiquetas que flutuam sobre o mapa usam --gold e --text. */
+  --map-ouro: #e3b552;
+  --map-texto: #ebe3d8;
   /* Marcador de ponto de interesse: vidro escuro, legível sobre qualquer piso */
   --map-poi-vidro: rgba(15, 15, 18, 0.88);
   --map-poi-descoberto: #3f8a6c; /* esmeralda fechado e dessaturado: ponto já investigado */
@@ -198,4 +204,79 @@
   --dur-enter: 440ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/*
+ * Tema "papel" (Perfil, RF-82): a mesma interface em claro, como um caderno de campo. Só troca
+ * cores; fontes, espaços e camadas são os mesmos. O mapa, os avatares e o papel do mundo do jogo
+ * continuam como no tema escuro.
+ */
+:root[data-tema='papel'] {
+  color-scheme: light;
+
+  /* Fundos: papel envelhecido. Cartões mais claros que a página; o que fica sobre o cartão, mais
+     escuro, para a hierarquia continuar clara. */
+  --bg: #ebe4d8;
+  --bg-2: #e2dacc;
+  --field: #fbf8f2;
+  --panel: #f6f1e8;
+  --panel-2: #eee7db;
+  --panel-3: #e4dbcd;
+  --panel-4: #d8cdbd;
+  --panel-glass: rgba(246, 241, 232, 0.95);
+
+  --line: #ddd3c4;
+  --line-2: #cbbfad;
+  --line-3: #ab9d89;
+
+  /* Texto: tinta de caneta */
+  --text: #1f1a17;
+  --muted: #5b524a;
+  --muted-2: #857b71;
+  --placeholder: #6b625a;
+  --text-forte: #0d0a09;
+
+  --red-hover: #8a2418;
+  --red-hi: #b5321f;
+  --red-dark: #e6c3bb;
+  --red-soft: #9c2b1c;
+
+  --brilho-sangue: rgba(159, 42, 29, 0.16);
+  --brilho-sangue-fraco: rgba(159, 42, 29, 0.06);
+  --vinheta: rgba(92, 70, 48, 0.22);
+  --nevoa-fundo: rgba(120, 100, 80, 0.06);
+  --nevoa-fundo-2: rgba(159, 42, 29, 0.05);
+
+  --gold: #7a560c;
+  --gold-dark: #c9a65a;
+  --gold-a08: rgba(122, 86, 12, 0.08);
+  --gold-a14: rgba(122, 86, 12, 0.14);
+  --gold-a50: rgba(122, 86, 12, 0.45);
+
+  --green-hi: #2f6b22;
+  --green-dark: #8fbb80;
+
+  --blue-hi: #1f5a94;
+
+  --ambiente: #e2d6c3;
+
+  /* O papel do mundo do jogo fica mais claro que a página, para continuar se destacando. */
+  --paper: #fbf8f2;
+  --paper-2: #fffdf9;
+  --typed: #3d3632;
+
+  /* "Brancos" translúcidos viram tinta translúcida: o mesmo realce, agora sobre o claro. */
+  --white-a02: rgba(60, 40, 25, 0.03);
+  --white-a04: rgba(60, 40, 25, 0.05);
+  --white-a06: rgba(60, 40, 25, 0.07);
+  --white-a08: rgba(60, 40, 25, 0.09);
+  --white-a16: rgba(60, 40, 25, 0.16);
+
+  --scrim: rgba(45, 34, 26, 0.45);
+  --shadow-sm: 0 4px 10px rgba(60, 40, 25, 0.18);
+  --shadow-menu: 0 12px 28px rgba(60, 40, 25, 0.16);
+  --shadow-md: 0 10px 30px rgba(60, 40, 25, 0.18);
+  --shadow-lg: 0 18px 40px rgba(60, 40, 25, 0.2);
+  --shadow-xl: 0 30px 80px rgba(60, 40, 25, 0.28);
+  --shadow-up: 0 -20px 40px rgba(60, 40, 25, 0.2);
 }

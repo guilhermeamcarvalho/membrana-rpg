@@ -8,6 +8,7 @@
 // O tamanho é fixo na tela (o grupo de fora compensa o zoom). No hover, cresce um pouco, fica opaco
 // e mostra uma etiqueta ao lado com o número, o nome e o estado. A etiqueta vai à direita (longe da
 // barra de ferramentas, que fica à esquerda do mapa) e vira para a esquerda perto da borda direita.
+// O losango é do mapa (tokens --map-*, iguais nos dois temas); a etiqueta segue o tema.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Konva from 'konva';
 import { Circle, Group, Label, Rect, Tag, Text } from 'react-konva';
@@ -72,7 +73,7 @@ export function MarcadorDePoi({
   const c = cores();
   const corpo = useRef<Konva.Group>(null);
   const pulso = useRef<Konva.Rect>(null);
-  const cor = descoberto ? c['map-poi-descoberto'] : c.gold;
+  const cor = descoberto ? c['map-poi-descoberto'] : c['map-ouro'];
   const pulsa = !descoberto && !oculto && !menosMovimento();
   const brilha = !descoberto && !oculto;
   const opacidade = hover ? 1 : oculto ? OPACIDADE_OCULTO : descoberto ? OPACIDADE_DESCOBERTO : 1;
@@ -131,7 +132,7 @@ export function MarcadorDePoi({
           <Rect
             ref={pulso}
             {...losango(LADO)}
-            stroke={c.gold}
+            stroke={c['map-ouro']}
             strokeWidth={1.5}
             listening={false}
           />
@@ -151,7 +152,7 @@ export function MarcadorDePoi({
           stroke={cor}
           strokeWidth={1.5}
           {...(oculto && { dash: [3, 2] })}
-          {...(brilha && { shadowColor: c.gold, shadowBlur: 10, shadowOpacity: 0.55 })}
+          {...(brilha && { shadowColor: c['map-ouro'], shadowBlur: 10, shadowOpacity: 0.55 })}
         />
         <Text
           x={-LADO}
@@ -159,7 +160,7 @@ export function MarcadorDePoi({
           width={LADO * 2}
           align="center"
           text={String(numero)}
-          fill={descoberto ? c.text : c.gold}
+          fill={descoberto ? c['map-texto'] : c['map-ouro']}
           fontSize={12}
           fontStyle="bold"
           listening={false}
@@ -190,9 +191,10 @@ export function MarcadorDePoi({
           x={etiquetaAEsquerda ? -DISTANCIA_DA_ETIQUETA : DISTANCIA_DA_ETIQUETA}
           listening={false}
         >
+          {/* A etiqueta flutua sobre o mapa como um controle: segue o tema (escuro ou papel). */}
           <Tag
-            fill={c['map-poi-vidro']}
-            stroke={cor}
+            fill={c['panel-glass']}
+            stroke={descoberto ? c['map-poi-descoberto'] : c.gold}
             strokeWidth={1}
             cornerRadius={4}
             pointerDirection={etiquetaAEsquerda ? 'right' : 'left'}
@@ -200,7 +202,7 @@ export function MarcadorDePoi({
             pointerHeight={5}
             shadowColor={c.black}
             shadowBlur={6}
-            shadowOpacity={0.8}
+            shadowOpacity={0.45}
           />
           <Text
             text={rotuloDoPoi(numero, nome, descoberto, oculto)}

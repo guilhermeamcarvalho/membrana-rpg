@@ -54,7 +54,7 @@ function TokenKonva({
       {noTurno && (
         <Circle
           radius={raio + 7}
-          stroke={c.gold}
+          stroke={c['map-ouro']}
           strokeWidth={2.5}
           opacity={0.9}
           strokeScaleEnabled={false}
@@ -85,7 +85,7 @@ function TokenKonva({
         strokeWidth={meu ? 2 : 1.5}
         strokeScaleEnabled={false}
         // Oculto: o mestre vê com o contorno dourado tracejado.
-        {...(token.oculto && { dash: [6, 4], stroke: c.gold })}
+        {...(token.oculto && { dash: [6, 4], stroke: c['map-ouro'] })}
         perfectDrawEnabled={false}
       />
       {!imagem && (
@@ -229,7 +229,7 @@ export function CamadaDeTokens({
         >
           <Tag
             fill={c.bg}
-            stroke={c['map-wall']}
+            stroke={c['line-3']}
             pointerDirection="down"
             pointerWidth={10}
             pointerHeight={6}

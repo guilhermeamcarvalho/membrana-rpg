@@ -60,6 +60,40 @@ describe('tokens.css', () => {
   });
 });
 
+describe('tema papel (RF-82)', () => {
+  const bloco = /:root\[data-tema='papel'\]\s*\{([^}]*)\}/.exec(tokensCss)?.[1] ?? '';
+
+  /** O valor do tema papel, ou o do tema escuro quando o papel não troca o token. */
+  function tokenPapel(nome: string): string {
+    const achado = new RegExp(`--${nome}:\\s*(#[0-9a-f]{6})\\s*;`, 'i').exec(bloco);
+    return achado?.[1] ?? token(nome);
+  }
+
+  it('existe e é claro', () => {
+    expect(bloco).toContain('color-scheme: light');
+    expect(luminancia(tokenPapel('bg'))).toBeGreaterThan(0.6);
+  });
+
+  it.each([
+    ['text', 'bg'],
+    ['text', 'panel-3'],
+    ['text-forte', 'panel-4'],
+    ['muted', 'bg'],
+    ['muted', 'panel'],
+    ['muted', 'panel-2'],
+    ['placeholder', 'field'],
+    ['red-soft', 'bg'],
+    ['gold', 'bg'],
+    ['gold', 'panel'],
+    ['green-hi', 'bg'],
+    ['blue-hi', 'bg'],
+    ['typed', 'panel'],
+    ['ink', 'paper'],
+  ])('--%s sobre --%s passa 4,5:1', (frente, fundo) => {
+    expect(contraste(tokenPapel(frente), tokenPapel(fundo))).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
 describe('fontes', () => {
   const fontsCss = ler('styles/fonts.css');
   const faces = [...fontsCss.matchAll(/@font-face\s*\{([^}]*)\}/g)].map(([, corpo = '']) => corpo);

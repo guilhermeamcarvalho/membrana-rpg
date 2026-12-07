@@ -124,7 +124,7 @@ export function CamadaDeDesenhoDoBreu({
     fecharPoligono(pontos);
   }
 
-  const cor = pincel.modo === 'cobrir' ? c['red-hi'] : c.gold;
+  const cor = pincel.modo === 'cobrir' ? c['red-hi'] : c['map-ouro'];
   const traco = 2 / escala;
   const tracejado = [8 / escala, 6 / escala];
   const rascunho = inicio && mouse ? retanguloEntre(inicio, mouse, mapa) : null;

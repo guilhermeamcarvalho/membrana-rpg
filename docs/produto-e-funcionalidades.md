@@ -183,7 +183,7 @@ São 12 rotas principais autenticadas (além das telas de acesso `/entrar`, `/cr
 | --- | --- | --- | --- | --- |
 | RF-80 | Todos / Mestre | Arquivo pesquisável (20 perícias, perfis, 17 ocupações, ameaças, desafios, falha crítica) e “Meus itens” no Escudo | `/arquivo` lista e filtra o livro v1.2; `gm_items` guarda catálogo pessoal do mestre e entrega às fichas | **Feito** |
 | RF-81 | Jogador / Mestre | Itens vão para o inventário do personagem respeitando limite de carga (`5 + faces(Físico)`) | Ficha e aba Itens da mesa calculam espaços ocupados e alertam sobrecarga | **Feito** |
-| RF-82 | Todos | Perfil com conta, preferências de dados/mesa, som e privacidade | `/perfil` gerencia Conta, Dados e mesa, Som e Privacidade (conquistas, tema papel, estilo de dados e avisos de conteúdo foram simplificados fora do escopo) | **Parcial** |
+| RF-82 | Todos | Perfil com conta, preferências de dados/mesa, som e privacidade | `/perfil` gerencia Conta, Aparência (tema escuro ou papel), Dados e mesa, Som e Privacidade; estilo de dados, avisos de conteúdo e conquistas em andamento (#217) | **Parcial** |
 
 ## Novos requisitos (pós-protótipo)
 

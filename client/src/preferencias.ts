@@ -1,16 +1,54 @@
 // As preferências do Perfil (4.18) aplicadas no app inteiro. A sessão (auth/sessao.tsx) chama
 // `aplicarPreferencias` sempre que a conta muda; o que não é componente React (formatar uma hora,
 // decidir se o dado gira, tocar um som) lê daqui.
-import { PREFERENCIAS_PADRAO, type Preferencias } from '@membrana/shared';
+import { PREFERENCIAS_PADRAO, type Preferencias, type Tema } from '@membrana/shared';
 
 let atuais: Preferencias = PREFERENCIAS_PADRAO;
 
 export function aplicarPreferencias(preferencias: Preferencias) {
   atuais = preferencias;
+  aplicarTema(preferencias.tema);
 }
 
 export function preferenciasAtuais(): Preferencias {
   return atuais;
+}
+
+/* ---------- Tema ---------- */
+
+const CHAVE_DO_TEMA = 'membrana:tema';
+let corOriginalDaBarra: string | null = null;
+
+/**
+ * Troca as cores do app (o bloco `data-tema='papel'` do tokens.css). Guarda a escolha no aparelho
+ * para o próximo carregamento já abrir no tema certo, antes de a sessão responder.
+ */
+export function aplicarTema(tema: Tema) {
+  if (typeof document === 'undefined') return;
+  const raiz = document.documentElement;
+  if (tema === 'papel') raiz.dataset['tema'] = 'papel';
+  else delete raiz.dataset['tema'];
+  try {
+    localStorage.setItem(CHAVE_DO_TEMA, tema);
+  } catch {
+    // Sem armazenamento (aba privada): o tema vale só até recarregar.
+  }
+  // A barra do navegador no celular acompanha o fundo da página.
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (!meta) return;
+  corOriginalDaBarra ??= meta.getAttribute('content');
+  const fundo = getComputedStyle(raiz).getPropertyValue('--bg').trim();
+  const cor = tema === 'papel' && fundo ? fundo : corOriginalDaBarra;
+  if (cor) meta.setAttribute('content', cor);
+}
+
+/** O tema da última visita neste aparelho (o escuro, se não houver). */
+export function temaGuardado(): Tema {
+  try {
+    return localStorage.getItem(CHAVE_DO_TEMA) === 'papel' ? 'papel' : 'escuro';
+  } catch {
+    return 'escuro';
+  }
 }
 
 /* ---------- Fuso horário ---------- */

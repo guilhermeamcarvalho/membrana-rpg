@@ -36,7 +36,13 @@ function PulsoAnimado({
 
   return (
     <Group x={pulso.x} y={pulso.y} scaleX={inv} scaleY={inv} listening={false}>
-      <Circle ref={anelExterno} radius={16} stroke={c.gold} strokeWidth={2.5} listening={false} />
+      <Circle
+        ref={anelExterno}
+        radius={16}
+        stroke={c['map-ouro']}
+        strokeWidth={2.5}
+        listening={false}
+      />
       <Circle
         radius={10}
         stroke={c['red-hi']}
@@ -85,14 +91,14 @@ export function CamadaDeMedicao({
     <Layer listening={false}>
       <Line
         points={[origem.x, origem.y, destino.x, destino.y]}
-        stroke={c.gold}
+        stroke={c['map-ouro']}
         strokeWidth={2.5 * inv}
         dash={[8 * inv, 6 * inv]}
         lineCap="round"
         listening={false}
       />
-      <Circle radius={4 * inv} x={origem.x} y={origem.y} fill={c.gold} listening={false} />
-      <Circle radius={4 * inv} x={destino.x} y={destino.y} fill={c.gold} listening={false} />
+      <Circle radius={4 * inv} x={origem.x} y={origem.y} fill={c['map-ouro']} listening={false} />
+      <Circle radius={4 * inv} x={destino.x} y={destino.y} fill={c['map-ouro']} listening={false} />
       <Label x={meioX} y={meioY - 12 * inv} scaleX={inv} scaleY={inv} listening={false}>
         <Tag
           fill={c.bg}

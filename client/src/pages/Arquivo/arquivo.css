@@ -119,11 +119,11 @@
 .arq-filtros .chip:hover:not(.on) {
   border-color: var(--line-3);
   background: var(--panel-3);
-  color: var(--white);
+  color: var(--text-forte);
 }
 .arq-filtros .chip.on {
   border-color: var(--red);
-  color: var(--white);
+  color: var(--text-forte);
 }
 .arq-lista {
   margin: 0;

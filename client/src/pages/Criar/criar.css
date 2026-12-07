@@ -55,7 +55,7 @@
   text-align: center;
   font: 800 var(--t-md) var(--f-ui);
   font-variant-numeric: tabular-nums;
-  color: var(--white);
+  color: var(--text-forte);
 }
 .criar-passo {
   display: inline-flex;

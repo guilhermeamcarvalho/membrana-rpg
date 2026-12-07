@@ -151,7 +151,7 @@ export function CamadaDeDesenhoDaSala({
           y={rascunho.y}
           width={rascunho.largura}
           height={rascunho.altura}
-          stroke={c.gold}
+          stroke={c['map-ouro']}
           strokeWidth={espessura}
           dash={tracejado}
           fill={c['red-a40']}
@@ -161,7 +161,7 @@ export function CamadaDeDesenhoDaSala({
       {linha.length > 1 && (
         <Line
           points={linha.flatMap((p) => [p.x, p.y])}
-          stroke={c.gold}
+          stroke={c['map-ouro']}
           strokeWidth={espessura}
           dash={tracejado}
           listening={false}
@@ -172,7 +172,7 @@ export function CamadaDeDesenhoDaSala({
           x={pontos[0].x}
           y={pontos[0].y}
           radius={5 / escala}
-          fill={c.gold}
+          fill={c['map-ouro']}
           listening={false}
         />
       )}

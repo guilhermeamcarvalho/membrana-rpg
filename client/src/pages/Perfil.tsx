@@ -1,4 +1,4 @@
-// Perfil (artboard "15 · Perfil e preferências"). Conta, Dados e mesa, Som e Privacidade (4.18):
+// Perfil (artboard "15 · Perfil e preferências"). Conta, Aparência, Dados e mesa, Som e Privacidade (4.18):
 // cada preferência salva sozinha na conta e vale em todo o app. Em Privacidade, baixar os dados e
 // excluir a conta (4.19).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -23,6 +23,7 @@ import {
   Input,
   Modal,
   ModoDados,
+  Segmented,
   Select,
   Switch,
   useEnvio,
@@ -49,6 +50,7 @@ const RESULTADO_DO_EMAIL: Record<string, { tom: 'ok' | 'err'; texto: string }> =
 
 const SECOES: { id: string; titulo: string; icone: NomeDoIcone }[] = [
   { id: 'conta', titulo: 'Conta', icone: 'user' },
+  { id: 'aparencia', titulo: 'Aparência', icone: 'image' },
   { id: 'dados-e-mesa', titulo: 'Dados e mesa', icone: 'dice' },
   { id: 'som', titulo: 'Som', icone: 'volume' },
   { id: 'privacidade', titulo: 'Privacidade', icone: 'lock' },
@@ -324,6 +326,30 @@ function Preferencias() {
               mudar({ fuso });
             }}
           />
+        </Linha>
+      </Card>
+
+      <Card pad id="aparencia" className="col perfil-secao" aria-labelledby="perfil-aparencia">
+        <h2 id="perfil-aparencia" className="h3">
+          Aparência
+        </h2>
+        <Linha
+          titulo="Tema"
+          ajuda="Escuro, como um porão à noite, ou claro, como papel. O mapa não muda"
+        >
+          <div className="perfil-controle">
+            <Segmented
+              label="Tema"
+              value={p.tema}
+              options={[
+                { value: 'escuro', label: 'Escuro' },
+                { value: 'papel', label: 'Papel' },
+              ]}
+              onChange={(tema) => {
+                mudar({ tema });
+              }}
+            />
+          </div>
         </Linha>
       </Card>
 

@@ -193,7 +193,7 @@
 }
 
 .mesa-barra-celular button.on {
-  color: var(--white);
+  color: var(--text-forte);
 }
 
 /* A aba aberta ganha o traço vermelho em cima, como no artboard. */

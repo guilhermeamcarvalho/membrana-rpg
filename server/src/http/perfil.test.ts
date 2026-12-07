@@ -31,7 +31,7 @@ describe('PATCH /api/perfil', () => {
       preferencias: { modoDados: 'fisico', volumeDaTrilha: 0.4 },
     });
     expect(r.statusCode).toBe(200);
-    await patch(a, marta.cookies, { preferencias: { som: true } });
+    await patch(a, marta.cookies, { preferencias: { som: true, tema: 'papel' } });
 
     const eu = await a.inject({ method: 'GET', url: '/api/me', cookies: marta.cookies });
     expect(eu.json<{ usuario: { preferencias: unknown } }>().usuario.preferencias).toEqual({
@@ -39,6 +39,7 @@ describe('PATCH /api/perfil', () => {
       modoDados: 'fisico',
       volumeDaTrilha: 0.4,
       som: true,
+      tema: 'papel',
     });
   });
 
