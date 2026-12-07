@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import type { CampanhaDetalhe, CampanhaNaLista } from '@membrana/shared';
+import {
+  fichaDoDavi,
+  type CampanhaDetalhe,
+  type CampanhaNaLista,
+  type Personagem,
+  type PersonagemNoEscudo,
+} from '@membrana/shared';
 import { appDeTeste, pessoaLogada } from '../../teste/apoio.ts';
 
 let app: FastifyInstance | undefined;
@@ -453,6 +459,51 @@ describe('escudo do mestre (#92, #93)', () => {
       payload: atualizadas,
     });
     expect(proibidoPut.statusCode).toBe(403);
+  });
+
+  it('traz o grupo com PV e PD reais de cada ficha, só para o mestre (RF-61)', async () => {
+    const a = await montar();
+    const ana = pessoaLogada(a, 'Ana');
+    const bia = pessoaLogada(a, 'Bia');
+    const { campanha } = await criar(a, ana, { nome: 'Caso do Escudo' });
+    await entrarComoJogador(a, ana, bia, campanha.id);
+    const ficha = { ...fichaDoDavi(), pv: 7, pd: 3 };
+    const criado = await a.inject({
+      method: 'POST',
+      url: '/api/personagens',
+      cookies: bia.cookies,
+      payload: { ficha, campanhaId: campanha.id },
+    });
+    expect(criado.statusCode).toBe(201);
+    const { personagem } = criado.json<{ personagem: Personagem }>();
+
+    const escudo = await a.inject({
+      method: 'GET',
+      url: `/api/campanhas/${campanha.id}/escudo`,
+      cookies: ana.cookies,
+    });
+    expect(escudo.json<{ grupo: PersonagemNoEscudo[] }>().grupo).toEqual([
+      {
+        id: personagem.id,
+        donoId: bia.id,
+        nome: ficha.nome,
+        perfil: ficha.perfil,
+        pv: 7,
+        pvMax: ficha.pvMax,
+        pd: 3,
+        pdMax: ficha.pdMax,
+      },
+    ]);
+
+    // A lista de personagens que o jogador lê no registro continua sem os recursos.
+    const registro = await a.inject({
+      method: 'GET',
+      url: `/api/campanhas/${campanha.id}/registro`,
+      cookies: bia.cookies,
+    });
+    const [noRegistro] = registro.json<{ personagens: Record<string, unknown>[] }>().personagens;
+    expect(noRegistro).not.toHaveProperty('pv');
+    expect(noRegistro).not.toHaveProperty('pd');
   });
 
   it('nada de gm_notes chega ao jogador, e ele não manda comandos pelo escudo (#99)', async () => {

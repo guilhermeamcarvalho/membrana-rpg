@@ -1174,6 +1174,17 @@ export interface PersonagemNaMesa {
   perfil: PerfilOp2 | null;
 }
 
+/**
+ * Personagem do grupo no Escudo do mestre (RF-61): PV e PD reais da ficha. Só o mestre recebe;
+ * a lista da mesa (`PersonagemNaMesa`) também vai aos jogadores e fica sem os recursos.
+ */
+export interface PersonagemNoEscudo extends PersonagemNaMesa {
+  pv: number;
+  pvMax: number;
+  pd: number;
+  pdMax: number;
+}
+
 export interface RespostaDoRegistro {
   eventos: EventoDaMesa[];
   personagens: PersonagemNaMesa[];

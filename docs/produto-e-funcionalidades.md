@@ -163,7 +163,7 @@ São 12 rotas principais autenticadas (além das telas de acesso `/entrar`, `/cr
 | RF-58 | Mestre | Blocos editáveis no lugar, com inclusão e remoção de anotações e regras | `BlocosEditaveis.tsx` persiste em `gm_notes` via `PUT /api/campanhas/:id/escudo/notas` | **Feito** |
 | RF-59 | Mestre | Salas, POIs e pistas do Escudo são as mesmas tabelas da mesa (sincronizados em tempo real) | Escudo executa comandos da mesa e escuta Socket.IO para manter estado sincronizado | **Feito** |
 | RF-60 | Mestre | Fichas de ameaças (Capanga/Tenente/Chefe) com atributos, perícias clicáveis para rolar e fichas completas | `BlocosEditaveis.tsx`, `Ameacas.tsx` e `FichasCompletasDoMestre` rolam direto e entram na iniciativa | **Feito** |
-| RF-61 | Mestre | Segredos com marcação de sessão revelada, relógios (2–12 segmentos), PV/PD do grupo e ganchos | Segredos e relógios ficam no Escudo (`Relogio.tsx`); PV/PD do grupo fica no painel esquerdo da Mesa (não duplicado no Escudo) | **Parcial** |
+| RF-61 | Mestre | Segredos com marcação de sessão revelada, relógios (2–12 segmentos), PV/PD do grupo e ganchos | Segredos e relógios no Escudo (`Relogio.tsx`); PV/PD do grupo ao vivo e só leitura no Escudo (`GrupoDoEscudo.tsx`, #215), com o ajuste na mesa e na ficha | **Feito** |
 | RF-62 | Mestre | Botão “Virar o escudo” oculta segredos e deixa só a tabela de referência | `Escudo/index.tsx` alterna o modo virado exibindo apenas a escala de DT | **Feito** |
 | RF-63 | Mestre | Editor de pontos de interesse no Escudo e na mesa | `EditorPoi.tsx` edita perícias, infos por perícia e DT (#193), contexto e atalho de mapa; `PreviaDoPoi.tsx` mostra o ponto no formato do livro e copia o texto (#216) | **Feito** |
 
