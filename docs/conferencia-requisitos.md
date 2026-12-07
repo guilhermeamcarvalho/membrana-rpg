@@ -17,8 +17,8 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 
 | Status | Quantidade | Códigos |
 | --- | --- | --- |
-| **Feito** | **65** | RF-01, RF-03..RF-24, RF-30..RF-38, RF-40..RF-47, RF-50..RF-63, RF-70..RF-74, RF-80..RF-81, RF-83..RF-93 |
-| **Parcial** | **1** | RF-82 |
+| **Feito** | **66** | RF-01, RF-03..RF-24, RF-30..RF-38, RF-40..RF-47, RF-50..RF-63, RF-70..RF-74, RF-80..RF-93 |
+| **Parcial** | **0** | — |
 | **Em andamento** | **0** | — |
 | **Simulado** | **0** | — |
 | **Não feito** | **0** | — |
@@ -88,7 +88,7 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 | RF-74 | **Feito** | `server/src/mesa/`, `Registro.tsx` | Troca de trilha registrada em `session_log` |
 | RF-80 | **Feito** | `client/src/pages/Arquivo/`, `client/src/pages/Escudo/Itens.tsx` | `Arquivo.test.tsx`, `Itens.test.tsx` |
 | RF-81 | **Feito** | `client/src/mesa/Inventario.tsx`, `shared/src/regras/op2/ficha.ts` | Carga `5 + faces(Físico)` com aviso de sobrecarga |
-| RF-82 | **Parcial** | `client/src/pages/Perfil.tsx`, `server/src/http/perfil.ts` | Conta, Aparência (tema papel, `tokens.test.ts`), Dados e mesa, Som e Privacidade (`Perfil.test.tsx`); **em andamento (#217):** estilo de dados, avisos de conteúdo e conquistas |
+| RF-82 | **Feito** | `client/src/pages/Perfil.tsx`, `server/src/http/perfil.ts` | Conta, Aparência (tema papel e estilo dos dados, `tokens.test.ts`, `preferencias.test.ts`), Dados e mesa, Som e Privacidade (`Perfil.test.tsx`, `perfil.test.ts`); avisos de conteúdo e conquistas mantidos fora do escopo por decisão em `#217` |
 | RF-83..87 | **Feito** | `client/src/ui/ModoDados.tsx`, `ModalDadosFisicos.tsx`, `test.report` | `ModoDados.test.tsx`, `testes.test.ts` |
 | RF-88 | **Feito** | `client/src/mesa/NevoaDaMembrana.tsx`, `painel/Nevoa.tsx` | `NevoaDaMembrana.test.tsx`, `mestre.spec.ts` |
 | RF-89 | **Feito** | `client/src/mestre/EditorPoi.tsx`, `pois.destino_map_id` | Troca de mapa oculta do jogador (`projecao.test.ts`) |
@@ -99,9 +99,7 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 
 ## Diferenças encontradas (itens `Parcial`)
 
-Nenhuma diferença bloqueia uma sessão real de jogo. A que resta é uma simplificação consciente, com melhorias opcionais para backlog futuro:
-
-1. **RF-82 (Perfil):** o tema claro “papel” já está no Perfil; estilo visual dos dados, avisos de conteúdo e conquistas estão em andamento na #217.
+Não restam requisitos marcados como `Parcial`. Em **RF-82 (Perfil)** (`#217`), o tema claro “papel” e o estilo visual dos dados foram entregues, enquanto avisos de conteúdo e conquistas foram mantidos fora do escopo por decisão de produto.
 
 ## Leitura cruzada dos documentos (contradições corrigidas)
 

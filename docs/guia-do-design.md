@@ -20,6 +20,10 @@ Referência visual e de interface da **MEMBRANA** (anteriormente *Taverna Arcana
 
 Escolhido no Perfil (Aparência > Tema) e salvo na conta (`preferencias.tema`). Fica no bloco `:root[data-tema='papel']` do `tokens.css`, que troca **só cores**: fundos de papel envelhecido, texto de tinta, dourado, verde e azul mais fechados para passar 4,5:1 sobre o claro, e os `--white-a*` viram tinta translúcida. O mapa, os avatares e o papel do mundo do jogo continuam iguais. Os contrastes do tema estão em `tokens.test.ts`. No canvas da mesa (`mesa/cores.ts`), o que é desenhado no mapa usa os tokens `--map-*` (como `--map-ouro` e `--map-texto`), que o tema não troca; o que flutua sobre o mapa como controle (etiqueta do ponto, régua, ping, nome do token) usa os tokens da interface e segue o tema. A escolha fica guardada no aparelho para a página já abrir no tema certo.
 
+### Estilo dos dados
+
+Escolhido no Perfil (Aparência > Estilo dos dados) e salvo na conta (`preferencias.estiloDados`). Oferece quatro acabamentos (`classico`, `osso`, `obsidiana`, `membrana`) definidos em blocos `[data-estilo-dados='...']` no `tokens.css` (sem `:root` para funcionar também nas amostras locais do Perfil). Cada estilo define fundo, texto, brilho e sombra dos dados (`--dado-atr-*`, `--dado-per-*`, `--dado-bon-*`, `--dado-acabamento` e `--dado-sombra`) usados por `.dz` em `ui.css`, mantendo o contraste mínimo de 4,5:1 verificado em `tokens.test.ts` e a leitura persistida em `localStorage` para abrir já estilizado.
+
 ### Cores com significado
 
 | Cor | Tokens principais | Regra de uso |
@@ -75,4 +79,4 @@ Lista única de restrições vigentes na versão atual do produto (consolidada e
 | **Mesa no celular (mestre)** | Ferramentas de desenho/preparação de cena (**Névoa**, **Salas**, **Props**, **Mapa/grade** e **Breu**) existem **só no computador**, porque desenhar polígonos com o dedo em 390 px cobre o mapa e gera erros. | No celular, o mestre conduz a sessão por `Mapa`, `Controle`, `Guia`, `Pistas` e `Chat`; uma faixa fixa abaixo do cabeçalho (`client/src/mesa/celular/Aviso.tsx`) informa a restrição. O jogador não tem nenhuma restrição no celular. |
 | **Dados físicos** | O aplicativo não enxerga dados físicos reais sobre a mesa. | O servidor confia no valor/veredito informado pelo jogador, aplica todas as regras oficiais (críticos, falha crítica, gasto/ganho de recursos) e marca o lançamento no registro como **Dados físicos**. |
 | **Som no navegador** | Navegadores bloqueiam reprodução automática de áudio sem clique prévio do usuário. | A mesa detecta o bloqueio de autoplay e exibe um botão explícito para ativar o som na primeira interação. |
-| **Multiplayer / persistência** | Nenhuma funcionalidade principal é mais simulada (tudo roda em tempo real via Socket.IO + SQLite). | Os itens simplificados em relação ao escopo original do protótipo (ex.: sem conquistas no Perfil) estão documentados na [Conferência requisito por requisito](conferencia-requisitos.md). |
+| **Multiplayer / persistência** | Nenhuma funcionalidade principal é mais simulada (tudo roda em tempo real via Socket.IO + SQLite). | Os itens simplificados em relação ao escopo original do protótipo (ex.: sem avisos de conteúdo nem conquistas no Perfil) estão documentados na [Conferência requisito por requisito](conferencia-requisitos.md). |

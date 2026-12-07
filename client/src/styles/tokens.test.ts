@@ -94,6 +94,59 @@ describe('tema papel (RF-82)', () => {
   });
 });
 
+describe('estilos de dados (RF-82)', () => {
+  const expandirHex = (hex: string) =>
+    hex.length === 4 ? `#${hex.slice(1).replace(/./g, (c) => c + c)}` : hex;
+
+  function tokenNoBloco(bloco: string, nome: string): string {
+    const achado = new RegExp(`--${nome}:\\s*(#[0-9a-f]{3,6})\\s*;`, 'i').exec(bloco);
+    if (!achado?.[1]) throw new Error(`Token --${nome} não encontrado no bloco`);
+    return expandirHex(achado[1]);
+  }
+
+  function tokenRaiz(nome: string): string {
+    const achado = new RegExp(`--${nome}:\\s*(#[0-9a-f]{3,6})\\s*;`, 'i').exec(tokensCss);
+    if (!achado?.[1]) throw new Error(`Token --${nome} não encontrado em tokens.css`);
+    return expandirHex(achado[1]);
+  }
+
+  const blocoPapel = /:root\[data-tema='papel'\]\s*\{([^}]*)\}/.exec(tokensCss)?.[1] ?? '';
+  function tokenPapelOuRaiz(nome: string): string {
+    const achado = new RegExp(`--${nome}:\\s*(#[0-9a-f]{3,6})\\s*;`, 'i').exec(blocoPapel);
+    return achado?.[1] ? expandirHex(achado[1]) : tokenRaiz(nome);
+  }
+
+  it.each([
+    ['white', 'red'],
+    ['panel-2', 'text'],
+    ['panel-2', 'gold'],
+  ])('clássico (--%s sobre --%s) passa 4,5:1 nos temas escuro e papel', (frente, fundo) => {
+    expect(contraste(tokenRaiz(frente), tokenRaiz(fundo))).toBeGreaterThanOrEqual(4.5);
+    expect(contraste(tokenPapelOuRaiz(frente), tokenPapelOuRaiz(fundo))).toBeGreaterThanOrEqual(
+      4.5,
+    );
+  });
+
+  it.each(['osso', 'obsidiana', 'membrana'])(
+    '%s passa 4,5:1 em atributo, perícia e bônus',
+    (estilo) => {
+      const bloco =
+        new RegExp(`\\[data-estilo-dados='${estilo}'\\]\\s*\\{([^}]*)\\}`).exec(tokensCss)?.[1] ??
+        '';
+      expect(bloco).not.toBe('');
+      expect(
+        contraste(tokenNoBloco(bloco, 'dado-atr-fg'), tokenNoBloco(bloco, 'dado-atr-bg')),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contraste(tokenNoBloco(bloco, 'dado-per-fg'), tokenNoBloco(bloco, 'dado-per-bg')),
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contraste(tokenNoBloco(bloco, 'dado-bon-fg'), tokenNoBloco(bloco, 'dado-bon-bg')),
+      ).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+});
+
 describe('fontes', () => {
   const fontsCss = ler('styles/fonts.css');
   const faces = [...fontsCss.matchAll(/@font-face\s*\{([^}]*)\}/g)].map(([, corpo = '']) => corpo);

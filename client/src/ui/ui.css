@@ -602,8 +602,10 @@ input.fld.paper:-webkit-autofill:focus {
   place-items: center;
   width: 28px;
   height: 28px;
-  background: var(--red);
-  color: var(--white);
+  background-color: var(--dado-atr-bg);
+  background-image: var(--dado-acabamento);
+  color: var(--dado-atr-fg);
+  filter: var(--dado-sombra);
   font: 900 var(--t-2xs)/1 var(--f-ui);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -646,12 +648,12 @@ input.fld.paper:-webkit-autofill:focus {
   padding-top: 20px;
 }
 .dz.w {
-  background: var(--text);
-  color: var(--panel-2);
+  background-color: var(--dado-per-bg);
+  color: var(--dado-per-fg);
 }
 .dz.y {
-  background: var(--gold);
-  color: var(--panel-2);
+  background-color: var(--dado-bon-bg);
+  color: var(--dado-bon-fg);
 }
 .dz.off {
   opacity: 0.28;

@@ -2,7 +2,12 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 import { BarreiraDeErro, iniciarObservabilidade } from './observabilidade.ts';
-import { aplicarTema, temaGuardado } from './preferencias.ts';
+import {
+  aplicarEstiloDados,
+  aplicarTema,
+  estiloDadosGuardado,
+  temaGuardado,
+} from './preferencias.ts';
 import { registrarServiceWorker } from './pwa/registrar.ts';
 import './styles/fonts.css';
 import './styles/tokens.css';
@@ -12,8 +17,9 @@ import './styles/utilities.css';
 import './styles/atmosfera.css';
 import { Dicas, ToastProvider } from './ui/index.ts';
 
-// O tema da última visita, antes de desenhar: sem piscar o escuro até a sessão responder.
+// O tema e o estilo dos dados da última visita, antes de desenhar: sem piscar até a sessão responder.
 aplicarTema(temaGuardado());
+aplicarEstiloDados(estiloDadosGuardado());
 iniciarObservabilidade();
 registrarServiceWorker();
 

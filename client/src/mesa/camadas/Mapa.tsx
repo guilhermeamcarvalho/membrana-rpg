@@ -1,6 +1,6 @@
 // Camada do mapa: a imagem e a grade. Estática: não escuta clique e só redesenha quando o mapa ou
 // a grade mudam. A grade é um caminho só (um traço para todas as linhas), barato até no celular.
-import { memo } from 'react';
+import { memo, type ComponentProps } from 'react';
 import { Image, Layer, Rect, Shape } from 'react-konva';
 import type { MapaNaMesa } from '@membrana/shared';
 import { cores } from '../cores.ts';
@@ -20,6 +20,18 @@ export const CamadaDoMapa = memo(function CamadaDoMapa({ mapa }: { mapa: MapaNaM
   const { largura, altura, grade } = mapa;
   const colunas = linhasDaGrade(grade.deslocamentoX, grade.celula, largura);
   const linhas = linhasDaGrade(grade.deslocamentoY, grade.celula, altura);
+  const tracarGrade: NonNullable<ComponentProps<typeof Shape>['sceneFunc']> = (ctx, forma) => {
+    ctx.beginPath();
+    for (const x of colunas) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, altura);
+    }
+    for (const y of linhas) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(largura, y);
+    }
+    ctx.strokeShape(forma);
+  };
 
   return (
     <Layer listening={false}>
@@ -32,26 +44,20 @@ export const CamadaDoMapa = memo(function CamadaDoMapa({ mapa }: { mapa: MapaNaM
         strokeScaleEnabled={false}
         perfectDrawEnabled={false}
       />
-      {imagem && (
-        <Image image={imagem} width={largura} height={altura} perfectDrawEnabled={false} />
-      )}
+      <Image image={imagem} width={largura} height={altura} perfectDrawEnabled={false} />
+      <Shape
+        stroke={c['map-grid-sombra']}
+        strokeWidth={1}
+        strokeScaleEnabled={false}
+        perfectDrawEnabled={false}
+        sceneFunc={tracarGrade}
+      />
       <Shape
         stroke={c['map-grid']}
         strokeWidth={1}
         strokeScaleEnabled={false}
         perfectDrawEnabled={false}
-        sceneFunc={(ctx, forma) => {
-          ctx.beginPath();
-          for (const x of colunas) {
-            ctx.moveTo(x, 0);
-            ctx.lineTo(x, altura);
-          }
-          for (const y of linhas) {
-            ctx.moveTo(0, y);
-            ctx.lineTo(largura, y);
-          }
-          ctx.strokeShape(forma);
-        }}
+        sceneFunc={tracarGrade}
       />
     </Layer>
   );

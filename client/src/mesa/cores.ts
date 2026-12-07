@@ -8,6 +8,7 @@ const NOMES = [
   'map-wall',
   'map-room',
   'map-grid',
+  'map-grid-sombra',
   'map-darkness',
   'map-poi-vidro',
   'map-poi-descoberto',

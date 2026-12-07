@@ -1,13 +1,20 @@
 // As preferências do Perfil (4.18) aplicadas no app inteiro. A sessão (auth/sessao.tsx) chama
 // `aplicarPreferencias` sempre que a conta muda; o que não é componente React (formatar uma hora,
 // decidir se o dado gira, tocar um som) lê daqui.
-import { PREFERENCIAS_PADRAO, type Preferencias, type Tema } from '@membrana/shared';
+import {
+  ESTILOS_DE_DADOS,
+  PREFERENCIAS_PADRAO,
+  type EstiloDeDados,
+  type Preferencias,
+  type Tema,
+} from '@membrana/shared';
 
 let atuais: Preferencias = PREFERENCIAS_PADRAO;
 
 export function aplicarPreferencias(preferencias: Preferencias) {
   atuais = preferencias;
   aplicarTema(preferencias.tema);
+  aplicarEstiloDados(preferencias.estiloDados);
 }
 
 export function preferenciasAtuais(): Preferencias {
@@ -48,6 +55,36 @@ export function temaGuardado(): Tema {
     return localStorage.getItem(CHAVE_DO_TEMA) === 'papel' ? 'papel' : 'escuro';
   } catch {
     return 'escuro';
+  }
+}
+
+/* ---------- Estilo dos dados ---------- */
+
+const CHAVE_DO_ESTILO_DADOS = 'membrana:estilo-dados';
+
+/**
+ * Troca cor e acabamento dos dados (`[data-estilo-dados='...']` em tokens.css). Guarda no aparelho
+ * para o próximo carregamento já abrir com o estilo escolhido.
+ */
+export function aplicarEstiloDados(estilo: EstiloDeDados) {
+  if (typeof document === 'undefined') return;
+  const raiz = document.documentElement;
+  if (estilo === 'classico') delete raiz.dataset['estiloDados'];
+  else raiz.dataset['estiloDados'] = estilo;
+  try {
+    localStorage.setItem(CHAVE_DO_ESTILO_DADOS, estilo);
+  } catch {
+    // Sem armazenamento (aba privada): o estilo vale só até recarregar.
+  }
+}
+
+/** O estilo dos dados da última visita neste aparelho ("classico", se não houver). */
+export function estiloDadosGuardado(): EstiloDeDados {
+  try {
+    const lido = localStorage.getItem(CHAVE_DO_ESTILO_DADOS);
+    return ESTILOS_DE_DADOS.includes(lido as EstiloDeDados) ? (lido as EstiloDeDados) : 'classico';
+  } catch {
+    return 'classico';
   }
 }
 

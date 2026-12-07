@@ -786,4 +786,20 @@ describe('Escudo do mestre', () => {
       preenchidos: 4,
     });
   });
+
+  it('organiza as 8 abas em trilhas verticais sem afetar os outros painéis ao recolher', async () => {
+    const { container } = abrirEscudo();
+    const toggleSalas = await screen.findByRole('button', { name: /Salas \(1\)/i });
+
+    const grade = container.querySelector('.escudo-grade');
+    expect(grade?.classList.contains('cols-3')).toBe(true);
+    expect(container.querySelectorAll('.escudo-trilha')).toHaveLength(3);
+    expect(container.querySelectorAll('.escudo-coluna')).toHaveLength(8);
+
+    fireEvent.click(toggleSalas);
+    expect(toggleSalas.getAttribute('aria-expanded')).toBe('false');
+    expect(
+      screen.getByRole('button', { name: /Pistas \(0\)/i }).getAttribute('aria-expanded'),
+    ).toBe('true');
+  });
 });
