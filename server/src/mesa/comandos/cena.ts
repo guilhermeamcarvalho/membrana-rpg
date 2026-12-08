@@ -22,6 +22,7 @@ import {
 import { novoId } from '../../db/ids.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
 import { resolverPersonagemId } from './investigar.ts';
+import { recarregarItensNaCena } from './itens.ts';
 import { gastarAcaoImportante } from './turno.ts';
 
 const NOME_DA_ACAO = { recapitular: 'Recapitular', compartilhar: 'Compartilhar' } as const;
@@ -32,13 +33,20 @@ function cenaDe(estado: EstadoDaMesa): EstadoDaCena {
   return estado.cena;
 }
 
-/** Começa outra cena: as duas ações voltam a valer e os pedidos pendentes saem. */
-export function novaCena(estado: EstadoDaMesa): EventoDaMesaSemSeq[] {
+/**
+ * Começa outra cena: as duas ações voltam a valer, os pedidos pendentes saem e os itens que voltam
+ * a cada cena (Taser) recarregam (issue 240).
+ */
+export function novaCena(ctx: Contexto): EventoDaMesaSemSeq[] {
+  const { estado } = ctx;
   const tinha = estado.cena;
   estado.cena = cenaVazia();
   const mudou =
     tinha && (tinha.pedidos.length > 0 || Object.values(tinha.acertos).some((a) => a !== null));
-  return mudou ? [{ type: 'scene.changed', cena: estado.cena }] : [];
+  return [
+    ...(mudou ? [{ type: 'scene.changed' as const, cena: estado.cena }] : []),
+    ...recarregarItensNaCena(ctx),
+  ];
 }
 
 function exigirAberta(cena: EstadoDaCena, acao: AcaoDaCena) {
@@ -171,10 +179,10 @@ export const tratadoresDaCena: Tratadores = {
     if (!podeConduzirMesa(ctx.quem, ctx.campanha)) {
       throw new Recusa('Só o mestre começa outra cena.');
     }
-    const eventos = novaCena(ctx.estado);
+    const eventos = novaCena(ctx);
     // Mesmo sem nada a limpar, todos recebem a cena nova (zerada).
-    return eventos.length > 0
+    return eventos.some((e) => e.type === 'scene.changed')
       ? eventos
-      : [{ type: 'scene.changed', cena: ctx.estado.cena ?? cenaVazia() }];
+      : [{ type: 'scene.changed', cena: ctx.estado.cena ?? cenaVazia() }, ...eventos];
   },
 };

@@ -25,7 +25,7 @@ export const tratadoresDoMapa: Tratadores = {
     ctx.estado.pois = conteudo.pois;
     ctx.estado.pistas = conteudo.pistas;
     // Mapa novo é cena nova: Recapitular e Compartilhar voltam a valer (RF-34).
-    return [{ type: 'map.activated', mapa: conteudo.mapa }, ...novaCena(ctx.estado)];
+    return [{ type: 'map.activated', mapa: conteudo.mapa }, ...novaCena(ctx)];
   },
 
   'map.grid'(ctx, { grade }) {

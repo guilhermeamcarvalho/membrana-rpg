@@ -177,6 +177,52 @@ export function aplicarNaVida(
 }
 
 /**
+ * Desfaz um ajuste de PV/PD, sem conferir quem manda: o mestre pelo combate, ou quem usou o item
+ * de cura (issue 240) ao desfazer o uso.
+ */
+export function desfazerAjuste(ctx: Contexto, registroId: string): EventoDaMesaSemSeq[] {
+  const atual = exigirCombateAtivo(ctx);
+  const ajustes = atual.ajustes ?? [];
+  const ajuste = ajustes.find((a) => a.id === registroId);
+  if (!ajuste) throw new Recusa('Esse ajuste não pode mais ser desfeito.');
+  const posteriores = ajustes.filter(
+    (a) =>
+      a.participanteId === ajuste.participanteId && ajustes.indexOf(a) > ajustes.indexOf(ajuste),
+  );
+  if (posteriores.length > 0) throw new Recusa('Desfaça antes o ajuste mais recente.');
+  const p = atual.participantes.find((x) => x.id === ajuste.participanteId);
+  if (!p) throw new Recusa('Participante não encontrado no combate.');
+
+  const restaurado: ParticipanteDoCombate = { ...p, ...ajuste.antes };
+  if (ajuste.antes.esgotamentoNaCena === undefined) delete restaurado.esgotamentoNaCena;
+  const combate: EstadoDoCombate = {
+    ...atual,
+    participantes: atual.participantes.map((x) => (x.id === p.id ? restaurado : x)),
+    ajustes: ajustes.filter((a) => a.id !== ajuste.id),
+  };
+  ctx.estado.combate = combate;
+  const eventos: EventoDaMesaSemSeq[] = [
+    { type: 'combat.updated', combate },
+    {
+      type: 'combat.vitalsUndone',
+      registroId: ajuste.id,
+      participanteId: p.id,
+      nome: p.nome,
+    },
+  ];
+  if (p.personagemId && ctx.fichaNoCaso(p.personagemId)) {
+    ctx.ajustarRecurso?.(p.personagemId, ajuste.campo, -ajuste.aplicado);
+    eventos.push({
+      type: 'character.changed',
+      campanhaId: ctx.campanha.id,
+      personagemId: p.personagemId,
+      removido: false,
+    });
+  }
+  return eventos;
+}
+
+/**
  * Avança para o próximo turno (pulando incapacitados se houver outros aptos). Turno novo,
  * orçamento novo: a ação importante e o movimento voltam (turno.ts).
  */
@@ -416,44 +462,6 @@ export const tratadoresDeCombate: Tratadores = {
   /** Desfaz o último ajuste de PV/PD de um participante (e o que ele disparou sozinho). */
   'combat.undoDamage'(ctx, cmd) {
     exigirMestre(ctx);
-    const atual = exigirCombateAtivo(ctx);
-    const ajustes = atual.ajustes ?? [];
-    const ajuste = ajustes.find((a) => a.id === cmd.registroId);
-    if (!ajuste) throw new Recusa('Esse ajuste não pode mais ser desfeito.');
-    const posteriores = ajustes.filter(
-      (a) =>
-        a.participanteId === ajuste.participanteId && ajustes.indexOf(a) > ajustes.indexOf(ajuste),
-    );
-    if (posteriores.length > 0) throw new Recusa('Desfaça antes o ajuste mais recente.');
-    const p = atual.participantes.find((x) => x.id === ajuste.participanteId);
-    if (!p) throw new Recusa('Participante não encontrado no combate.');
-
-    const restaurado: ParticipanteDoCombate = { ...p, ...ajuste.antes };
-    if (ajuste.antes.esgotamentoNaCena === undefined) delete restaurado.esgotamentoNaCena;
-    const combate: EstadoDoCombate = {
-      ...atual,
-      participantes: atual.participantes.map((x) => (x.id === p.id ? restaurado : x)),
-      ajustes: ajustes.filter((a) => a.id !== ajuste.id),
-    };
-    ctx.estado.combate = combate;
-    const eventos: EventoDaMesaSemSeq[] = [
-      { type: 'combat.updated', combate },
-      {
-        type: 'combat.vitalsUndone',
-        registroId: ajuste.id,
-        participanteId: p.id,
-        nome: p.nome,
-      },
-    ];
-    if (p.personagemId && ctx.fichaNoCaso(p.personagemId)) {
-      ctx.ajustarRecurso?.(p.personagemId, ajuste.campo, -ajuste.aplicado);
-      eventos.push({
-        type: 'character.changed',
-        campanhaId: ctx.campanha.id,
-        personagemId: p.personagemId,
-        removido: false,
-      });
-    }
-    return eventos;
+    return desfazerAjuste(ctx, cmd.registroId);
   },
 };

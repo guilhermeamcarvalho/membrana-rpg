@@ -754,6 +754,13 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               }
               nomesDePersonagens={nomesDePersonagens}
               enviar={enviar}
+              mesa={{
+                visao: atual,
+                meuId,
+                personagens,
+                versoes: mesa.versaoPersonagens,
+                enviar,
+              }}
             />
           ),
         };

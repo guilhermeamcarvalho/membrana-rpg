@@ -2,6 +2,7 @@
 // muda o rascunho do estado e devolve os eventos; se recusar, lança `Recusa` e nada muda.
 import type {
   CampanhaComMembros,
+  FichaOp2,
   ComandoValidado,
   EstadoDaMesa,
   EventoDaMesaSemSeq,
@@ -46,6 +47,8 @@ export interface Contexto {
   ajustarRecurso?: (personagemId: string, campo: 'pv' | 'pd', delta: number) => void;
   /** Marca uma habilidade de 1×/cena usada pela mesa (ex.: Faro ao Examinar). */
   marcarUsadaNaCena?: (personagemId: string, habilidadeId: string) => void;
+  /** Muda a ficha do personagem (itens na mesa, issue 240). Chame por último no tratador. */
+  mudarFicha?: (personagemId: string, mudar: (ficha: FichaOp2) => FichaOp2) => void;
 }
 
 export type ComandoDo<T extends TipoDeComando> = Extract<ComandoValidado, { type: T }>;

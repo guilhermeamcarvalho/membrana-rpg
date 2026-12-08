@@ -1,13 +1,14 @@
 // A mesa como o navegador a conhece: o que o servidor mandou, evento por evento. Função pura, sem
 // React: cada evento devolve um estado novo (ou o mesmo, se não mudou nada).
 // O servidor já filtrou o que esta pessoa pode ver; aqui só se aplica.
-import type {
-  EventoDaMesa,
-  PericiaOp2,
-  PresencaNaMesa,
-  RegistroDeTeste,
-  TipoDeEvento,
-  VisaoDaMesa,
+import {
+  USOS_DE_ITENS_GUARDADOS,
+  type EventoDaMesa,
+  type PericiaOp2,
+  type PresencaNaMesa,
+  type RegistroDeTeste,
+  type TipoDeEvento,
+  type VisaoDaMesa,
 } from '@membrana/shared';
 
 /** Eventos que ficam gravados em `session_log` (Chat e Acontecimentos). */
@@ -27,6 +28,7 @@ const TIPOS_REGISTRADOS: ReadonlySet<TipoDeEvento> = new Set([
   'combat.vitalsChanged',
   'combat.vitalsUndone',
   'combat.attackResolved',
+  'item.used',
 ]);
 
 export function ehEventoRegistrado(evento: EventoDaMesa): boolean {
@@ -283,6 +285,14 @@ export function aplicarEvento(mesa: MesaNoCliente, evento: EventoDaMesa): MesaNo
       return { ...mesa, seq, eventos, visao: { ...visao, sessao: null } };
     case 'scene.changed':
       return { ...mesa, seq, eventos, visao: { ...visao, cena: evento.cena } };
+    case 'item.used': {
+      const usos = visao.usosDeItens ?? [];
+      const { uso } = evento;
+      const usosDeItens = usos.some((u) => u.id === uso.id)
+        ? usos.map((u) => (u.id === uso.id ? uso : u))
+        : [...usos, uso].slice(-USOS_DE_ITENS_GUARDADOS);
+      return { ...mesa, seq, eventos, visao: { ...visao, usosDeItens } };
+    }
     case 'room.updated':
       return {
         ...mesa,

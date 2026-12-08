@@ -30,6 +30,7 @@ import { DefinirDt } from './DefinirDt.tsx';
 import { textoDasRolagens, textoDoCalculo, textoDoDesfecho } from './textosDoAtaque.ts';
 import { CampoBusca } from './CampoBusca.tsx';
 import { ImagemDaPista } from './ImagemDaPista.tsx';
+import { resumoDoUso, tituloDoUso } from './usosDeItens.ts';
 
 /** Quantos acontecimentos cada página do registro mostra (a primeira é a dos mais novos). */
 export const REGISTRO_POR_PAGINA = 20;
@@ -61,6 +62,7 @@ export type ItemDeAcontecimento = Extract<
       | 'combat.vitalsChanged'
       | 'combat.vitalsUndone'
       | 'combat.attackResolved'
+      | 'item.used'
       | 'audio.changed'
       | 'session.started'
       | 'session.ended';
@@ -82,6 +84,7 @@ export function ehAcontecimento(evento: EventoDaMesa): evento is ItemDeAcontecim
     evento.type === 'combat.vitalsChanged' ||
     evento.type === 'combat.vitalsUndone' ||
     evento.type === 'combat.attackResolved' ||
+    evento.type === 'item.used' ||
     evento.type === 'audio.changed' ||
     evento.type === 'session.started' ||
     evento.type === 'session.ended'
@@ -117,6 +120,7 @@ export function filtrarAcontecimentos(
           e.type === 'combat.vitalsChanged' ||
           e.type === 'combat.vitalsUndone' ||
           e.type === 'combat.attackResolved' ||
+          e.type === 'item.used' ||
           e.type === 'poi.lockChanged' ||
           e.type === 'session.started' ||
           e.type === 'session.ended'
@@ -159,6 +163,8 @@ function iconeDo(tipo: ItemDeAcontecimento['type']): NomeDoIcone {
       return 'heart';
     case 'combat.attackResolved':
       return 'sword';
+    case 'item.used':
+      return 'key';
     case 'audio.changed':
       return 'music';
   }
@@ -181,6 +187,7 @@ function categoriaDo(tipo: ItemDeAcontecimento['type']): string {
     case 'combat.vitalsChanged':
     case 'combat.vitalsUndone':
     case 'combat.attackResolved':
+    case 'item.used':
     case 'session.started':
     case 'session.ended':
     case 'poi.lockChanged':
@@ -294,6 +301,8 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
             return `sessão ${String(item.numero)}`.includes(termo);
           case 'audio.changed':
             return (item.trilha?.nome ?? 'trilha parada').toLowerCase().includes(termo);
+          case 'item.used':
+            return tituloDoUso(item.uso).toLowerCase().includes(termo);
         }
       })
     : porTipo;
@@ -569,6 +578,20 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
                       {item.calculo && (
                         <span className="small muted">{textoDoCalculo(item.calculo)}</span>
                       )}
+                    </div>
+                  )}
+
+                  {item.type === 'item.used' && (
+                    <div className="col" style={{ gap: 2 }}>
+                      <span className="small">{tituloDoUso(item.uso)}</span>
+                      {resumoDoUso(item.uso) && (
+                        <span className="small muted">{resumoDoUso(item.uso)}</span>
+                      )}
+                      {item.uso.detalhes.map((d) => (
+                        <span key={d} className="small muted">
+                          {d}
+                        </span>
+                      ))}
                     </div>
                   )}
 

@@ -3,6 +3,7 @@
 import type { AlvoDePasso, FichaOp2, ModificadorTemporario } from '../../schemas/ficha-op2.ts';
 import { DADOS } from '../../sistemas.ts';
 import type { Dado } from '../dados.ts';
+import { penalidadeDosItens } from './itens.ts';
 import { IDS_DOS_ATRIBUTOS_OP2, type AtributoOp2 } from './pericias.ts';
 
 /** Sobe ou desce `n` passos, parando em d4 e em d12. */
@@ -21,13 +22,17 @@ export const descerPasso = (dado: Dado): Dado => mudarPasso(dado, -1);
 const ehAtributo = (alvo: AlvoDePasso): alvo is AtributoOp2 =>
   (IDS_DOS_ATRIBUTOS_OP2 as readonly string[]).includes(alvo);
 
-/** O dado de um atributo ou perícia já com os modificadores da cena aplicados. */
+/**
+ * O dado de um atributo ou perícia já com os modificadores da cena aplicados e, nas perícias, as
+ * penalidades dos itens equipados (Colete leve: Furtividade −1).
+ */
 export function dadoEfetivo(ficha: FichaOp2, alvo: AlvoDePasso): Dado {
   const base = ehAtributo(alvo) ? ficha.atributos[alvo] : ficha.pericias[alvo];
   const passos = ficha.modificadores
     .filter((m) => m.alvo === alvo)
     .reduce((soma, m) => soma + m.passos, 0);
-  return mudarPasso(base, passos);
+  const penalidade = ehAtributo(alvo) ? 0 : penalidadeDosItens(ficha.itens, alvo);
+  return mudarPasso(base, passos - penalidade);
 }
 
 export function adicionarModificador(ficha: FichaOp2, mod: ModificadorTemporario): FichaOp2 {

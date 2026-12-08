@@ -19,4 +19,5 @@ export * from './investigacao.ts';
 export * from './combate.ts';
 export * from './vida.ts';
 export * from './ataque.ts';
+export * from './itens.ts';
 export * from './ameaca.ts';

@@ -38,6 +38,7 @@ const REGISTRADOS: ReadonlySet<TipoDeEvento> = new Set([
   'combat.vitalsChanged',
   'combat.vitalsUndone',
   'combat.attackResolved',
+  'item.used',
   'session.started',
   'session.ended',
 ]);
@@ -76,6 +77,8 @@ export interface DependenciasDaMesa {
   ajustarRecurso?: Contexto['ajustarRecurso'];
   /** Marca uma habilidade de 1×/cena usada pela mesa (ex.: Faro). */
   marcarUsadaNaCena?: Contexto['marcarUsadaNaCena'];
+  /** Muda a ficha do personagem (itens na mesa). */
+  mudarFicha?: Contexto['mudarFicha'];
   /** O sorteio dos dados; sem ele, usa o criptográfico. */
   sorteio?: Rng;
   /**
@@ -149,6 +152,7 @@ export class Mesa {
           julgarTeste: this.#deps.julgarTeste ?? (() => 'nao-encontrado'),
           ...(this.#deps.ajustarRecurso && { ajustarRecurso: this.#deps.ajustarRecurso }),
           ...(this.#deps.marcarUsadaNaCena && { marcarUsadaNaCena: this.#deps.marcarUsadaNaCena }),
+          ...(this.#deps.mudarFicha && { mudarFicha: this.#deps.mudarFicha }),
         },
         validacao.comando,
       );

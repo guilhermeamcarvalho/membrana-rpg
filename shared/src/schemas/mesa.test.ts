@@ -197,8 +197,41 @@ describe('validarComando', () => {
         'scene.judgeRecap',
         'scene.share',
         'scene.reset',
+        'item.toggleEquip',
+        'item.use',
+        'item.recharge',
+        'item.applyUse',
+        'item.undoUse',
       ].sort(),
     );
+  });
+});
+
+describe('itens na mesa', () => {
+  it('usar um item pede o item e a ação; o resto é opcional', () => {
+    expect(validarComando({ type: 'item.use', itemId: 'i1', acaoIndex: 0 }).ok).toBe(true);
+    expect(
+      validarComando({
+        type: 'item.use',
+        personagemId: 'p1',
+        itemId: 'i1',
+        acaoIndex: 1,
+        alvoId: 'p2',
+        comMelhoria: true,
+      }).ok,
+    ).toBe(true);
+    expect(validarComando({ type: 'item.use', acaoIndex: 0 })).toEqual({
+      ok: false,
+      motivo: 'Falta o campo item.',
+    });
+    expect(validarComando({ type: 'item.recharge', itemId: 'i1', quantidade: 0 })).toEqual({
+      ok: false,
+      motivo: 'O campo quantidade está fora do limite.',
+    });
+    expect(validarComando({ type: 'item.undoUse' })).toEqual({
+      ok: false,
+      motivo: 'Falta o campo uso do item.',
+    });
   });
 });
 

@@ -39,6 +39,10 @@ export interface ArmaOp2 {
   quadrados: number;
   /** Dispersa: metade do dano além do alcance curto. */
   dispersa: boolean;
+  /** O item de onde a arma veio, quando o ataque gasta carga dele (Rajada). */
+  itemId?: string;
+  /** Atacar gasta uma carga do item (issue 240). */
+  consomeCarga?: boolean;
 }
 
 export const DESARMADO: ArmaOp2 = {
@@ -60,11 +64,13 @@ const ALCANCE_NO_TEXTO = /Alcance\s+(curto|m[ée]dio|longo|(\d{1,2})\s*quadrados
  * passivo; sem ela (itens de antes), o que estiver escrito na descrição e nos dados.
  */
 export interface ItemParaOCombate {
+  id?: string | undefined;
   nome: string;
   descricao: string;
   dados?: readonly DadoDoItem[] | undefined;
   acoes?: readonly AcaoDoItem[] | undefined;
   passivo?: PassivoDoItem | undefined;
+  equipado?: boolean | undefined;
 }
 
 /**
@@ -125,9 +131,13 @@ export function armasDosItens(itens: readonly ItemParaOCombate[]): ArmaOp2[] {
       const arma = armaDoItem(item);
       return arma ? [arma] : [];
     }
-    return ataques.map((acao) =>
-      armaDaAcao(ataques.length === 1 ? item.nome : `${item.nome} (${acao.nome})`, acao),
-    );
+    return ataques.map((acao) => {
+      const arma = armaDaAcao(
+        ataques.length === 1 ? item.nome : `${item.nome} (${acao.nome})`,
+        acao,
+      );
+      return acao.consomeCarga && item.id ? { ...arma, itemId: item.id, consomeCarga: true } : arma;
+    });
   });
   return [DESARMADO, ...armas];
 }
@@ -137,7 +147,8 @@ const ehEscudo = (item: { nome: string }) => /^escudo\b/i.test(item.nome.trim())
 
 /**
  * A proteção que os itens dão: a maior redução de dano entre as proteções (não se somam) e se há
- * escudo, que entra à parte (1 passivo, 3 ao Bloquear). O passivo do item vale sobre o texto.
+ * escudo, que entra à parte (1 passivo, 3 ao Bloquear). O passivo do item vale sobre o texto, e
+ * só com o item equipado (issue 240); os itens de antes, só com texto, valem sempre.
  */
 export function protecaoDosItens(itens: readonly ItemParaOCombate[]): {
   protecao: number;
@@ -147,6 +158,7 @@ export function protecaoDosItens(itens: readonly ItemParaOCombate[]): {
   let escudo = false;
   for (const item of itens) {
     if (item.passivo) {
+      if (item.equipado !== true) continue;
       escudo ||= item.passivo.escudo ?? false;
       protecao = Math.max(protecao, item.passivo.protecao ?? 0);
       continue;
