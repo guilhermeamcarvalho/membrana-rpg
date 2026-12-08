@@ -1,5 +1,5 @@
-// /demo: entra com uma das duas contas de teste já cadastradas (Mestre ou Jogador)
-// num caso pronto, tanto em localhost quanto hospedado.
+// /demo: entra com uma das contas de teste já cadastradas (o Mestre ou um dos quatro Jogadores)
+// num caso pronto para testar o sistema inteiro, tanto em localhost quanto hospedado.
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { tituloDaPagina } from '@membrana/shared';
@@ -9,12 +9,14 @@ import { Banner, Button, Card, Icon, Marca, Note, Skeleton, Tag, useToast } from
 import { TelaDeAcesso } from './acesso/comum.tsx';
 
 interface ContaDemoCliente {
-  chave: 'mestre' | 'jogador';
+  chave: string;
   nome: string;
   email: string;
   senha: string;
   papel: 'mestre' | 'jogador';
   descricao: string;
+  /** Com quem a conta joga; o mestre, com ninguém. */
+  personagem?: string | null;
 }
 
 interface RespostaDemo {
@@ -35,7 +37,7 @@ export function Demo() {
   const { sessao, recarregar } = useMe();
   const [estado, setEstado] = useState<EstadoDemo>({ tipo: 'carregando' });
   const [tentativa, setTentativa] = useState(0);
-  const [entrando, setEntrando] = useState<'mestre' | 'jogador' | null>(null);
+  const [entrando, setEntrando] = useState<string | null>(null);
   const [resetando, setResetando] = useState(false);
   const [erroAcao, setErroAcao] = useState<string | null>(null);
 
@@ -62,7 +64,7 @@ export function Demo() {
     };
   }, [tentativa]);
 
-  async function entrarComo(conta: 'mestre' | 'jogador') {
+  async function entrarComo(conta: string) {
     if (entrando || resetando) return;
     setEntrando(conta);
     setErroAcao(null);
@@ -89,7 +91,7 @@ export function Demo() {
       avisos.show({
         type: 'ok',
         title: 'Caso demo restaurado',
-        text: 'Mapa, ficha, salas e pistas voltaram ao estado inicial.',
+        text: 'Mapas, fichas, ameaças, pistas e dossiê voltaram ao estado inicial.',
       });
     } catch (erro) {
       setErroAcao(erro instanceof ErroDaApi ? erro.message : 'Não deu para restaurar o caso demo.');
@@ -103,10 +105,11 @@ export function Demo() {
       ambiente={
         <>
           <span className="eyebrow">Ambiente de demonstração</span>
-          <p className="h1">Duas contas prontas para testar a mesa.</p>
+          <p className="h1">Um mestre e quatro jogadores prontos para testar tudo.</p>
           <p className="type">
-            Entre como Mestre ou como Jogador no caso &ldquo;Sinal na Frequência 88.7&rdquo;, com
-            mapa, ponto de interesse, pista e ficha já montados.
+            O caso &ldquo;Sinal na Frequência 88.7&rdquo; já vem com quatro investigadores, ameaças
+            com ficha para o combate, dois mapas com breu e névoa, pontos de interesse com desafios,
+            pistas e o dossiê começado.
           </p>
         </>
       }
@@ -194,15 +197,20 @@ export function Demo() {
                     void entrarComo(conta.chave);
                   }}
                 >
-                  {ehMestre ? 'Entrar como Mestre' : 'Entrar como Jogador'}
+                  {ehMestre
+                    ? 'Entrar como Mestre'
+                    : conta.personagem
+                      ? `Entrar com ${conta.personagem}`
+                      : 'Entrar como Jogador'}
                 </Button>
               </Card>
             );
           })}
 
           <Note>
-            Dica: abra esta página numa aba normal como <b>Mestre</b> e numa janela anônima como{' '}
-            <b>Jogador</b> para testar a mesa ao vivo em tempo real.
+            Dica: cada conta precisa de uma sessão própria. Abra o <b>Mestre</b> numa aba normal e
+            cada <b>Jogador</b> numa janela anônima ou em outro navegador para testar a mesa ao vivo
+            com várias pessoas.
           </Note>
 
           <Button

@@ -37,6 +37,7 @@ const CONTAS_RESPOSTA = {
       senha: 'demo-membrana-2026',
       papel: 'mestre',
       descricao: 'Controla o caso, o Escudo do mestre, o mapa, salas e pistas.',
+      personagem: null,
     },
     {
       chave: 'jogador',
@@ -44,7 +45,17 @@ const CONTAS_RESPOSTA = {
       email: 'jogador@demo.membrana.app',
       senha: 'demo-membrana-2026',
       papel: 'jogador',
-      descricao: 'Joga com Clara Mendes (Acadêmica), investiga na mesa e rola testes.',
+      descricao: 'Analista (Acadêmica), nível 1.',
+      personagem: 'Clara Mendes',
+    },
+    {
+      chave: 'jogador2',
+      nome: 'Jogador Demo 2',
+      email: 'jogador2@demo.membrana.app',
+      senha: 'demo-membrana-2026',
+      papel: 'jogador',
+      descricao: 'Executor (Policial), nível 3.',
+      personagem: 'Rafael Torres',
     },
   ],
 };
@@ -55,7 +66,7 @@ afterEach(() => {
 });
 
 describe('Demo (/demo)', () => {
-  it('mostra as duas contas prontas, entra como Mestre e restaura o caso', async () => {
+  it('mostra as contas prontas, entra como Mestre e restaura o caso', async () => {
     const chamadas: { url: string; method: string; body?: unknown }[] = [];
     let logado = false;
 
@@ -110,6 +121,10 @@ describe('Demo (/demo)', () => {
     expect(screen.getByText('Jogador Demo')).toBeDefined();
     expect(screen.getByText('mestre@demo.membrana.app')).toBeDefined();
     expect(screen.getByText('jogador@demo.membrana.app')).toBeDefined();
+    expect(screen.getByText('jogador2@demo.membrana.app')).toBeDefined();
+    // Cada jogador entra pelo nome do personagem dele.
+    expect(screen.getByRole('button', { name: 'Entrar com Clara Mendes' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Entrar com Rafael Torres' })).toBeDefined();
 
     fireEvent.click(screen.getByRole('button', { name: 'Restaurar caso demo' }));
     expect(await screen.findByText('Caso demo restaurado')).toBeDefined();
