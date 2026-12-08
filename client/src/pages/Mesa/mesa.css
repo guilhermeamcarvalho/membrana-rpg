@@ -2086,3 +2086,113 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* ---------- PV e PD no combate (issue 234) ---------- */
+.vida-barra {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t-xs);
+}
+
+.vida-barra-rotulo {
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.vida-barra-trilho {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--white-a06);
+  overflow: hidden;
+}
+
+.vida-barra-cheio {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--green);
+  transition: width var(--dur-micro) var(--ease-out);
+}
+
+.vida-barra.pv.alerta .vida-barra-cheio {
+  background: var(--gold);
+}
+
+.vida-barra.pv.perigo .vida-barra-cheio {
+  background: var(--red-hi);
+}
+
+.vida-barra.pd .vida-barra-cheio {
+  background: var(--blue);
+}
+
+.vida-barra-numero {
+  font-variant-numeric: tabular-nums;
+}
+
+.vida-saude {
+  align-self: flex-start;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: var(--t-xs);
+  font-weight: 700;
+  background: var(--green-a10);
+  color: var(--green-hi);
+}
+
+.vida-saude.alerta {
+  background: var(--gold-a14);
+  color: var(--gold);
+}
+
+.vida-saude.perigo {
+  background: var(--red-a18);
+  color: var(--red-hi);
+}
+
+/* O item quebra em duas linhas: iniciativa, nome e ações em cima; vida e turno embaixo. */
+.combate-item {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.combate-vida {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 100%;
+  gap: 4px;
+  min-width: 0;
+}
+
+.combate-vida:empty {
+  display: none;
+}
+
+.vida-atalhos {
+  display: grid;
+  grid-template-columns: 48px repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.vida-valor {
+  width: 100%;
+  height: 26px;
+  padding: 0 4px;
+  text-align: center;
+}
+
+.vida-atalho {
+  min-width: 0;
+  height: 26px;
+  padding: 0 4px;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vida-barra-cheio {
+    transition: none;
+  }
+}

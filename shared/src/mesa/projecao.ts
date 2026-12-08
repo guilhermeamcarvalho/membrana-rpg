@@ -5,6 +5,7 @@
 import { sobBreu } from './breu.ts';
 import type { Papel } from '../permissoes.ts';
 import { ehEstadoDaTranca } from '../regras/op2/desafios.ts';
+import { estadoDeSaude } from '../regras/op2/vida.ts';
 import { registroParaJogador, type RegistroDeTeste } from '../schemas/teste-op2.ts';
 import {
   cenaVazia,
@@ -16,6 +17,7 @@ import {
   type EventoDaMesa,
   type ItemDoInventario,
   type PistaNaMesa,
+  type ParticipanteDoCombate,
   type PistaParaJogador,
   type PoiNaMesa,
   type PoiParaJogador,
@@ -163,6 +165,48 @@ const itemVisivel = (
   item: Pick<ItemDoInventario, 'personagemId' | 'apresentada'>,
 ) => item.apresentada || (quem.personagemId !== null && item.personagemId === quem.personagemId);
 
+/** O participante é o personagem de quem está vendo. */
+const ehDoEspectador = (quem: Espectador, p: ParticipanteDoCombate) =>
+  (p.donoId !== null && p.donoId === quem.id) ||
+  (p.personagemId !== null && p.personagemId === quem.personagemId);
+
+/**
+ * PV e PD (#234): o jogador vê os números do próprio personagem; dos outros, e de toda ameaça,
+ * só o estado qualitativo. Proteção e a ficha da ameaça nunca vão.
+ */
+function participanteParaJogador(
+  quem: Espectador,
+  p: ParticipanteDoCombate,
+): ParticipanteDoCombate {
+  // Lista do que pode ir: campo novo no participante não vaza sem passar por aqui.
+  const { pv, pvMax, pd, pdMax } = p;
+  const resto: ParticipanteDoCombate = {
+    id: p.id,
+    tipo: p.tipo,
+    nome: p.nome,
+    tokenId: p.tokenId,
+    donoId: p.donoId,
+    personagemId: p.personagemId,
+    iniciativa: p.iniciativa,
+    oculto: p.oculto,
+    incapacitado: p.incapacitado,
+    condicoes: p.condicoes,
+  };
+  if (ehDoEspectador(quem, p)) {
+    return {
+      ...resto,
+      ...(pv !== undefined && { pv }),
+      ...(pvMax !== undefined && { pvMax }),
+      ...(pd !== undefined && { pd }),
+      ...(pdMax !== undefined && { pdMax }),
+    };
+  }
+  return {
+    ...resto,
+    ...(pv !== undefined && pvMax !== undefined && { saude: estadoDeSaude(pv, pvMax) }),
+  };
+}
+
 function combatParaJogador(
   quem: Espectador,
   combate: EstadoDoCombate | null | undefined,
@@ -179,7 +223,14 @@ function combatParaJogador(
   });
   const atualId = combate.participantes[combate.turnoIndex]?.id;
   const turnoIndex = atualId ? visiveis.findIndex((p) => p.id === atualId) : -1;
-  return { ...combate, participantes: visiveis, turnoIndex };
+  // Sem os ajustes desfazíveis: são do mestre e guardam os números de antes.
+  return {
+    ativo: combate.ativo,
+    rodada: combate.rodada,
+    ...(combate.turno && { turno: combate.turno }),
+    participantes: visiveis.map((p) => participanteParaJogador(quem, p)),
+    turnoIndex,
+  };
 }
 
 /**
@@ -358,6 +409,28 @@ function projetarParaJogador(
 
     case 'scene.changed':
       return [{ ...evento, cena: cenaPara(quem, evento.cena) }];
+
+    // Do participante que o jogador não vê, nada; de quem não é dele, sem os números.
+    case 'combat.vitalsChanged':
+    case 'combat.vitalsUndone': {
+      const visivel = combatParaJogador(quem, depois.combate, depois)?.participantes.find(
+        (p) => p.id === evento.participanteId,
+      );
+      if (!visivel) return [];
+      if (evento.type === 'combat.vitalsUndone' || ehDoEspectador(quem, visivel)) return [evento];
+      return [
+        {
+          type: evento.type,
+          registroId: evento.registroId,
+          participanteId: evento.participanteId,
+          nome: evento.nome,
+          campo: evento.campo,
+          origem: evento.origem,
+          efeitos: evento.efeitos,
+          seq: evento.seq,
+        },
+      ];
+    }
 
     case 'mesa.estado':
       return [{ ...evento, estado: projetarEstado(quem, depois) }];

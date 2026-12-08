@@ -18,6 +18,7 @@ import { iniciais, linkDoConvite } from '../../casos/formatos.ts';
 import { primeiroNome, TOM_DO_PERFIL } from '../../personagens/formatos.ts';
 import { Avatar, Button, cx, Icon, Input, Tag, useConfirmacao, useToast } from '../../ui/index.ts';
 import { ehMinhaVez, resumoDoTurno, turnoAtual } from '../turno.ts';
+import { VidaNoCombate } from './VidaNoCombate.tsx';
 
 export interface OrdemDaRodadaProps {
   membros: readonly Membro[];
@@ -58,6 +59,11 @@ export function OrdemDaRodada({
     const mestre = papel === 'mestre';
     const meuTurno = !mestre && ehMinhaVez(combate, meuId, meuPersonagemId);
     const resumo = resumoDoTurno(turnoAtual(combate));
+    // O ajuste mais novo é sempre o último do participante dele: dá para desfazer.
+    const ultimoAjuste = mestre ? combate.ajustes?.at(-1) : undefined;
+    const nomeDoUltimo = ultimoAjuste
+      ? combate.participantes.find((p) => p.id === ultimoAjuste.participanteId)?.nome
+      : undefined;
 
     function mover(index: number, delta: number) {
       if (!combate) return;
@@ -126,6 +132,20 @@ export function OrdemDaRodada({
               Próximo →
             </Button>
           </div>
+        )}
+
+        {ultimoAjuste && (
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={<Icon name="refresh" size="sm" />}
+            title="Desfaz o último dano ou cura (e o que ele disparou sozinho)"
+            onClick={() =>
+              void cmdCombate({ type: 'combat.undoDamage', registroId: ultimoAjuste.id })
+            }
+          >
+            Desfazer ajuste{nomeDoUltimo ? ` de ${nomeDoUltimo}` : ''}
+          </Button>
         )}
 
         {meuTurno && (
@@ -218,8 +238,6 @@ export function OrdemDaRodada({
                         .join(' · ')}
                     </span>
                   )}
-                  {/* O limite do turno só vale para jogadores: o mestre move os NPCs à vontade. */}
-                  {ativo && p.tipo === 'jogador' && <span className="small muted">{resumo}</span>}
                 </div>
                 {ativo && <Tag tone="red">Turno</Tag>}
                 {mestre && (
@@ -292,6 +310,16 @@ export function OrdemDaRodada({
                     </button>
                   </div>
                 )}
+                {/* Linha própria, na largura toda: na coluna do nome, espremia tudo. */}
+                <div className="combate-vida">
+                  <VidaNoCombate
+                    participante={p}
+                    mestre={mestre}
+                    enviar={(comando) => void cmdCombate(comando)}
+                  />
+                  {/* O limite do turno só vale para jogadores: o mestre move os NPCs à vontade. */}
+                  {ativo && p.tipo === 'jogador' && <span className="small muted">{resumo}</span>}
+                </div>
               </div>
             );
           })}

@@ -186,6 +186,7 @@ Todos os comandos enviados pelo cliente (`cmd`) e eventos enviados pelo servidor
 | `audio.play`, `audio.stop`, `audio.volume` | `audio.changed` | Mestre | Todos |
 | `chat.send` | `chat.message` | Todos (narração só mestre) | Todos, ou só destinatário e mestre no sussurro |
 | `combat.start`, `combat.end`, `combat.nextTurn`, `combat.prevTurn`, `combat.finishTurn`, `combat.addParticipant`, `combat.removeParticipant`, `combat.updateParticipant`, `combat.reorder` | `combat.updated`, `combat.started`, `combat.roundChanged`, `combat.ended` | Mestre; jogador apenas `combat.finishTurn` na própria vez | Todos (ocultando participantes ocultos) |
+| `combat.applyDamage`, `combat.applyHeal`, `combat.undoDamage` | `combat.updated`, `combat.vitalsChanged`, `combat.vitalsUndone` (+ `character.changed` quando o participante tem ficha) | Mestre | Todos (o jogador vê PV/PD do próprio personagem; dos outros e das ameaças, só o estado qualitativo, sem `aplicado` nem os ajustes desfazíveis) |
 | `board.ping` | `board.pinged` | Todos | Todos |
 | `session.start`, `session.end` | `session.started`, `session.ended` | Mestre | Todos |
 | `scene.recap`, `scene.judgeRecap`, `scene.share`, `scene.reset` | `scene.changed`, `test.resolved`, `character.changed`, `chat.message` | Jogador (`recap`, `share`); mestre (`judgeRecap`, `reset`) | Todos (o jogador recebe só os próprios pedidos de Recapitular; veredito/DT só para o mestre) |

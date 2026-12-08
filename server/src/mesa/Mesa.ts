@@ -35,6 +35,8 @@ const REGISTRADOS: ReadonlySet<TipoDeEvento> = new Set([
   'combat.started',
   'combat.roundChanged',
   'combat.ended',
+  'combat.vitalsChanged',
+  'combat.vitalsUndone',
   'session.started',
   'session.ended',
 ]);
