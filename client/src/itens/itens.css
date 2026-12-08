@@ -1,0 +1,51 @@
+/* Itens com estrutura (issue 239): o editor de ações, cargas e efeitos e as etiquetas das listas. */
+
+.item-form {
+  gap: var(--s2);
+}
+
+.item-etiquetas {
+  gap: 4px;
+}
+
+.item-estrutura {
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  padding: var(--s2);
+}
+
+.item-estrutura > summary {
+  cursor: pointer;
+}
+
+.item-estrutura-corpo {
+  gap: var(--s3);
+  padding-top: var(--s2);
+}
+
+.item-estrutura-grupo {
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.item-estrutura-linha {
+  gap: var(--s2);
+  align-items: flex-end;
+}
+
+.item-estrutura-acao {
+  gap: var(--s2);
+  padding: var(--s2);
+  border: 1px dashed var(--line-2);
+  border-radius: var(--r-sm);
+}
+
+.item-estrutura-propriedades {
+  gap: var(--s1) var(--s3);
+}
+
+.ficha-itens .kv.ficha-item {
+  align-items: flex-start;
+}

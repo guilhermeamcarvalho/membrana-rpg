@@ -2,15 +2,18 @@
 // primeira vez, o catálogo pronto (que saiu do Arquivo) entra na lista como itens dele, para editar
 // ou excluir. A lista fica na seção, uma categoria por vez (escolhida numa lista suspensa), com
 // editar, excluir e entregar. O cadastro abre num modal: escolhe a categoria numa lista (ou cria uma
-// nova) e pode ligar dados ao item (numa arma, o do teste e o do dano). Entregar põe o item no
-// inventário de uma ficha do caso, respeitando o limite de espaços, com "Desfazer" no aviso.
+// nova) e pode ligar dados ao item (numa arma, o do teste e o do dano) e a estrutura que a mesa usa
+// (issue 239): ações, cargas, efeitos passivos e maldição. Entregar põe o item no inventário de uma
+// ficha do caso com tudo isso, respeitando o limite de espaços, com "Desfazer" no aviso.
 import { useState, type SyntheticEvent } from 'react';
 import {
   espacosDeItens,
   espacosOcupados,
+  estruturaDoItem,
   MAX_DADOS_DO_ITEM,
   textoDosDadosDoItem,
   type DadoDoItem,
+  type EstruturaDoItem,
   type FichaOp2,
   type ItemDaFicha,
   type ItemDoMestre,
@@ -18,6 +21,8 @@ import {
   type PersonagemNaMesa,
 } from '@membrana/shared';
 import { ErroDaApi, pedir } from '../../auth/api.ts';
+import { EditorDaEstrutura } from '../../itens/EditorDaEstrutura.tsx';
+import { estruturaLimpa, etiquetasDaEstrutura } from '../../itens/estrutura.ts';
 import { primeiroNome } from '../../personagens/formatos.ts';
 import {
   Async,
@@ -38,7 +43,7 @@ import { MAX_ITENS, novoIdDeItem } from '../Ficha/Abas.tsx';
 const URL_DOS_ITENS = '/api/me/itens';
 
 /** Um item do mestre como a lista e a entrega o veem. */
-interface ItemNaLista {
+interface ItemNaLista extends EstruturaDoItem {
   chave: string;
   nome: string;
   categoria: string;
@@ -54,6 +59,7 @@ const doMestre = (item: ItemDoMestre): ItemNaLista => ({
   espacos: item.espacos,
   descricao: item.descricao,
   dados: item.dados,
+  ...estruturaDoItem(item),
 });
 
 /** Para a busca: sem acento e sem diferença de maiúscula. */
@@ -68,8 +74,9 @@ const combina = (item: ItemNaLista, termo: string) =>
 
 const textoDosEspacos = (n: number) => `${String(n)} ${n === 1 ? 'espaço' : 'espaços'}`;
 
-/** O que o item mostra embaixo do nome: espaços, categoria e os dados ligados a ele. */
+/** O que o item mostra embaixo do nome: espaços, categoria, os dados e a estrutura. */
 function Resumo({ item }: { item: ItemNaLista }) {
+  const etiquetas = etiquetasDaEstrutura(item);
   return (
     <>
       <span className="small muted">
@@ -81,6 +88,15 @@ function Resumo({ item }: { item: ItemNaLista }) {
           {item.dados.map((d, i) => (
             <Tag key={i}>
               {d.rotulo} {d.expressao}
+            </Tag>
+          ))}
+        </span>
+      )}
+      {etiquetas.length > 0 && (
+        <span className="row wrapx escudo-item-dados" aria-label="Ações e efeitos do item">
+          {etiquetas.map((texto) => (
+            <Tag key={texto} tone="blue">
+              {texto}
             </Tag>
           ))}
         </span>
@@ -125,15 +141,15 @@ function EntregarNaFicha({ item, personagemId }: { item: ItemNaLista; personagem
         async function entregar() {
           if (motivo || salvando) return;
           const antes = ficha.itens;
-          // Na ficha, o item é só nome, espaços e descrição: os dados vão escritos na descrição.
-          const descricao = [item.descricao, textoDosDadosDoItem(item.dados)]
-            .filter(Boolean)
-            .join(' — ');
+          // O item vai inteiro: dados, ações, cargas, passivo e maldição (issue 239).
           const novo: ItemDaFicha = {
             id: novoIdDeItem(antes, Date.now()),
             nome: item.nome.slice(0, 80),
-            descricao: descricao.slice(0, 500),
+            descricao: item.descricao.slice(0, 500),
             espacos: item.espacos,
+            ...(item.categoria && { categoria: item.categoria }),
+            ...(item.dados.length > 0 && { dados: item.dados }),
+            ...estruturaDoItem(item),
           };
           setSalvando(true);
           try {
@@ -236,9 +252,17 @@ interface Rascunho {
   espacos: string;
   descricao: string;
   dados: { rotulo: string; expressao: string }[];
+  estrutura: EstruturaDoItem;
 }
 
-const VAZIO: Rascunho = { nome: '', categoria: '', espacos: '1', descricao: '', dados: [] };
+const VAZIO: Rascunho = {
+  nome: '',
+  categoria: '',
+  espacos: '1',
+  descricao: '',
+  dados: [],
+  estrutura: {},
+};
 
 const rascunhoDe = (item: ItemDoMestre): Rascunho => ({
   nome: item.nome,
@@ -246,6 +270,7 @@ const rascunhoDe = (item: ItemDoMestre): Rascunho => ({
   espacos: String(item.espacos),
   descricao: item.descricao,
   dados: item.dados.map((d) => ({ ...d })),
+  estrutura: estruturaDoItem(item),
 });
 
 /** O valor do seletor de categoria que abre o campo de uma categoria nova. */
@@ -454,6 +479,14 @@ function FormularioDoItem({
         </Button>
       </fieldset>
 
+      <EditorDaEstrutura
+        valor={r.estrutura}
+        erros={erros}
+        aoMudar={(estrutura) => {
+          mudar({ estrutura });
+        }}
+      />
+
       <div className="row end" style={{ gap: 6 }}>
         <Button size="sm" variant="ghost" onClick={aoCancelar}>
           Cancelar
@@ -592,6 +625,7 @@ export function ItensDoEscudo({ personagens }: { personagens: readonly Personage
       espacos: Number(dados.espacos),
       descricao: dados.descricao,
       dados: dados.dados,
+      ...estruturaLimpa(dados.estrutura),
     };
     try {
       const { item } = await pedir<{ item: ItemDoMestre }>(

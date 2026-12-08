@@ -21,10 +21,14 @@ const FACAO: ItemDoMestre = {
     { rotulo: 'Teste', expressao: 'd8' },
     { rotulo: 'Dano', expressao: 'RA+2' },
   ],
+  acoes: [
+    { tipo: 'atacar', nome: 'Golpe', pericia: 'luta', alcance: 'corpo-a-corpo', dano: 'RA+2' },
+  ],
   criadoEm: '2026-12-01T10:00:00.000Z',
 };
 const LANTERNA: ItemDoMestre = {
-  ...FACAO,
+  espacos: 1,
+  criadoEm: FACAO.criadoEm,
   id: 'itm_2',
   nome: 'Lanterna tática',
   categoria: 'Luz',
@@ -200,6 +204,78 @@ describe('itens no Escudo do mestre', () => {
     expect(await within(secao()).findByText('Você ainda não cadastrou nenhum item.')).toBeDefined();
   });
 
+  it('cadastra ações, cargas e passivo pelo bloco recolhido (issue 239)', async () => {
+    const corpos: unknown[] = [];
+    montar({
+      'POST /api/me/itens': (c) => {
+        corpos.push(c.corpo);
+        return json(201, { item: FACAO });
+      },
+    });
+    fireEvent.click(within(secao()).getByRole('button', { name: 'Novo item' }));
+    const modal = await screen.findByRole('dialog', { name: 'Novo item' });
+    fireEvent.change(within(modal).getByLabelText('Nome'), { target: { value: 'Pistola' } });
+
+    fireEvent.click(within(modal).getByRole('button', { name: 'Adicionar ação' }));
+    const acao = within(modal).getByRole('group', { name: 'Ação 1' });
+    fireEvent.change(within(acao).getByLabelText('Nome da ação'), { target: { value: 'Tiro' } });
+    fireEvent.change(within(acao).getByLabelText('Perícia'), { target: { value: 'pontaria' } });
+    fireEvent.change(within(acao).getByLabelText('Alcance'), { target: { value: 'curto' } });
+    fireEvent.change(within(acao).getByLabelText('Dano'), { target: { value: 'RA+3' } });
+    fireEvent.click(within(acao).getByLabelText('Barulho'));
+    fireEvent.click(within(modal).getByLabelText('Tem cargas (usos, munição)'));
+    fireEvent.change(within(modal).getByLabelText('Máximo'), { target: { value: '6' } });
+    fireEvent.change(within(modal).getByLabelText('Agora'), { target: { value: '6' } });
+    fireEvent.change(within(modal).getByLabelText('Recarga'), { target: { value: 'municao' } });
+    fireEvent.change(within(modal).getByLabelText('Proteção (redução de dano)'), {
+      target: { value: '0' },
+    });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Salvar item' }));
+
+    await waitFor(() => {
+      expect(corpos).toHaveLength(1);
+    });
+    expect(corpos[0]).toEqual({
+      nome: 'Pistola',
+      categoria: '',
+      espacos: 1,
+      descricao: '',
+      dados: [],
+      cargas: { atual: 6, maxima: 6, recarga: 'municao' },
+      acoes: [
+        {
+          tipo: 'atacar',
+          nome: 'Tiro',
+          pericia: 'pontaria',
+          alcance: 'curto',
+          dano: 'RA+3',
+          propriedades: ['barulho'],
+        },
+      ],
+    });
+  });
+
+  it('o erro do servidor numa ação aparece no campo dela', async () => {
+    montar({
+      'POST /api/me/itens': json(400, {
+        erro: {
+          codigo: 'DADOS_INVALIDOS',
+          mensagem: 'Confira os campos destacados.',
+          campos: { 'acoes.0.dano': 'O dano de um ataque é RA ou RB, com bônus (RA+2).' },
+        },
+      }),
+    });
+    fireEvent.click(within(secao()).getByRole('button', { name: 'Novo item' }));
+    const modal = await screen.findByRole('dialog', { name: 'Novo item' });
+    fireEvent.change(within(modal).getByLabelText('Nome'), { target: { value: 'Clava' } });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Adicionar ação' }));
+    fireEvent.change(within(modal).getByLabelText('Dano'), { target: { value: '2d6' } });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Salvar item' }));
+    expect(
+      await within(modal).findByText('O dano de um ataque é RA ou RB, com bônus (RA+2).'),
+    ).toBeDefined();
+  });
+
   it('entrega o item à ficha com os espaços e os dados dele, e desfaz', async () => {
     const enviados: FichaOp2[] = [];
     montar(
@@ -220,10 +296,14 @@ describe('itens no Escudo do mestre', () => {
     await waitFor(() => {
       expect(enviados).toHaveLength(1);
     });
+    // O item vai inteiro: a descrição como está, com categoria, dados e ações (issue 239).
     expect(enviados[0]?.itens.at(-1)).toMatchObject({
       nome: 'Facão',
       espacos: 1,
-      descricao: 'Corta mato e gente. — Teste: d8 · Dano: RA+2',
+      descricao: 'Corta mato e gente.',
+      categoria: 'Armas',
+      dados: FACAO.dados,
+      acoes: FACAO.acoes,
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
     await waitFor(() => {
