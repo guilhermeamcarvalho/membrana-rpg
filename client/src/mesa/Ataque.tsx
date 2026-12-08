@@ -80,6 +80,7 @@ export function ModalAtaque({
   tokens,
   celula,
   enviar,
+  armaInicial,
 }: {
   open: boolean;
   onClose: () => void;
@@ -89,6 +90,8 @@ export function ModalAtaque({
   tokens: readonly TokenNaMesa[];
   celula: number;
   enviar: Enviar;
+  /** A arma já escolhida (o "Atacar" de um item na aba Itens): índice em `armas`. */
+  armaInicial?: number;
 }) {
   const avisos = useToast();
   const atacante = combate.participantes.find((p) => p.id === atacanteId);
@@ -96,7 +99,13 @@ export function ModalAtaque({
   const armas = atacante?.armas ?? [];
   // Sem armas da ficha (ameaça), o mestre descreve a do ataque.
   const [escolha, setEscolha] = useState<string>(
-    armas.length > 1 ? '1' : armas.length ? '0' : 'outra',
+    armaInicial !== undefined && armas[armaInicial]
+      ? String(armaInicial)
+      : armas.length > 1
+        ? '1'
+        : armas.length
+          ? '0'
+          : 'outra',
   );
   const [alvoId, setAlvoId] = useState(alvos[0]?.id ?? '');
   const [outra, setOutra] = useState<ArmaOp2>(ARMA_DO_MESTRE);

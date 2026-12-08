@@ -3,6 +3,7 @@
 // os filtros de sempre.
 import { useId, useState } from 'react';
 import type { ComandoDaMesa, ItemDoInventario, Papel, RespostaDoComando } from '@membrana/shared';
+import type { MesaDosItens } from '../Inventario.tsx';
 import { AbaPistasNaMesa } from '../CartaoPista.tsx';
 import { AbaItens } from '../Inventario.tsx';
 import { Icon, TabPanel, Tabs } from '../../ui/index.ts';
@@ -16,6 +17,7 @@ export function PistasNoCelular({
   versaoDoPersonagem,
   nomesDePersonagens,
   enviar,
+  mesa,
 }: {
   inventario: readonly ItemDoInventario[];
   papel: Papel;
@@ -23,6 +25,8 @@ export function PistasNoCelular({
   versaoDoPersonagem: number;
   nomesDePersonagens: Readonly<Record<string, string>>;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
+  /** Com ela, a aba Itens ganha os botões (usar, equipar, recarregar). */
+  mesa?: MesaDosItens;
 }) {
   const idAbas = useId();
   const [aba, setAba] = useState<AbaDasPistas>('minhas');
@@ -62,7 +66,11 @@ export function PistasNoCelular({
       />
       <TabPanel idBase={idAbas} id={aba} className="col mesa-pistas-celular-corpo">
         {aba === 'itens' ? (
-          <AbaItens personagemId={meuPersonagemId} versao={versaoDoPersonagem} />
+          <AbaItens
+            personagemId={meuPersonagemId}
+            versao={versaoDoPersonagem}
+            {...(mesa && { mesa })}
+          />
         ) : (
           <>
             <AbaPistasNaMesa

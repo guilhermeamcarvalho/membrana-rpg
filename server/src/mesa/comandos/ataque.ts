@@ -7,6 +7,7 @@
 //   - Modo assistido: o resultado espera o "Aplicar" do mestre (`combat.attackApply`), que pode
 //     ajustar o valor. Automático: o dano entra na hora. Manual: o fluxo fica desligado.
 import {
+  type ArmaOp2,
   alcanceDoAtaque,
   DESARMADO,
   DT_ATAQUE_BLOQUEADO,
@@ -31,6 +32,7 @@ import {
 import { novoId } from '../../db/ids.ts';
 import { aplicarNaVida, comVidaDaFicha, exigirCombateAtivo, exigirMestre } from './combate.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
+import { exigirCargaDaArma, gastarCargaDaArma } from './itens.ts';
 import { gastarAcaoDoTeste } from './turno.ts';
 
 const ehMestre = (ctx: Contexto) => podeConduzirMesa(ctx.quem, ctx.campanha);
@@ -297,10 +299,11 @@ export const tratadoresDeAtaque: Tratadores = {
         throw new Recusa('Só dá para atacar na sua vez.');
       }
     }
-    let arma;
+    let arma: ArmaOp2;
     if (typeof cmd.arma === 'number') {
-      arma = (atacante.armas ?? [DESARMADO])[cmd.arma];
-      if (!arma) throw new Recusa('Essa arma não está na ficha.');
+      const daFicha = (atacante.armas ?? [DESARMADO])[cmd.arma];
+      if (!daFicha) throw new Recusa('Essa arma não está na ficha.');
+      arma = daFicha;
     } else {
       if (!mestre) throw new Recusa('Escolha uma arma da sua ficha.');
       arma = cmd.arma;
@@ -315,6 +318,12 @@ export const tratadoresDeAtaque: Tratadores = {
       );
     }
     exigirQuePossaRolar(ctx, atacante);
+    // A arma que gasta carga (Rajada) precisa de carga; ela sai no fim, quando nada mais recusa.
+    const cargaDe =
+      arma.consomeCarga && arma.itemId && atacante.personagemId
+        ? { personagemId: atacante.personagemId, itemId: arma.itemId }
+        : null;
+    if (cargaDe) exigirCargaDaArma(ctx, cargaDe.personagemId, cargaDe.itemId);
 
     // Na vez do jogador, atacar é a ação importante (turno.ts); o mestre nunca é barrado.
     const doTurno =
@@ -339,13 +348,15 @@ export const tratadoresDeAtaque: Tratadores = {
       }),
       fase: 'reacao',
     };
+    const carga = () =>
+      cargaDe ? gastarCargaDaArma(ctx, cargaDe.personagemId, cargaDe.itemId) : [];
     // Sem reação possível (caído, tiro sem escudo), resolve na hora.
     if (ataque.reacoes.length === 1) {
-      return [...doTurno, ...resolver(ctx, combate, ataque, 'nenhuma')];
+      return [...doTurno, ...resolver(ctx, combate, ataque, 'nenhuma'), ...carga()];
     }
     const comAtaque: EstadoDoCombate = { ...combate, ataque };
     ctx.estado.combate = comAtaque;
-    return [...doTurno, { type: 'combat.updated', combate: comAtaque }];
+    return [...doTurno, { type: 'combat.updated', combate: comAtaque }, ...carga()];
   },
 
   'combat.attackReact'(ctx, cmd) {

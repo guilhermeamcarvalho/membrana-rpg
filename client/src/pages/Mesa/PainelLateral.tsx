@@ -137,8 +137,9 @@ export function PainelLateral({
         )}
         {aba === 'itens' && (
           <AbaItens
-            personagemId={meuPersonagem?.id ?? null}
+            personagemId={mestre ? null : (meuPersonagem?.id ?? null)}
             versao={meuPersonagem ? (versaoPersonagens[meuPersonagem.id] ?? 0) : 0}
+            mesa={{ visao, meuId, personagens, versoes: versaoPersonagens, enviar }}
           />
         )}
         {mestre && aba === 'guia' && (

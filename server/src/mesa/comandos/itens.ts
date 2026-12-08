@@ -1,0 +1,458 @@
+// Itens na mesa (issue 240): equipar e guardar, usar (curar, efeito, rolar, ligar e desligar),
+// recarregar e desfazer um uso. O jogador mexe só nos itens do próprio personagem; o mestre, em
+// qualquer ficha do caso. Atacar com o item é pelo fluxo de ataque do combate (ataque.ts), que
+// gasta a carga das armas que pedem (Rajada).
+//
+// O modo de automação (#235) vale também aqui; fora do combate, a mesa fica no assistido:
+//   - automático: rola, aplica a cura e gasta a carga na hora;
+//   - assistido: rola e gasta a carga; a cura espera o mestre aplicar;
+//   - manual: só gasta a carga e avisa a mesa; dados e cura são à mão.
+// Todo uso fica em `estado.usosDeItens` e vai para o registro; desfazer devolve a carga e tira a
+// cura que entrou. A ficha é gravada por último, quando nada mais pode recusar.
+import {
+  acaoGastaCarga,
+  acoesUsaveis,
+  ajustarVida,
+  alternarLigado,
+  devolverCarga,
+  ErroDeRegra,
+  gastarCarga,
+  itemEquipado,
+  migrarFicha,
+  nomeDaPericia,
+  podeConduzirMesa,
+  recarregar,
+  recarregarItensDaCena,
+  rolarExpressao,
+  temCargaPara,
+  testarPericia,
+  USOS_DE_ITENS_GUARDADOS,
+  type AcaoDoItem,
+  type EventoDaMesaSemSeq,
+  type FichaOp2,
+  type ItemDaFicha,
+  type ModoDeAutomacao,
+  type UsoDeItem,
+} from '@membrana/shared';
+import { novoId } from '../../db/ids.ts';
+import { aplicarNaVida, comVidaDaFicha, desfazerAjuste } from './combate.ts';
+import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
+import { resolverPersonagemId } from './investigar.ts';
+import { gastarAcaoImportante } from './turno.ts';
+
+type AcaoDe<T extends AcaoDoItem['tipo']> = Extract<AcaoDoItem, { tipo: T }>;
+
+const mestre = (ctx: Contexto) => podeConduzirMesa(ctx.quem, ctx.campanha);
+
+function fichaDe(ctx: Contexto, personagemId: string): FichaOp2 {
+  const alvo = ctx.fichaNoCaso(personagemId);
+  if (!alvo) throw new Recusa('Esse personagem não está neste caso.');
+  return migrarFicha(alvo.ficha);
+}
+
+function lerItem(ctx: Contexto, personagemId: string, itemId: string) {
+  const ficha = fichaDe(ctx, personagemId);
+  const item = ficha.itens.find((i) => i.id === itemId);
+  if (!item) throw new Recusa('Esse item não está na ficha.');
+  return { ficha, item };
+}
+
+/** Grava a mudança num item da ficha. Chame por último. */
+function trocarItem(
+  ctx: Contexto,
+  personagemId: string,
+  itemId: string,
+  mudar: (item: ItemDaFicha) => ItemDaFicha,
+) {
+  ctx.mudarFicha?.(personagemId, (f) => ({
+    ...f,
+    itens: f.itens.map((i) => (i.id === itemId ? mudar(i) : i)),
+  }));
+}
+
+const fichaMudou = (ctx: Contexto, personagemId: string): EventoDaMesaSemSeq => ({
+  type: 'character.changed',
+  campanhaId: ctx.campanha.id,
+  personagemId,
+  removido: false,
+});
+
+/** O modo do combate ativo; fora dele, assistido. */
+function modoDaMesa(ctx: Contexto): ModoDeAutomacao {
+  const c = ctx.estado.combate;
+  return c?.ativo ? (c.modoAutomacao ?? 'assistido') : 'assistido';
+}
+
+/** Guarda o uso (novo ou atualizado) e avisa a mesa. */
+function guardarUso(ctx: Contexto, uso: UsoDeItem): EventoDaMesaSemSeq {
+  const lista = ctx.estado.usosDeItens ?? [];
+  ctx.estado.usosDeItens = lista.some((u) => u.id === uso.id)
+    ? lista.map((u) => (u.id === uso.id ? uso : u))
+    : [...lista, uso].slice(-USOS_DE_ITENS_GUARDADOS);
+  return { type: 'item.used', uso };
+}
+
+function rolar(expressao: string, sorteio: Contexto['sorteio']): NonNullable<UsoDeItem['rolagem']> {
+  try {
+    const r = rolarExpressao(expressao, sorteio);
+    return { expressao: r.expressao, dados: r.dados, total: r.total };
+  } catch (erro) {
+    if (erro instanceof ErroDeRegra) throw new Recusa(erro.message);
+    throw erro;
+  }
+}
+
+/** O aviso da maldição que pega ao usar o item. */
+function maldicaoAoUsar(item: ItemDaFicha): string[] {
+  const m = item.maldicao;
+  if (m?.gatilho !== 'ao-usar') return [];
+  const teste = m.periciaId && m.dt ? ` ${nomeDaPericia(m.periciaId)} DT ${String(m.dt)}.` : '';
+  const pd = m.danoPd ? ` −${String(m.danoPd)} PD.` : '';
+  return [`Maldição: ${m.descricao}${teste}${pd}`];
+}
+
+function novoUso(
+  ctx: Contexto,
+  personagemId: string,
+  ficha: FichaOp2,
+  item: ItemDaFicha,
+  acao: AcaoDoItem,
+): UsoDeItem {
+  return {
+    id: novoId('uso'),
+    em: new Date().toISOString(),
+    autorId: ctx.quem.id,
+    personagemId,
+    personagemNome: ficha.nome,
+    itemId: item.id,
+    itemNome: item.nome,
+    acaoNome: acao.nome,
+    tipo: acao.tipo,
+    alvoPersonagemId: null,
+    alvoNome: null,
+    rolagem: null,
+    valor: null,
+    detalhes: maldicaoAoUsar(item),
+    gastouCarga: acaoGastaCarga(acao) && item.cargas !== undefined,
+    estado: 'anunciado',
+  };
+}
+
+/** O campo e o quanto a cura mexe na vida: acordar é +1 PV em quem está caído. */
+function ajusteDaCura(uso: UsoDeItem): { campo: 'pv' | 'pd'; delta: number } {
+  if (uso.recurso === 'acordar') return { campo: 'pv', delta: 1 };
+  return { campo: uso.recurso === 'pd' ? 'pd' : 'pv', delta: uso.valor ?? 0 };
+}
+
+/** Recusa a cura que não faria nada: PV cheio, ou acordar quem não está caído. */
+function exigirQueCure(ficha: FichaOp2, recurso: 'pv' | 'pd' | 'acordar') {
+  if (recurso === 'acordar') {
+    if (ficha.pv > 0) throw new Recusa(`${ficha.nome} não está caído.`);
+    return;
+  }
+  const maximo = recurso === 'pv' ? ficha.pvMax : ficha.pdMax;
+  if (ficha[recurso] >= maximo) {
+    throw new Recusa(`${ficha.nome} já está com o ${recurso.toUpperCase()} máximo.`);
+  }
+}
+
+/** O participante do combate ativo que é este personagem, se houver. */
+function participanteDo(ctx: Contexto, personagemId: string) {
+  const c = ctx.estado.combate;
+  if (!c?.ativo) return null;
+  return c.participantes.find((p) => p.personagemId === personagemId) ?? null;
+}
+
+/**
+ * Aplica a cura do uso no alvo: no combate, pelo mesmo ajuste do mestre (#234), que dá para
+ * desfazer; fora dele, direto na ficha, guardando como estava. Devolve o uso aplicado e os eventos.
+ */
+function aplicarCura(
+  ctx: Contexto,
+  uso: UsoDeItem,
+): { uso: UsoDeItem; eventos: EventoDaMesaSemSeq[] } {
+  const alvoId = uso.alvoPersonagemId ?? uso.personagemId;
+  const ficha = fichaDe(ctx, alvoId);
+  exigirQueCure(ficha, uso.recurso ?? 'pv');
+  const { campo, delta } = ajusteDaCura(uso);
+  const participante = participanteDo(ctx, alvoId);
+  if (participante) {
+    const eventos = aplicarNaVida(ctx, participante.id, campo, delta, uso.itemNome);
+    const ajuste = eventos.find((e) => e.type === 'combat.vitalsChanged');
+    return {
+      uso: {
+        ...uso,
+        estado: 'aplicado',
+        ...(ajuste?.type === 'combat.vitalsChanged' && { registroId: ajuste.registroId }),
+      },
+      eventos,
+    };
+  }
+  const antes = { pv: ficha.pv, pd: ficha.pd, condicoes: ficha.condicoes };
+  ctx.mudarFicha?.(alvoId, (f) => {
+    const r = ajustarVida(
+      {
+        tipo: 'jogador',
+        pv: f.pv,
+        pvMax: f.pvMax,
+        pd: f.pd,
+        pdMax: f.pdMax,
+        incapacitado: f.pv === 0,
+        condicoes: f.condicoes,
+      },
+      campo,
+      delta,
+    );
+    return { ...f, pv: r.vida.pv, pd: r.vida.pd, condicoes: r.vida.condicoes };
+  });
+  return { uso: { ...uso, estado: 'aplicado', antes }, eventos: [fichaMudou(ctx, alvoId)] };
+}
+
+function usarCura(
+  ctx: Contexto,
+  personagemId: string,
+  ficha: FichaOp2,
+  item: ItemDaFicha,
+  acao: AcaoDe<'curar'>,
+  cmd: { alvoId?: string | undefined; comMelhoria?: boolean | undefined },
+): EventoDaMesaSemSeq[] {
+  const alvoId = cmd.alvoId ?? personagemId;
+  if (acao.alvo === 'si' && alvoId !== personagemId) {
+    throw new Recusa(`${item.nome} só cura quem usa.`);
+  }
+  if (!ctx.personagem(alvoId)) throw new Recusa('Esse personagem não está neste caso.');
+  const alvo = alvoId === personagemId ? ficha : fichaDe(ctx, alvoId);
+  exigirQueCure(alvo, acao.recurso);
+  if (cmd.comMelhoria && !acao.melhoria) {
+    throw new Recusa(`${item.nome} não tem teste para melhorar a cura.`);
+  }
+
+  const modo = modoDaMesa(ctx);
+  const eventos = [...gastarAcaoImportante(ctx, personagemId)];
+  let uso: UsoDeItem = {
+    ...novoUso(ctx, personagemId, ficha, item, acao),
+    recurso: acao.recurso,
+    alvoPersonagemId: alvoId,
+    alvoNome: alvo.nome,
+  };
+
+  if (modo === 'manual') {
+    uso.detalhes.push('Modo manual: role e aplique a cura à mão.');
+  } else {
+    let formula = acao.formula;
+    if (cmd.comMelhoria && acao.melhoria) {
+      const { periciaId, dt } = acao.melhoria;
+      const teste = testarPericia(ficha, { periciaId, dt }, ctx.sorteio);
+      const registro = ctx.gravarTeste({
+        personagemId,
+        autorId: ctx.quem.id,
+        origem: 'virtual',
+        periciaId,
+        teste,
+      });
+      eventos.push({ type: 'test.resolved', registro }, fichaMudou(ctx, personagemId));
+      const { veredito } = teste.resultado;
+      const passou = veredito === 'sucesso' || veredito === 'critico';
+      uso = { ...uso, melhorou: passou };
+      if (passou) formula = acao.melhoria.formula;
+    }
+    if (formula) {
+      const rolagem = rolar(formula, ctx.sorteio);
+      uso = { ...uso, rolagem, valor: rolagem.total };
+    }
+    if (modo === 'automatico') {
+      const aplicado = aplicarCura(ctx, uso);
+      uso = aplicado.uso;
+      eventos.push(...aplicado.eventos);
+    } else {
+      uso = { ...uso, estado: 'pendente' };
+    }
+  }
+
+  eventos.push(guardarUso(ctx, uso));
+  return [...eventos, ...gastarCargaNoFim(ctx, personagemId, item, acao)];
+}
+
+function usarEfeito(
+  ctx: Contexto,
+  personagemId: string,
+  ficha: FichaOp2,
+  item: ItemDaFicha,
+  acao: AcaoDe<'efeito'>,
+): EventoDaMesaSemSeq[] {
+  const eventos = [...gastarAcaoImportante(ctx, personagemId)];
+  const uso = novoUso(ctx, personagemId, ficha, item, acao);
+  if (acao.alvo === 'area') {
+    uso.detalhes.push(
+      acao.raioQuadrados ? `Área de ${String(acao.raioQuadrados)} quadrados.` : 'Em área.',
+    );
+  }
+  if (acao.resistencia) {
+    const { periciaId, dt, metade } = acao.resistencia;
+    uso.detalhes.push(
+      `Resistência: ${nomeDaPericia(periciaId)} DT ${String(dt)} (${metade ? 'passou, metade do dano' : 'passou, sem efeito'}).`,
+    );
+  }
+  if (acao.condicao) {
+    const { condicaoId, duracao } = acao.condicao;
+    uso.detalhes.push(`Condição: ${condicaoId}${duracao ? ` (${duracao})` : ''}.`);
+  }
+  if (acao.dano && modoDaMesa(ctx) !== 'manual') {
+    const rolagem = rolar(acao.dano, ctx.sorteio);
+    uso.rolagem = rolagem;
+    uso.valor = rolagem.total;
+  }
+  eventos.push(guardarUso(ctx, uso));
+  return [...eventos, ...gastarCargaNoFim(ctx, personagemId, item, acao)];
+}
+
+/** Gasta a carga, se a ação pede: a última coisa do tratador. */
+function gastarCargaNoFim(
+  ctx: Contexto,
+  personagemId: string,
+  item: ItemDaFicha,
+  acao: AcaoDoItem,
+): EventoDaMesaSemSeq[] {
+  if (!acaoGastaCarga(acao) || !item.cargas) return [];
+  trocarItem(ctx, personagemId, item.id, gastarCarga);
+  return [fichaMudou(ctx, personagemId)];
+}
+
+/** Gasta a carga da arma que pede (Rajada): chamado pelo fluxo de ataque, por último. */
+export function gastarCargaDaArma(
+  ctx: Contexto,
+  personagemId: string,
+  itemId: string,
+): EventoDaMesaSemSeq[] {
+  trocarItem(ctx, personagemId, itemId, gastarCarga);
+  return [fichaMudou(ctx, personagemId)];
+}
+
+/** Recusa a arma que gasta carga quando o item está sem. */
+export function exigirCargaDaArma(ctx: Contexto, personagemId: string, itemId: string) {
+  const { item } = lerItem(ctx, personagemId, itemId);
+  if (item.cargas && item.cargas.atual <= 0) {
+    throw new Recusa(`${item.nome} está sem carga: recarregue antes.`);
+  }
+}
+
+/** Nova cena: os itens do grupo que voltam a cada cena recarregam. */
+export function recarregarItensNaCena(ctx: Contexto): EventoDaMesaSemSeq[] {
+  const eventos: EventoDaMesaSemSeq[] = [];
+  for (const { personagemId } of ctx.grupo()) {
+    const alvo = ctx.fichaNoCaso(personagemId);
+    if (!alvo) continue;
+    const { recarregados } = recarregarItensDaCena(migrarFicha(alvo.ficha).itens);
+    if (recarregados.length === 0) continue;
+    ctx.mudarFicha?.(personagemId, (f) => ({ ...f, itens: recarregarItensDaCena(f.itens).itens }));
+    eventos.push(fichaMudou(ctx, personagemId));
+  }
+  return eventos;
+}
+
+function exigirUso(ctx: Contexto, usoId: string): UsoDeItem {
+  const uso = ctx.estado.usosDeItens?.find((u) => u.id === usoId);
+  if (!uso) throw new Recusa('Esse uso de item não pode mais ser mudado.');
+  return uso;
+}
+
+export const tratadoresDeItens: Tratadores = {
+  'item.toggleEquip'(ctx, cmd) {
+    const personagemId = resolverPersonagemId(ctx, cmd.personagemId);
+    const { item } = lerItem(ctx, personagemId, cmd.itemId);
+    const equipado = !itemEquipado(item);
+    trocarItem(ctx, personagemId, item.id, (i) => ({ ...i, equipado }));
+    const eventos: EventoDaMesaSemSeq[] = [fichaMudou(ctx, personagemId)];
+    // No combate, a proteção e as armas do participante seguem a ficha.
+    const c = ctx.estado.combate;
+    if (participanteDo(ctx, personagemId) && c) {
+      const combate = {
+        ...c,
+        participantes: c.participantes.map((p) =>
+          p.personagemId === personagemId ? comVidaDaFicha(ctx, p) : p,
+        ),
+      };
+      ctx.estado.combate = combate;
+      eventos.unshift({ type: 'combat.updated', combate });
+    }
+    return eventos;
+  },
+
+  'item.use'(ctx, cmd) {
+    const personagemId = resolverPersonagemId(ctx, cmd.personagemId);
+    const { ficha, item } = lerItem(ctx, personagemId, cmd.itemId);
+    const acao = acoesUsaveis(item)[cmd.acaoIndex];
+    if (!acao) throw new Recusa(`${item.nome} não tem essa ação.`);
+    if (!temCargaPara(item, acao)) throw new Recusa(`${item.nome} está sem carga.`);
+
+    switch (acao.tipo) {
+      case 'atacar':
+        throw new Recusa('Ataque com o item pelo botão Atacar do combate.');
+      case 'alternar':
+        trocarItem(ctx, personagemId, item.id, (i) => alternarLigado(i, cmd.acaoIndex));
+        return [fichaMudou(ctx, personagemId)];
+      case 'rolar': {
+        const rolagem = rolar(acao.expressao, ctx.sorteio);
+        const uso = { ...novoUso(ctx, personagemId, ficha, item, acao), rolagem };
+        return [guardarUso(ctx, { ...uso, valor: rolagem.total })];
+      }
+      case 'curar':
+        return usarCura(ctx, personagemId, ficha, item, acao, cmd);
+      case 'efeito':
+        return usarEfeito(ctx, personagemId, ficha, item, acao);
+    }
+  },
+
+  'item.recharge'(ctx, cmd) {
+    const personagemId = resolverPersonagemId(ctx, cmd.personagemId);
+    const { item } = lerItem(ctx, personagemId, cmd.itemId);
+    if (!item.cargas) throw new Recusa(`${item.nome} não tem cargas.`);
+    if (item.cargas.recarga === 'consumivel' && !mestre(ctx)) {
+      throw new Recusa(`${item.nome} acaba quando usado: só o mestre repõe.`);
+    }
+    if (item.cargas.atual >= item.cargas.maxima) {
+      throw new Recusa(`${item.nome} já está com todas as cargas.`);
+    }
+    trocarItem(ctx, personagemId, item.id, (i) => recarregar(i, cmd.quantidade));
+    return [fichaMudou(ctx, personagemId)];
+  },
+
+  'item.applyUse'(ctx, cmd) {
+    if (!mestre(ctx)) throw new Recusa('Só o mestre aplica a cura que está esperando.');
+    const uso = exigirUso(ctx, cmd.usoId);
+    if (uso.estado !== 'pendente') throw new Recusa('Esse uso não está esperando para aplicar.');
+    const aplicado = aplicarCura(ctx, uso);
+    return [...aplicado.eventos, guardarUso(ctx, aplicado.uso)];
+  },
+
+  'item.undoUse'(ctx, cmd) {
+    const uso = exigirUso(ctx, cmd.usoId);
+    if (!mestre(ctx) && ctx.personagem(uso.personagemId)?.donoId !== ctx.quem.id) {
+      throw new Recusa('Só quem usou o item, ou o mestre, desfaz o uso.');
+    }
+    if (uso.estado === 'desfeito') throw new Recusa('Esse uso já foi desfeito.');
+
+    const eventos: EventoDaMesaSemSeq[] = [];
+    if (uso.estado === 'aplicado' && uso.registroId) {
+      if (!ctx.estado.combate?.ativo) {
+        throw new Recusa('O combate acabou: ajuste a ficha à mão.');
+      }
+      eventos.push(...desfazerAjuste(ctx, uso.registroId));
+    }
+    eventos.push(guardarUso(ctx, { ...uso, estado: 'desfeito' }));
+    // Por último, as fichas: a cura fora do combate volta, e a carga também.
+    const alvoId = uso.alvoPersonagemId ?? uso.personagemId;
+    const { antes } = uso;
+    if (uso.estado === 'aplicado' && antes) {
+      ctx.mudarFicha?.(alvoId, (f) => ({ ...f, ...antes }));
+      eventos.push(fichaMudou(ctx, alvoId));
+    }
+    const ficha = ctx.fichaNoCaso(uso.personagemId);
+    const aindaTem = ficha && migrarFicha(ficha.ficha).itens.some((i) => i.id === uso.itemId);
+    if (uso.gastouCarga && aindaTem) {
+      trocarItem(ctx, uso.personagemId, uso.itemId, devolverCarga);
+      eventos.push(fichaMudou(ctx, uso.personagemId));
+    }
+    return eventos;
+  },
+};

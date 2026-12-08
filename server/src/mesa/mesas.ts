@@ -5,6 +5,7 @@ import type { Banco } from '../db/index.ts';
 import { membrosDe } from '../http/campanhas/dados.ts';
 import {
   ajustarRecursoDaFicha,
+  mudarFichaDoPersonagem,
   donoDoPersonagemNoCaso,
   gravarEstado,
   gravarMapa,
@@ -139,6 +140,9 @@ export class Mesas {
         },
         marcarUsadaNaCena: (personagemId, habilidadeId) => {
           marcarHabilidadeUsadaNaCena(db, personagemId, habilidadeId);
+        },
+        mudarFicha: (personagemId, mudar) => {
+          mudarFichaDoPersonagem(db, personagemId, mudar);
         },
         ...(this.#sorteio && { sorteio: this.#sorteio }),
         guardarMapa: (estado) => {

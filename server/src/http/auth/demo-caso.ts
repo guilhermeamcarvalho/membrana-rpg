@@ -9,6 +9,8 @@ import {
   esquemaNotasDoEscudo,
   fichaNova,
   ID_OP2,
+  ITENS_PRONTOS,
+  migrarFicha,
   modeloPadraoDoEscudo,
   type AreaDeNevoa,
   type AreaDoBreu,
@@ -104,14 +106,16 @@ function montarFicha(m: MoldeDaFicha): FichaOp2 {
   });
 }
 
-// Os textos das armas e proteções seguem o catálogo: a mesa lê "Dano: RA+N", o alcance,
-// "Dispersa" e "Redução de dano" da descrição (issue 235).
-const LANTERNA: ItemDaFicha = {
-  id: 'lanterna',
-  nome: 'Lanterna',
-  descricao: 'Cat. 0. Ilumina até alcance curto (9 m).',
-  espacos: 1,
-};
+/**
+ * Um item do catálogo, com a estrutura toda (ações, cargas, passivo, maldição): é o que a aba Itens
+ * da mesa usa (issue 240). `extra` liga o que muda na ficha, como `equipado`.
+ */
+function doCatalogo(nome: string, id: string, extra: Partial<ItemDaFicha> = {}): ItemDaFicha {
+  const pronto = ITENS_PRONTOS.find((i) => i.nome === nome);
+  if (!pronto) throw new Error(`Item do catálogo não encontrado: ${nome}`);
+  const { dados, ...resto } = pronto;
+  return { id, ...resto, ...(dados.length > 0 && { dados }), ...extra };
+}
 
 export const PERSONAGENS_DEMO: readonly PersonagemDemo[] = [
   {
@@ -130,28 +134,21 @@ export const PERSONAGENS_DEMO: readonly PersonagemDemo[] = [
         atributos: { fisico: 'd6', mente: 'd8', emocao: 'd6' },
         pericias: { percepcao: 'd6', pesquisa: 'd8', ocultismo: 'd6', persuasao: 'd6' },
         itens: [
+          doCatalogo('Faca / Canivete (Leve)', 'faca'),
+          doCatalogo('Colete leve', 'colete', { equipado: true }),
+          doCatalogo('Lanterna', 'lanterna', { equipado: true }),
+          doCatalogo('Kit de primeiros socorros', 'kit'),
           {
-            id: 'faca',
-            nome: 'Faca',
-            descricao: 'Cat. 0 · Corpo a corpo · Discreta · Dano: RA+1',
-            espacos: 1,
-          },
-          {
-            id: 'colete',
-            nome: 'Colete leve',
-            descricao: 'Cat. I · Redução de dano 2 · Vestido; −1 passo em Furtividade.',
-            espacos: 2,
-          },
-          LANTERNA,
-          {
+            // Item do mestre só com dados: a aba Itens mostra o botão de rolar.
             id: 'gravador',
             nome: 'Gravador de bolso',
             descricao: 'Grava vozes, e às vezes o que não devia estar lá.',
             espacos: 1,
+            dados: [{ rotulo: 'Interferência', expressao: 'd6' }],
           },
         ],
         anotacoes:
-          'Analista de proteção e pesquisa: teste o Plano, os testes de Pesquisa e o colete.',
+          'Analista de proteção e pesquisa: teste o Plano, a Pesquisa, o colete (Furtividade −1) e o kit com Medicina.',
       }),
   },
   {
@@ -170,28 +167,21 @@ export const PERSONAGENS_DEMO: readonly PersonagemDemo[] = [
         atributos: { fisico: 'd8', mente: 'd6', emocao: 'd6' },
         pericias: { luta: 'd8', pontaria: 'd8', atletismo: 'd6', intimidacao: 'd6', vigor: 'd6' },
         itens: [
+          doCatalogo('Pistola / Revólver', 'pistola'),
           {
-            id: 'pistola',
-            nome: 'Pistola',
-            descricao: 'Cat. I · Alcance curto (9 m / 6 quadrados) · Barulho · Dano: RA+3',
-            espacos: 1,
-          },
-          {
+            // Item de antes da estrutura: a mesa ainda lê o dano escrito na descrição.
             id: 'cassetete',
             nome: 'Cassetete',
             descricao: 'Cat. 0 · Corpo a corpo · Dano: RA+2',
             espacos: 1,
           },
-          {
-            id: 'escudo',
-            nome: 'Escudo',
-            descricao:
-              'Cat. 0 · Redução de dano +1 (3 ao bloquear) · Ocupa uma mão; com a reação Bloquear, reduz 3 nesse golpe.',
-            espacos: 2,
-          },
+          doCatalogo('Escudo', 'escudo', { equipado: true }),
+          doCatalogo('Taser', 'taser'),
+          doCatalogo('Curativo / Pomada', 'curativo'),
           { id: 'algemas', nome: 'Algemas', descricao: 'Prendem um alvo agarrado.', espacos: 1 },
         ],
-        anotacoes: 'Executor ferido, com Ímpeto: teste Bloquear com o escudo, a pistola e a cura.',
+        anotacoes:
+          'Executor ferido, com Ímpeto: teste Bloquear com o escudo, a pistola, o Taser (volta a cada cena) e o curativo.',
         impeto: 2,
         pvPerdido: 6,
         xp: 3,
@@ -219,29 +209,14 @@ export const PERSONAGENS_DEMO: readonly PersonagemDemo[] = [
           percepcao: 'd6',
         },
         itens: [
-          {
-            id: 'escopeta',
-            nome: 'Escopeta',
-            descricao:
-              'Cat. I · Alcance curto · Duas mãos, Barulho, Dispersa (metade além do curto) · Dano: RA+4',
-            espacos: 2,
-          },
-          {
-            id: 'rifle',
-            nome: 'Rifle de precisão',
-            descricao:
-              'Cat. II · Alcance longo (90 m / 60 quadrados) · Duas mãos, Mira · Dano: RA+4',
-            espacos: 2,
-          },
-          {
-            id: 'jaqueta',
-            nome: 'Jaqueta de couro',
-            descricao: 'Cat. 0 · Redução de dano 1 (vestida).',
-            espacos: 1,
-          },
+          doCatalogo('Escopeta', 'escopeta'),
+          doCatalogo('Fuzil de assalto', 'fuzil'),
+          doCatalogo('Jaqueta de couro', 'jaqueta', { equipado: true }),
+          doCatalogo('Bebida forte / Café / Calmante', 'bebida'),
+          doCatalogo('Adrenalina injetável', 'adrenalina'),
         ],
         anotacoes:
-          'Vigilante abalada, abaixo da metade do PD (Perturbada): teste a Dispersa e o tiro longo.',
+          'Vigilante abalada, abaixo da metade do PD (Perturbada): teste a Dispersa, a Rajada (gasta munição) e a bebida para o PD.',
         pdPerdido: 6,
         condicoes: ['abalado'],
         marcas: ['Insônia'],
@@ -263,18 +238,10 @@ export const PERSONAGENS_DEMO: readonly PersonagemDemo[] = [
         atributos: { fisico: 'd4', mente: 'd8', emocao: 'd8' },
         pericias: { ocultismo: 'd8', disciplina: 'd8', intuicao: 'd6', pesquisa: 'd6', luta: 'd4' },
         itens: [
-          {
-            id: 'lanca',
-            nome: 'Bordão',
-            descricao: 'Cat. 0 · Alcance 2 quadrados · Duas mãos · Dano: RA+2',
-            espacos: 2,
-          },
-          {
-            id: 'arco',
-            nome: 'Arco curto',
-            descricao: 'Cat. 0 · Alcance médio (30 m / 20 quadrados) · Duas mãos · Dano: RA+2',
-            espacos: 2,
-          },
+          doCatalogo('Lança / Bordão (Longa)', 'lanca'),
+          doCatalogo('Arco curto ou recurvo', 'arco'),
+          doCatalogo('Spray de pimenta', 'spray'),
+          doCatalogo('Lente da verdade (Amaldiçoado · Conhecimento)', 'lente'),
           {
             id: 'giz',
             nome: 'Giz e velas rituais',
@@ -1103,7 +1070,14 @@ export function casoDemoDesatualizado(db: Banco): boolean {
       ),
     )
     .all();
-  return noGrupo.length < IDS_DOS_PERSONAGENS_DEMO.length;
+  if (noGrupo.length < IDS_DOS_PERSONAGENS_DEMO.length) return true;
+  // Demo de antes da issue 240: os itens sem ações não testam a aba Itens da mesa.
+  const fichas = db
+    .select({ ficha: characters.ficha })
+    .from(characters)
+    .where(inArray(characters.id, IDS_DOS_PERSONAGENS_DEMO))
+    .all();
+  return fichas.some((f) => !migrarFicha(f.ficha).itens.some((i) => i.acoes?.length));
 }
 
 /** Apaga o caso, os personagens e os itens do mestre da demo (a semeadura recria tudo). */

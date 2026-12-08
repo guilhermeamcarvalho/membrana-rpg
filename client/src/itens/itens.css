@@ -49,3 +49,196 @@
 .ficha-itens .kv.ficha-item {
   align-items: flex-start;
 }
+
+/* Itens na mesa (issue 240): seções Equipados e Na mochila, cards compactos com a descrição
+   retrátil, os passivos em etiquetas e a barra de ações (uso à esquerda, gestão à direita). */
+.item-aba {
+  /* A barra de rolagem não come a borda direita (o contador "8 / 11 espaços" cortava). */
+  scrollbar-gutter: stable;
+  overflow-x: hidden;
+}
+
+.item-aba > * {
+  min-width: 0;
+}
+
+.item-contador {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.item-passivos {
+  border-bottom: 1px solid var(--line-2);
+  padding-bottom: var(--s2);
+}
+
+.item-secao {
+  gap: var(--s2);
+}
+
+.item-secao-titulo {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.item-secao-conta {
+  color: var(--muted-2);
+  font-weight: 400;
+}
+
+.item-cartoes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item-cartao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-width: 0;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--panel-2);
+}
+
+.item-cartao.equipado {
+  border-left: 3px solid var(--green-mid);
+}
+
+.item-cartao-topo {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.item-cartao-topo {
+  cursor: pointer;
+}
+
+button.item-cartao-topo:focus-visible {
+  outline: 2px solid var(--red-hi);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.item-cartao-nome {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-cartao-meta {
+  flex-shrink: 0;
+  color: var(--muted-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.item-cartao-meta.vazio {
+  color: var(--red-hi);
+}
+
+.item-cartao-seta {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--muted-2);
+  transition: transform 160ms ease;
+}
+
+.item-cartao-seta.aberta {
+  transform: rotate(180deg);
+}
+
+.item-cartao-detalhes {
+  gap: 4px;
+  animation: item-abrir 180ms ease-out;
+}
+
+.item-cartao-detalhes p {
+  margin: 0;
+}
+
+@keyframes item-abrir {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item-cartao-seta,
+  .item-cartao-detalhes {
+    transition: none;
+    animation: none;
+  }
+}
+
+.item-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--s2);
+}
+
+.item-barra-uso {
+  flex: 1 1 auto;
+  gap: 6px;
+  min-width: 0;
+}
+
+.item-barra-gestao {
+  flex-shrink: 0;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.btn.sm.item-acao {
+  padding-block: 4px;
+}
+
+.item-acao-texto {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+  text-align: left;
+}
+
+.item-acao-detalhe {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.item-preparo {
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  padding: var(--s2);
+}

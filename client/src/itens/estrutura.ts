@@ -72,15 +72,10 @@ export function textoDaAcao(acao: AcaoDoItem): string {
   }
 }
 
-/** As etiquetas do item nas listas: ações, cargas, passivo e maldição. */
-export function etiquetasDaEstrutura(item: EstruturaDoItem & { equipado?: boolean | undefined }) {
+/** Só os efeitos passivos, em etiquetas: "Proteção 2", "−1 em Furtividade", "Luz 6 quadrados". */
+export function etiquetasDoPassivo(passivo: PassivoDoItem | undefined): string[] {
+  const p = passivo;
   const etiquetas: string[] = [];
-  if (item.equipado) etiquetas.push('Equipado');
-  for (const acao of item.acoes ?? []) etiquetas.push(textoDaAcao(acao));
-  if (item.cargas) {
-    etiquetas.push(`Cargas ${String(item.cargas.atual)}/${String(item.cargas.maxima)}`);
-  }
-  const p = item.passivo;
   if (p?.protecao) etiquetas.push(`Proteção ${String(p.protecao)}`);
   if (p?.escudo) etiquetas.push('Escudo');
   if (p?.luzQuadrados) etiquetas.push(`Luz ${String(p.luzQuadrados)} quadrados`);
@@ -90,6 +85,62 @@ export function etiquetasDaEstrutura(item: EstruturaDoItem & { equipado?: boolea
   for (const pen of p?.penalidades ?? []) {
     etiquetas.push(`−${String(pen.passos)} em ${nomeDaPericia(pen.periciaId)}`);
   }
+  return etiquetas;
+}
+
+/**
+ * Uma ação como botão da mesa (issue 240): o rótulo com a rolagem ("Tiro · RA+4") e um subtexto
+ * curto com o resto (alcance, alvo, teste, carga).
+ */
+export function botaoDaAcao(acao: AcaoDoItem): { rotulo: string; detalhe: string } {
+  const carga = 'consomeCarga' in acao && acao.consomeCarga ? '1 carga' : '';
+  const juntar = (...partes: (string | false | undefined)[]) =>
+    partes.filter((x): x is string => Boolean(x)).join(' · ');
+  switch (acao.tipo) {
+    case 'atacar':
+      return {
+        rotulo: `${acao.nome} · ${acao.dano}`,
+        detalhe: juntar(NOMES_DOS_ALCANCES[acao.alcance], carga),
+      };
+    case 'curar':
+      return {
+        rotulo:
+          acao.recurso === 'acordar'
+            ? acao.nome
+            : `${acao.nome} · ${acao.formula ?? ''} ${acao.recurso.toUpperCase()}`,
+        detalhe: juntar(
+          acao.recurso === 'acordar' && 'acorda com 1 PV',
+          acao.melhoria &&
+            `${nomeDaPericia(acao.melhoria.periciaId)} DT ${String(acao.melhoria.dt)}: ${acao.melhoria.formula}`,
+          carga,
+        ),
+      };
+    case 'efeito':
+      return {
+        rotulo: acao.dano ? `${acao.nome} · ${acao.dano}` : acao.nome,
+        detalhe: juntar(
+          acao.resistencia &&
+            `${nomeDaPericia(acao.resistencia.periciaId)} DT ${String(acao.resistencia.dt)}`,
+          acao.condicao && nomeDaCondicao(acao.condicao.condicaoId),
+          carga,
+        ),
+      };
+    case 'rolar':
+      return { rotulo: `${acao.nome} · ${acao.expressao}`, detalhe: '' };
+    case 'alternar':
+      return { rotulo: acao.nome, detalhe: acao.ligado ? 'ligado' : '' };
+  }
+}
+
+/** As etiquetas do item nas listas: ações, cargas, passivo e maldição. */
+export function etiquetasDaEstrutura(item: EstruturaDoItem & { equipado?: boolean | undefined }) {
+  const etiquetas: string[] = [];
+  if (item.equipado) etiquetas.push('Equipado');
+  for (const acao of item.acoes ?? []) etiquetas.push(textoDaAcao(acao));
+  if (item.cargas) {
+    etiquetas.push(`Cargas ${String(item.cargas.atual)}/${String(item.cargas.maxima)}`);
+  }
+  etiquetas.push(...etiquetasDoPassivo(item.passivo));
   if (item.maldicao) etiquetas.push('Amaldiçoado');
   return etiquetas;
 }

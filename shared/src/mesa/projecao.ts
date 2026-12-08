@@ -276,6 +276,7 @@ export function projetarEstado(quem: Espectador, estado: EstadoDaMesa): VisaoDaM
     nevoaAreas: estado.nevoaAreas,
     trilha: estado.trilha,
     cena: cenaPara(quem, estado.cena),
+    usosDeItens: estado.usosDeItens ?? [],
   };
   if (quem.papel === 'mestre') {
     return {
@@ -408,6 +409,7 @@ function projetarParaJogador(
     case 'board.pinged':
     case 'session.started':
     case 'session.ended':
+    case 'item.used':
       return [evento];
 
     // DT e veredito são do mestre: o jogador vê o total e os dados (decisão A da revisão).
@@ -652,6 +654,7 @@ export function projetarRegistro(
       case 'session.started':
       case 'session.ended':
       case 'poi.lockChanged':
+      case 'item.used':
         return true;
       default:
         return false;

@@ -29,7 +29,9 @@ export type PrefixoDeId =
   /** Ajuste de PV/PD no combate, para desfazer (#234). */
   | 'aju'
   /** Ataque em andamento no combate (#235). */
-  | 'atq';
+  | 'atq'
+  /** Uso de item na mesa (issue 240). */
+  | 'uso';
 
 export function novoId(prefixo: PrefixoDeId): string {
   return `${prefixo}_${gerar()}`;

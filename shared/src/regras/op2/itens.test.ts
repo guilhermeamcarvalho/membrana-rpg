@@ -1,0 +1,182 @@
+import { describe, expect, it } from 'vitest';
+import type { ItemDaFicha } from '../../schemas/ficha-op2.ts';
+import { ITENS_PRONTOS } from '../itens-prontos.ts';
+import { ErroDeRegra } from '../dados.ts';
+import { fichaDoDavi } from './exemplos.ts';
+import {
+  acaoGastaCarga,
+  acoesUsaveis,
+  alternarLigado,
+  bonusDosItens,
+  devolverCarga,
+  gastarCarga,
+  itemEquipado,
+  passivosAtivos,
+  penalidadeDosItens,
+  recarregar,
+  recarregarItensDaCena,
+  temCargaPara,
+  textoDosPassivos,
+} from './itens.ts';
+import { dadoEfetivo } from './passos.ts';
+import { prepararTeste } from './teste-da-ficha.ts';
+
+/** Um item pronto como chega à ficha. */
+function item(nome: string, extra: Partial<ItemDaFicha> = {}): ItemDaFicha {
+  const pronto = ITENS_PRONTOS.find((i) => i.nome === nome);
+  if (!pronto) throw new Error(`sem ${nome}`);
+  return { id: nome, ...pronto, ...extra };
+}
+
+const KIT: ItemDaFicha = {
+  id: 'kit',
+  nome: 'Kit médico',
+  descricao: '',
+  espacos: 1,
+  equipado: true,
+  passivo: { bonusPericia: { periciaId: 'medicina', dado: 'd4' } },
+};
+
+describe('passivos dos itens equipados', () => {
+  it('só valem equipados; proteção pela maior, penalidades somadas', () => {
+    const itens = [
+      item('Colete leve', { equipado: true }),
+      item('Colete tático (Proteção pesada)', { equipado: true }),
+      item('Escudo'),
+      item('Lanterna', { equipado: true }),
+      KIT,
+      item('Faca / Canivete (Leve)', { equipado: true }),
+    ];
+    const ativos = passivosAtivos(itens);
+    expect(ativos.protecao).toBe(3);
+    expect(ativos.escudo).toBe(false);
+    expect(ativos.luzQuadrados).toBe(6);
+    expect(ativos.bonus).toEqual([{ periciaId: 'medicina', dado: 'd4', origem: 'Kit médico' }]);
+    expect(ativos.penalidades.furtividade).toBeGreaterThanOrEqual(2);
+    expect(ativos.itens).toEqual([
+      'Colete leve',
+      'Colete tático (Proteção pesada)',
+      'Lanterna',
+      'Kit médico',
+    ]);
+    expect(itemEquipado({})).toBe(false);
+    expect(penalidadeDosItens(itens, 'furtividade')).toBe(ativos.penalidades.furtividade);
+    expect(penalidadeDosItens(itens, 'luta')).toBe(0);
+    expect(bonusDosItens(itens, 'medicina')).toEqual([{ tipo: 'd4', origem: 'Kit médico' }]);
+    expect(bonusDosItens(itens, 'luta')).toEqual([]);
+  });
+
+  it('o resumo em texto mostra o que está ativo', () => {
+    const ativos = passivosAtivos([
+      item('Colete leve', { equipado: true }),
+      item('Escudo', { equipado: true }),
+      item('Lanterna', { equipado: true }),
+      KIT,
+    ]);
+    expect(textoDosPassivos(ativos)).toEqual([
+      'Proteção 2',
+      'Escudo',
+      'Luz 6 quadrados',
+      'Medicina +d4',
+      'Furtividade −1',
+    ]);
+    expect(textoDosPassivos(passivosAtivos([]))).toEqual([]);
+  });
+
+  it('a penalidade desce o dado da perícia; o bônus entra no teste se couber', () => {
+    const davi = fichaDoDavi();
+    const vestido = { ...davi, itens: [item('Colete leve', { equipado: true }), KIT] };
+    expect(dadoEfetivo(vestido, 'furtividade')).toBe('d4');
+    expect(dadoEfetivo(vestido, 'fisico')).toBe(dadoEfetivo(davi, 'fisico'));
+
+    const teste = prepararTeste(vestido, { periciaId: 'medicina', dt: 7 });
+    expect(teste.teste.extras).toEqual([{ tipo: 'd4', origem: 'Kit médico' }]);
+    expect(teste.efeitos).toContain('Kit médico: +d4.');
+
+    // Com dois extras já no teste, o do item não cabe.
+    const cheio = prepararTeste(vestido, {
+      periciaId: 'medicina',
+      extras: [
+        { tipo: 'd4', origem: 'A' },
+        { tipo: 'd4', origem: 'B' },
+      ],
+    });
+    expect(cheio.teste.extras.map((e) => e.origem)).toEqual(['A', 'B']);
+  });
+});
+
+describe('ações e cargas', () => {
+  it('as ações do item, ou um rolar por dado que não é dano de arma', () => {
+    expect(acoesUsaveis(item('Lanterna'))).toEqual([
+      { tipo: 'alternar', nome: 'Acender / Apagar' },
+    ]);
+    expect(
+      acoesUsaveis({
+        dados: [
+          { rotulo: 'Dano', expressao: 'RA+2' },
+          { rotulo: 'Sorte', expressao: '2d6' },
+        ],
+      }),
+    ).toEqual([{ tipo: 'rolar', nome: 'Sorte', expressao: '2d6' }]);
+    expect(acoesUsaveis({})).toEqual([]);
+  });
+
+  it('gasta, devolve e recarrega sem passar dos limites', () => {
+    const taser = item('Taser');
+    const acao = acoesUsaveis(taser)[0];
+    if (!acao) throw new Error('sem ação');
+    expect(acaoGastaCarga(acao)).toBe(true);
+    expect(acaoGastaCarga({ tipo: 'rolar', nome: 'x', expressao: 'd4' })).toBe(false);
+    expect(temCargaPara(taser, acao)).toBe(true);
+
+    const usado = gastarCarga(taser);
+    expect(usado.cargas?.atual).toBe(0);
+    expect(temCargaPara(usado, acao)).toBe(false);
+    expect(() => gastarCarga(usado)).toThrow(ErroDeRegra);
+    expect(devolverCarga(usado).cargas?.atual).toBe(1);
+    expect(devolverCarga(taser).cargas?.atual).toBe(1);
+    expect(recarregar(usado).cargas?.atual).toBe(1);
+
+    const lanterna = item('Lanterna');
+    expect(gastarCarga(lanterna)).toBe(lanterna);
+    expect(devolverCarga(lanterna)).toBe(lanterna);
+    expect(temCargaPara(lanterna, acao)).toBe(true);
+    expect(() => recarregar(lanterna)).toThrow('Lanterna não tem cargas.');
+
+    const pente = { ...KIT, cargas: { atual: 1, maxima: 5, recarga: 'municao' as const } };
+    expect(recarregar(pente, 2).cargas.atual).toBe(3);
+    expect(recarregar(pente, 9).cargas.atual).toBe(5);
+  });
+
+  it('nova cena recarrega só o que volta a cada cena', () => {
+    const itens = [
+      gastarCarga(item('Taser')),
+      item('Taser', { id: 'cheio' }),
+      gastarCarga(item('Spray de pimenta')),
+      item('Lanterna'),
+    ];
+    const { itens: depois, recarregados } = recarregarItensDaCena(itens);
+    expect(recarregados).toEqual(['Taser']);
+    expect(depois.map((i) => i.cargas?.atual)).toEqual([1, 1, 0, undefined]);
+    expect(depois[1]).toBe(itens[1]);
+  });
+
+  it('liga e desliga a lanterna', () => {
+    const acesa = alternarLigado(item('Lanterna'), 0);
+    expect(acesa.acoes?.[0]).toMatchObject({ ligado: true });
+    expect(alternarLigado(acesa, 0).acoes?.[0]).toMatchObject({ ligado: false });
+    const celular = alternarLigado(
+      {
+        ...item('Celular'),
+        acoes: [
+          { tipo: 'rolar', nome: 'Ligar', expressao: 'd4' },
+          { tipo: 'alternar', nome: 'Luz' },
+        ],
+      },
+      1,
+    );
+    expect(celular.acoes[0]).toEqual({ tipo: 'rolar', nome: 'Ligar', expressao: 'd4' });
+    expect(() => alternarLigado(item('Taser'), 0)).toThrow('não tem essa ação');
+    expect(() => alternarLigado(item('Kit de perícia'), 0)).toThrow(ErroDeRegra);
+  });
+});

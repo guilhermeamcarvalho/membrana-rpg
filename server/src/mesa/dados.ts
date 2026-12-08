@@ -849,6 +849,28 @@ export function ajustarRecursoDaFicha(
     .run();
 }
 
+/**
+ * Muda a ficha do personagem com `mudar` (itens na mesa: equipar, gastar e recarregar cargas,
+ * curar fora do combate). A ficha nova passa pelo schema antes de gravar: se não passar, nada muda.
+ */
+export function mudarFichaDoPersonagem(
+  db: Banco,
+  personagemId: string,
+  mudar: (ficha: FichaOp2) => FichaOp2,
+) {
+  const linha = db
+    .select({ ficha: characters.ficha })
+    .from(characters)
+    .where(eq(characters.id, personagemId))
+    .get();
+  if (!linha) return;
+  const fichaNova = esquemaFichaOp2.parse(mudar(migrarFicha(linha.ficha)));
+  db.update(characters)
+    .set({ ficha: fichaNova, atualizadoEm: new Date() })
+    .where(eq(characters.id, personagemId))
+    .run();
+}
+
 /** Marca uma habilidade de 1×/cena (ex.: Faro ao Examinar) como usada na ficha do personagem. */
 export function marcarHabilidadeUsadaNaCena(db: Banco, personagemId: string, habilidadeId: string) {
   const linha = db

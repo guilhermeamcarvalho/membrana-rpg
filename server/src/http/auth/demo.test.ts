@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { inArray } from 'drizzle-orm';
-import { memberships } from '../../db/schema.ts';
+import { eq, inArray } from 'drizzle-orm';
+import { migrarFicha } from '@membrana/shared';
+import { characters, memberships } from '../../db/schema.ts';
 import { criarApp } from '../../app.ts';
 import { carregarConfig } from '../../config.ts';
 import { appDeTeste, ENV_DE_TESTE } from '../../teste/apoio.ts';
@@ -294,6 +295,24 @@ describe('modo demo (/api/auth/demo)', { timeout: 20_000 }, () => {
     });
     expect(dossie.statusCode).toBe(200);
     await outro.close();
+  });
+
+  it('a demo de antes dos itens estruturados (issue 240) também conta como desatualizada', async () => {
+    const a = await montar();
+    await a.inject({ method: 'POST', url: '/api/auth/demo', payload: { conta: 'mestre' } });
+    expect(casoDemoDesatualizado(a.db)).toBe(false);
+    const linha = a.db
+      .select({ ficha: characters.ficha })
+      .from(characters)
+      .where(eq(characters.id, 'chr_demo_clara'))
+      .get();
+    const ficha = migrarFicha(linha?.ficha);
+    a.db
+      .update(characters)
+      .set({ ficha: { ...ficha, itens: ficha.itens.map((i) => ({ ...i, acoes: [] })) } })
+      .where(eq(characters.id, 'chr_demo_clara'))
+      .run();
+    expect(casoDemoDesatualizado(a.db)).toBe(true);
   });
 
   it('restaura o caso demo ao estado inicial', async () => {

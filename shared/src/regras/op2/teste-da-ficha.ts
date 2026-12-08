@@ -10,6 +10,7 @@ import {
   type EfeitoDeFalhaCritica,
 } from './falha-critica.ts';
 import { montarTeste } from './ficha.ts';
+import { bonusDosItens } from './itens.ts';
 import {
   gastarImpetoNoTeste,
   maximoDaBarraDePerfil,
@@ -23,6 +24,7 @@ import {
   resolverTesteInformado,
   resolverTesteSoVeredito,
   definirDtDoTeste,
+  MAX_DADOS_NO_TESTE,
   type ExtraDeTeste,
   type ResultadoDeTeste,
   type TesteOp2,
@@ -105,6 +107,13 @@ export function prepararTeste(ficha: FichaOp2, pedido: PedidoDeTesteOp2): TesteP
     if (!hab) throw new ErroDeRegra('habilidades', `Habilidade desconhecida: ${id}.`);
     ({ ficha: atual, teste } = aplicarModificador(atual, teste, hab));
     efeitos.push(textoDoUso(hab));
+  }
+
+  // Os itens equipados dão dados a mais (Kit de perícia), se ainda couberem no teste.
+  for (const extra of bonusDosItens(atual.itens, pedido.periciaId)) {
+    if (teste.extras.length >= MAX_DADOS_NO_TESTE - 2) break;
+    teste = { ...teste, extras: [...teste.extras, extra] };
+    efeitos.push(`${extra.origem}: +${extra.tipo}.`);
   }
 
   return { ficha: atual, teste, efeitos };

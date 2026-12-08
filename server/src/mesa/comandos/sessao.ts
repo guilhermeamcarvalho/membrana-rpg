@@ -20,7 +20,7 @@ export const tratadoresDaSessao: Tratadores = {
     ctx.estado.sessao = sessao;
     ctx.estado.sessoes = sessao.numero;
     // Sessão nova começa cena nova (RF-34).
-    return [{ type: 'session.started', sessao }, ...novaCena(ctx.estado)];
+    return [{ type: 'session.started', sessao }, ...novaCena(ctx)];
   },
 
   'session.end'(ctx) {

@@ -146,15 +146,32 @@ describe('armas e proteção pela estrutura do item (issue 239)', () => {
     ).toMatchObject({ nome: 'Revólver do vigia', alcance: 'curto', bonus: 3 });
   });
 
-  it('o passivo vale sobre o texto: proteção e escudo', () => {
-    expect(protecaoDosItens([pronto('Escudo'), pronto('Colete tático (Proteção pesada)')])).toEqual(
-      { protecao: 3, escudo: true },
-    );
+  it('o passivo vale sobre o texto: proteção e escudo, só com o item equipado', () => {
+    const vestido = (nome: string) => ({ ...pronto(nome), equipado: true });
+    expect(
+      protecaoDosItens([vestido('Escudo'), vestido('Colete tático (Proteção pesada)')]),
+    ).toEqual({ protecao: 3, escudo: true });
+    // Guardado na mochila, não protege.
+    expect(protecaoDosItens([pronto('Escudo'), pronto('Colete leve')])).toEqual({
+      protecao: 0,
+      escudo: false,
+    });
     // O passivo manda: um "Escudo" de nome, mas com passivo sem escudo, não é escudo.
     expect(
-      protecaoDosItens([{ nome: 'Escudo de papelão', descricao: '', passivo: { protecao: 1 } }]),
+      protecaoDosItens([
+        { nome: 'Escudo de papelão', descricao: '', passivo: { protecao: 1 }, equipado: true },
+      ]),
     ).toEqual({ protecao: 1, escudo: false });
-    expect(protecaoDosItens([pronto('Lanterna')])).toEqual({ protecao: 0, escudo: false });
+    expect(protecaoDosItens([vestido('Lanterna')])).toEqual({ protecao: 0, escudo: false });
+  });
+
+  it('a arma que gasta carga lembra o item de onde veio', () => {
+    const fuzil = { ...pronto('Fuzil de assalto'), id: 'fz' };
+    const armas = armasDosItens([fuzil]);
+    expect(armas[1]).not.toHaveProperty('itemId');
+    expect(armas[2]).toMatchObject({ itemId: 'fz', consomeCarga: true });
+    // Sem id (item de antes), não dá para gastar a carga: a arma vale como sempre.
+    expect(armasDosItens([pronto('Fuzil de assalto')])[2]).not.toHaveProperty('itemId');
   });
 });
 

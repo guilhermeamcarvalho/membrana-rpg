@@ -15,6 +15,7 @@ import type {
 } from '../regras/op2/desafios.ts';
 import { IDS_DAS_PERICIAS_OP2, type PericiaOp2 } from '../regras/op2/pericias.ts';
 import type { EfeitoDaVida, EstadoDeSaude } from '../regras/op2/vida.ts';
+import type { TipoDeAcaoDoItem } from './itens.ts';
 import type { ArmaOp2, CalculoMostrado, ReacaoOp2, RolagemDoAtaque } from '../regras/op2/ataque.ts';
 import { esquemaFichaDeAmeaca, type FichaDeAmeaca } from './escudo.ts';
 import { esquemaPedidoDeTeste, esquemaTesteInformado, type RegistroDeTeste } from './teste-op2.ts';
@@ -564,6 +565,29 @@ const sceneShare = comando('scene.share', {
 /** O mestre começa outra cena: Recapitular e Compartilhar voltam a valer. */
 const sceneReset = comando('scene.reset', {});
 
+/* Itens na mesa (issue 240). Sem `personagemId`, vale o personagem de quem manda. */
+const itemToggleEquip = comando('item.toggleEquip', { personagemId: id.optional(), itemId: id });
+const itemUse = comando('item.use', {
+  personagemId: id.optional(),
+  itemId: id,
+  /** A ação, na ordem de `acoesUsaveis` do item. */
+  acaoIndex: z.int().min(0).max(10),
+  /** Cura num aliado: o personagem dele. Sem o campo, quem usa. */
+  alvoId: id.optional(),
+  /** Faz o teste que melhora a cura (Medicina DT 7). */
+  comMelhoria: z.boolean().optional(),
+});
+const itemRecharge = comando('item.recharge', {
+  personagemId: id.optional(),
+  itemId: id,
+  /** Sem ela, até o máximo. */
+  quantidade: z.int().min(1).max(99).optional(),
+});
+/** O mestre aplica a cura que ficou esperando (modo assistido). */
+const itemApplyUse = comando('item.applyUse', { usoId: id });
+/** Desfaz um uso: devolve a carga e, se a cura entrou, tira de novo. */
+const itemUndoUse = comando('item.undoUse', { usoId: id });
+
 export const esquemaComando = z.discriminatedUnion(
   'type',
   [
@@ -637,6 +661,11 @@ export const esquemaComando = z.discriminatedUnion(
     sceneJudgeRecap,
     sceneShare,
     sceneReset,
+    itemToggleEquip,
+    itemUse,
+    itemRecharge,
+    itemApplyUse,
+    itemUndoUse,
   ],
   { error: 'Comando desconhecido.' },
 );
@@ -665,6 +694,9 @@ const ROTULOS: Record<string, string> = {
   faixaId: 'faixa',
   aliadoId: 'aliado',
   pedidoId: 'pedido',
+  itemId: 'item',
+  usoId: 'uso do item',
+  acaoIndex: 'ação do item',
 };
 
 function campoDe(caminho: readonly PropertyKey[]): string {
@@ -1025,6 +1057,44 @@ export const TURNO_NOVO: TurnoNoCombate = { acaoImportante: false, inicio: null 
 /** Quanto o token anda num turno de combate, em quadrados da grade (Cap. 4, "Movimento"). */
 export const MOVIMENTO_POR_TURNO = 6;
 
+/** Quantos usos de itens a mesa lembra (para aplicar e desfazer). */
+export const USOS_DE_ITENS_GUARDADOS = 20;
+
+/**
+ * Um uso de item pela mesa (issue 240): quem usou o quê, em quem, o que rolou e em que pé está.
+ * `pendente` espera o mestre aplicar (assistido); `aplicado` já entrou na ficha; `anunciado` só
+ * avisa a mesa (efeito, rolagem, modo manual); `desfeito` voltou atrás.
+ */
+export interface UsoDeItem {
+  id: string;
+  /** ISO. */
+  em: string;
+  autorId: string;
+  personagemId: string;
+  personagemNome: string;
+  itemId: string;
+  itemNome: string;
+  acaoNome: string;
+  tipo: TipoDeAcaoDoItem;
+  alvoPersonagemId: string | null;
+  alvoNome: string | null;
+  /** O que a cura recupera. */
+  recurso?: 'pv' | 'pd' | 'acordar';
+  rolagem: { expressao: string; dados: number[]; total: number } | null;
+  /** Passou no teste que melhora a cura; ausente sem teste. */
+  melhorou?: boolean;
+  /** Quanto a cura recupera (ou o dano do efeito), antes do limite do máximo. */
+  valor: number | null;
+  /** O resto do que a mesa precisa saber: resistência, condição, maldição. */
+  detalhes: string[];
+  gastouCarga: boolean;
+  estado: 'pendente' | 'aplicado' | 'anunciado' | 'desfeito';
+  /** Cura no combate: o ajuste de PV/PD (desfeito pelo mesmo caminho do mestre). */
+  registroId?: string;
+  /** Cura fora do combate: como a ficha do alvo estava, para desfazer. */
+  antes?: { pv: number; pd: number; condicoes: string[] };
+}
+
 /** O estado completo de uma mesa, como o servidor guarda. O mestre recebe tudo. */
 export interface EstadoDaMesa {
   mapa: MapaNaMesa | null;
@@ -1055,6 +1125,8 @@ export interface EstadoDaMesa {
   sessoes?: number;
   /** Recapitular e Compartilhar da cena atual (RF-34). Ausente em mesas salvas antes dela. */
   cena?: EstadoDaCena | null;
+  /** Os últimos usos de itens (issue 240), do mais antigo ao mais novo. */
+  usosDeItens?: UsoDeItem[];
 }
 
 /** As ações de investigação que valem uma vez por cena com sucesso (livro v1.2, p. 25). */
@@ -1161,6 +1233,8 @@ export interface VisaoDaMesa {
   sessao?: SessaoDeJogo | null;
   /** Recapitular e Compartilhar da cena: o jogador recebe só os próprios pedidos. */
   cena?: EstadoDaCena | null;
+  /** Os últimos usos de itens: todos veem (a mesa inteira viu o item ser usado). */
+  usosDeItens?: UsoDeItem[];
   /** Só o mestre. */
   salas?: SalaNaMesa[];
   guia?: string;
@@ -1297,6 +1371,8 @@ export type EventoDaMesaSemSeq =
       aplicado: boolean;
     }
   | { type: 'board.pinged'; autorId: string; x: number; y: number }
+  /** Alguém usou um item, ou o uso foi aplicado ou desfeito (issue 240): vai para o registro. */
+  | { type: 'item.used'; uso: UsoDeItem }
   /** O mestre abriu ou encerrou uma sessão de jogo: vão para o registro e para a linha do tempo. */
   | { type: 'session.started'; sessao: SessaoDeJogo }
   | { type: 'session.ended'; numero: number; em: string }
