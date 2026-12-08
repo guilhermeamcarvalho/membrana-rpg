@@ -2,7 +2,7 @@
 // a grade mudam. A grade é um caminho só (um traço para todas as linhas), barato até no celular.
 import { memo, type ComponentProps } from 'react';
 import { Image, Layer, Rect, Shape } from 'react-konva';
-import type { MapaNaMesa } from '@membrana/shared';
+import { opacidadeDaGrade, type MapaNaMesa } from '@membrana/shared';
 import { cores } from '../cores.ts';
 import { useImagem } from '../useImagem.ts';
 
@@ -18,8 +18,10 @@ export const CamadaDoMapa = memo(function CamadaDoMapa({ mapa }: { mapa: MapaNaM
   const imagem = useImagem(mapa.imagem);
   const c = cores();
   const { largura, altura, grade } = mapa;
-  const colunas = linhasDaGrade(grade.deslocamentoX, grade.celula, largura);
-  const linhas = linhasDaGrade(grade.deslocamentoY, grade.celula, altura);
+  const fatorOpacidade = opacidadeDaGrade(grade) / 100;
+  const colunas =
+    fatorOpacidade > 0 ? linhasDaGrade(grade.deslocamentoX, grade.celula, largura) : [];
+  const linhas = fatorOpacidade > 0 ? linhasDaGrade(grade.deslocamentoY, grade.celula, altura) : [];
   const tracarGrade: NonNullable<ComponentProps<typeof Shape>['sceneFunc']> = (ctx, forma) => {
     ctx.beginPath();
     for (const x of colunas) {
@@ -45,20 +47,26 @@ export const CamadaDoMapa = memo(function CamadaDoMapa({ mapa }: { mapa: MapaNaM
         perfectDrawEnabled={false}
       />
       <Image image={imagem} width={largura} height={altura} perfectDrawEnabled={false} />
-      <Shape
-        stroke={c['map-grid-sombra']}
-        strokeWidth={1}
-        strokeScaleEnabled={false}
-        perfectDrawEnabled={false}
-        sceneFunc={tracarGrade}
-      />
-      <Shape
-        stroke={c['map-grid']}
-        strokeWidth={1}
-        strokeScaleEnabled={false}
-        perfectDrawEnabled={false}
-        sceneFunc={tracarGrade}
-      />
+      {fatorOpacidade > 0 && (
+        <>
+          <Shape
+            stroke={c['map-grid-sombra']}
+            strokeWidth={1}
+            opacity={fatorOpacidade}
+            strokeScaleEnabled={false}
+            perfectDrawEnabled={false}
+            sceneFunc={tracarGrade}
+          />
+          <Shape
+            stroke={c['map-grid']}
+            strokeWidth={1}
+            opacity={fatorOpacidade}
+            strokeScaleEnabled={false}
+            perfectDrawEnabled={false}
+            sceneFunc={tracarGrade}
+          />
+        </>
+      )}
     </Layer>
   );
 });

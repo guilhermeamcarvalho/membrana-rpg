@@ -195,7 +195,10 @@ const mistRemoveArea = comando('mist.removeArea', {
 
 const mapActivate = comando('map.activate', { mapaId: id });
 
-/** Ajuste da grade do mapa ativo: lado da célula e deslocamento, em pixels do mapa. */
+/** Opacidade padrão da grade (0 a 100%). */
+export const OPACIDADE_PADRAO_DA_GRADE = 20;
+
+/** Ajuste da grade do mapa ativo: lado da célula, deslocamento em pixels e opacidade (0 a 100%). */
 export const esquemaGrade = z
   .object({
     celula: z
@@ -204,6 +207,12 @@ export const esquemaGrade = z
       .max(500, { error: 'A célula vai de 10 a 500 px.' }),
     deslocamentoX: z.number().min(0).max(500, { error: 'O deslocamento vai de 0 a 500 px.' }),
     deslocamentoY: z.number().min(0).max(500, { error: 'O deslocamento vai de 0 a 500 px.' }),
+    opacidade: z
+      .number({ error: 'A opacidade precisa ser um número.' })
+      .int({ error: 'A opacidade é um número inteiro.' })
+      .min(0, { error: 'A opacidade vai de 0 a 100%.' })
+      .max(100, { error: 'A opacidade vai de 0 a 100%.' })
+      .optional(),
   })
   .strict();
 const mapGrid = comando('map.grid', { grade: esquemaGrade });
@@ -623,6 +632,11 @@ export type GradeDoMapa = z.infer<typeof esquemaGrade>;
 
 /** Grade de um mapa recém-enviado: o mestre ajusta na mesa. */
 export const GRADE_PADRAO: GradeDoMapa = { celula: 50, deslocamentoX: 0, deslocamentoY: 0 };
+
+/** Opacidade efetiva da grade em porcentagem (0 a 100). */
+export function opacidadeDaGrade(grade: Pick<GradeDoMapa, 'opacidade'>): number {
+  return Math.min(100, Math.max(0, Math.round(grade.opacidade ?? OPACIDADE_PADRAO_DA_GRADE)));
+}
 
 export interface MapaNaMesa {
   id: string;
