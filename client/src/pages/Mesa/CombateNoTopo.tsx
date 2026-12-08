@@ -21,6 +21,7 @@ import {
   ModalAtaque,
   NOMES_DOS_MODOS,
 } from '../../mesa/Ataque.tsx';
+import { JanelaDeIniciativa, vagasQueRolo } from '../../mesa/Iniciativa.tsx';
 import { ModalCombate } from '../../mesa/painel/ModalCombate.tsx';
 import { Button, Icon, Modal, useToast } from '../../ui/index.ts';
 
@@ -56,6 +57,17 @@ export function CombateNoTopo({
   // A janela de reação fechada com "Depois" fica fechada até o próximo ataque.
   const [reacaoAdiada, setReacaoAdiada] = useState<string | null>(null);
   const [reagirPeloJogador, setReagirPeloJogador] = useState<string | null>(null);
+  // A iniciativa sendo rolada: a janela abre sozinha a cada fase nova; "Depois" fecha até a próxima.
+  const iniciativa = visao.iniciativa ?? null;
+  const [iniciativaAnterior, setIniciativaAnterior] = useState(iniciativa !== null);
+  const [janelaDaIniciativa, setJanelaDaIniciativa] = useState(true);
+  if ((iniciativa !== null) !== iniciativaAnterior) {
+    setIniciativaAnterior(iniciativa !== null);
+    if (iniciativa) setJanelaDaIniciativa(true);
+  }
+  const minhasVagas = iniciativa ? vagasQueRolo(iniciativa, mestre, meuId, meuPersonagemId) : [];
+  const prontos = iniciativa?.vagas.filter((v) => v.pronto).length ?? 0;
+  const faltaEuRolar = minhasVagas.some((v) => !v.pronto);
   const participanteDaVez = combate ? (combate.participantes[combate.turnoIndex] ?? null) : null;
 
   const modo: ModoDeAutomacao = combate?.modoAutomacao ?? 'assistido';
@@ -189,7 +201,48 @@ export function CombateNoTopo({
         </div>
       )}
 
-      {!combate && mestre && (
+      {iniciativa && (
+        <div className="row mesa-rodada-pilula mesa-combate-pilula">
+          <span className="small" role="status">
+            <b className="red">Rolando iniciativa</b>
+            <span className="muted">
+              {' '}
+              · {prontos}/{iniciativa.vagas.length} prontos
+            </span>
+          </span>
+          {minhasVagas.length > 0 && (
+            <>
+              <span className="mesa-rodada-divisor" aria-hidden="true" />
+              <button
+                type="button"
+                className="mesa-rodada-btn"
+                onClick={() => {
+                  setJanelaDaIniciativa(true);
+                }}
+              >
+                <Icon name="dice" size="sm" />
+                {faltaEuRolar ? 'Rolar iniciativa' : 'Ver iniciativa'}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {iniciativa && minhasVagas.length > 0 && (
+        <JanelaDeIniciativa
+          open={janelaDaIniciativa}
+          onClose={() => {
+            setJanelaDaIniciativa(false);
+          }}
+          iniciativa={iniciativa}
+          mestre={mestre}
+          meuId={meuId}
+          meuPersonagemId={meuPersonagemId}
+          enviar={enviar}
+        />
+      )}
+
+      {!combate && !iniciativa && mestre && (
         <Button
           size="sm"
           variant="secondary"

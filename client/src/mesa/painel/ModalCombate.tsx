@@ -1,11 +1,11 @@
-// Modal rápido para o mestre iniciar o combate:
-// Inclui apenas personagens de jogadores com ficha e ameaças/NPCs do mestre que tenham ficha montada no Escudo.
-// Todos rolam Físico + Percepção da própria ficha (Ordem 2 v1.2, p. 27).
+// Modal rápido para o mestre iniciar o combate: escolhe quem entra e o modo de automação.
+// Inclui apenas personagens de jogadores com ficha e ameaças/NPCs do mestre que tenham ficha montada
+// no Escudo. A iniciativa não sai daqui: cada um rola a sua, Físico + Percepção da própria ficha
+// (Ordem 2 v1.2, p. 27), online ou com os dados físicos, e o combate começa quando todos rolarem.
 import { useEffect, useRef, useState } from 'react';
 import {
   dadoEfetivo,
   MODOS_DE_AUTOMACAO,
-  rolar,
   type BlocoDoEscudo,
   type ComandoDaMesa,
   type Dado,
@@ -28,18 +28,13 @@ const AJUDA_DO_MODO: Record<ModoDeAutomacao, string> = {
 };
 import { temFicha } from '../ameacas.ts';
 
-interface LinhaInicial extends Omit<ParticipanteDoCombate, 'iniciativa'> {
-  iniciativa: number | null;
+type SemIniciativa = Omit<ParticipanteDoCombate, 'iniciativa'>;
+
+interface LinhaInicial extends SemIniciativa {
   incluido: boolean;
+  /** Só para mostrar: o servidor lê da ficha de novo ao preparar a iniciativa. */
   dadoA: Dado;
   dadoB: Dado;
-  rolagemDetalhe: string | null;
-}
-
-function rolarPar(a: Dado, b: Dado): { total: number; detalhe: string } {
-  const va = rolar(a, Math.random);
-  const vb = rolar(b, Math.random);
-  return { total: va + vb, detalhe: `${String(va)} + ${String(vb)}` };
 }
 
 function montarLinhasIniciais(
@@ -64,14 +59,12 @@ function montarLinhasIniciais(
       tokenId: t.id,
       donoId: t.donoId,
       personagemId: t.personagemId,
-      iniciativa: null,
       oculto: t.oculto,
       incapacitado: false,
       condicoes: [],
       incluido: true,
       dadoA: 'd6',
       dadoB: 'd6',
-      rolagemDetalhe: null,
     });
   }
 
@@ -88,7 +81,6 @@ function montarLinhasIniciais(
       tokenId: tokenCorrespondente.id,
       donoId: null,
       personagemId: null,
-      iniciativa: null,
       oculto: tokenCorrespondente.oculto,
       incapacitado: false,
       condicoes: [],
@@ -104,7 +96,6 @@ function montarLinhasIniciais(
       incluido: true,
       dadoA: a.ficha.fisico,
       dadoB: a.ficha.percepcao ?? 'd4',
-      rolagemDetalhe: null,
     });
   }
 
@@ -186,62 +177,14 @@ export function ModalCombate({
     };
   }, [open]);
 
-  function rolarTodas() {
-    setLinhas((prev) =>
-      prev
-        .map((l) => {
-          if (!l.incluido) return l;
-          const { total, detalhe } = rolarPar(l.dadoA, l.dadoB);
-          return { ...l, iniciativa: total, rolagemDetalhe: detalhe };
-        })
-        .sort((a, b) => {
-          const diff = (b.iniciativa ?? -999) - (a.iniciativa ?? -999);
-          if (diff !== 0) return diff;
-          if (a.tipo !== b.tipo) return a.tipo === 'jogador' ? -1 : 1;
-          return 0;
-        }),
-    );
-  }
-
-  function rolarLinha(id: string) {
-    setLinhas((prev) =>
-      prev.map((item) => {
-        if (item.id !== id) return item;
-        const { total, detalhe } = rolarPar(item.dadoA, item.dadoB);
-        return { ...item, iniciativa: total, rolagemDetalhe: detalhe };
-      }),
-    );
-  }
-
-  function ajustarLinha(id: string, delta: number) {
-    setLinhas((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? { ...item, iniciativa: (item.iniciativa ?? 0) + delta, rolagemDetalhe: null }
-          : item,
-      ),
-    );
-  }
-
   async function confirmar() {
-    const selecionados: ParticipanteDoCombate[] = linhas
+    const selecionados: SemIniciativa[] = linhas
       .filter((l) => l.incluido)
-      .map((l) => {
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const { incluido, iniciativa, dadoA, dadoB, rolagemDetalhe, ...p } = l;
-        return {
-          ...p,
-          iniciativa: iniciativa ?? rolarPar(dadoA, dadoB).total,
-        };
-      })
-      .sort((a, b) => {
-        if (b.iniciativa !== a.iniciativa) return b.iniciativa - a.iniciativa;
-        if (a.tipo !== b.tipo) return a.tipo === 'jogador' ? -1 : 1;
-        return 0;
-      });
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      .map(({ incluido, dadoA, dadoB, ...p }) => p);
     if (selecionados.length === 0) return;
     setEnviando(true);
-    const r = await enviar({ type: 'combat.start', participantes: selecionados, modo });
+    const r = await enviar({ type: 'combat.prepare', participantes: selecionados, modo });
     setEnviando(false);
     if (!r.ok) {
       aoFalhar(r.motivo);
@@ -251,25 +194,15 @@ export function ModalCombate({
   }
 
   const selecionadosCount = linhas.filter((l) => l.incluido).length;
-  const todosRolados = linhas.filter((l) => l.incluido).every((l) => l.iniciativa !== null);
 
   return (
     <Modal open={open} onClose={onClose} title="Iniciar combate">
       <div className="col" style={{ gap: 14 }}>
-        <div className="row between wrapx" style={{ gap: 8 }}>
-          <p className="small muted">
-            Entram apenas personagens e ameaças com ficha montada (<b>Físico + Percepção</b>).
-          </p>
-          <Button
-            size="sm"
-            variant="secondary"
-            icon={<Icon name="dice" size="sm" />}
-            disabled={selecionadosCount === 0}
-            onClick={rolarTodas}
-          >
-            {todosRolados ? 'Rolar novamente' : 'Rolar iniciativas'}
-          </Button>
-        </div>
+        <p className="small muted">
+          Entram apenas personagens e ameaças com ficha montada. Cada um rola a própria iniciativa (
+          <b>Físico + Percepção</b>), online ou com os dados físicos; o combate começa quando todos
+          rolarem.
+        </p>
 
         <Field label="Automação do combate" help={AJUDA_DO_MODO[modo]}>
           <Select
@@ -295,7 +228,6 @@ export function ModalCombate({
           ) : (
             <div className="row between" style={{ padding: '0 8px' }}>
               <span className="lab">Participante e dados</span>
-              <span className="lab">Iniciativa</span>
             </div>
           )}
           {linhas.map((l) => (
@@ -318,7 +250,6 @@ export function ModalCombate({
                 />
                 <span className="small muted" style={{ paddingLeft: 24 }}>
                   Físico {l.dadoA} + Percepção {l.dadoB}
-                  {l.rolagemDetalhe ? ` (${l.rolagemDetalhe})` : ''}
                 </span>
               </div>
 
@@ -341,74 +272,6 @@ export function ModalCombate({
                     <Icon name={l.oculto ? 'eyeoff' : 'eye'} size="sm" />
                   </button>
                 )}
-
-                {l.iniciativa === null ? (
-                  <div
-                    className="combate-stepper"
-                    role="group"
-                    aria-label={`Iniciativa de ${l.nome}`}
-                  >
-                    <span className="combate-valor vazio" title="Aguardando rolagem">
-                      —
-                    </span>
-                    <button
-                      type="button"
-                      className="combate-step-btn"
-                      title={`Rolar ${l.dadoA} + ${l.dadoB} para ${l.nome}`}
-                      aria-label={`Rolar iniciativa de ${l.nome}`}
-                      disabled={!l.incluido}
-                      onClick={() => {
-                        rolarLinha(l.id);
-                      }}
-                    >
-                      <Icon name="dice" size="sm" />
-                    </button>
-                  </div>
-                ) : (
-                  <div
-                    className="combate-stepper"
-                    role="group"
-                    aria-label={`Iniciativa de ${l.nome}`}
-                  >
-                    <button
-                      type="button"
-                      className="combate-step-btn"
-                      aria-label={`Diminuir iniciativa de ${l.nome}`}
-                      disabled={!l.incluido}
-                      onClick={() => {
-                        ajustarLinha(l.id, -1);
-                      }}
-                    >
-                      −
-                    </button>
-                    <span className="combate-valor" title="Iniciativa">
-                      {l.iniciativa}
-                    </span>
-                    <button
-                      type="button"
-                      className="combate-step-btn"
-                      aria-label={`Aumentar iniciativa de ${l.nome}`}
-                      disabled={!l.incluido}
-                      onClick={() => {
-                        ajustarLinha(l.id, 1);
-                      }}
-                    >
-                      +
-                    </button>
-                    <button
-                      type="button"
-                      className="combate-step-btn"
-                      title={`Rolar novamente (${l.dadoA} + ${l.dadoB})`}
-                      aria-label={`Rolar novamente iniciativa de ${l.nome}`}
-                      disabled={!l.incluido}
-                      onClick={() => {
-                        rolarLinha(l.id);
-                      }}
-                    >
-                      <Icon name="dice" size="sm" />
-                    </button>
-                  </div>
-                )}
               </div>
             </div>
           ))}
@@ -424,9 +287,7 @@ export function ModalCombate({
             disabled={selecionadosCount === 0}
             onClick={() => void confirmar()}
           >
-            {todosRolados
-              ? `Confirmar e iniciar (${String(selecionadosCount)})`
-              : `Rolar faltantes e iniciar (${String(selecionadosCount)})`}
+            {`Pedir iniciativa (${String(selecionadosCount)})`}
           </Button>
         </div>
       </div>

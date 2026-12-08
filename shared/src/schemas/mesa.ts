@@ -16,6 +16,7 @@ import type {
 import { IDS_DAS_PERICIAS_OP2, type PericiaOp2 } from '../regras/op2/pericias.ts';
 import type { EfeitoDaVida, EstadoDeSaude } from '../regras/op2/vida.ts';
 import type { TipoDeAcaoDoItem } from './itens.ts';
+import type { Dado } from '../regras/dados.ts';
 import type { ArmaOp2, CalculoMostrado, ReacaoOp2, RolagemDoAtaque } from '../regras/op2/ataque.ts';
 import { esquemaFichaDeAmeaca, type FichaDeAmeaca } from './escudo.ts';
 import { esquemaPedidoDeTeste, esquemaTesteInformado, type RegistroDeTeste } from './teste-op2.ts';
@@ -425,36 +426,48 @@ const chatSend = comando('chat.send', {
   narracao: z.boolean().optional(),
 });
 
+const camposDoParticipante = {
+  id: id,
+  tipo: z.enum(['jogador', 'npc']),
+  nome: z.string().trim().min(1).max(80),
+  tokenId: id.nullable(),
+  donoId: id.nullable(),
+  personagemId: id.nullable(),
+  oculto: z.boolean().default(false),
+  incapacitado: z.boolean().default(false),
+  condicoes: z.array(z.string().min(1).max(40)).max(20).default([]),
+  /** Ameaça do Escudo de onde vieram PV, PD e proteção (#234). */
+  ameacaId: id.nullable().optional(),
+  // PV e PD da ameaça; para personagem de jogador, o servidor lê da ficha e ignora estes.
+  pv: z.int().min(0).max(999).optional(),
+  pvMax: z.int().min(1).max(999).optional(),
+  pd: z.int().min(0).max(999).optional(),
+  pdMax: z.int().min(0).max(999).optional(),
+  protecao: z.int().min(0).max(99).optional(),
+  /** Os dados da ameaça, para o servidor rolar os ataques e reações dela (#235). */
+  ficha: esquemaFichaDeAmeaca.optional(),
+};
+
+/** O PV e o PD que vierem não passam do máximo. */
+const vidaCoerente = {
+  pv: (p: { pv?: number | undefined; pvMax?: number | undefined }) =>
+    p.pv === undefined || p.pvMax === undefined || p.pv <= p.pvMax,
+  pd: (p: { pd?: number | undefined; pdMax?: number | undefined }) =>
+    p.pd === undefined || p.pdMax === undefined || p.pd <= p.pdMax,
+};
+
 const esquemaParticipanteCombate = z
-  .object({
-    id: id,
-    tipo: z.enum(['jogador', 'npc']),
-    nome: z.string().trim().min(1).max(80),
-    tokenId: id.nullable(),
-    donoId: id.nullable(),
-    personagemId: id.nullable(),
-    iniciativa: z.int().min(-99).max(999),
-    oculto: z.boolean().default(false),
-    incapacitado: z.boolean().default(false),
-    condicoes: z.array(z.string().min(1).max(40)).max(20).default([]),
-    /** Ameaça do Escudo de onde vieram PV, PD e proteção (#234). */
-    ameacaId: id.nullable().optional(),
-    // PV e PD da ameaça; para personagem de jogador, o servidor lê da ficha e ignora estes.
-    pv: z.int().min(0).max(999).optional(),
-    pvMax: z.int().min(1).max(999).optional(),
-    pd: z.int().min(0).max(999).optional(),
-    pdMax: z.int().min(0).max(999).optional(),
-    protecao: z.int().min(0).max(99).optional(),
-    /** Os dados da ameaça, para o servidor rolar os ataques e reações dela (#235). */
-    ficha: esquemaFichaDeAmeaca.optional(),
-  })
+  .object({ ...camposDoParticipante, iniciativa: z.int().min(-99).max(999) })
   .strict()
-  .refine((p) => p.pv === undefined || p.pvMax === undefined || p.pv <= p.pvMax, {
-    error: 'O PV passa do máximo.',
-  })
-  .refine((p) => p.pd === undefined || p.pdMax === undefined || p.pd <= p.pdMax, {
-    error: 'O PD passa do máximo.',
-  });
+  .refine(vidaCoerente.pv, { error: 'O PV passa do máximo.' })
+  .refine(vidaCoerente.pd, { error: 'O PD passa do máximo.' });
+
+/** Quem entra no combate antes de rolar a iniciativa (cada um rola a sua). */
+const esquemaParticipanteSemIniciativa = z
+  .object(camposDoParticipante)
+  .strict()
+  .refine(vidaCoerente.pv, { error: 'O PV passa do máximo.' })
+  .refine(vidaCoerente.pd, { error: 'O PD passa do máximo.' });
 
 export const MODOS_DE_AUTOMACAO = ['manual', 'assistido', 'automatico'] as const;
 export type ModoDeAutomacao = (typeof MODOS_DE_AUTOMACAO)[number];
@@ -464,6 +477,29 @@ const combatStart = comando('combat.start', {
   participantes: z.array(esquemaParticipanteCombate).min(1).max(50),
   modo: esquemaModo.optional(),
 });
+/** O valor de iniciativa informado com dados físicos: a soma de dois dados, de d4 a d12. */
+export const MIN_INICIATIVA_INFORMADA = 2;
+export const MAX_INICIATIVA_INFORMADA = 24;
+/**
+ * O mestre escolhe quem entra e o modo; o combate só começa quando cada um rolar a própria
+ * iniciativa (online ou com os dados físicos).
+ */
+const combatPrepare = comando('combat.prepare', {
+  participantes: z.array(esquemaParticipanteSemIniciativa).min(1).max(50),
+  modo: esquemaModo.optional(),
+});
+/** Rola a iniciativa pelo servidor; com `valor`, registra o total dos dados físicos. */
+const combatRollInitiative = comando('combat.rollInitiative', {
+  participanteId: id,
+  valor: z
+    .int({ error: 'A iniciativa é um número inteiro.' })
+    .min(MIN_INICIATIVA_INFORMADA, { error: 'A iniciativa vai de 2 a 24.' })
+    .max(MAX_INICIATIVA_INFORMADA, { error: 'A iniciativa vai de 2 a 24.' })
+    .optional(),
+});
+/** O mestre começa sem esperar: quem faltou rola pelo servidor. */
+const combatStartNow = comando('combat.startNow', {});
+const combatCancelInitiative = comando('combat.cancelInitiative', {});
 const combatEnd = comando('combat.end', {});
 const combatNextTurn = comando('combat.nextTurn', {});
 const combatPrevTurn = comando('combat.prevTurn', {});
@@ -636,6 +672,10 @@ export const esquemaComando = z.discriminatedUnion(
     audioVolume,
     chatSend,
     combatStart,
+    combatPrepare,
+    combatRollInitiative,
+    combatStartNow,
+    combatCancelInitiative,
     combatEnd,
     combatNextTurn,
     combatPrevTurn,
@@ -696,6 +736,8 @@ const ROTULOS: Record<string, string> = {
   pedidoId: 'pedido',
   itemId: 'item',
   usoId: 'uso do item',
+  participanteId: 'participante',
+  valor: 'valor',
   acaoIndex: 'ação do item',
 };
 
@@ -1042,6 +1084,41 @@ export interface EstadoDoCombate {
   ataque?: AtaqueNoCombate | null;
 }
 
+/** Uma iniciativa rolada: online (o servidor rolou os dois dados) ou informada (dados físicos). */
+export interface RolagemDeIniciativa {
+  total: number;
+  origem: 'online' | 'informada';
+  /** Online: o valor de cada dado (Físico, Percepção). */
+  dados?: [number, number];
+}
+
+/** Um lugar na iniciativa que ainda está sendo rolada. */
+export interface VagaDeIniciativa {
+  participante: Omit<ParticipanteDoCombate, 'iniciativa'>;
+  /** Físico e Percepção de quem rola. O jogador recebe só os do próprio personagem. */
+  dados?: [Dado, Dado];
+  pronto: boolean;
+  /** O jogador recebe só a própria: a dos outros aparece quando o combate começa. */
+  rolagem: RolagemDeIniciativa | null;
+}
+
+/** O combate antes de começar: cada um rola a própria iniciativa. */
+export interface IniciativaEmAndamento {
+  modo: ModoDeAutomacao;
+  vagas: VagaDeIniciativa[];
+}
+
+/** Como a iniciativa de cada um saiu, para o registro (vai quando o combate começa). */
+export interface ResultadoDeIniciativa {
+  participanteId: string;
+  nome: string;
+  total: number;
+  origem: 'online' | 'informada';
+  dados?: [number, number];
+  /** Ameaça oculta: o jogador não recebe a linha dela. */
+  oculto: boolean;
+}
+
 export interface TurnoNoCombate {
   /** A ação importante (atacar, investigar, testar...) já foi usada. */
   acaoImportante: boolean;
@@ -1127,6 +1204,8 @@ export interface EstadoDaMesa {
   cena?: EstadoDaCena | null;
   /** Os últimos usos de itens (issue 240), do mais antigo ao mais novo. */
   usosDeItens?: UsoDeItem[];
+  /** A iniciativa sendo rolada antes do combate; nula fora dela. */
+  iniciativa?: IniciativaEmAndamento | null;
 }
 
 /** As ações de investigação que valem uma vez por cena com sucesso (livro v1.2, p. 25). */
@@ -1235,6 +1314,8 @@ export interface VisaoDaMesa {
   cena?: EstadoDaCena | null;
   /** Os últimos usos de itens: todos veem (a mesa inteira viu o item ser usado). */
   usosDeItens?: UsoDeItem[];
+  /** A iniciativa sendo rolada: o jogador vê quem já rolou e o valor só dos dele. */
+  iniciativa?: IniciativaEmAndamento | null;
   /** Só o mestre. */
   salas?: SalaNaMesa[];
   guia?: string;
@@ -1330,6 +1411,10 @@ export type EventoDaMesaSemSeq =
   | { type: 'combat.started'; rodada: number; participantes: number }
   | { type: 'combat.roundChanged'; rodada: number }
   | { type: 'combat.ended'; rodada: number }
+  /** A iniciativa sendo rolada mudou (alguém rolou, começou ou foi cancelada). */
+  | { type: 'combat.initiativeChanged'; iniciativa: IniciativaEmAndamento | null }
+  /** O combate começou: como saiu a iniciativa de cada um. Vai para o registro. */
+  | { type: 'combat.initiativesRolled'; resultados: ResultadoDeIniciativa[] }
   /**
    * PV ou PD de um participante mudou pela mesa (#234). O jogador recebe `aplicado` e
    * `esgotamento` só do próprio personagem.

@@ -15,7 +15,9 @@ import {
   type EstadoDoCombate,
   type EstadoDoDesafioParaJogador,
   type EventoDaMesa,
+  type IniciativaEmAndamento,
   type ItemDoInventario,
+  type ResultadoDeIniciativa,
   type PistaNaMesa,
   type ParticipanteDoCombate,
   type PistaParaJogador,
@@ -258,6 +260,42 @@ function combatParaJogador(
 }
 
 /**
+ * A iniciativa sendo rolada: o jogador vê quem entra (menos as ameaças ocultas) e quem já rolou;
+ * o valor e os dados, só dos próprios personagens. Os outros aparecem quando o combate começa.
+ */
+export function iniciativaPara(
+  quem: Espectador,
+  iniciativa: IniciativaEmAndamento | null | undefined,
+): IniciativaEmAndamento | null {
+  if (!iniciativa) return null;
+  if (quem.papel === 'mestre') return iniciativa;
+  const vagas = iniciativa.vagas.flatMap((vaga) => {
+    const { participante: p } = vaga;
+    const minha = ehDoEspectador(quem, { ...p, iniciativa: 0 });
+    if (p.oculto && !minha) return [];
+    const participante = {
+      id: p.id,
+      tipo: p.tipo,
+      nome: p.nome,
+      tokenId: p.tokenId,
+      donoId: p.donoId,
+      personagemId: p.personagemId,
+      oculto: p.oculto,
+      incapacitado: p.incapacitado,
+      condicoes: p.condicoes,
+    };
+    return minha
+      ? [{ ...vaga, participante }]
+      : [{ participante, pronto: vaga.pronto, rolagem: null }];
+  });
+  return { modo: iniciativa.modo, vagas };
+}
+
+/** As linhas de iniciativa que o jogador recebe: as das ameaças ocultas, não. */
+const resultadosVisiveis = (quem: Espectador, resultados: readonly ResultadoDeIniciativa[]) =>
+  quem.papel === 'mestre' ? [...resultados] : resultados.filter((r) => !r.oculto);
+
+/**
  * Recapitular e Compartilhar (RF-34): o jogador vê o que já deu certo na cena (a ação fecha para
  * todos, como manda o livro) e só os próprios pedidos; a recapitulação dos outros é do mestre.
  */
@@ -277,6 +315,7 @@ export function projetarEstado(quem: Espectador, estado: EstadoDaMesa): VisaoDaM
     trilha: estado.trilha,
     cena: cenaPara(quem, estado.cena),
     usosDeItens: estado.usosDeItens ?? [],
+    iniciativa: iniciativaPara(quem, estado.iniciativa),
   };
   if (quem.papel === 'mestre') {
     return {
@@ -435,6 +474,12 @@ function projetarParaJogador(
 
     case 'scene.changed':
       return [{ ...evento, cena: cenaPara(quem, evento.cena) }];
+
+    case 'combat.initiativeChanged':
+      return [{ ...evento, iniciativa: iniciativaPara(quem, evento.iniciativa) }];
+
+    case 'combat.initiativesRolled':
+      return [{ ...evento, resultados: resultadosVisiveis(quem, evento.resultados) }];
 
     // O jogador vê o ataque se é dono de um dos dois ou vê os dois; a proteção da ameaça, não.
     case 'combat.attackResolved': {
@@ -655,14 +700,19 @@ export function projetarRegistro(
       case 'session.ended':
       case 'poi.lockChanged':
       case 'item.used':
+      case 'combat.initiativesRolled':
         return true;
       default:
         return false;
     }
   });
-  return visiveis.map((evento) =>
-    evento.type === 'test.resolved'
-      ? { ...evento, registro: registroDoTeste(quem, evento.registro) }
-      : evento,
-  );
+  return visiveis.map((evento) => {
+    if (evento.type === 'test.resolved') {
+      return { ...evento, registro: registroDoTeste(quem, evento.registro) };
+    }
+    if (evento.type === 'combat.initiativesRolled') {
+      return { ...evento, resultados: resultadosVisiveis(quem, evento.resultados) };
+    }
+    return evento;
+  });
 }

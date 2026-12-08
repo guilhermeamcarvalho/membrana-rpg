@@ -1283,10 +1283,10 @@ describe('layout recolhível, painel do jogador e quem está na mesa', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar combate' }));
     const dialogo = await screen.findByRole('dialog', { name: 'Iniciar combate' });
-    fireEvent.click(within(dialogo).getByRole('button', { name: /iniciar/i }));
+    fireEvent.click(within(dialogo).getByRole('button', { name: /pedir iniciativa/i }));
     await waitFor(() => {
       // A ameaça com ficha do Escudo e token no mapa entra na iniciativa.
-      const inicio = socket().comandos.find((c) => c.type === 'combat.start');
+      const inicio = socket().comandos.find((c) => c.type === 'combat.prepare');
       expect(JSON.stringify(inicio)).toContain('"nome":"Zumbi"');
     });
   });

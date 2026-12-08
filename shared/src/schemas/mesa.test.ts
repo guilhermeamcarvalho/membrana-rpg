@@ -197,6 +197,10 @@ describe('validarComando', () => {
         'scene.judgeRecap',
         'scene.share',
         'scene.reset',
+        'combat.prepare',
+        'combat.rollInitiative',
+        'combat.startNow',
+        'combat.cancelInitiative',
         'item.toggleEquip',
         'item.use',
         'item.recharge',
@@ -204,6 +208,43 @@ describe('validarComando', () => {
         'item.undoUse',
       ].sort(),
     );
+  });
+});
+
+describe('iniciativa', () => {
+  it('cada um rola a sua: online, ou informando de 2 a 24', () => {
+    expect(validarComando({ type: 'combat.rollInitiative', participanteId: 'p1' }).ok).toBe(true);
+    expect(
+      validarComando({ type: 'combat.rollInitiative', participanteId: 'p1', valor: 24 }).ok,
+    ).toBe(true);
+    expect(
+      validarComando({ type: 'combat.rollInitiative', participanteId: 'p1', valor: 25 }),
+    ).toEqual({ ok: false, motivo: 'A iniciativa vai de 2 a 24.' });
+    expect(
+      validarComando({ type: 'combat.rollInitiative', participanteId: 'p1', valor: 1.5 }),
+    ).toEqual({ ok: false, motivo: 'A iniciativa é um número inteiro.' });
+    const participante = {
+      id: 'p1',
+      tipo: 'jogador',
+      nome: 'Davi',
+      tokenId: null,
+      donoId: 'usr_1',
+      personagemId: 'chr_1',
+    };
+    expect(validarComando({ type: 'combat.prepare', participantes: [participante] }).ok).toBe(true);
+    // A iniciativa não vem do mestre: cada um rola a sua.
+    expect(
+      validarComando({
+        type: 'combat.prepare',
+        participantes: [{ ...participante, iniciativa: 12 }],
+      }).ok,
+    ).toBe(false);
+    expect(
+      validarComando({
+        type: 'combat.prepare',
+        participantes: [{ ...participante, pv: 5, pvMax: 3 }],
+      }),
+    ).toEqual({ ok: false, motivo: 'O PV passa do máximo.' });
   });
 });
 
