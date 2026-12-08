@@ -109,8 +109,10 @@ export const tratadoresDeIniciativa: Tratadores = {
       vagas: ini.vagas.map((v) => (v === vaga ? { ...v, pronto: true, rolagem } : v)),
     };
     ctx.estado.iniciativa = atualizada;
-    if (atualizada.vagas.every((v) => v.pronto)) return comecar(ctx, atualizada);
-    return [{ type: 'combat.initiativeChanged', iniciativa: atualizada }];
+    // A vaga atualizada vai antes do início mesmo no último valor: quem rolou online vê os dados.
+    const mudou: EventoDaMesaSemSeq = { type: 'combat.initiativeChanged', iniciativa: atualizada };
+    if (atualizada.vagas.every((v) => v.pronto)) return [mudou, ...comecar(ctx, atualizada)];
+    return [mudou];
   },
 
   'combat.startNow'(ctx) {

@@ -729,11 +729,14 @@
   white-space: nowrap;
 }
 
+/* A aba rola dentro da coluna, nunca a página: as que têm lista própria (chat, registro) rolam a
+   lista; as outras (Guia) rolam aqui. */
 .mesa-aba-corpo {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
+  overflow-y: auto;
 }
 
 /* O painel recebe foco pelo teclado (tabpanel): o contorno vai por dentro, senão a coluna corta. */

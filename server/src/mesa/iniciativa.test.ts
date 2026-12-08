@@ -218,7 +218,9 @@ describe('começar o combate', () => {
     // O Zumbi, online: 6 + 6. Empata com ninguém; a Eva vem depois dele.
     const r = ok(mesa.aplicar(ana, { type: 'combat.rollInitiative', participanteId: 'p_zumbi' }));
 
+    // A vaga com o valor vem antes do início, para quem rolou online ver os dados.
     expect(tipos(r)).toEqual([
+      'combat.initiativeChanged',
       'combat.initiativesRolled',
       'combat.initiativeChanged',
       'combat.updated',

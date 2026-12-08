@@ -24,6 +24,11 @@ import {
 import { JanelaDeIniciativa, vagasQueRolo } from '../../mesa/Iniciativa.tsx';
 import { ModalCombate } from '../../mesa/painel/ModalCombate.tsx';
 import { Button, Icon, Modal, useToast } from '../../ui/index.ts';
+import {
+  RevelacaoDoDado,
+  revelacaoDaIniciativa,
+  type Revelacao,
+} from '../../ui/RevelacaoDoDado.tsx';
 
 export interface CombateNoTopoProps {
   visao: VisaoDaMesa;
@@ -59,11 +64,33 @@ export function CombateNoTopo({
   const [reagirPeloJogador, setReagirPeloJogador] = useState<string | null>(null);
   // A iniciativa sendo rolada: a janela abre sozinha a cada fase nova; "Depois" fecha até a próxima.
   const iniciativa = visao.iniciativa ?? null;
-  const [iniciativaAnterior, setIniciativaAnterior] = useState(iniciativa !== null);
+  const [iniciativaVista, setIniciativaVista] = useState(iniciativa);
   const [janelaDaIniciativa, setJanelaDaIniciativa] = useState(true);
-  if ((iniciativa !== null) !== iniciativaAnterior) {
-    setIniciativaAnterior(iniciativa !== null);
-    if (iniciativa) setJanelaDaIniciativa(true);
+  // A rolagem online pedida aqui: quando o valor chega, os dados giram como nas outras rolagens.
+  // Guarda a rolagem de antes para "Rolar de novo" não mostrar o valor velho.
+  const [rolagemPedida, setRolagemPedida] = useState<{ id: string; antes: string } | null>(null);
+  const [revelacaoDaIni, setRevelacaoDaIni] = useState<Revelacao | null>(null);
+  if (iniciativa !== iniciativaVista) {
+    setIniciativaVista(iniciativa);
+    if (iniciativa && !iniciativaVista) setJanelaDaIniciativa(true);
+    const vaga = rolagemPedida
+      ? iniciativa?.vagas.find((v) => v.participante.id === rolagemPedida.id)
+      : undefined;
+    const r = vaga?.rolagem;
+    if (vaga && rolagemPedida && r?.origem === 'online' && r.dados) {
+      if (JSON.stringify(r) !== rolagemPedida.antes) {
+        setRolagemPedida(null);
+        setRevelacaoDaIni(
+          revelacaoDaIniciativa({
+            chave: `${vaga.participante.id}:${JSON.stringify(r)}`,
+            nome: vaga.participante.nome,
+            tipos: vaga.dados,
+            dados: r.dados,
+            total: r.total,
+          }),
+        );
+      }
+    }
   }
   const minhasVagas = iniciativa ? vagasQueRolo(iniciativa, mestre, meuId, meuPersonagemId) : [];
   const prontos = iniciativa?.vagas.filter((v) => v.pronto).length ?? 0;
@@ -239,6 +266,19 @@ export function CombateNoTopo({
           meuId={meuId}
           meuPersonagemId={meuPersonagemId}
           enviar={enviar}
+          aoRolarOnline={(vaga) => {
+            setRolagemPedida({ id: vaga.participante.id, antes: JSON.stringify(vaga.rolagem) });
+          }}
+        />
+      )}
+
+      {revelacaoDaIni && (
+        <RevelacaoDoDado
+          key={revelacaoDaIni.chave}
+          revelacao={revelacaoDaIni}
+          aoFechar={() => {
+            setRevelacaoDaIni(null);
+          }}
         />
       )}
 

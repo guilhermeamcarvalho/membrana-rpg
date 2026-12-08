@@ -99,6 +99,30 @@ export function revelacaoDaRolagem(rolagem: {
   };
 }
 
+/** Da iniciativa rolada online: Físico + Percepção, os dois dados girando até o total. */
+export function revelacaoDaIniciativa(rolagem: {
+  chave: string | number;
+  nome: string;
+  tipos: readonly [string, string] | undefined;
+  dados: readonly [number, number];
+  total: number;
+}): Revelacao {
+  const tipo = (i: 0 | 1): TipoDeDado | null => {
+    const t = rolagem.tipos?.[i];
+    return t !== undefined && ehTipo(t) ? t : null;
+  };
+  return {
+    chave: rolagem.chave,
+    titulo: `Iniciativa · ${rolagem.nome}`,
+    dados: [
+      { tipo: tipo(0), valor: rolagem.dados[0], papel: 'atributo', rotulo: 'Físico' },
+      { tipo: tipo(1), valor: rolagem.dados[1], papel: 'pericia', rotulo: 'Percepção' },
+    ],
+    total: rolagem.total,
+    girar: true,
+  };
+}
+
 const COR_DO_VEREDITO = {
   sucesso: 'green',
   critico: 'gold',
