@@ -1,0 +1,276 @@
+// Ataque, reação e dano · Livro de Regras da Mesa v1.2 (Cap. 4, "Combate"; resumo em
+// docs/regras-do-jogo.md). Corpo a corpo: Luta contra a reação do alvo (Esquivar com Acrobacia ou
+// Revidar com Luta) ou contra DT 7 (sem reação, ou Bloqueando com escudo). À distância: Pontaria
+// contra DT 7 (10 com cobertura parcial), sem esquiva nem revide; Bloquear ainda vale. O dano segue
+// a ordem oficial de `calcularDano`.
+import {
+  calcularDano,
+  DT_ATAQUE_BLOQUEADO,
+  REDUCAO_ESCUDO_BLOQUEAR,
+  REDUCAO_ESCUDO_PASSIVA,
+} from './combate.ts';
+import type { Veredito } from './teste.ts';
+
+/** Até onde a arma alcança: corpo a corpo (1 ou 2 quadrados) ou uma faixa de tiro. */
+export type AlcanceDaArma = 'corpo' | 'curto' | 'medio' | 'longo';
+
+/** As faixas de tiro em quadrados (Cap. 3, "Armas"; 1 quadrado = 1,5 m). */
+export const QUADRADOS_DO_ALCANCE = { curto: 6, medio: 20, longo: 60 } as const;
+
+/** DT do tiro com o alvo em cobertura parcial. */
+export const DT_COBERTURA_PARCIAL = 10;
+
+/** Folga, em quadrados, para o vizinho na diagonal (≈1,41) contar como colado. */
+const FOLGA_DO_CORPO_A_CORPO = 0.5;
+
+export interface ArmaOp2 {
+  nome: string;
+  /** O dano parte da rolagem alta (armas) ou da baixa (desarmado). */
+  base: 'RA' | 'RB';
+  bonus: number;
+  alcance: AlcanceDaArma;
+  /** Corpo a corpo: 1 quadrado, ou 2 nas armas Longas. Sem uso nas de tiro. */
+  quadrados: number;
+  /** Dispersa: metade do dano além do alcance curto. */
+  dispersa: boolean;
+}
+
+export const DESARMADO: ArmaOp2 = {
+  nome: 'Desarmado',
+  base: 'RB',
+  bonus: 0,
+  alcance: 'corpo',
+  quadrados: 1,
+  dispersa: false,
+};
+
+export const ehADistancia = (arma: Pick<ArmaOp2, 'alcance'>) => arma.alcance !== 'corpo';
+
+const DANO_NO_TEXTO = /Dano:\s*(RA|RB)\s*(?:([+\-−])\s*(\d{1,2}))?/i;
+const ALCANCE_NO_TEXTO = /Alcance\s+(curto|m[ée]dio|longo|(\d{1,2})\s*quadrados?)/i;
+
+/**
+ * Lê uma arma de um item da ficha. Até os itens ganharem estrutura (#239), os dados do catálogo
+ * vão escritos na descrição ("Cat. I · Alcance curto · Barulho · Dano: RA+3"). Sem "Dano: RA/RB",
+ * não é arma.
+ */
+export function armaDoItem(item: { nome: string; descricao: string }): ArmaOp2 | null {
+  const dano = DANO_NO_TEXTO.exec(item.descricao);
+  if (!dano) return null;
+  const [, base = 'RA', sinal, numero] = dano;
+  const valor = Number(numero ?? 0);
+  const bonus = sinal === '+' || valor === 0 ? valor : -valor;
+  const alcance = ALCANCE_NO_TEXTO.exec(item.descricao);
+  const faixa = alcance?.[1]?.toLowerCase();
+  const arma: ArmaOp2 = {
+    nome: item.nome,
+    base: base.toUpperCase() === 'RB' ? 'RB' : 'RA',
+    bonus,
+    alcance: 'corpo',
+    quadrados: 1,
+    dispersa: /Dispersa/i.test(item.descricao),
+  };
+  if (alcance?.[2]) return { ...arma, quadrados: Number(alcance[2]) };
+  if (faixa === 'curto' || faixa === 'longo') return { ...arma, alcance: faixa };
+  if (faixa) return { ...arma, alcance: 'medio' };
+  return arma;
+}
+
+/** As armas que a ficha carrega, sempre começando pelo desarmado. */
+export function armasDosItens(itens: readonly { nome: string; descricao: string }[]): ArmaOp2[] {
+  return [DESARMADO, ...itens.map(armaDoItem).filter((a): a is ArmaOp2 => a !== null)];
+}
+
+const REDUCAO_NO_TEXTO = /Redu[çc][ãa]o de dano\s*\+?(\d{1,2})/i;
+const ehEscudo = (item: { nome: string }) => /^escudo\b/i.test(item.nome.trim());
+
+/**
+ * A proteção que os itens dão: a maior redução de dano entre as proteções (não se somam) e se há
+ * escudo, que entra à parte (1 passivo, 3 ao Bloquear).
+ */
+export function protecaoDosItens(itens: readonly { nome: string; descricao: string }[]): {
+  protecao: number;
+  escudo: boolean;
+} {
+  let protecao = 0;
+  let escudo = false;
+  for (const item of itens) {
+    if (ehEscudo(item)) {
+      escudo = true;
+      continue;
+    }
+    const reducao = REDUCAO_NO_TEXTO.exec(item.descricao);
+    if (reducao) protecao = Math.max(protecao, Number(reducao[1]));
+  }
+  return { protecao, escudo };
+}
+
+/** Como o alvo reage ao ataque. */
+export type ReacaoOp2 = 'esquivar' | 'revidar' | 'bloquear' | 'nenhuma';
+
+export const NOMES_DAS_REACOES: Record<ReacaoOp2, string> = {
+  esquivar: 'Esquivar',
+  revidar: 'Revidar',
+  bloquear: 'Bloquear',
+  nenhuma: 'Não reagir',
+};
+
+/** A perícia do teste de cada reação; sem teste, nula. */
+export const periciaDaReacao = (reacao: ReacaoOp2): 'acrobacia' | 'luta' | null =>
+  reacao === 'esquivar' ? 'acrobacia' : reacao === 'revidar' ? 'luta' : null;
+
+/**
+ * As reações que valem para o alvo. Quem não age (incapacitado, inconsciente) não reage; tiro não
+ * se esquiva nem se revida; Bloquear pede escudo; as condições tiram o resto (Cap. 4, p. 29).
+ */
+export function reacoesPossiveis(alvo: {
+  aDistancia: boolean;
+  escudo: boolean;
+  incapacitado: boolean;
+  condicoes: readonly string[];
+}): ReacaoOp2[] {
+  const c = new Set(alvo.condicoes);
+  if (alvo.incapacitado || c.has('inconsciente')) return ['nenhuma'];
+  const lista: ReacaoOp2[] = [];
+  const semEsquiva = c.has('cego') || c.has('paralisado') || c.has('surpreendido');
+  if (!alvo.aDistancia && !semEsquiva) lista.push('esquivar');
+  if (!alvo.aDistancia && !c.has('surpreendido')) lista.push('revidar');
+  if (alvo.escudo) lista.push('bloquear');
+  lista.push('nenhuma');
+  return lista;
+}
+
+/**
+ * O alvo está ao alcance? Corpo a corpo: colado (ou a 2 quadrados nas Longas). Tiro: dentro da
+ * faixa da arma; a Dispersa vai até o médio, com metade do dano além do curto.
+ */
+export function alcanceDoAtaque(
+  arma: ArmaOp2,
+  distancia: number,
+): { dentro: boolean; metade: boolean } {
+  if (arma.alcance === 'corpo') {
+    return { dentro: distancia <= arma.quadrados + FOLGA_DO_CORPO_A_CORPO, metade: false };
+  }
+  const curto = QUADRADOS_DO_ALCANCE.curto;
+  if (arma.dispersa) {
+    return { dentro: distancia <= QUADRADOS_DO_ALCANCE.medio, metade: distancia > curto };
+  }
+  return { dentro: distancia <= QUADRADOS_DO_ALCANCE[arma.alcance], metade: false };
+}
+
+/** O que importa de um teste rolado para resolver o ataque. */
+export interface RolagemDoAtaque {
+  total: number;
+  ra: number;
+  rb: number;
+  veredito: Veredito;
+}
+
+/** O cálculo do dano, passo a passo, para mostrar na mesa. */
+export interface CalculoMostrado {
+  base: number;
+  baseDe: 'RA' | 'RB';
+  bonusArma: number;
+  bonusDano: number;
+  metade: boolean;
+  /** Proteção do alvo, já com o escudo (1 passivo, 3 ao Bloquear); nula quando é segredo. */
+  protecao: number | null;
+  fracoAoElemento: boolean;
+  total: number;
+}
+
+export interface EntradaDoAtaque {
+  reacao: ReacaoOp2;
+  arma: ArmaOp2;
+  ataque: RolagemDoAtaque;
+  /** O teste da reação (Esquivar ou Revidar); nulo nas outras. */
+  defesa: RolagemDoAtaque | null;
+  /** Revidar: a arma com que o alvo devolve. Sem ela, desarmado. */
+  armaDoDefensor?: ArmaOp2;
+  metade?: boolean;
+  bonusDano?: number;
+  fracoAoElemento?: boolean;
+  /** Tiro contra alvo em cobertura parcial: DT 10. */
+  cobertura?: boolean;
+  protecaoDoDefensor?: number;
+  escudoDoDefensor?: boolean;
+  protecaoDoAtacante?: number;
+}
+
+export interface ResolucaoDoAtaque {
+  /** O ataque acertou o alvo. */
+  acertou: boolean;
+  /** Quem sofre o dano: o alvo, o atacante (revide vencedor) ou ninguém. */
+  sofre: 'alvo' | 'atacante' | null;
+  /** A DT do ataque, quando não foi um teste oposto. */
+  dt: number | null;
+  calculo: CalculoMostrado | null;
+  dano: number;
+}
+
+const ehCritico = (r: RolagemDoAtaque) => r.veredito === 'critico';
+
+/** Quem vence o teste oposto: o crítico vence o comum; senão, o maior total. */
+function oposto(ataque: RolagemDoAtaque, defesa: RolagemDoAtaque): 'ataque' | 'defesa' | 'empate' {
+  if (ataque.veredito === 'falhaCritica') return 'defesa';
+  if (ehCritico(ataque) !== ehCritico(defesa)) return ehCritico(ataque) ? 'ataque' : 'defesa';
+  if (ataque.total === defesa.total) return 'empate';
+  return ataque.total > defesa.total ? 'ataque' : 'defesa';
+}
+
+function calcular(
+  rolagem: RolagemDoAtaque,
+  arma: ArmaOp2,
+  extras: { metade: boolean; bonusDano: number; protecao: number; fracoAoElemento: boolean },
+): CalculoMostrado {
+  const base = arma.base === 'RA' ? rolagem.ra : rolagem.rb;
+  const total = calcularDano({
+    base,
+    bonusArma: arma.bonus,
+    bonusDano: extras.bonusDano,
+    metade: extras.metade,
+    protecao: extras.protecao,
+    fracoAoElemento: extras.fracoAoElemento,
+  });
+  return { base, baseDe: arma.base, bonusArma: arma.bonus, ...extras, total };
+}
+
+/** Resolve o ataque já rolado: quem acerta, quem sofre e quanto. */
+export function resolverAtaque(e: EntradaDoAtaque): ResolucaoDoAtaque {
+  const escudo = e.escudoDoDefensor ?? false;
+  const reducaoDoEscudo =
+    e.reacao === 'bloquear' ? REDUCAO_ESCUDO_BLOQUEAR : escudo ? REDUCAO_ESCUDO_PASSIVA : 0;
+  const noAlvo = {
+    metade: e.metade ?? false,
+    bonusDano: e.bonusDano ?? 0,
+    protecao: (e.protecaoDoDefensor ?? 0) + reducaoDoEscudo,
+    fracoAoElemento: e.fracoAoElemento ?? false,
+  };
+
+  const oposta = e.reacao === 'esquivar' || e.reacao === 'revidar';
+  if (oposta && e.defesa) {
+    const vencedor = oposto(e.ataque, e.defesa);
+    if (vencedor === 'ataque') {
+      const calculo = calcular(e.ataque, e.arma, noAlvo);
+      return { acertou: true, sofre: 'alvo', dt: null, calculo, dano: calculo.total };
+    }
+    // Na esquiva, o empate é da defesa; no revide, só quem vence fere.
+    if (e.reacao === 'revidar' && vencedor === 'defesa') {
+      const calculo = calcular(e.defesa, e.armaDoDefensor ?? DESARMADO, {
+        metade: false,
+        bonusDano: 0,
+        protecao: e.protecaoDoAtacante ?? 0,
+        fracoAoElemento: false,
+      });
+      return { acertou: false, sofre: 'atacante', dt: null, calculo, dano: calculo.total };
+    }
+    return { acertou: false, sofre: null, dt: null, calculo: null, dano: 0 };
+  }
+
+  const dt = ehADistancia(e.arma) && e.cobertura ? DT_COBERTURA_PARCIAL : DT_ATAQUE_BLOQUEADO;
+  const acertou =
+    e.ataque.veredito !== 'falhaCritica' && (ehCritico(e.ataque) || e.ataque.total >= dt);
+  if (!acertou) return { acertou: false, sofre: null, dt, calculo: null, dano: 0 };
+  const calculo = calcular(e.ataque, e.arma, noAlvo);
+  return { acertou: true, sofre: 'alvo', dt, calculo, dano: calculo.total };
+}

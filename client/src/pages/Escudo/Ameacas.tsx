@@ -10,50 +10,18 @@ import {
   PERICIAS_OP2,
   resolverTeste,
   resolverTesteInformado,
-  type Dado,
+  dadoDePericiaDaAmeaca,
+  testeDeAmeaca,
   type FichaDeAmeaca,
   type PericiaOp2,
   type ResultadoDeTeste,
   type Rng,
-  type TesteOp2,
 } from '@membrana/shared';
 import { Button, cx, Die, Icon, Input, Select, textoDoVeredito } from '../../ui/index.ts';
 import { SeletorDeDt } from '../../mesa/SeletorDeDt.tsx';
 
-type PericiaNaFichaDeAmeaca =
-  'acrobacia' | 'luta' | 'pontaria' | 'percepcao' | 'furtividade' | 'vigor' | 'disciplina';
-
-const PERICIAS_DA_AMEACA = new Set<string>([
-  'acrobacia',
-  'luta',
-  'pontaria',
-  'percepcao',
-  'furtividade',
-  'vigor',
-  'disciplina',
-]);
-
-export function dadoDePericiaDaAmeaca(ficha: FichaDeAmeaca, periciaId: PericiaOp2): Dado {
-  if (PERICIAS_DA_AMEACA.has(periciaId)) {
-    return ficha[periciaId as PericiaNaFichaDeAmeaca] ?? 'd4';
-  }
-  return 'd4';
-}
-
-/** O teste de uma perícia da ameaça: o dado do atributo e o da perícia, contra a DT. */
-export function testeDeAmeaca(
-  ficha: FichaDeAmeaca,
-  periciaId: PericiaOp2,
-  dt: number | null,
-): TesteOp2 {
-  return {
-    atributo: ficha[atributoDaPericia(periciaId)],
-    pericia: dadoDePericiaDaAmeaca(ficha, periciaId),
-    extras: [],
-    dt,
-    periciaId,
-  };
-}
+// O teste da ameaça mora no shared: o servidor também rola os ataques delas (issue 235).
+export { dadoDePericiaDaAmeaca, testeDeAmeaca } from '@membrana/shared';
 
 /**
  * Rola um teste de ameaça usando exatamente `resolverTeste`, a mesma função dos jogadores.

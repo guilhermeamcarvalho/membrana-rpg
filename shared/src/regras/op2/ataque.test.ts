@@ -1,0 +1,268 @@
+import { describe, expect, it } from 'vitest';
+import { ITENS_PRONTOS } from '../itens-prontos.ts';
+import { textoDosDadosDoItem } from '../../schemas/itens.ts';
+import {
+  alcanceDoAtaque,
+  armaDoItem,
+  armasDosItens,
+  DESARMADO,
+  NOMES_DAS_REACOES,
+  periciaDaReacao,
+  protecaoDosItens,
+  reacoesPossiveis,
+  resolverAtaque,
+  type ArmaOp2,
+  type RolagemDoAtaque,
+} from './ataque.ts';
+
+/** Como o item chega à ficha: a descrição com os dados escritos no fim. */
+function naFicha(nome: string) {
+  const item = ITENS_PRONTOS.find((i) => i.nome === nome);
+  if (!item) throw new Error(`sem ${nome}`);
+  const dados = textoDosDadosDoItem(item.dados);
+  return { nome: item.nome, descricao: dados ? `${item.descricao} · ${dados}` : item.descricao };
+}
+
+const rolagem = (total: number, ra: number, rb: number, veredito = 'sucesso'): RolagemDoAtaque => ({
+  total,
+  ra,
+  rb,
+  veredito: veredito as RolagemDoAtaque['veredito'],
+});
+
+const FACA: ArmaOp2 = { ...DESARMADO, nome: 'Faca', base: 'RA', bonus: 1 };
+const PISTOLA: ArmaOp2 = { ...FACA, nome: 'Pistola', bonus: 3, alcance: 'curto' };
+
+describe('armas e proteção a partir dos itens da ficha', () => {
+  it('lê o dano, o alcance e a Dispersa dos itens do catálogo', () => {
+    const nomes = ITENS_PRONTOS.filter((i) => i.categoria === 'Armas').map((i) => i.nome);
+    const armas = nomes.map((n) => armaDoItem(naFicha(n)));
+    expect(armas.every((a) => a !== null)).toBe(true);
+
+    expect(armaDoItem(naFicha('Lança / Bordão (Longa)'))).toMatchObject({
+      alcance: 'corpo',
+      quadrados: 2,
+      bonus: 2,
+    });
+    const arco = armas.find((a) => a?.nome.startsWith('Arco'));
+    expect(arco).toMatchObject({ alcance: 'medio', bonus: 2 });
+    const rifle = armas.find((a) => a?.nome.startsWith('Rifle'));
+    expect(rifle).toMatchObject({ alcance: 'longo', bonus: 4 });
+    const dispersa = armas.find((a) => a?.dispersa);
+    expect(dispersa).toMatchObject({ alcance: 'curto', bonus: 4 });
+  });
+
+  it('sem "Dano:", não é arma; RB e bônus negativo também valem', () => {
+    expect(armaDoItem({ nome: 'Lanterna', descricao: 'Ilumina.' })).toBeNull();
+    expect(armaDoItem({ nome: 'Soco-inglês', descricao: 'Dano: RB' })).toMatchObject({
+      base: 'RB',
+      bonus: 0,
+    });
+    expect(armaDoItem({ nome: 'Galho', descricao: 'Dano: RA−1' })).toMatchObject({ bonus: -1 });
+    const armas = armasDosItens([
+      { nome: 'Lanterna', descricao: '' },
+      { nome: 'Faca', descricao: 'Dano: RA+1' },
+    ]);
+    expect(armas.map((a) => a.nome)).toEqual(['Desarmado', 'Faca']);
+  });
+
+  it('proteção: a maior redução entre as proteções, com o escudo à parte', () => {
+    expect(
+      protecaoDosItens([
+        naFicha('Escudo'),
+        naFicha('Colete leve'),
+        { nome: 'Faca', descricao: '' },
+      ]),
+    ).toEqual({ protecao: 2, escudo: true });
+    expect(protecaoDosItens([])).toEqual({ protecao: 0, escudo: false });
+  });
+});
+
+describe('reações e alcance', () => {
+  const livre = { aDistancia: false, escudo: false, incapacitado: false, condicoes: [] };
+
+  it('corpo a corpo: esquivar, revidar e não reagir; com escudo, bloquear', () => {
+    expect(reacoesPossiveis(livre)).toEqual(['esquivar', 'revidar', 'nenhuma']);
+    expect(reacoesPossiveis({ ...livre, escudo: true })).toEqual([
+      'esquivar',
+      'revidar',
+      'bloquear',
+      'nenhuma',
+    ]);
+  });
+
+  it('tiro não se esquiva nem se revida; condições tiram reações', () => {
+    expect(reacoesPossiveis({ ...livre, aDistancia: true, escudo: true })).toEqual([
+      'bloquear',
+      'nenhuma',
+    ]);
+    expect(reacoesPossiveis({ ...livre, condicoes: ['cego'] })).toEqual(['revidar', 'nenhuma']);
+    expect(reacoesPossiveis({ ...livre, condicoes: ['surpreendido'] })).toEqual(['nenhuma']);
+    expect(reacoesPossiveis({ ...livre, condicoes: ['inconsciente'] })).toEqual(['nenhuma']);
+    expect(reacoesPossiveis({ ...livre, incapacitado: true, escudo: true })).toEqual(['nenhuma']);
+  });
+
+  it('perícia e nome de cada reação', () => {
+    expect(periciaDaReacao('esquivar')).toBe('acrobacia');
+    expect(periciaDaReacao('revidar')).toBe('luta');
+    expect(periciaDaReacao('bloquear')).toBeNull();
+    expect(NOMES_DAS_REACOES.nenhuma).toBe('Não reagir');
+  });
+
+  it('corpo a corpo alcança o vizinho, inclusive na diagonal; tiro vai até a faixa', () => {
+    expect(alcanceDoAtaque(FACA, Math.SQRT2)).toEqual({ dentro: true, metade: false });
+    expect(alcanceDoAtaque(FACA, 2)).toEqual({ dentro: false, metade: false });
+    expect(alcanceDoAtaque({ ...FACA, quadrados: 2 }, 2)).toMatchObject({ dentro: true });
+    expect(alcanceDoAtaque(PISTOLA, 6)).toEqual({ dentro: true, metade: false });
+    expect(alcanceDoAtaque(PISTOLA, 7)).toEqual({ dentro: false, metade: false });
+    const espingarda = { ...PISTOLA, dispersa: true };
+    expect(alcanceDoAtaque(espingarda, 5)).toEqual({ dentro: true, metade: false });
+    expect(alcanceDoAtaque(espingarda, 12)).toEqual({ dentro: true, metade: true });
+    expect(alcanceDoAtaque(espingarda, 21)).toEqual({ dentro: false, metade: true });
+  });
+});
+
+describe('resolver o ataque', () => {
+  it('sem reação: Luta contra DT 7, dano RA + arma − proteção', () => {
+    const r = resolverAtaque({
+      reacao: 'nenhuma',
+      arma: FACA,
+      ataque: rolagem(9, 6, 3),
+      defesa: null,
+      protecaoDoDefensor: 2,
+    });
+    expect(r).toMatchObject({ acertou: true, sofre: 'alvo', dt: 7, dano: 5 });
+    expect(r.calculo).toMatchObject({ base: 6, baseDe: 'RA', bonusArma: 1, protecao: 2 });
+
+    const errou = resolverAtaque({
+      reacao: 'nenhuma',
+      arma: FACA,
+      ataque: rolagem(6, 4, 2),
+      defesa: null,
+    });
+    expect(errou).toEqual({ acertou: false, sofre: null, dt: 7, calculo: null, dano: 0 });
+  });
+
+  it('crítico acerta mesmo abaixo da DT; falha crítica nunca acerta', () => {
+    expect(
+      resolverAtaque({
+        reacao: 'nenhuma',
+        arma: FACA,
+        ataque: rolagem(6, 6, 6, 'critico'),
+        defesa: null,
+        cobertura: true,
+      }).acertou,
+    ).toBe(true);
+    expect(
+      resolverAtaque({
+        reacao: 'nenhuma',
+        arma: FACA,
+        ataque: rolagem(12, 1, 1, 'falhaCritica'),
+        defesa: null,
+      }).acertou,
+    ).toBe(false);
+  });
+
+  it('Bloquear: DT 7 e o escudo reduz 3 somado à proteção; sem bloquear, reduz 1', () => {
+    const bloqueado = resolverAtaque({
+      reacao: 'bloquear',
+      arma: FACA,
+      ataque: rolagem(10, 6, 4),
+      defesa: null,
+      protecaoDoDefensor: 1,
+      escudoDoDefensor: true,
+    });
+    expect(bloqueado).toMatchObject({ dt: 7, dano: 3 });
+    expect(bloqueado.calculo?.protecao).toBe(4);
+
+    const passivo = resolverAtaque({
+      reacao: 'nenhuma',
+      arma: FACA,
+      ataque: rolagem(10, 6, 4),
+      defesa: null,
+      escudoDoDefensor: true,
+    });
+    expect(passivo.dano).toBe(6);
+  });
+
+  it('tiro: DT 10 com cobertura; metade, bônus e fraqueza na ordem oficial', () => {
+    const coberto = resolverAtaque({
+      reacao: 'nenhuma',
+      arma: PISTOLA,
+      ataque: rolagem(9, 5, 4),
+      defesa: null,
+      cobertura: true,
+    });
+    expect(coberto).toMatchObject({ acertou: false, dt: 10 });
+
+    // (RA 5 + 3 + 2) = 10 → metade 5 → −1 = 4 → fraco: 8.
+    const r = resolverAtaque({
+      reacao: 'nenhuma',
+      arma: PISTOLA,
+      ataque: rolagem(9, 5, 4),
+      defesa: null,
+      metade: true,
+      bonusDano: 2,
+      protecaoDoDefensor: 1,
+      fracoAoElemento: true,
+    });
+    expect(r.dano).toBe(8);
+    expect(r.calculo).toMatchObject({ metade: true, fracoAoElemento: true, total: 8 });
+  });
+
+  it('Esquivar: o maior total vence; o empate é da defesa; crítico vence o comum', () => {
+    const base = { reacao: 'esquivar' as const, arma: FACA };
+    expect(
+      resolverAtaque({ ...base, ataque: rolagem(10, 6, 4), defesa: rolagem(8, 5, 3) }),
+    ).toMatchObject({ acertou: true, sofre: 'alvo', dt: null, dano: 7 });
+    expect(
+      resolverAtaque({ ...base, ataque: rolagem(8, 5, 3), defesa: rolagem(8, 4, 4) }),
+    ).toMatchObject({ acertou: false, sofre: null });
+    expect(
+      resolverAtaque({ ...base, ataque: rolagem(12, 6, 6, 'critico'), defesa: rolagem(14, 8, 6) })
+        .acertou,
+    ).toBe(true);
+    expect(
+      resolverAtaque({ ...base, ataque: rolagem(14, 8, 6), defesa: rolagem(12, 6, 6, 'critico') })
+        .acertou,
+    ).toBe(false);
+  });
+
+  it('Revidar: quem vence fere; o alvo devolve com a arma dele (ou desarmado)', () => {
+    const base = { reacao: 'revidar' as const, arma: FACA, protecaoDoAtacante: 1 };
+    const devolveu = resolverAtaque({
+      ...base,
+      ataque: rolagem(6, 4, 2),
+      defesa: rolagem(11, 7, 4),
+      armaDoDefensor: { ...FACA, bonus: 2 },
+    });
+    expect(devolveu).toMatchObject({ acertou: false, sofre: 'atacante', dano: 8 });
+
+    const desarmado = resolverAtaque({
+      ...base,
+      ataque: rolagem(6, 4, 2),
+      defesa: rolagem(11, 7, 4),
+    });
+    expect(desarmado).toMatchObject({ sofre: 'atacante', dano: 3 });
+    expect(desarmado.calculo?.baseDe).toBe('RB');
+
+    const empate = resolverAtaque({ ...base, ataque: rolagem(8, 5, 3), defesa: rolagem(8, 4, 4) });
+    expect(empate).toMatchObject({ sofre: null, dano: 0 });
+
+    const falhou = resolverAtaque({
+      ...base,
+      ataque: rolagem(2, 1, 1, 'falhaCritica'),
+      defesa: rolagem(3, 2, 1),
+    });
+    expect(falhou.sofre).toBe('atacante');
+
+    // Atacante sem proteção conhecida: o revide entra inteiro.
+    const semProtecao = resolverAtaque({
+      reacao: 'revidar',
+      arma: FACA,
+      ataque: rolagem(6, 4, 2),
+      defesa: rolagem(11, 7, 4),
+    });
+    expect(semProtecao.dano).toBe(4);
+  });
+});

@@ -2196,3 +2196,22 @@
     transition: none;
   }
 }
+
+/* ---------- Fluxo de ataque (issue 235) ---------- */
+.mesa-rodada-modo {
+  height: 24px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--t-xs);
+}
+
+.ataque-reacao {
+  justify-content: flex-start;
+  height: auto;
+  padding: 8px 10px;
+  text-align: left;
+}

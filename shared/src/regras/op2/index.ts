@@ -18,3 +18,5 @@ export * from './acoes-da-cena.ts';
 export * from './investigacao.ts';
 export * from './combate.ts';
 export * from './vida.ts';
+export * from './ataque.ts';
+export * from './ameaca.ts';

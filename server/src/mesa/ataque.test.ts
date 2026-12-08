@@ -1,0 +1,510 @@
+// Fluxo de ataque (#235): declarar → reagir → resolver → aplicar, com a regra oficial do dano,
+// os modos assistido/automático/manual, as permissões e o que o jogador recebe.
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  fichaDoDavi,
+  migrarFicha,
+  type EventoDaMesa,
+  type FichaDeAmeaca,
+  type ParticipanteDoCombate,
+  type Rng,
+} from '@membrana/shared';
+import { eq } from 'drizzle-orm';
+import { characters } from '../db/schema.ts';
+import { bancoDeTeste, casoDeTeste, mapaDeTeste } from '../teste/apoio.ts';
+import type { ResultadoDoComando } from './Mesa.ts';
+import { Mesas } from './mesas.ts';
+import { projetarEstado, projetarEventos } from './projecao.ts';
+
+const bancos: { close: () => void }[] = [];
+afterEach(() => {
+  for (const banco of bancos.splice(0)) banco.close();
+});
+
+/** O sorteio devolve estes valores em ordem, e recomeça: 0 tira 1 no dado; 0,999, o máximo. */
+function fila(...valores: number[]): Rng & { trocar: (...novos: number[]) => void } {
+  let lista = valores;
+  let i = 0;
+  const rng = (() => {
+    const v = lista[i % lista.length] ?? 0;
+    i += 1;
+    return v;
+  }) as Rng & { trocar: (...novos: number[]) => void };
+  rng.trocar = (...novos: number[]) => {
+    lista = novos;
+    i = 0;
+  };
+  return rng;
+}
+
+const ZUMBI: FichaDeAmeaca = {
+  fisico: 'd8',
+  mente: 'd4',
+  emocao: 'd4',
+  acrobacia: 'd4',
+  luta: 'd10',
+  pontaria: 'd4',
+  pvMax: 12,
+  pdMax: 0,
+  rd: 1,
+};
+
+function montar(modo?: 'manual' | 'assistido' | 'automatico') {
+  const { db, sqlite } = bancoDeTeste();
+  const pessoas = casoDeTeste({ db });
+  mapaDeTeste({ db }, pessoas.caso, { ativo: true });
+  // A Davi leva uma faca, um escudo e um colete (os textos como o catálogo grava na ficha).
+  const ficha = {
+    ...fichaDoDavi(),
+    itens: [
+      { id: 'faca', nome: 'Faca', descricao: 'Cat. 0 · Corpo a corpo · Dano: RA+1', espacos: 1 },
+      {
+        id: 'escudo',
+        nome: 'Escudo',
+        descricao: 'Cat. 0 · Redução de dano +1 (3 ao bloquear)',
+        espacos: 2,
+      },
+      { id: 'colete', nome: 'Colete leve', descricao: 'Redução de dano 2', espacos: 2 },
+    ],
+  };
+  db.update(characters).set({ ficha }).where(eq(characters.id, pessoas.davi)).run();
+
+  const sorteio = fila(0.999);
+  const mesas = new Mesas(db, { sorteio });
+  bancos.push({
+    close: () => {
+      mesas.salvarTudo();
+      sqlite.close();
+    },
+  });
+  const mesa = mesas.obter(pessoas.caso);
+  const participantes: ParticipanteDoCombate[] = [
+    {
+      id: 'p_davi',
+      tipo: 'jogador',
+      nome: 'Davi',
+      tokenId: null,
+      donoId: pessoas.bia.id,
+      personagemId: pessoas.davi,
+      iniciativa: 12,
+      oculto: false,
+      incapacitado: false,
+      condicoes: [],
+    },
+    {
+      id: 'p_zumbi',
+      tipo: 'npc',
+      nome: 'Zumbi',
+      tokenId: null,
+      donoId: null,
+      personagemId: null,
+      iniciativa: 8,
+      oculto: false,
+      incapacitado: false,
+      condicoes: [],
+      pv: 12,
+      pvMax: 12,
+      pd: 0,
+      pdMax: 0,
+      protecao: 1,
+      ficha: ZUMBI,
+    },
+  ];
+  const inicio = mesa.aplicar(pessoas.ana, {
+    type: 'combat.start',
+    participantes,
+    ...(modo && { modo }),
+  });
+  if (!inicio.ok) throw new Error(inicio.motivo);
+  const fichaDaDavi = () =>
+    migrarFicha(db.select().from(characters).where(eq(characters.id, pessoas.davi)).get()?.ficha);
+  return { mesa, sorteio, fichaDaDavi, ...pessoas };
+}
+
+function ok(r: ResultadoDoComando) {
+  if (!r.ok) throw new Error(`recusado: ${r.motivo}`);
+  return r;
+}
+
+function motivo(r: ResultadoDoComando): string {
+  if (r.ok) throw new Error('era para recusar');
+  return r.motivo;
+}
+
+const resolvido = (eventos: EventoDaMesa[]) => {
+  const e = eventos.find((x) => x.type === 'combat.attackResolved');
+  if (e?.type !== 'combat.attackResolved') throw new Error('sem resolução');
+  return e;
+};
+
+const ataqueId = (r: ReturnType<typeof ok>) => {
+  const id = r.depois.combate?.ataque?.id;
+  if (!id) throw new Error('sem ataque');
+  return id;
+};
+
+describe('fluxo de ataque', () => {
+  it('a ficha dá ao personagem as armas, a proteção e o escudo', () => {
+    const { mesa } = montar();
+    const davi = mesa.estado.combate?.participantes.find((p) => p.id === 'p_davi');
+    expect(davi?.armas?.map((a) => a.nome)).toEqual(['Desarmado', 'Faca']);
+    expect(davi).toMatchObject({ protecao: 2, escudo: true });
+    expect(mesa.estado.combate?.modoAutomacao).toBe('assistido');
+  });
+
+  it('assistido: Davi ataca, o mestre esquiva pelo zumbi e aplica o dano em 1 clique', () => {
+    const { mesa, ana, bia, sorteio } = montar();
+    const declarado = ok(
+      mesa.aplicar(bia, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'p_davi',
+        alvoId: 'p_zumbi',
+        arma: 1,
+      }),
+    );
+    expect(declarado.depois.combate?.ataque).toMatchObject({
+      fase: 'reacao',
+      reacoes: ['esquivar', 'revidar', 'nenhuma'],
+    });
+    // Atacar foi a ação importante da Davi.
+    expect(declarado.depois.combate?.turno?.acaoImportante).toBe(true);
+
+    // A Bia não reage pelo zumbi.
+    expect(
+      motivo(
+        mesa.aplicar(bia, {
+          type: 'combat.attackReact',
+          ataqueId: ataqueId(declarado),
+          reacao: 'esquivar',
+        }),
+      ),
+    ).toMatch(/Quem reage/);
+
+    // Esquiva do zumbi: 1 e 1 (falha crítica); Luta da Davi: 8 e 8 (crítico).
+    sorteio.trocar(0, 0, 0.999, 0.999);
+    const reagiu = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackReact',
+        ataqueId: ataqueId(declarado),
+        reacao: 'esquivar',
+      }),
+    );
+    const r = resolvido(reagiu.eventos);
+    expect(r).toMatchObject({
+      acertou: true,
+      sofreId: 'p_zumbi',
+      reacao: 'esquivar',
+      dt: null,
+      aplicado: false,
+      // RA 8 + Faca 1 − proteção 1 = 8.
+      dano: 8,
+      calculo: { base: 8, baseDe: 'RA', bonusArma: 1, protecao: 1, total: 8 },
+    });
+    expect(reagiu.eventos.map((e) => e.type)).toContain('test.resolved');
+    expect(reagiu.depois.combate?.ataque?.fase).toBe('resolvido');
+
+    // O mestre ajusta para 6 e aplica.
+    const aplicado = ok(
+      mesa.aplicar(ana, { type: 'combat.attackApply', ataqueId: r.ataqueId, valor: 6 }),
+    );
+    expect(aplicado.depois.combate?.ataque).toBeNull();
+    expect(aplicado.depois.combate?.participantes.find((p) => p.id === 'p_zumbi')?.pv).toBe(6);
+    expect(aplicado.eventos.find((e) => e.type === 'combat.vitalsChanged')).toMatchObject({
+      aplicado: -6,
+      origem: 'Davi · Faca',
+    });
+  });
+
+  it('automático: o zumbi ataca, a Bia bloqueia com o escudo e o dano entra na ficha', () => {
+    const { mesa, ana, bia, caio, davi, sorteio, fichaDaDavi } = montar('automatico');
+    const declarado = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'p_zumbi',
+        alvoId: 'p_davi',
+        arma: { nome: 'Garras', base: 'RA', bonus: 2, alcance: 'corpo' },
+      }),
+    );
+    expect(declarado.depois.combate?.ataque?.reacoes).toEqual([
+      'esquivar',
+      'revidar',
+      'bloquear',
+      'nenhuma',
+    ]);
+    const visaoBia = projetarEstado(
+      { id: bia.id, papel: 'jogador', personagemId: davi },
+      declarado.depois,
+    );
+    // O jogador vê o pedido de reação, mas não a ficha da ameaça.
+    expect(visaoBia.combate?.ataque?.fase).toBe('reacao');
+    expect(visaoBia.combate?.participantes.find((p) => p.id === 'p_zumbi')).not.toHaveProperty(
+      'ficha',
+    );
+
+    expect(
+      motivo(
+        mesa.aplicar(caio, {
+          type: 'combat.attackReact',
+          ataqueId: ataqueId(declarado),
+          reacao: 'bloquear',
+        }),
+      ),
+    ).toMatch(/Quem reage/);
+
+    // Luta do zumbi: 8 e 10 = 18 contra DT 7.
+    sorteio.trocar(0.999);
+    const reagiu = ok(
+      mesa.aplicar(bia, {
+        type: 'combat.attackReact',
+        ataqueId: ataqueId(declarado),
+        reacao: 'bloquear',
+      }),
+    );
+    const r = resolvido(reagiu.eventos);
+    // RA 10 + 2 − (colete 2 + bloqueio 3) = 7.
+    expect(r).toMatchObject({ acertou: true, dt: 7, dano: 7, aplicado: true, sofreId: 'p_davi' });
+    expect(fichaDaDavi().pv).toBe(10);
+    expect(reagiu.depois.combate?.ataque).toBeNull();
+    expect(reagiu.eventos.map((e) => e.type)).toContain('combat.vitalsChanged');
+  });
+
+  it('revidar: o zumbi vence e fere a Davi com a RB, menos a proteção dela', () => {
+    const { mesa, ana, bia, sorteio } = montar();
+    const declarado = ok(
+      mesa.aplicar(bia, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'p_davi',
+        alvoId: 'p_zumbi',
+        arma: 1,
+      }),
+    );
+    // Revide do zumbi: 8 e 10 = 18; Luta da Davi: 1 e 1 (falha crítica, d8 = 1).
+    sorteio.trocar(0.999, 0.999, 0, 0, 0, 0);
+    const reagiu = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackReact',
+        ataqueId: ataqueId(declarado),
+        reacao: 'revidar',
+      }),
+    );
+    const r = resolvido(reagiu.eventos);
+    // Desarmado: RB 8 − colete 2 = 6.
+    expect(r).toMatchObject({ acertou: false, sofreId: 'p_davi', sofreNome: 'Davi', dano: 6 });
+    expect(r.calculo?.baseDe).toBe('RB');
+  });
+
+  it('a defesa que empata vence a esquiva: ninguém sofre e nada fica esperando', () => {
+    const { mesa, ana, bia, sorteio } = montar();
+    const declarado = ok(
+      mesa.aplicar(bia, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'p_davi',
+        alvoId: 'p_zumbi',
+        arma: 0,
+      }),
+    );
+    // Esquiva do zumbi: 8 e 4 = 12; Luta da Davi: 8 e 4... com d8+d8: 0,999 e 0,45 → 8 e 4.
+    sorteio.trocar(0.999, 0.999, 0.999, 0.45);
+    const reagiu = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackReact',
+        ataqueId: ataqueId(declarado),
+        reacao: 'esquivar',
+      }),
+    );
+    const r = resolvido(reagiu.eventos);
+    expect(r.ataque.total).toBe(r.defesa?.total);
+    expect(r).toMatchObject({ acertou: false, sofreId: null, dano: 0 });
+    expect(reagiu.depois.combate?.ataque).toBeNull();
+  });
+
+  it('permissões, vez, arma, modo manual e um ataque por vez', () => {
+    const { mesa, ana, bia } = montar();
+    // A Davi é a primeira; o mestre passa a vez para o zumbi.
+    ok(mesa.aplicar(ana, { type: 'combat.nextTurn' }));
+    expect(
+      motivo(
+        mesa.aplicar(bia, {
+          type: 'combat.attackDeclare',
+          atacanteId: 'p_davi',
+          alvoId: 'p_zumbi',
+          arma: 1,
+        }),
+      ),
+    ).toMatch(/sua vez/);
+    ok(mesa.aplicar(ana, { type: 'combat.prevTurn' }));
+    expect(
+      motivo(
+        mesa.aplicar(bia, {
+          type: 'combat.attackDeclare',
+          atacanteId: 'p_davi',
+          alvoId: 'p_zumbi',
+          arma: { nome: 'Bazuca', base: 'RA', bonus: 30, alcance: 'longo' },
+        }),
+      ),
+    ).toMatch(/da sua ficha/);
+    expect(
+      motivo(
+        mesa.aplicar(bia, {
+          type: 'combat.attackDeclare',
+          atacanteId: 'p_davi',
+          alvoId: 'p_zumbi',
+          arma: 9,
+        }),
+      ),
+    ).toMatch(/não está na ficha/);
+    expect(
+      motivo(
+        mesa.aplicar(bia, {
+          type: 'combat.attackDeclare',
+          atacanteId: 'p_zumbi',
+          alvoId: 'p_davi',
+          arma: 0,
+        }),
+      ),
+    ).toMatch(/seu personagem/);
+
+    const declarado = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'p_zumbi',
+        alvoId: 'p_davi',
+        arma: 0,
+      }),
+    );
+    expect(
+      motivo(
+        mesa.aplicar(ana, {
+          type: 'combat.attackDeclare',
+          atacanteId: 'p_zumbi',
+          alvoId: 'p_davi',
+          arma: 0,
+        }),
+      ),
+    ).toMatch(/esperando/);
+    expect(
+      motivo(mesa.aplicar(bia, { type: 'combat.attackCancel', ataqueId: ataqueId(declarado) })),
+    ).toMatch(/mestre/);
+    expect(
+      motivo(mesa.aplicar(ana, { type: 'combat.attackApply', ataqueId: ataqueId(declarado) })),
+    ).toMatch(/espera a reação/);
+    ok(mesa.aplicar(ana, { type: 'combat.attackCancel', ataqueId: ataqueId(declarado) }));
+
+    // Manual: o fluxo desliga; a rodada e a iniciativa continuam.
+    expect(motivo(mesa.aplicar(bia, { type: 'combat.setMode', modo: 'manual' }))).toMatch(/mestre/);
+    const manual = ok(mesa.aplicar(ana, { type: 'combat.setMode', modo: 'manual' }));
+    expect(manual.depois.combate).toMatchObject({ modoAutomacao: 'manual', rodada: 1 });
+    expect(
+      motivo(
+        mesa.aplicar(ana, {
+          type: 'combat.attackDeclare',
+          atacanteId: 'p_zumbi',
+          alvoId: 'p_davi',
+          arma: 0,
+        }),
+      ),
+    ).toMatch(/manual/);
+  });
+
+  it('sem reação possível (alvo caído), resolve na hora; fora do alcance, recusa', () => {
+    const { mesa, ana, bia, davi, sorteio } = montar();
+    ok(mesa.aplicar(ana, { type: 'combat.updateParticipant', id: 'p_zumbi', incapacitado: true }));
+    sorteio.trocar(0.999);
+    const direto = ok(
+      mesa.aplicar(bia, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'p_davi',
+        alvoId: 'p_zumbi',
+        arma: 1,
+      }),
+    );
+    expect(resolvido(direto.eventos)).toMatchObject({ reacao: 'nenhuma', dt: 7, acertou: true });
+
+    // Tokens a 10 quadrados: a faca não alcança.
+    const t1 = ok(
+      mesa.aplicar(ana, { type: 'token.create', nome: 'Davi', x: 25, y: 25, personagemId: davi }),
+    );
+    const t2 = ok(mesa.aplicar(ana, { type: 'token.create', nome: 'Zumbi', x: 525, y: 25 }));
+    const idDo = (r: ReturnType<typeof ok>) => r.depois.tokens.at(-1)?.id ?? '';
+    ok(mesa.aplicar(ana, { type: 'combat.attackApply', ataqueId: ataqueId(direto) }));
+    ok(
+      mesa.aplicar(ana, {
+        type: 'combat.addParticipant',
+        participante: {
+          id: 'p_vulto',
+          tipo: 'npc',
+          nome: 'Vulto',
+          tokenId: idDo(t2),
+          donoId: null,
+          personagemId: null,
+          iniciativa: 1,
+          oculto: false,
+          incapacitado: false,
+          condicoes: [],
+          ficha: ZUMBI,
+        },
+      }),
+    );
+    ok(
+      mesa.aplicar(ana, {
+        type: 'combat.addParticipant',
+        participante: {
+          id: 'p_davi2',
+          tipo: 'npc',
+          nome: 'Sombra',
+          tokenId: idDo(t1),
+          donoId: null,
+          personagemId: null,
+          iniciativa: 1,
+          oculto: false,
+          incapacitado: false,
+          condicoes: [],
+          ficha: ZUMBI,
+        },
+      }),
+    );
+    expect(
+      motivo(
+        mesa.aplicar(ana, {
+          type: 'combat.attackDeclare',
+          atacanteId: 'p_davi2',
+          alvoId: 'p_vulto',
+          arma: 0,
+        }),
+      ),
+    ).toMatch(/fora do alcance.*10 quadrados/);
+  });
+
+  it('o jogador recebe o resultado sem a proteção da ameaça', () => {
+    const { mesa, ana, bia, davi, sorteio } = montar();
+    const declarado = ok(
+      mesa.aplicar(bia, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'p_davi',
+        alvoId: 'p_zumbi',
+        arma: 1,
+      }),
+    );
+    sorteio.trocar(0, 0, 0.999, 0.999);
+    const reagiu = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackReact',
+        ataqueId: ataqueId(declarado),
+        reacao: 'esquivar',
+      }),
+    );
+    const paraBia = projetarEventos(
+      { id: bia.id, papel: 'jogador', personagemId: davi },
+      reagiu.eventos,
+      reagiu.antes,
+      reagiu.depois,
+    );
+    const r = resolvido(paraBia);
+    expect(r.calculo?.protecao).toBeNull();
+    expect(r.dano).toBe(8);
+    // E a fase "resolvido" (esperando o mestre) não vai para o jogador.
+    expect(
+      projetarEstado({ id: bia.id, papel: 'jogador', personagemId: davi }, reagiu.depois).combate,
+    ).not.toHaveProperty('ataque');
+  });
+});
