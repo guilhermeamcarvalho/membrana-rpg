@@ -35,6 +35,27 @@ describe('schema da ficha de Ordem Paranormal', () => {
     expect(erros({ ...fichaDoDavi(), itens: [item] })).not.toEqual([]);
   });
 
+  it('itens antigos continuam válidos; os novos guardam dados, cargas, ações e passivo', () => {
+    const antigo = { id: 'faca', nome: 'Faca', descricao: 'Dano: RA+1', espacos: 1 };
+    expect(erros({ ...fichaDoDavi(), itens: [antigo] })).toEqual([]);
+    const novo = {
+      id: 'kit',
+      nome: 'Kit de primeiros socorros',
+      descricao: '',
+      espacos: 1,
+      categoria: 'Cura',
+      dados: [{ rotulo: 'Cura', expressao: 'd6+2' }],
+      equipado: false,
+      cargas: { atual: 1, maxima: 1, recarga: 'consumivel' },
+      acoes: [{ tipo: 'curar', nome: 'Socorrer', recurso: 'pv', formula: 'd6+2', alvo: 'aliado' }],
+    };
+    const lida = esquemaFichaOp2.parse({ ...fichaDoDavi(), itens: [novo] });
+    expect(lida.itens[0]).toEqual(novo);
+    expect(
+      erros({ ...fichaDoDavi(), itens: [{ ...novo, cargas: { atual: 2, maxima: 1 } }] }),
+    ).toEqual([{ campo: 'itens.0.cargas.atual', msg: 'As cargas não passam do máximo.' }]);
+  });
+
   it('PV acima do máximo e PD negativo são recusados, no campo certo', () => {
     const davi = fichaDoDavi();
     expect(erros({ ...davi, pv: davi.pvMax + 1 })).toEqual([

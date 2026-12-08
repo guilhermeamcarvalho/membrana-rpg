@@ -3,6 +3,7 @@ import { ITENS_PRONTOS } from '../itens-prontos.ts';
 import { textoDosDadosDoItem } from '../../schemas/itens.ts';
 import {
   alcanceDoAtaque,
+  armaDaAcao,
   armaDoItem,
   armasDosItens,
   DESARMADO,
@@ -15,12 +16,19 @@ import {
   type RolagemDoAtaque,
 } from './ataque.ts';
 
-/** Como o item chega à ficha: a descrição com os dados escritos no fim. */
+/** Como o item chegava à ficha antes da estrutura: a descrição com os dados escritos no fim. */
 function naFicha(nome: string) {
   const item = ITENS_PRONTOS.find((i) => i.nome === nome);
   if (!item) throw new Error(`sem ${nome}`);
   const dados = textoDosDadosDoItem(item.dados);
   return { nome: item.nome, descricao: dados ? `${item.descricao} · ${dados}` : item.descricao };
+}
+
+/** Como o item chega à ficha agora: com dados, ações e passivo (issue 239). */
+function pronto(nome: string) {
+  const item = ITENS_PRONTOS.find((i) => i.nome === nome);
+  if (!item) throw new Error(`sem ${nome}`);
+  return item;
 }
 
 const rolagem = (total: number, ra: number, rb: number, veredito = 'sucesso'): RolagemDoAtaque => ({
@@ -75,6 +83,78 @@ describe('armas e proteção a partir dos itens da ficha', () => {
       ]),
     ).toEqual({ protecao: 2, escudo: true });
     expect(protecaoDosItens([])).toEqual({ protecao: 0, escudo: false });
+  });
+});
+
+describe('armas e proteção pela estrutura do item (issue 239)', () => {
+  it('cada ação de atacar vira uma arma; com uma só, a arma leva o nome do item', () => {
+    const armas = armasDosItens([
+      pronto('Fuzil de assalto'),
+      pronto('Lança / Bordão (Longa)'),
+      pronto('Escopeta'),
+      pronto('Lanterna'),
+    ]);
+    expect(armas.map((a) => a.nome)).toEqual([
+      'Desarmado',
+      'Fuzil de assalto (Tiro)',
+      'Fuzil de assalto (Rajada)',
+      'Lança / Bordão (Longa)',
+      'Escopeta',
+    ]);
+    expect(armas[1]).toMatchObject({ base: 'RA', bonus: 3, alcance: 'medio', dispersa: false });
+    expect(armas[3]).toMatchObject({ alcance: 'corpo', quadrados: 2, bonus: 2 });
+    expect(armas[4]).toMatchObject({ alcance: 'curto', dispersa: true, bonus: 4 });
+  });
+
+  it('a arma da ação lê RB e bônus negativo', () => {
+    expect(
+      armaDaAcao('Soco-inglês', {
+        tipo: 'atacar',
+        nome: 'Soco',
+        pericia: 'luta',
+        alcance: 'corpo-a-corpo',
+        dano: 'RB',
+      }),
+    ).toEqual({
+      nome: 'Soco-inglês',
+      base: 'RB',
+      bonus: 0,
+      alcance: 'corpo',
+      quadrados: 1,
+      dispersa: false,
+    });
+    expect(
+      armaDaAcao('Galho', {
+        tipo: 'atacar',
+        nome: 'Golpe',
+        pericia: 'luta',
+        alcance: 'corpo-a-corpo',
+        dano: 'RA-1',
+      }),
+    ).toMatchObject({ base: 'RA', bonus: -1 });
+  });
+
+  it('item sem ações, mas com dados, ainda é arma pelo texto e pelos dados', () => {
+    expect(
+      armasDosItens([
+        {
+          nome: 'Revólver do vigia',
+          descricao: 'Alcance curto',
+          dados: [{ rotulo: 'Dano', expressao: 'RA+3' }],
+        },
+      ])[1],
+    ).toMatchObject({ nome: 'Revólver do vigia', alcance: 'curto', bonus: 3 });
+  });
+
+  it('o passivo vale sobre o texto: proteção e escudo', () => {
+    expect(protecaoDosItens([pronto('Escudo'), pronto('Colete tático (Proteção pesada)')])).toEqual(
+      { protecao: 3, escudo: true },
+    );
+    // O passivo manda: um "Escudo" de nome, mas com passivo sem escudo, não é escudo.
+    expect(
+      protecaoDosItens([{ nome: 'Escudo de papelão', descricao: '', passivo: { protecao: 1 } }]),
+    ).toEqual({ protecao: 1, escudo: false });
+    expect(protecaoDosItens([pronto('Lanterna')])).toEqual({ protecao: 0, escudo: false });
   });
 });
 

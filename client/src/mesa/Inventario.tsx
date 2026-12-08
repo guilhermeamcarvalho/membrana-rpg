@@ -2,6 +2,7 @@
 // espelhando a regra da ficha (`espacosDeItens`).
 import { espacosDeItens, espacosOcupados, type Personagem } from '@membrana/shared';
 import { pedir } from '../auth/api.ts';
+import { EtiquetasDoItem } from '../itens/EtiquetasDoItem.tsx';
 import { Async, EmptyState, Icon, Meter, Skeleton, useCarga } from '../ui/index.ts';
 
 export function AbaItens({
@@ -77,6 +78,7 @@ export function AbaItens({
                       <div className="col" style={{ gap: 2 }}>
                         <b className="small">{item.nome}</b>
                         {item.descricao && <span className="small muted">{item.descricao}</span>}
+                        <EtiquetasDoItem item={item} />
                       </div>
                     </li>
                   ))}

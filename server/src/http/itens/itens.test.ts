@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { ITENS_PRONTOS, type ItemDoMestre } from '@membrana/shared';
+import { eq } from 'drizzle-orm';
+import { gmItems } from '../../db/schema.ts';
 import { appDeTeste, pessoaLogada } from '../../teste/apoio.ts';
 
 let app: FastifyInstance | undefined;
@@ -128,6 +130,83 @@ describe('itens do mestre (/api/me/itens)', () => {
     expect(
       ruim.json<{ erro: { campos: Record<string, string> } }>().erro.campos['dados.0.expressao'],
     ).toMatch(/Use um dado/);
+  });
+
+  it('guarda ações, cargas, passivo e maldição; editar sem eles limpa (issue 239)', async () => {
+    const a = await montar();
+    const ana = pessoaLogada(a, 'Ana');
+    const estrutura = {
+      cargas: { atual: 2, maxima: 3, recarga: 'cena' },
+      passivo: { protecao: 1 },
+      acoes: [
+        { tipo: 'atacar', nome: 'Golpe', pericia: 'luta', alcance: 'corpo-a-corpo', dano: 'ra+2' },
+        { tipo: 'curar', nome: 'Beber', recurso: 'pd', formula: 'd4', alvo: 'si' },
+      ],
+      maldicao: { gatilho: 'ao-usar', descricao: 'Sussurra seu nome.', danoPd: 1 },
+    };
+    const criado = await a.inject({
+      method: 'POST',
+      url: '/api/me/itens',
+      cookies: ana.cookies,
+      payload: { ...FACAO, ...estrutura },
+    });
+    expect(criado.statusCode).toBe(201);
+    const { item } = criado.json<{ item: ItemDoMestre }>();
+    expect(item.acoes?.[0]).toMatchObject({ dano: 'RA+2' });
+    expect(item).toMatchObject({ cargas: estrutura.cargas, maldicao: estrutura.maldicao });
+
+    const lista = await a.inject({ method: 'GET', url: '/api/me/itens', cookies: ana.cookies });
+    const relido = lista.json<{ itens: ItemDoMestre[] }>().itens.find((i) => i.id === item.id);
+    expect(relido?.acoes).toHaveLength(2);
+
+    const ruim = await a.inject({
+      method: 'PUT',
+      url: `/api/me/itens/${item.id}`,
+      cookies: ana.cookies,
+      payload: { ...FACAO, cargas: { atual: 4, maxima: 3 } },
+    });
+    expect(ruim.statusCode).toBe(400);
+
+    const limpo = await a.inject({
+      method: 'PUT',
+      url: `/api/me/itens/${item.id}`,
+      cookies: ana.cookies,
+      payload: FACAO,
+    });
+    const semEstrutura = limpo.json<{ item: ItemDoMestre }>().item;
+    expect(semEstrutura.acoes).toBeUndefined();
+    expect(semEstrutura.cargas).toBeUndefined();
+  });
+
+  it('itens prontos recebidos antes da estrutura ganham a do catálogo; os outros ficam vazios', async () => {
+    const a = await montar();
+    const ana = pessoaLogada(a, 'Ana');
+    const lista = await a.inject({ method: 'GET', url: '/api/me/itens', cookies: ana.cookies });
+    const itens = lista.json<{ itens: ItemDoMestre[] }>().itens;
+    const pistola = itens.find((i) => i.nome === 'Pistola / Revólver');
+    expect(pistola?.acoes?.[0]).toMatchObject({ tipo: 'atacar', alcance: 'curto', dano: 'RA+3' });
+
+    // Como ficaram os itens de antes da migração: sem estrutura nenhuma.
+    const proprio = await a.inject({
+      method: 'POST',
+      url: '/api/me/itens',
+      cookies: ana.cookies,
+      payload: LAMPIAO,
+    });
+    const idProprio = proprio.json<{ item: ItemDoMestre }>().item.id;
+    a.db.update(gmItems).set({ estrutura: null }).where(eq(gmItems.ownerId, ana.id)).run();
+
+    const depois = await a.inject({ method: 'GET', url: '/api/me/itens', cookies: ana.cookies });
+    const novos = depois.json<{ itens: ItemDoMestre[] }>().itens;
+    expect(novos.find((i) => i.nome === 'Pistola / Revólver')?.acoes).toEqual(pistola?.acoes);
+    expect(novos.find((i) => i.nome === 'Escudo')?.passivo).toEqual({ escudo: true });
+    expect(novos.find((i) => i.id === idProprio)?.acoes).toBeUndefined();
+    const linha = a.db
+      .select({ estrutura: gmItems.estrutura })
+      .from(gmItems)
+      .where(eq(gmItems.id, idProprio))
+      .get();
+    expect(linha?.estrutura).toEqual({});
   });
 
   it('recusa item sem nome e exige login', async () => {

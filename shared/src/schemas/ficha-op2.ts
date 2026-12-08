@@ -3,6 +3,7 @@
 // protótipo) é recusado, em vez de ir parar no banco sem ninguém ver.
 import { z } from 'zod';
 import { esquemaDado } from '../sistemas.ts';
+import { camposDaEstruturaDoItem, esquemaDadoDoItem, MAX_DADOS_DO_ITEM } from './itens.ts';
 import { NIVEL_MAXIMO } from './campanha.ts';
 import {
   IDS_DAS_PERICIAS_OP2,
@@ -45,6 +46,13 @@ export const esquemaItemDaFicha = z
     nome: z.string().trim().min(1, { error: 'Dê um nome ao item.' }).max(80),
     descricao: z.string().max(500).default(''),
     espacos: z.number().min(0).max(20).default(1),
+    // Daqui para baixo, tudo opcional (issue 239): as fichas de antes continuam válidas.
+    categoria: z.string().trim().max(40).optional(),
+    /** Os dados do item do mestre, preservados na entrega (Teste, Dano, Cura...). */
+    dados: z.array(esquemaDadoDoItem).max(MAX_DADOS_DO_ITEM).optional(),
+    /** Vestido ou empunhado. */
+    equipado: z.boolean().optional(),
+    ...camposDaEstruturaDoItem,
   })
   .strict();
 export type ItemDaFicha = z.infer<typeof esquemaItemDaFicha>;

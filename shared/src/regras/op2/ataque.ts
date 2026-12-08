@@ -10,6 +10,12 @@ import {
   REDUCAO_ESCUDO_PASSIVA,
 } from './combate.ts';
 import type { Veredito } from './teste.ts';
+import {
+  textoDosDadosDoItem,
+  type AcaoDoItem,
+  type DadoDoItem,
+  type PassivoDoItem,
+} from '../../schemas/itens.ts';
 
 /** Até onde a arma alcança: corpo a corpo (1 ou 2 quadrados) ou uma faixa de tiro. */
 export type AlcanceDaArma = 'corpo' | 'curto' | 'medio' | 'longo';
@@ -50,17 +56,30 @@ const DANO_NO_TEXTO = /Dano:\s*(RA|RB)\s*(?:([+\-−])\s*(\d{1,2}))?/i;
 const ALCANCE_NO_TEXTO = /Alcance\s+(curto|m[ée]dio|longo|(\d{1,2})\s*quadrados?)/i;
 
 /**
- * Lê uma arma de um item da ficha. Até os itens ganharem estrutura (#239), os dados do catálogo
- * vão escritos na descrição ("Cat. I · Alcance curto · Barulho · Dano: RA+3"). Sem "Dano: RA/RB",
- * não é arma.
+ * O que o combate lê de um item da ficha. Com a estrutura (issue 239), as ações de atacar e o
+ * passivo; sem ela (itens de antes), o que estiver escrito na descrição e nos dados.
  */
-export function armaDoItem(item: { nome: string; descricao: string }): ArmaOp2 | null {
-  const dano = DANO_NO_TEXTO.exec(item.descricao);
+export interface ItemParaOCombate {
+  nome: string;
+  descricao: string;
+  dados?: readonly DadoDoItem[] | undefined;
+  acoes?: readonly AcaoDoItem[] | undefined;
+  passivo?: PassivoDoItem | undefined;
+}
+
+/**
+ * Lê uma arma do texto de um item da ficha: os dados do catálogo escritos na descrição ("Cat. I ·
+ * Alcance curto · Barulho · Dano: RA+3") ou nos dados do item. Sem "Dano: RA/RB", não é arma.
+ */
+export function armaDoItem(item: ItemParaOCombate): ArmaOp2 | null {
+  const dados = item.dados ? textoDosDadosDoItem(item.dados) : '';
+  const texto = dados ? `${item.descricao} · ${dados}` : item.descricao;
+  const dano = DANO_NO_TEXTO.exec(texto);
   if (!dano) return null;
   const [, base = 'RA', sinal, numero] = dano;
   const valor = Number(numero ?? 0);
   const bonus = sinal === '+' || valor === 0 ? valor : -valor;
-  const alcance = ALCANCE_NO_TEXTO.exec(item.descricao);
+  const alcance = ALCANCE_NO_TEXTO.exec(texto);
   const faixa = alcance?.[1]?.toLowerCase();
   const arma: ArmaOp2 = {
     nome: item.nome,
@@ -68,7 +87,7 @@ export function armaDoItem(item: { nome: string; descricao: string }): ArmaOp2 |
     bonus,
     alcance: 'corpo',
     quadrados: 1,
-    dispersa: /Dispersa/i.test(item.descricao),
+    dispersa: /Dispersa/i.test(texto),
   };
   if (alcance?.[2]) return { ...arma, quadrados: Number(alcance[2]) };
   if (faixa === 'curto' || faixa === 'longo') return { ...arma, alcance: faixa };
@@ -76,9 +95,41 @@ export function armaDoItem(item: { nome: string; descricao: string }): ArmaOp2 |
   return arma;
 }
 
-/** As armas que a ficha carrega, sempre começando pelo desarmado. */
-export function armasDosItens(itens: readonly { nome: string; descricao: string }[]): ArmaOp2[] {
-  return [DESARMADO, ...itens.map(armaDoItem).filter((a): a is ArmaOp2 => a !== null)];
+type AcaoDeAtacar = Extract<AcaoDoItem, { tipo: 'atacar' }>;
+
+/** A arma de uma ação de atacar do item. O schema garante o dano em RA/RB com bônus. */
+export function armaDaAcao(nome: string, acao: AcaoDeAtacar): ArmaOp2 {
+  // "RA+3", "RA-1" ou "RB": a base nas duas letras, o bônus no resto.
+  const base = acao.dano.startsWith('RB') ? 'RB' : 'RA';
+  const bonus = Number(acao.dano.slice(2) || 0);
+  const alcance: AlcanceDaArma =
+    acao.alcance === 'corpo-a-corpo' || acao.alcance === '2-quadrados' ? 'corpo' : acao.alcance;
+  return {
+    nome,
+    base,
+    bonus,
+    alcance,
+    quadrados: acao.alcance === '2-quadrados' ? 2 : 1,
+    dispersa: acao.propriedades?.includes('dispersa') ?? false,
+  };
+}
+
+/**
+ * As armas que a ficha carrega, sempre começando pelo desarmado. Um item com ações de atacar dá
+ * uma arma por ação ("Fuzil (Rajada)"); sem elas, vale o texto do item.
+ */
+export function armasDosItens(itens: readonly ItemParaOCombate[]): ArmaOp2[] {
+  const armas = itens.flatMap((item) => {
+    const ataques = (item.acoes ?? []).filter((a): a is AcaoDeAtacar => a.tipo === 'atacar');
+    if (ataques.length === 0) {
+      const arma = armaDoItem(item);
+      return arma ? [arma] : [];
+    }
+    return ataques.map((acao) =>
+      armaDaAcao(ataques.length === 1 ? item.nome : `${item.nome} (${acao.nome})`, acao),
+    );
+  });
+  return [DESARMADO, ...armas];
 }
 
 const REDUCAO_NO_TEXTO = /Redu[çc][ãa]o de dano\s*\+?(\d{1,2})/i;
@@ -86,15 +137,20 @@ const ehEscudo = (item: { nome: string }) => /^escudo\b/i.test(item.nome.trim())
 
 /**
  * A proteção que os itens dão: a maior redução de dano entre as proteções (não se somam) e se há
- * escudo, que entra à parte (1 passivo, 3 ao Bloquear).
+ * escudo, que entra à parte (1 passivo, 3 ao Bloquear). O passivo do item vale sobre o texto.
  */
-export function protecaoDosItens(itens: readonly { nome: string; descricao: string }[]): {
+export function protecaoDosItens(itens: readonly ItemParaOCombate[]): {
   protecao: number;
   escudo: boolean;
 } {
   let protecao = 0;
   let escudo = false;
   for (const item of itens) {
+    if (item.passivo) {
+      escudo ||= item.passivo.escudo ?? false;
+      protecao = Math.max(protecao, item.passivo.protecao ?? 0);
+      continue;
+    }
     if (ehEscudo(item)) {
       escudo = true;
       continue;

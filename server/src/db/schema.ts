@@ -17,6 +17,7 @@ import {
   type AreaDoBreu,
   type AreaDeNevoa,
   type DadoDoItem,
+  type EstruturaDoItem,
   type ConfigOp2,
   type DesafioDoPoi,
   type EstadoDaMesa,
@@ -552,6 +553,11 @@ export const gmItems = sqliteTable(
       .$type<DadoDoItem[]>()
       .notNull()
       .default(sql`'[]'`),
+    /**
+     * Ações, cargas, passivo e maldição (issue 239). Nulo só nos itens de antes da estrutura: os
+     * do catálogo pronto ganham a dele na próxima leitura, os outros ficam com `{}`.
+     */
+    estrutura: text('estrutura', { mode: 'json' }).$type<EstruturaDoItem>(),
     criadoEm: integer('criado_em', { mode: 'timestamp_ms' })
       .notNull()
       .default(sql`(unixepoch('subsec') * 1000)`),

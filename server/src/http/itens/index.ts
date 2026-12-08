@@ -1,14 +1,20 @@
 // Itens do mestre. Registrado com o prefixo /api. Todas as rotas exigem login, e cada pessoa só
 // vê e mexe nos próprios itens (os de outra pessoa respondem 404, como se não existissem).
-// Um item pode ter dados ligados a ele (numa arma, o do teste e o do dano).
+// Um item pode ter dados ligados a ele (numa arma, o do teste e o do dano) e a estrutura que a mesa
+// usa (issue 239): ações, cargas, passivo e maldição.
 //   GET    /api/me/itens        os itens de quem pediu, do mais antigo ao mais novo. Na primeira vez,
 //                               o catálogo pronto entra na lista (uma vez só; excluído não volta)
 //   POST   /api/me/itens        cadastra um item
-//   PUT    /api/me/itens/:id    troca nome, categoria, espaços e descrição
+//   PUT    /api/me/itens/:id    troca nome, categoria, espaços, descrição, dados e estrutura
 //   DELETE /api/me/itens/:id    apaga (as fichas que já o receberam ficam com a cópia delas)
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
-import { esquemaItemDoMestre, ITENS_PRONTOS, type ItemDoMestre } from '@membrana/shared';
+import {
+  esquemaItemDoMestre,
+  estruturaDoItem,
+  ITENS_PRONTOS,
+  type ItemDoMestre,
+} from '@membrana/shared';
 import type { Banco } from '../../db/index.ts';
 import { gmItems, users } from '../../db/schema.ts';
 import { exigirLogin, usuarioLogado } from '../auth/sessao.ts';
@@ -26,8 +32,15 @@ function paraApi(linha: Linha): ItemDoMestre {
     espacos: linha.espacos,
     descricao: linha.descricao,
     dados: linha.dados,
+    ...estruturaDoItem(linha.estrutura ?? {}),
     criadoEm: linha.criadoEm.toISOString(),
   };
+}
+
+/** Separa o que vai em colunas próprias do que vai no JSON da estrutura. */
+function paraLinha(dados: ReturnType<typeof esquemaItemDoMestre.parse>) {
+  const { cargas, passivo, acoes, maldicao, ...resto } = dados;
+  return { ...resto, estrutura: estruturaDoItem({ cargas, passivo, acoes, maldicao }) };
 }
 
 /** O item, se for de quem pede; senão, 404. */
@@ -55,8 +68,7 @@ function receberItensProntos(db: Banco, donoId: string) {
     tx.insert(gmItems)
       .values(
         ITENS_PRONTOS.map((item, i) => ({
-          ...item,
-          dados: [...item.dados],
+          ...paraLinha(esquemaItemDoMestre.parse(item)),
           ownerId: donoId,
           criadoEm: new Date(agora + i),
         })),
@@ -66,12 +78,32 @@ function receberItensProntos(db: Banco, donoId: string) {
   });
 }
 
+/**
+ * Itens de antes da estrutura (coluna nula): os que têm o nome de um item pronto ganham a estrutura
+ * dele; os outros ficam com `{}`. Roda uma vez por item, na leitura da lista.
+ */
+function completarEstrutura(db: Banco, donoId: string) {
+  const antigos = db
+    .select({ id: gmItems.id, nome: gmItems.nome })
+    .from(gmItems)
+    .where(and(eq(gmItems.ownerId, donoId), isNull(gmItems.estrutura)))
+    .all();
+  for (const { id, nome } of antigos) {
+    const pronto = ITENS_PRONTOS.find((p) => p.nome === nome);
+    db.update(gmItems)
+      .set({ estrutura: pronto ? estruturaDoItem(pronto) : {} })
+      .where(eq(gmItems.id, id))
+      .run();
+  }
+}
+
 export const rotas: FastifyPluginAsync = (app) => {
   app.addHook('preHandler', exigirLogin);
 
   app.get('/me/itens', (request) => {
     const donoId = usuarioLogado(request).id;
     receberItensProntos(app.db, donoId);
+    completarEstrutura(app.db, donoId);
     return {
       itens: app.db
         .select()
@@ -87,7 +119,7 @@ export const rotas: FastifyPluginAsync = (app) => {
     const dados = validar(esquemaItemDoMestre, request.body);
     const linha = app.db
       .insert(gmItems)
-      .values({ ...dados, ownerId: usuarioLogado(request).id })
+      .values({ ...paraLinha(dados), ownerId: usuarioLogado(request).id })
       .returning()
       .get();
     return reply.status(201).send({ item: paraApi(linha) });
@@ -99,7 +131,7 @@ export const rotas: FastifyPluginAsync = (app) => {
     const dados = validar(esquemaItemDoMestre, request.body);
     const linha = app.db
       .update(gmItems)
-      .set(dados)
+      .set(paraLinha(dados))
       .where(eq(gmItems.id, request.params.id))
       .returning()
       .get();

@@ -232,6 +232,13 @@
       "when": 1796406878019,
       "tag": "0032_capa_e_tipo_do_caso",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1796749691843,
+      "tag": "0033_estrutura_dos_itens",
+      "breakpoints": true
     }
   ]
 }

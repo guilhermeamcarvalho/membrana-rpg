@@ -507,6 +507,39 @@ describe('Ficha: abas Itens, Pistas, Anotações e Histórico (#54)', () => {
     });
   });
 
+  it('editar item: ações e cargas gravam na ficha; erro aparece no campo (issue 239)', async () => {
+    const { chamadas } = await abrirDavi();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Lanterna' }));
+    const modal = await screen.findByRole('dialog', { name: 'Editar Lanterna' });
+    fireEvent.click(within(modal).getByLabelText('Equipado (vestido ou empunhado)'));
+    fireEvent.click(within(modal).getByRole('button', { name: 'Adicionar ação' }));
+    const acao = within(modal).getByRole('group', { name: 'Ação 1' });
+    fireEvent.change(within(acao).getByLabelText('Tipo'), { target: { value: 'curar' } });
+    fireEvent.change(within(acao).getByLabelText('Quanto'), { target: { value: '' } });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Salvar item' }));
+    // A cura sem quanto recupera não passa: o erro fica no campo e nada é gravado.
+    expect(await within(modal).findByText('Diga quanto a cura recupera (d6+2).')).toBeDefined();
+
+    fireEvent.change(within(acao).getByLabelText('Quanto'), { target: { value: 'd4' } });
+    fireEvent.click(within(modal).getByLabelText('Tem cargas (usos, munição)'));
+    fireEvent.click(within(modal).getByRole('button', { name: 'Salvar item' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Editar Lanterna' })).toBeNull();
+    });
+    await waitFor(() => {
+      expect(ultimoPut(chamadas)?.itens.find((i) => i.id === 'lanterna')).toMatchObject({
+        nome: 'Lanterna',
+        equipado: true,
+        cargas: { atual: 1, maxima: 1, recarga: 'consumivel' },
+        acoes: [{ tipo: 'curar', recurso: 'pv', formula: 'd4', alvo: 'aliado' }],
+      });
+    });
+    // Na lista, as etiquetas do que o item faz.
+    expect(screen.getByText('Equipado')).toBeDefined();
+    expect(screen.getByText('Cargas 1/1')).toBeDefined();
+  });
+
   it('item sem nome não entra; acima do limite, avisa sem bloquear', async () => {
     await abrirDavi({
       atributos: { fisico: 'd4', mente: 'd6', emocao: 'd6' },

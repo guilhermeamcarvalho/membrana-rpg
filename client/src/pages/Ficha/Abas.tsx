@@ -37,6 +37,8 @@ import {
   useConfirmacao,
 } from '../../ui/index.ts';
 import { DefinirDt } from '../../mesa/DefinirDt.tsx';
+import { EtiquetasDoItem } from '../../itens/EtiquetasDoItem.tsx';
+import { EdicaoDoItem } from './EdicaoDoItem.tsx';
 
 /** Uma pista no inventário do personagem. Chega da mesa (clue_holders) na Fase 2. */
 export interface PistaDaFicha {
@@ -79,6 +81,7 @@ function Itens({
 }) {
   const [nome, setNome] = useState('');
   const [erro, setErro] = useState<string | null>(null);
+  const [editando, setEditando] = useState<ItemDaFicha | null>(null);
   const { confirmar, janela } = useConfirmacao();
   const espacos = espacosDeItens(ficha.atributos);
   const ocupados = espacosOcupados(ficha.itens);
@@ -122,32 +125,58 @@ function Itens({
       ) : (
         <ul className="ficha-itens">
           {ficha.itens.map((item) => (
-            <li key={item.id} className="kv">
-              <span>
-                {item.nome}
-                {item.descricao && <span className="small muted"> · {item.descricao}</span>}
+            <li key={item.id} className="kv ficha-item">
+              <span className="col" style={{ gap: 4, minWidth: 0 }}>
+                <span>
+                  {item.nome}
+                  {item.descricao && <span className="small muted"> · {item.descricao}</span>}
+                </span>
+                <EtiquetasDoItem item={item} />
               </span>
               {podeEditar && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon={<Icon name="trash" size="sm" />}
-                  aria-label={`Tirar ${item.nome}`}
-                  onClick={() => {
-                    confirmar({
-                      titulo: `Tirar ${item.nome}?`,
-                      mensagem: 'O item sai da ficha.',
-                      rotulo: 'Tirar',
-                      aoConfirmar: () => {
-                        mudar((f) => ({ ...f, itens: f.itens.filter((i) => i.id !== item.id) }));
-                      },
-                    });
-                  }}
-                />
+                <span className="row" style={{ gap: 2 }}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={<Icon name="edit" size="sm" />}
+                    aria-label={`Editar ${item.nome}`}
+                    onClick={() => {
+                      setEditando(item);
+                    }}
+                  />
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={<Icon name="trash" size="sm" />}
+                    aria-label={`Tirar ${item.nome}`}
+                    onClick={() => {
+                      confirmar({
+                        titulo: `Tirar ${item.nome}?`,
+                        mensagem: 'O item sai da ficha.',
+                        rotulo: 'Tirar',
+                        aoConfirmar: () => {
+                          mudar((f) => ({ ...f, itens: f.itens.filter((i) => i.id !== item.id) }));
+                        },
+                      });
+                    }}
+                  />
+                </span>
               )}
             </li>
           ))}
         </ul>
+      )}
+      {editando && (
+        <EdicaoDoItem
+          item={editando}
+          aoFechar={() => {
+            setEditando(null);
+          }}
+          aoSalvar={(novo) => {
+            mudar((f) => ({ ...f, itens: f.itens.map((i) => (i.id === novo.id ? novo : i)) }));
+            setEditando(null);
+          }}
+        />
       )}
       {podeEditar && ocupados < MAX_ITENS && (
         <form className="row ficha-novo-item" onSubmit={adicionar} noValidate>
