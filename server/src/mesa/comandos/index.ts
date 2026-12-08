@@ -5,6 +5,7 @@ import { tratadoresDaCena } from './cena.ts';
 import { tratadoresDoChat } from './chat.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
 import { tratadoresDeDados } from './dados.ts';
+import { tratadoresDeIniciativa } from './iniciativa.ts';
 import { tratadoresDeInvestigacao } from './investigar.ts';
 import { tratadoresDeItens } from './itens.ts';
 import { tratadoresDoMapa } from './mapa.ts';
@@ -27,6 +28,7 @@ const TRATADORES: Tratadores = {
   ...tratadoresDoBreu,
   ...tratadoresDaNevoa,
   ...tratadoresDeCombate,
+  ...tratadoresDeIniciativa,
   ...tratadoresDeAtaque,
   ...tratadoresDeGrupo,
   ...tratadoresDeInvestigacao,

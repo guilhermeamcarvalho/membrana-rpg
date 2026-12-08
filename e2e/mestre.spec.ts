@@ -171,11 +171,12 @@ test('jornada completa do mestre e isolamento dos segredos do escudo', async ({
       },
     });
 
-    // Inicia combate pelo botão da barra superior, rola iniciativas e confirma.
+    // Inicia combate pelo botão da barra superior: pede a iniciativa e começa sem esperar os jogadores.
     await page.getByRole('button', { name: 'Iniciar combate' }).click();
     const modalCombate = page.getByRole('dialog', { name: 'Iniciar combate' });
-    await modalCombate.getByRole('button', { name: /Rolar iniciativas/ }).click();
-    await modalCombate.getByRole('button', { name: /Confirmar e iniciar/ }).click();
+    await modalCombate.getByRole('button', { name: /Pedir iniciativa/ }).click();
+    const janelaIniciativa = page.getByRole('dialog', { name: 'Rolar iniciativa' });
+    await janelaIniciativa.getByRole('button', { name: /Começar/ }).click();
 
     await expect(page.getByText('Iniciativa · Rodada 1')).toBeVisible();
     // Confirma que o jogador conectado recebeu o combate ao vivo.

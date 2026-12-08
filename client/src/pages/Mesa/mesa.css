@@ -2215,3 +2215,28 @@
   padding: 8px 10px;
   text-align: left;
 }
+
+/* A iniciativa rolada por cada um antes do combate (cada linha: quem, dados, rolar ou informar). */
+.iniciativa-lista {
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.iniciativa-linha {
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--panel-2);
+}
+
+.iniciativa-outro {
+  gap: 8px;
+  padding: 4px 2px;
+}
+
+.iniciativa-valor {
+  width: 84px;
+}

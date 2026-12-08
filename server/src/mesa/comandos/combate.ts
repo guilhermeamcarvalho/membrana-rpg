@@ -11,6 +11,7 @@ import {
   TURNO_NOVO,
   type EstadoDoCombate,
   type EventoDaMesaSemSeq,
+  type ModoDeAutomacao,
   type ParticipanteDoCombate,
 } from '@membrana/shared';
 import { novoId } from '../../db/ids.ts';
@@ -223,6 +224,39 @@ export function desfazerAjuste(ctx: Contexto, registroId: string): EventoDaMesaS
 }
 
 /**
+ * Começa o combate com as iniciativas já roladas: na ordem (empate, jogador antes de NPC), com PV,
+ * PD, armas e proteção lidos da ficha. Usado pelo início direto e pelo fim da fase de iniciativa.
+ */
+export function comecarCombate(
+  ctx: Contexto,
+  participantes: readonly ParticipanteDoCombate[],
+  modo: ModoDeAutomacao,
+): EventoDaMesaSemSeq[] {
+  const ordenados = ordenarPorIniciativa(participantes.map((p) => comVidaDaFicha(ctx, p)));
+  const primeiroAtivo = ordenados.findIndex((p) => !p.incapacitado);
+  const novo: EstadoDoCombate = {
+    ativo: true,
+    modoAutomacao: modo,
+    rodada: 1,
+    turnoIndex: primeiroAtivo >= 0 ? primeiroAtivo : 0,
+    participantes: ordenados,
+    turno: TURNO_NOVO,
+  };
+  ctx.estado.combate = novo;
+  const eventos: EventoDaMesaSemSeq[] = [];
+  // Se havia iniciativa sendo rolada, ela acaba aqui.
+  if (ctx.estado.iniciativa) {
+    ctx.estado.iniciativa = null;
+    eventos.push({ type: 'combat.initiativeChanged', iniciativa: null });
+  }
+  return [
+    ...eventos,
+    { type: 'combat.updated', combate: novo },
+    { type: 'combat.started', rodada: 1, participantes: ordenados.length },
+  ];
+}
+
+/**
  * Avança para o próximo turno (pulando incapacitados se houver outros aptos). Turno novo,
  * orçamento novo: a ação importante e o movimento voltam (turno.ts).
  */
@@ -283,21 +317,7 @@ function voltarTurno(combate: EstadoDoCombate): { combate: EstadoDoCombate; mudo
 export const tratadoresDeCombate: Tratadores = {
   'combat.start'(ctx, cmd) {
     exigirMestre(ctx);
-    const ordenados = ordenarPorIniciativa(cmd.participantes.map((p) => comVidaDaFicha(ctx, p)));
-    const primeiroAtivo = ordenados.findIndex((p) => !p.incapacitado);
-    const novo: EstadoDoCombate = {
-      ativo: true,
-      modoAutomacao: cmd.modo ?? 'assistido',
-      rodada: 1,
-      turnoIndex: primeiroAtivo >= 0 ? primeiroAtivo : 0,
-      participantes: ordenados,
-      turno: TURNO_NOVO,
-    };
-    ctx.estado.combate = novo;
-    return [
-      { type: 'combat.updated', combate: novo },
-      { type: 'combat.started', rodada: 1, participantes: ordenados.length },
-    ];
+    return comecarCombate(ctx, cmd.participantes, cmd.modo ?? 'assistido');
   },
 
   'combat.end'(ctx) {

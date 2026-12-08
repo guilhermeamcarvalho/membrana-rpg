@@ -33,6 +33,7 @@ const REGISTRADOS: ReadonlySet<TipoDeEvento> = new Set([
   'map.activated',
   'audio.changed',
   'combat.started',
+  'combat.initiativesRolled',
   'combat.roundChanged',
   'combat.ended',
   'combat.vitalsChanged',

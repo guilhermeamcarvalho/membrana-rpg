@@ -29,6 +29,7 @@ const TIPOS_REGISTRADOS: ReadonlySet<TipoDeEvento> = new Set([
   'combat.vitalsUndone',
   'combat.attackResolved',
   'item.used',
+  'combat.initiativesRolled',
 ]);
 
 export function ehEventoRegistrado(evento: EventoDaMesa): boolean {
@@ -285,6 +286,8 @@ export function aplicarEvento(mesa: MesaNoCliente, evento: EventoDaMesa): MesaNo
       return { ...mesa, seq, eventos, visao: { ...visao, sessao: null } };
     case 'scene.changed':
       return { ...mesa, seq, eventos, visao: { ...visao, cena: evento.cena } };
+    case 'combat.initiativeChanged':
+      return { ...mesa, seq, eventos, visao: { ...visao, iniciativa: evento.iniciativa } };
     case 'item.used': {
       const usos = visao.usosDeItens ?? [];
       const { uso } = evento;

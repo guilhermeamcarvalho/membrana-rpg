@@ -13,6 +13,7 @@ import {
   type Membro,
   type Papel,
   type PersonagemNaMesa,
+  type ResultadoDeIniciativa,
   type Veredito,
 } from '@membrana/shared';
 import {
@@ -63,6 +64,7 @@ export type ItemDeAcontecimento = Extract<
       | 'combat.vitalsUndone'
       | 'combat.attackResolved'
       | 'item.used'
+      | 'combat.initiativesRolled'
       | 'audio.changed'
       | 'session.started'
       | 'session.ended';
@@ -85,6 +87,7 @@ export function ehAcontecimento(evento: EventoDaMesa): evento is ItemDeAcontecim
     evento.type === 'combat.vitalsUndone' ||
     evento.type === 'combat.attackResolved' ||
     evento.type === 'item.used' ||
+    evento.type === 'combat.initiativesRolled' ||
     evento.type === 'audio.changed' ||
     evento.type === 'session.started' ||
     evento.type === 'session.ended'
@@ -121,6 +124,7 @@ export function filtrarAcontecimentos(
           e.type === 'combat.vitalsUndone' ||
           e.type === 'combat.attackResolved' ||
           e.type === 'item.used' ||
+          e.type === 'combat.initiativesRolled' ||
           e.type === 'poi.lockChanged' ||
           e.type === 'session.started' ||
           e.type === 'session.ended'
@@ -165,6 +169,8 @@ function iconeDo(tipo: ItemDeAcontecimento['type']): NomeDoIcone {
       return 'sword';
     case 'item.used':
       return 'key';
+    case 'combat.initiativesRolled':
+      return 'dice';
     case 'audio.changed':
       return 'music';
   }
@@ -188,6 +194,7 @@ function categoriaDo(tipo: ItemDeAcontecimento['type']): string {
     case 'combat.vitalsUndone':
     case 'combat.attackResolved':
     case 'item.used':
+    case 'combat.initiativesRolled':
     case 'session.started':
     case 'session.ended':
     case 'poi.lockChanged':
@@ -209,6 +216,16 @@ const EFEITO_DO_AJUSTE: Record<EfeitoDaVida, string> = {
   perturbado: 'ficou Perturbado',
   recomposto: 'deixou de estar Perturbado',
 };
+
+/** "Davi: 14 (8 + 6)" online; "Eva: 9 (dados físicos)" quando informada. */
+export function textoDaIniciativa(r: ResultadoDeIniciativa): string {
+  const como = r.dados
+    ? `${String(r.dados[0])} + ${String(r.dados[1])}`
+    : r.origem === 'informada'
+      ? 'dados físicos'
+      : 'online';
+  return `${r.nome}: ${String(r.total)} (${como})`;
+}
 
 /** "Zumbi sofreu 5 de dano (Machado) · caiu inconsciente"; sem o valor quando é segredo. */
 export function textoDoAjuste(item: Extract<EventoDaMesa, { type: 'combat.vitalsChanged' }>) {
@@ -303,6 +320,10 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
             return (item.trilha?.nome ?? 'trilha parada').toLowerCase().includes(termo);
           case 'item.used':
             return tituloDoUso(item.uso).toLowerCase().includes(termo);
+          case 'combat.initiativesRolled':
+            return `iniciativa ${item.resultados.map((r) => r.nome).join(' ')}`
+              .toLowerCase()
+              .includes(termo);
         }
       })
     : porTipo;
@@ -534,6 +555,19 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
                         <b>Sessão {item.numero}</b> encerrada
                       </span>
                       {hora && <span className="registro-hora">{hora}</span>}
+                    </div>
+                  )}
+
+                  {item.type === 'combat.initiativesRolled' && (
+                    <div className="col" style={{ gap: 2 }}>
+                      <span className="small">
+                        <b>Iniciativa</b>
+                      </span>
+                      {item.resultados.map((r) => (
+                        <span key={r.participanteId} className="small muted">
+                          {textoDaIniciativa(r)}
+                        </span>
+                      ))}
                     </div>
                   )}
 
