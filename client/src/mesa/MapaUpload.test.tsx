@@ -21,12 +21,7 @@ const MAPA: MapaNaMesa = {
 };
 
 function renderizar(mapa: MapaNaMesa | null = MAPA) {
-  vi.stubGlobal(
-    'fetch',
-    servidor({
-      'GET /api/campanhas/cmp_1/mapas': () => json({ mapas: [] }),
-    }),
-  );
+  servidor({ 'GET /api/campanhas/cmp_1/mapas': json(200, { mapas: [] }) });
   const enviadas: ComandoDaMesa[] = [];
   const enviar = vi.fn((comando: ComandoDaMesa): Promise<RespostaDoComando> => {
     enviadas.push(comando);

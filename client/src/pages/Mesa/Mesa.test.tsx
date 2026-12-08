@@ -335,7 +335,10 @@ describe('mapa e grade (mestre)', () => {
     fireEvent.click(within(painel).getByRole('button', { name: 'Aplicar grade' }));
     expect(await within(painel).findByText('A célula vai de 10 a 500 px.')).toBeDefined();
     expect(socket().comandos).toEqual([
-      { type: 'map.grid', grade: { celula: 70, deslocamentoX: 12, deslocamentoY: 0 } },
+      {
+        type: 'map.grid',
+        grade: { celula: 70, deslocamentoX: 12, deslocamentoY: 0, opacidade: 20 },
+      },
     ]);
   });
 
