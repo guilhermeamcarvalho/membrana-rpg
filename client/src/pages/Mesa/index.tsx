@@ -592,6 +592,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
       online={mesa.online}
       ameacas={ameacasDoEscudo}
       enviar={enviar}
+      visao={visao}
+      abas={!celular}
       aoAbrirDadosAvulsos={() => {
         if (celular && !mestre) {
           setAbaCelular('teste');

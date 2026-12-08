@@ -1272,6 +1272,8 @@ describe('layout recolhível, painel do jogador e quem está na mesa', () => {
       seq: 2,
     });
 
+    // Fora do combate, quem está na mesa fica na aba "Na mesa" do painel esquerdo.
+    fireEvent.click(await screen.findByRole('tab', { name: 'Na mesa' }));
     const naMesaLista = await screen.findByRole('list', { name: 'Quem está na mesa' });
     const [martaItem, caioItem, teoItem] = within(naMesaLista).getAllByRole('listitem');
     if (!martaItem || !caioItem || !teoItem) throw new Error('faltou item na lista');
@@ -1860,6 +1862,7 @@ describe('convite pela mesa', () => {
       'POST /api/campanhas/cmp_1/convites': json(201, { convite: { codigo: 'ERMIDA-7K2P' } }),
     });
 
+    fireEvent.click(await screen.findByRole('tab', { name: 'Na mesa' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Copiar link de convite' }));
 
     await waitFor(() => {
@@ -2186,5 +2189,57 @@ describe('iniciativa rolada por cada um', () => {
     });
     expect(await screen.findByText('12 (dados físicos)')).toBeDefined();
     expect(screen.queryByLabelText('Resultado da rolagem')).toBeNull();
+  });
+});
+
+describe('painel esquerdo em abas', () => {
+  it('o jogador tem Ficha, Itens e Na mesa à esquerda; Itens sai da direita', async () => {
+    await naMesa(visao());
+    const esquerda = await screen.findByRole('complementary', { name: 'Você e o grupo' });
+    const abas = within(esquerda).getByRole('tablist', { name: 'Ficha, itens e ordem' });
+    expect(
+      within(abas)
+        .getAllByRole('tab')
+        .map((t) => t.textContent),
+    ).toEqual(['Ficha', 'Itens', 'Na mesa']);
+    const direita = screen.getByRole('complementary', { name: 'Chat e registros' });
+    expect(within(direita).queryByRole('tab', { name: 'Itens' })).toBeNull();
+
+    fireEvent.click(within(abas).getByRole('tab', { name: 'Itens' }));
+    expect(await within(esquerda).findByText('Sem personagem em uso')).toBeDefined();
+  });
+
+  it('quando o combate começa, a aba Ordem abre sozinha', async () => {
+    await naMesa(visao());
+    const esquerda = await screen.findByRole('complementary', { name: 'Você e o grupo' });
+    expect(within(esquerda).getByRole('tab', { name: 'Ficha' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    socket().receber({
+      type: 'combat.updated',
+      combate: {
+        ativo: true,
+        rodada: 1,
+        turnoIndex: 0,
+        participantes: [
+          {
+            id: 'p_marta',
+            tipo: 'jogador',
+            nome: 'Marta',
+            tokenId: null,
+            donoId: 'usr_1',
+            personagemId: null,
+            iniciativa: 12,
+            oculto: false,
+            incapacitado: false,
+            condicoes: [],
+          },
+        ],
+      },
+      seq: 2,
+    });
+    const ordem = await within(esquerda).findByRole('tab', { name: 'Ordem' });
+    expect(ordem.getAttribute('aria-selected')).toBe('true');
+    expect(within(esquerda).getByText('Iniciativa · Rodada 1')).toBeDefined();
   });
 });
