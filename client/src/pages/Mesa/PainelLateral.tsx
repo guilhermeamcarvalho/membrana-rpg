@@ -1,4 +1,5 @@
-// Painel direito da mesa: Chat, Registro, Pistas, Itens e (só o mestre) Guia. O mesmo conteúdo
+// Painel direito da mesa: Chat, Registro, Pistas e, só para o mestre, Itens e Guia (o jogador tem
+// os itens no painel esquerdo, junto da ficha). O mesmo conteúdo
 // aparece fixo na lateral ou flutuando por cima (painel recolhido, tela estreita): antes eram duas
 // cópias, e a flutuante tinha perdido a aba Guia do mestre.
 import type { ReactNode } from 'react';
@@ -99,8 +100,12 @@ export function PainelLateral({
               label: 'Pistas',
               ...(visao.inventario.length > 0 && { count: visao.inventario.length }),
             },
-            { id: 'itens', label: 'Itens' },
-            ...(mestre ? [{ id: 'guia' as const, label: 'Guia' }] : []),
+            ...(mestre
+              ? [
+                  { id: 'itens' as const, label: 'Itens' },
+                  { id: 'guia' as const, label: 'Guia' },
+                ]
+              : []),
           ]}
         />
         {acao}
@@ -135,10 +140,10 @@ export function PainelLateral({
             enviar={enviar}
           />
         )}
-        {aba === 'itens' && (
+        {mestre && aba === 'itens' && (
           <AbaItens
-            personagemId={mestre ? null : (meuPersonagem?.id ?? null)}
-            versao={meuPersonagem ? (versaoPersonagens[meuPersonagem.id] ?? 0) : 0}
+            personagemId={null}
+            versao={0}
             mesa={{ visao, meuId, personagens, versoes: versaoPersonagens, enviar }}
           />
         )}

@@ -905,6 +905,38 @@
   gap: 10px;
 }
 
+/* As abas do painel esquerdo (Ficha, Itens, Ordem) ficam presas no alto enquanto o painel rola.
+   As margens negativas cobrem o recuo do .pnl-b, para a faixa ir de borda a borda. */
+.jogador-abas {
+  position: sticky;
+  top: -14px;
+  z-index: 2;
+  margin: -14px -16px 0;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.jogador-abas .tabs {
+  border-bottom: 0;
+}
+
+.jogador-abas .tabs button {
+  flex: 1 0 auto;
+  padding: 10px var(--s2);
+  white-space: nowrap;
+}
+
+.jogador-aba {
+  gap: 14px;
+}
+
+/* A aba Itens já está dentro do painel que rola e tem recuo: sem a rolagem e o recuo próprios. */
+.jogador-aba .mesa-aba-lista {
+  padding: 0;
+  overflow: visible;
+}
+
 .jogador-cabeca {
   gap: 12px;
 }

@@ -1,8 +1,10 @@
-// Painel esquerdo da mesa (#75 e #73), dividido por papel. O jogador vê o cartão do personagem em
-// uso (CartaoDoPersonagem.tsx); o mestre, todas as fichas da mesa e as ameaças do Escudo
-// (FichasDoMestre.tsx), além do atalho para o Escudo.
-// Os dois veem a Ordem da rodada (OrdemDaRodada.tsx) e as ações da cena, Recapitular e
-// Compartilhar (AcoesDaCena.tsx): o jogador pede, o mestre julga e começa outra cena.
+// Painel esquerdo da mesa (#75 e #73), dividido por papel e em abas. O jogador tem Ficha (o cartão
+// do personagem em uso, CartaoDoPersonagem.tsx, e as ações da cena), Itens (Inventario.tsx) e Ordem;
+// o mestre, Fichas (todas as fichas e as ameaças do Escudo, FichasDoMestre.tsx, e a cena) e Ordem.
+// A Ordem (OrdemDaRodada.tsx) é a iniciativa no combate e quem está na mesa fora dele: quando o
+// combate começa, a aba abre sozinha. No celular, a gaveta da ficha mostra tudo empilhado, sem abas
+// (os itens de lá ficam na gaveta de Pistas).
+import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import {
   type BlocoDoEscudo,
@@ -15,9 +17,11 @@ import {
   type PersonagemNaMesa,
   type PresencaNaMesa,
   type RespostaDoComando,
+  type VisaoDaMesa,
 } from '@membrana/shared';
 import { linkDaCampanha } from '../../casos/formatos.ts';
-import { Icon } from '../../ui/index.ts';
+import { Icon, TabPanel, Tabs } from '../../ui/index.ts';
+import { AbaItens } from '../Inventario.tsx';
 import { AcoesDaCenaDoJogador, CenaDoMestre } from './AcoesDaCena.tsx';
 import { CartaoDoPersonagem } from './CartaoDoPersonagem.tsx';
 import { FichasDoMestre } from './FichasDoMestre.tsx';
@@ -41,7 +45,13 @@ export interface PainelEsquerdoProps {
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   aoAbrirDadosAvulsos: () => void;
   aoAbrirTestesDaFicha: () => void;
+  /** Para a aba Itens do jogador. Sem ela (ou com `abas` desligado), o painel fica sem a aba. */
+  visao?: VisaoDaMesa;
+  /** Falso no celular: tudo empilhado, como antes. */
+  abas?: boolean;
 }
+
+type AbaEsquerda = 'ficha' | 'itens' | 'ordem';
 
 /** O lado do jogador: o personagem em uso ou o convite para escolher um. */
 function PainelDoJogador({
@@ -97,19 +107,24 @@ export function Jogador({
   enviar,
   aoAbrirDadosAvulsos,
   aoAbrirTestesDaFicha,
+  visao,
+  abas = true,
 }: PainelEsquerdoProps) {
-  return (
-    <div className="col jogador-painel">
-      {papel === 'jogador' ? (
-        <PainelDoJogador
-          caso={caso}
-          meuPersonagemId={meuPersonagemId}
-          versaoPersonagens={versaoPersonagens}
-          enviar={enviar}
-          aoAbrirDadosAvulsos={aoAbrirDadosAvulsos}
-          aoAbrirTestesDaFicha={aoAbrirTestesDaFicha}
-        />
-      ) : (
+  const idAbas = useId();
+  const [aba, setAba] = useState<AbaEsquerda>(combate?.ativo ? 'ordem' : 'ficha');
+  // O combate começou: a ordem de iniciativa vem para a frente.
+  const emCombate = Boolean(combate?.ativo);
+  const [combateVisto, setCombateVisto] = useState(emCombate);
+  if (emCombate !== combateVisto) {
+    setCombateVisto(emCombate);
+    if (emCombate) setAba('ordem');
+  }
+  const mestre = papel === 'mestre';
+  const comItens = !mestre && visao !== undefined;
+
+  const ficha = (
+    <>
+      {mestre ? (
         <FichasDoMestre
           caso={caso}
           membros={membros}
@@ -121,9 +136,18 @@ export function Jogador({
           aoAbrirDadosAvulsos={aoAbrirDadosAvulsos}
           aoAbrirTestesDaFicha={aoAbrirTestesDaFicha}
         />
+      ) : (
+        <PainelDoJogador
+          caso={caso}
+          meuPersonagemId={meuPersonagemId}
+          versaoPersonagens={versaoPersonagens}
+          enviar={enviar}
+          aoAbrirDadosAvulsos={aoAbrirDadosAvulsos}
+          aoAbrirTestesDaFicha={aoAbrirTestesDaFicha}
+        />
       )}
 
-      {papel === 'mestre' ? (
+      {mestre ? (
         <CenaDoMestre cena={cena} personagens={personagens} enviar={enviar} />
       ) : (
         meuPersonagemId && (
@@ -135,27 +159,71 @@ export function Jogador({
           />
         )
       )}
+    </>
+  );
+  const ordem = (
+    <OrdemDaRodada
+      {...(campanhaId && { campanhaId })}
+      papel={papel}
+      membros={membros}
+      personagens={personagens}
+      online={online}
+      combate={combate}
+      meuId={meuId}
+      meuPersonagemId={meuPersonagemId}
+      enviar={enviar}
+    />
+  );
+  const linkDoEscudo = campanhaId && mestre && (
+    <Link className="btn sm mesa-link-painel" to={linkDaCampanha(campanhaId, 'escudo')}>
+      <Icon name="shield" size="sm" />
+      Escudo do mestre
+    </Link>
+  );
 
-      <div className="mesa-bloco">
-        <OrdemDaRodada
-          {...(campanhaId && { campanhaId })}
-          papel={papel}
-          membros={membros}
-          personagens={personagens}
-          online={online}
-          combate={combate}
-          meuId={meuId}
-          meuPersonagemId={meuPersonagemId}
-          enviar={enviar}
+  if (!abas) {
+    return (
+      <div className="col jogador-painel">
+        {ficha}
+        <div className="mesa-bloco">{ordem}</div>
+        {linkDoEscudo}
+      </div>
+    );
+  }
+
+  const atual = aba === 'itens' && !comItens ? 'ficha' : aba;
+  return (
+    <div className="col jogador-painel">
+      <div className="jogador-abas">
+        <Tabs
+          idBase={idAbas}
+          label={mestre ? 'Fichas e ordem' : 'Ficha, itens e ordem'}
+          dense
+          value={atual}
+          onChange={setAba}
+          items={[
+            { id: 'ficha', label: mestre ? 'Fichas' : 'Ficha' },
+            ...(comItens ? [{ id: 'itens' as const, label: 'Itens' }] : []),
+            { id: 'ordem', label: emCombate ? 'Ordem' : 'Na mesa' },
+          ]}
         />
       </div>
-
-      {campanhaId && papel === 'mestre' && (
-        <Link className="btn sm mesa-link-painel" to={linkDaCampanha(campanhaId, 'escudo')}>
-          <Icon name="shield" size="sm" />
-          Escudo do mestre
-        </Link>
-      )}
+      <TabPanel idBase={idAbas} id={atual} className="col jogador-aba">
+        {atual === 'ficha' && (
+          <>
+            {ficha}
+            {linkDoEscudo}
+          </>
+        )}
+        {atual === 'itens' && visao && (
+          <AbaItens
+            personagemId={meuPersonagemId}
+            versao={meuPersonagemId ? (versaoPersonagens[meuPersonagemId] ?? 0) : 0}
+            mesa={{ visao, meuId, personagens, versoes: versaoPersonagens, enviar }}
+          />
+        )}
+        {atual === 'ordem' && ordem}
+      </TabPanel>
     </div>
   );
 }
