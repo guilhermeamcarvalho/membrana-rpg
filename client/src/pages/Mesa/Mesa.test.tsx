@@ -2120,3 +2120,71 @@ describe('pistas na aba Guia (RF-53)', () => {
     expect(within(painelPistas).getByDisplayValue('Abre o armário.')).toBeDefined();
   });
 });
+
+describe('iniciativa rolada por cada um', () => {
+  const vagaDoDavi = {
+    participante: {
+      id: 'p_davi',
+      tipo: 'jogador' as const,
+      nome: 'Davi',
+      tokenId: null,
+      donoId: MARTA.id,
+      personagemId: null,
+      oculto: false,
+      incapacitado: false,
+      condicoes: [],
+    },
+    dados: ['d8', 'd6'] as ['d8', 'd6'],
+    pronto: false,
+    rolagem: null,
+  };
+
+  it('rolar online mostra os dados girando, mesmo quando o último valor já começa o combate', async () => {
+    await naMesa(visao({ iniciativa: { modo: 'assistido', vagas: [vagaDoDavi] } }));
+    const janela = await screen.findByRole('dialog', { name: 'Rolar iniciativa' });
+    fireEvent.click(
+      within(janela).getByRole('button', { name: 'Rolar online a iniciativa de Davi' }),
+    );
+    await waitFor(() => {
+      expect(socket().comandos).toContainEqual({
+        type: 'combat.rollInitiative',
+        participanteId: 'p_davi',
+      });
+    });
+
+    socket().receber({
+      type: 'combat.initiativeChanged',
+      iniciativa: {
+        modo: 'assistido',
+        vagas: [
+          {
+            ...vagaDoDavi,
+            pronto: true,
+            rolagem: { total: 9, origem: 'online', dados: [5, 4] },
+          },
+        ],
+      },
+      seq: 2,
+    });
+    socket().receber({ type: 'combat.initiativeChanged', iniciativa: null, seq: 3 });
+
+    const revelacao = await screen.findByLabelText('Resultado da rolagem');
+    expect(within(revelacao).getByText('Iniciativa · Davi')).toBeDefined();
+    expect(screen.queryByRole('dialog', { name: 'Rolar iniciativa' })).toBeNull();
+  });
+
+  it('o valor informado à mão não gira dado', async () => {
+    await naMesa(visao({ iniciativa: { modo: 'assistido', vagas: [vagaDoDavi] } }));
+    await screen.findByRole('dialog', { name: 'Rolar iniciativa' });
+    socket().receber({
+      type: 'combat.initiativeChanged',
+      iniciativa: {
+        modo: 'assistido',
+        vagas: [{ ...vagaDoDavi, pronto: true, rolagem: { total: 12, origem: 'informada' } }],
+      },
+      seq: 2,
+    });
+    expect(await screen.findByText('12 (dados físicos)')).toBeDefined();
+    expect(screen.queryByLabelText('Resultado da rolagem')).toBeNull();
+  });
+});

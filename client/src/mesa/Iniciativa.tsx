@@ -37,10 +37,20 @@ function textoDaRolagem(vaga: VagaDeIniciativa): string {
   return `${String(r.total)} (${como})`;
 }
 
-function LinhaQueRolo({ vaga, enviar }: { vaga: VagaDeIniciativa; enviar: Enviar }) {
+function LinhaQueRolo({
+  vaga,
+  enviar,
+  aoRolarOnline,
+}: {
+  vaga: VagaDeIniciativa;
+  enviar: Enviar;
+  aoRolarOnline: (vaga: VagaDeIniciativa) => void;
+}) {
   const avisos = useToast();
   const [valor, setValor] = useState('');
   const [enviando, setEnviando] = useState(false);
+  // Depois de rolar, a linha mostra só o resultado; rolar de novo e corrigir ficam atrás de "Corrigir".
+  const [corrigindo, setCorrigindo] = useState(false);
   const { participante: p } = vaga;
   const numero = Number(valor);
   const valido =
@@ -48,6 +58,8 @@ function LinhaQueRolo({ vaga, enviar }: { vaga: VagaDeIniciativa; enviar: Enviar
     Number.isInteger(numero) &&
     numero >= MIN_INICIATIVA_INFORMADA &&
     numero <= MAX_INICIATIVA_INFORMADA;
+  const rolou = vaga.rolagem !== null;
+  const mostrarAcoes = !rolou || corrigindo;
 
   async function mandar(comando: ComandoDaMesa) {
     setEnviando(true);
@@ -58,6 +70,7 @@ function LinhaQueRolo({ vaga, enviar }: { vaga: VagaDeIniciativa; enviar: Enviar
       return;
     }
     setValor('');
+    setCorrigindo(false);
   }
 
   return (
@@ -71,49 +84,80 @@ function LinhaQueRolo({ vaga, enviar }: { vaga: VagaDeIniciativa; enviar: Enviar
             </span>
           )}
         </span>
-        {vaga.rolagem ? (
-          <Tag tone="green">{textoDaRolagem(vaga)}</Tag>
-        ) : (
-          <span className="small muted">Falta rolar</span>
-        )}
+        <span className="row" style={{ gap: 6 }}>
+          {vaga.rolagem ? (
+            <Tag tone="green">{textoDaRolagem(vaga)}</Tag>
+          ) : (
+            <span className="small muted">Falta rolar</span>
+          )}
+          {rolou && !corrigindo && (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={`Corrigir a iniciativa de ${p.nome}`}
+              onClick={() => {
+                setCorrigindo(true);
+              }}
+            >
+              Corrigir
+            </Button>
+          )}
+        </span>
       </div>
-      <div className="row wrapx" style={{ gap: 6 }}>
-        <Button
-          size="sm"
-          icon={<Icon name="dice" size="sm" />}
-          disabled={enviando}
-          aria-label={`Rolar online a iniciativa de ${p.nome}`}
-          onClick={() => void mandar({ type: 'combat.rollInitiative', participanteId: p.id })}
-        >
-          {vaga.rolagem ? 'Rolar de novo' : 'Rolar online'}
-        </Button>
-        <form
-          className="row"
-          style={{ gap: 6 }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!valido) return;
-            void mandar({ type: 'combat.rollInitiative', participanteId: p.id, valor: numero });
-          }}
-        >
-          <Input
-            type="number"
-            inputMode="numeric"
-            min={MIN_INICIATIVA_INFORMADA}
-            max={MAX_INICIATIVA_INFORMADA}
-            className="iniciativa-valor"
-            aria-label={`Total dos dados físicos de ${p.nome}`}
-            placeholder="Total"
-            value={valor}
-            onChange={(e) => {
-              setValor(e.target.value);
+      {mostrarAcoes && (
+        <div className="row wrapx" style={{ gap: 6 }}>
+          <Button
+            size="sm"
+            icon={<Icon name="dice" size="sm" />}
+            disabled={enviando}
+            aria-label={`Rolar online a iniciativa de ${p.nome}`}
+            onClick={() => {
+              aoRolarOnline(vaga);
+              void mandar({ type: 'combat.rollInitiative', participanteId: p.id });
             }}
-          />
-          <Button size="sm" variant="ghost" type="submit" disabled={enviando || !valido}>
-            {vaga.rolagem ? 'Corrigir' : 'Informar'}
+          >
+            {rolou ? 'Rolar de novo' : 'Rolar online'}
           </Button>
-        </form>
-      </div>
+          <form
+            className="row"
+            style={{ gap: 6 }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!valido) return;
+              void mandar({ type: 'combat.rollInitiative', participanteId: p.id, valor: numero });
+            }}
+          >
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={MIN_INICIATIVA_INFORMADA}
+              max={MAX_INICIATIVA_INFORMADA}
+              className="iniciativa-valor"
+              aria-label={`Total dos dados físicos de ${p.nome}`}
+              placeholder="Total"
+              value={valor}
+              onChange={(e) => {
+                setValor(e.target.value);
+              }}
+            />
+            <Button size="sm" variant="ghost" type="submit" disabled={enviando || !valido}>
+              {rolou ? 'Salvar' : 'Informar'}
+            </Button>
+          </form>
+          {corrigindo && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setCorrigindo(false);
+                setValor('');
+              }}
+            >
+              Cancelar
+            </Button>
+          )}
+        </div>
+      )}
     </li>
   );
 }
@@ -126,6 +170,7 @@ export function JanelaDeIniciativa({
   meuId,
   meuPersonagemId,
   enviar,
+  aoRolarOnline,
 }: {
   open: boolean;
   onClose: () => void;
@@ -134,6 +179,8 @@ export function JanelaDeIniciativa({
   meuId: string;
   meuPersonagemId: string | null;
   enviar: Enviar;
+  /** Antes de pedir a rolagem online: quem abre a janela mostra a animação quando o valor chega. */
+  aoRolarOnline: (vaga: VagaDeIniciativa) => void;
 }) {
   const avisos = useToast();
   const [enviando, setEnviando] = useState(false);
@@ -160,7 +207,12 @@ export function JanelaDeIniciativa({
         {minhas.length > 0 && (
           <ul className="col iniciativa-lista" aria-label="Iniciativas que você rola">
             {minhas.map((v) => (
-              <LinhaQueRolo key={v.participante.id} vaga={v} enviar={enviar} />
+              <LinhaQueRolo
+                key={v.participante.id}
+                vaga={v}
+                enviar={enviar}
+                aoRolarOnline={aoRolarOnline}
+              />
             ))}
           </ul>
         )}

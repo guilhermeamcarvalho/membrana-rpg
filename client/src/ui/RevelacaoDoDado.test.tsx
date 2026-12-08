@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { RegistroDeTeste } from '@membrana/shared';
-import { RevelacaoDoDado, revelacaoDaRolagem, revelacaoDoTeste } from './RevelacaoDoDado.tsx';
+import {
+  RevelacaoDoDado,
+  revelacaoDaIniciativa,
+  revelacaoDaRolagem,
+  revelacaoDoTeste,
+} from './RevelacaoDoDado.tsx';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -110,5 +115,31 @@ describe('RevelacaoDoDado', () => {
       vi.advanceTimersByTime(4600);
     });
     expect(aoFechar).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('revelacaoDaIniciativa', () => {
+  it('Físico e Percepção com o tipo de cada dado; sem tipo conhecido, só o número', () => {
+    const r = revelacaoDaIniciativa({
+      chave: 'p_davi',
+      nome: 'Davi',
+      tipos: ['d8', 'd3'],
+      dados: [5, 2],
+      total: 7,
+    });
+    expect(r.titulo).toBe('Iniciativa · Davi');
+    expect(r.girar).toBe(true);
+    expect(r.dados.map((d) => [d.tipo, d.valor, d.rotulo])).toEqual([
+      ['d8', 5, 'Físico'],
+      [null, 2, 'Percepção'],
+    ]);
+    const semTipos = revelacaoDaIniciativa({
+      chave: 'x',
+      nome: 'Zumbi',
+      tipos: undefined,
+      dados: [1, 1],
+      total: 2,
+    });
+    expect(semTipos.dados.map((d) => d.tipo)).toEqual([null, null]);
   });
 });

@@ -55,6 +55,7 @@ function abrir(mestre: boolean, meuId = 'usr_1', resposta: RespostaDoComando = {
   const enviar = vi.fn<(c: ComandoDaMesa) => Promise<RespostaDoComando>>(() =>
     Promise.resolve(resposta),
   );
+  const aoRolarOnline = vi.fn();
   render(
     <ToastProvider>
       <JanelaDeIniciativa
@@ -65,10 +66,11 @@ function abrir(mestre: boolean, meuId = 'usr_1', resposta: RespostaDoComando = {
         meuId={meuId}
         meuPersonagemId={mestre ? null : 'chr_davi'}
         enviar={enviar}
+        aoRolarOnline={aoRolarOnline}
       />
     </ToastProvider>,
   );
-  return enviar;
+  return Object.assign(enviar, { aoRolarOnline });
 }
 
 describe('vagasQueRolo', () => {
@@ -134,7 +136,9 @@ describe('JanelaDeIniciativa do mestre', () => {
     const enviar = abrir(true, 'usr_9');
     const minhas = screen.getByRole('list', { name: 'Iniciativas que você rola' });
     expect(within(minhas).getByText('7 (4 + 3)')).toBeDefined();
-    expect(within(minhas).getByRole('button', { name: 'Corrigir' })).toBeDefined();
+    // Quem já rolou mostra só o resultado; corrigir fica atrás de um botão.
+    expect(within(minhas).queryByLabelText('Total dos dados físicos de Zumbi')).toBeNull();
+    expect(within(minhas).getAllByRole('button', { name: /^Rolar online/ })).toHaveLength(2);
     expect(screen.getByText(/rola online a iniciativa de quem ainda não rolou/)).toBeDefined();
 
     fireEvent.click(screen.getByRole('button', { name: 'Começar mesmo assim' }));
@@ -151,6 +155,45 @@ describe('JanelaDeIniciativa do mestre', () => {
     abrir(true, 'usr_9', { ok: false, motivo: 'Sem iniciativa.' });
     fireEvent.click(screen.getByRole('button', { name: 'Começar mesmo assim' }));
     expect(await screen.findByText('Sem iniciativa.')).toBeDefined();
+  });
+});
+
+describe('corrigir a iniciativa', () => {
+  it('abre o campo só ao pedir, salva o valor e fecha', async () => {
+    const enviar = abrir(true, 'usr_9');
+    fireEvent.click(screen.getByRole('button', { name: 'Corrigir a iniciativa de Zumbi' }));
+    const campo = screen.getByLabelText('Total dos dados físicos de Zumbi');
+    expect(
+      screen.getByRole('button', { name: 'Rolar online a iniciativa de Zumbi' }).textContent,
+    ).toContain('Rolar de novo');
+    fireEvent.change(campo, { target: { value: '11' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'combat.rollInitiative',
+        participanteId: 'p_zumbi',
+        valor: 11,
+      });
+    });
+    await waitFor(() => {
+      expect(screen.queryByLabelText('Total dos dados físicos de Zumbi')).toBeNull();
+    });
+  });
+
+  it('cancelar fecha sem mandar nada', () => {
+    const enviar = abrir(true, 'usr_9');
+    fireEvent.click(screen.getByRole('button', { name: 'Corrigir a iniciativa de Zumbi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByLabelText('Total dos dados físicos de Zumbi')).toBeNull();
+    expect(enviar).not.toHaveBeenCalled();
+  });
+
+  it('rolar online avisa quem mostra a animação', () => {
+    const enviar = abrir(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Rolar online a iniciativa de Davi' }));
+    expect(enviar.aoRolarOnline.mock.calls[0]?.[0]).toMatchObject({
+      participante: { id: 'p_davi' },
+    });
   });
 });
 
