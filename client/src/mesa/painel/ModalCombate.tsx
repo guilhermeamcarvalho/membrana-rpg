@@ -4,11 +4,13 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   dadoEfetivo,
+  MODOS_DE_AUTOMACAO,
   rolar,
   type BlocoDoEscudo,
   type ComandoDaMesa,
   type Dado,
   type Membro,
+  type ModoDeAutomacao,
   type ParticipanteDoCombate,
   type Personagem,
   type PersonagemNaMesa,
@@ -16,7 +18,14 @@ import {
   type TokenNaMesa,
 } from '@membrana/shared';
 import { pedir } from '../../auth/api.ts';
-import { Button, Checkbox, Icon, Modal, cx } from '../../ui/index.ts';
+import { Button, Checkbox, Field, Icon, Modal, Select, cx } from '../../ui/index.ts';
+import { NOMES_DOS_MODOS } from '../Ataque.tsx';
+
+const AJUDA_DO_MODO: Record<ModoDeAutomacao, string> = {
+  manual: 'Só iniciativa e turnos: rolagens, reações e dano ficam à mão.',
+  assistido: 'O app rola o ataque e a reação e calcula o dano; você aplica em 1 clique.',
+  automatico: 'O dano calculado entra direto depois da reação (dá para desfazer).',
+};
 import { temFicha } from '../ameacas.ts';
 
 interface LinhaInicial extends Omit<ParticipanteDoCombate, 'iniciativa'> {
@@ -90,6 +99,8 @@ function montarLinhasIniciais(
       pd: a.ficha.pdMax,
       pdMax: a.ficha.pdMax,
       ...(a.ficha.rd !== undefined && { protecao: a.ficha.rd }),
+      // Os dados da ficha: o servidor rola os ataques e as reações dela (issue 235).
+      ficha: a.ficha,
       incluido: true,
       dadoA: a.ficha.fisico,
       dadoB: a.ficha.percepcao ?? 'd4',
@@ -124,6 +135,7 @@ export function ModalCombate({
 }) {
   const [linhas, setLinhas] = useState<LinhaInicial[]>([]);
   const [enviando, setEnviando] = useState(false);
+  const [modo, setModo] = useState<ModoDeAutomacao>('assistido');
   const dadosRef = useRef({ tokens, membros, personagens, ameacas, meuId });
   useEffect(() => {
     dadosRef.current = { tokens, membros, personagens, ameacas, meuId };
@@ -229,7 +241,7 @@ export function ModalCombate({
       });
     if (selecionados.length === 0) return;
     setEnviando(true);
-    const r = await enviar({ type: 'combat.start', participantes: selecionados });
+    const r = await enviar({ type: 'combat.start', participantes: selecionados, modo });
     setEnviando(false);
     if (!r.ok) {
       aoFalhar(r.motivo);
@@ -258,6 +270,21 @@ export function ModalCombate({
             {todosRolados ? 'Rolar novamente' : 'Rolar iniciativas'}
           </Button>
         </div>
+
+        <Field label="Automação do combate" help={AJUDA_DO_MODO[modo]}>
+          <Select
+            value={modo}
+            onChange={(e) => {
+              setModo(e.target.value as ModoDeAutomacao);
+            }}
+          >
+            {MODOS_DE_AUTOMACAO.map((m) => (
+              <option key={m} value={m}>
+                {NOMES_DOS_MODOS[m]}
+              </option>
+            ))}
+          </Select>
+        </Field>
 
         <div className="col" style={{ gap: 6, maxHeight: 300, overflowY: 'auto' }}>
           {linhas.length === 0 ? (

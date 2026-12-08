@@ -15,6 +15,8 @@ import type {
 } from '../regras/op2/desafios.ts';
 import { IDS_DAS_PERICIAS_OP2, type PericiaOp2 } from '../regras/op2/pericias.ts';
 import type { EfeitoDaVida, EstadoDeSaude } from '../regras/op2/vida.ts';
+import type { ArmaOp2, CalculoMostrado, ReacaoOp2, RolagemDoAtaque } from '../regras/op2/ataque.ts';
+import { esquemaFichaDeAmeaca, type FichaDeAmeaca } from './escudo.ts';
 import { esquemaPedidoDeTeste, esquemaTesteInformado, type RegistroDeTeste } from './teste-op2.ts';
 
 /** O maior lado de um mapa depois do upload é 4096 px; a folga cobre token na borda. */
@@ -442,6 +444,8 @@ const esquemaParticipanteCombate = z
     pd: z.int().min(0).max(999).optional(),
     pdMax: z.int().min(0).max(999).optional(),
     protecao: z.int().min(0).max(99).optional(),
+    /** Os dados da ameaça, para o servidor rolar os ataques e reações dela (#235). */
+    ficha: esquemaFichaDeAmeaca.optional(),
   })
   .strict()
   .refine((p) => p.pv === undefined || p.pvMax === undefined || p.pv <= p.pvMax, {
@@ -451,8 +455,13 @@ const esquemaParticipanteCombate = z
     error: 'O PD passa do máximo.',
   });
 
+export const MODOS_DE_AUTOMACAO = ['manual', 'assistido', 'automatico'] as const;
+export type ModoDeAutomacao = (typeof MODOS_DE_AUTOMACAO)[number];
+const esquemaModo = z.enum(MODOS_DE_AUTOMACAO);
+
 const combatStart = comando('combat.start', {
   participantes: z.array(esquemaParticipanteCombate).min(1).max(50),
+  modo: esquemaModo.optional(),
 });
 const combatEnd = comando('combat.end', {});
 const combatNextTurn = comando('combat.nextTurn', {});
@@ -486,6 +495,38 @@ const combatApplyHeal = comando('combat.applyHeal', {
   tipo: recursoDoAjuste,
 });
 const combatUndoDamage = comando('combat.undoDamage', { registroId: id });
+
+/** Arma descrita na hora pelo mestre (ameaça, NPC): a do jogador vem da ficha, pelo índice. */
+const esquemaArmaDoMestre = z
+  .object({
+    nome: z.string().trim().min(1).max(60),
+    base: z.enum(['RA', 'RB']),
+    bonus: z.int().min(-20).max(40),
+    alcance: z.enum(['corpo', 'curto', 'medio', 'longo']),
+    quadrados: z.int().min(1).max(5).default(1),
+    dispersa: z.boolean().default(false),
+  })
+  .strict();
+const combatSetMode = comando('combat.setMode', { modo: esquemaModo });
+const combatAttackDeclare = comando('combat.attackDeclare', {
+  atacanteId: id,
+  alvoId: id,
+  /** Índice em `participante.armas` (0 = desarmado), ou a arma descrita pelo mestre. */
+  arma: z.union([z.int().min(0).max(100), esquemaArmaDoMestre]),
+  bonusDano: z.int().min(-20).max(40).optional(),
+  fracoAoElemento: z.boolean().optional(),
+  cobertura: z.boolean().optional(),
+});
+const combatAttackReact = comando('combat.attackReact', {
+  ataqueId: id,
+  reacao: z.enum(['esquivar', 'revidar', 'bloquear', 'nenhuma']),
+});
+const combatAttackApply = comando('combat.attackApply', {
+  ataqueId: id,
+  /** O mestre ajusta o dano antes de aplicar; sem ele, vale o calculado. */
+  valor: z.int().min(0).max(999).optional(),
+});
+const combatAttackCancel = comando('combat.attackCancel', { ataqueId: id });
 
 const boardPing = comando('board.ping', { x: coordenada, y: coordenada });
 
@@ -582,6 +623,11 @@ export const esquemaComando = z.discriminatedUnion(
     combatApplyDamage,
     combatApplyHeal,
     combatUndoDamage,
+    combatSetMode,
+    combatAttackDeclare,
+    combatAttackReact,
+    combatAttackApply,
+    combatAttackCancel,
     boardPing,
     groupRequestTest,
     groupAdjustPd,
@@ -889,6 +935,44 @@ export interface ParticipanteDoCombate {
   esgotamentoNaCena?: boolean;
   /** Só na visão do jogador, no lugar dos números: como o participante parece estar. */
   saude?: EstadoDeSaude;
+  /** Ameaça: os dados da ficha do Escudo, para rolar ataques e reações (#235). Só o mestre. */
+  ficha?: FichaDeAmeaca | undefined;
+  /** Personagem: as armas que a ficha carrega (0 = desarmado). Só o mestre e o dono. */
+  armas?: ArmaOp2[];
+  /** Personagem: carrega escudo (Bloquear; 1 de proteção passiva). */
+  escudo?: boolean;
+}
+
+/** Um ataque em andamento (#235): esperando a reação, ou resolvido esperando o mestre aplicar. */
+export interface AtaqueNoCombate {
+  id: string;
+  atacanteId: string;
+  alvoId: string;
+  arma: ArmaOp2;
+  /** Em quadrados, de centro a centro; nula se algum dos dois não tem token no mapa. */
+  distancia: number | null;
+  /** Dispersa além do alcance curto. */
+  metade: boolean;
+  bonusDano: number;
+  fracoAoElemento: boolean;
+  cobertura: boolean;
+  /** As reações que o alvo pode escolher. */
+  reacoes: ReacaoOp2[];
+  fase: 'reacao' | 'resolvido';
+  /** Na fase `resolvido`: o que saiu, esperando "Aplicar". */
+  resolucao?: ResolucaoNoCombate;
+}
+
+export interface ResolucaoNoCombate {
+  reacao: ReacaoOp2;
+  ataque: RolagemDoAtaque;
+  defesa: RolagemDoAtaque | null;
+  acertou: boolean;
+  /** O participante que sofre o dano; nulo se ninguém. */
+  sofreId: string | null;
+  dt: number | null;
+  calculo: CalculoMostrado | null;
+  dano: number;
 }
 
 /** Um ajuste de PV/PD que ainda pode ser desfeito: guarda como o participante estava. */
@@ -920,6 +1004,10 @@ export interface EstadoDoCombate {
   turno?: TurnoNoCombate;
   /** Os últimos ajustes de PV/PD, do mais antigo ao mais novo (#234). Só o mestre recebe. */
   ajustes?: AjusteDaVidaNoCombate[];
+  /** Quanto o app automatiza (#235); sem o campo, assistido. */
+  modoAutomacao?: ModoDeAutomacao;
+  /** O ataque em andamento: um por vez. */
+  ataque?: AtaqueNoCombate | null;
 }
 
 export interface TurnoNoCombate {
@@ -1185,6 +1273,29 @@ export type EventoDaMesaSemSeq =
       esgotamento?: { d12: number; nome: string; efeito: string };
     }
   | { type: 'combat.vitalsUndone'; registroId: string; participanteId: string; nome: string }
+  /**
+   * Um ataque foi resolvido (#235): quem atacou quem, com o quê, as rolagens, a reação e o cálculo
+   * do dano. `aplicado` diz se o dano já entrou (modo automático) ou espera o mestre.
+   */
+  | {
+      type: 'combat.attackResolved';
+      ataqueId: string;
+      atacanteId: string;
+      atacanteNome: string;
+      alvoId: string;
+      alvoNome: string;
+      arma: string;
+      reacao: ReacaoOp2;
+      ataque: RolagemDoAtaque;
+      defesa: RolagemDoAtaque | null;
+      acertou: boolean;
+      sofreId: string | null;
+      sofreNome: string | null;
+      dt: number | null;
+      calculo: CalculoMostrado | null;
+      dano: number;
+      aplicado: boolean;
+    }
   | { type: 'board.pinged'; autorId: string; x: number; y: number }
   /** O mestre abriu ou encerrou uma sessão de jogo: vão para o registro e para a linha do tempo. */
   | { type: 'session.started'; sessao: SessaoDeJogo }

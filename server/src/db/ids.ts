@@ -27,7 +27,9 @@ export type PrefixoDeId =
   /** Pedido de Recapitular (RF-34). */
   | 'rcp'
   /** Ajuste de PV/PD no combate, para desfazer (#234). */
-  | 'aju';
+  | 'aju'
+  /** Ataque em andamento no combate (#235). */
+  | 'atq';
 
 export function novoId(prefixo: PrefixoDeId): string {
   return `${prefixo}_${gerar()}`;

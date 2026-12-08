@@ -178,8 +178,9 @@ function participanteParaJogador(
   quem: Espectador,
   p: ParticipanteDoCombate,
 ): ParticipanteDoCombate {
-  // Lista do que pode ir: campo novo no participante não vaza sem passar por aqui.
-  const { pv, pvMax, pd, pdMax } = p;
+  // Lista do que pode ir: campo novo no participante não vaza sem passar por aqui. A ficha da
+  // ameaça nunca vai; as armas e o escudo só para o dono.
+  const { pv, pvMax, pd, pdMax, armas, escudo } = p;
   const resto: ParticipanteDoCombate = {
     id: p.id,
     tipo: p.tipo,
@@ -199,6 +200,8 @@ function participanteParaJogador(
       ...(pvMax !== undefined && { pvMax }),
       ...(pd !== undefined && { pd }),
       ...(pdMax !== undefined && { pdMax }),
+      ...(armas && { armas }),
+      ...(escudo !== undefined && { escudo }),
     };
   }
   return {
@@ -223,11 +226,32 @@ function combatParaJogador(
   });
   const atualId = combate.participantes[combate.turnoIndex]?.id;
   const turnoIndex = atualId ? visiveis.findIndex((p) => p.id === atualId) : -1;
-  // Sem os ajustes desfazíveis: são do mestre e guardam os números de antes.
+  // Sem os ajustes desfazíveis: são do mestre e guardam os números de antes. O ataque em
+  // andamento vai só na fase da reação, para o alvo ver o pedido (#235); o atacante oculto fica
+  // sem nome do lado do jogador.
+  const ataque = combate.ataque;
+  const alvoVisivel = ataque && visiveis.some((p) => p.id === ataque.alvoId);
   return {
     ativo: combate.ativo,
     rodada: combate.rodada,
     ...(combate.turno && { turno: combate.turno }),
+    ...(combate.modoAutomacao && { modoAutomacao: combate.modoAutomacao }),
+    ...(ataque?.fase === 'reacao' &&
+      alvoVisivel && {
+        ataque: {
+          id: ataque.id,
+          atacanteId: visiveis.some((p) => p.id === ataque.atacanteId) ? ataque.atacanteId : '',
+          alvoId: ataque.alvoId,
+          arma: ataque.arma,
+          distancia: ataque.distancia,
+          metade: ataque.metade,
+          bonusDano: ataque.bonusDano,
+          fracoAoElemento: ataque.fracoAoElemento,
+          cobertura: ataque.cobertura,
+          reacoes: ataque.reacoes,
+          fase: ataque.fase,
+        },
+      }),
     participantes: visiveis.map((p) => participanteParaJogador(quem, p)),
     turnoIndex,
   };
@@ -409,6 +433,19 @@ function projetarParaJogador(
 
     case 'scene.changed':
       return [{ ...evento, cena: cenaPara(quem, evento.cena) }];
+
+    // O jogador vê o ataque se é dono de um dos dois ou vê os dois; a proteção da ameaça, não.
+    case 'combat.attackResolved': {
+      const combate = combatParaJogador(quem, depois.combate ?? antes.combate, depois);
+      const ver = (id: string) => combate?.participantes.find((p) => p.id === id);
+      const atacante = ver(evento.atacanteId);
+      const alvo = ver(evento.alvoId);
+      const dono = [atacante, alvo].some((p) => p && ehDoEspectador(quem, p));
+      if (!dono && !(atacante && alvo)) return [];
+      const sofre = evento.sofreId ? ver(evento.sofreId) : undefined;
+      if (!evento.calculo || (sofre && ehDoEspectador(quem, sofre))) return [evento];
+      return [{ ...evento, calculo: { ...evento.calculo, protecao: null } }];
+    }
 
     // Do participante que o jogador não vê, nada; de quem não é dele, sem os números.
     case 'combat.vitalsChanged':

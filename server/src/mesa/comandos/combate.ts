@@ -3,6 +3,8 @@
 import {
   AJUSTES_DESFAZIVEIS,
   ajustarVida,
+  armasDosItens,
+  protecaoDosItens,
   migrarFicha,
   podeConduzirMesa,
   rolarEsgotamentoMental,
@@ -14,13 +16,13 @@ import {
 import { novoId } from '../../db/ids.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
 
-function exigirMestre(ctx: Contexto) {
+export function exigirMestre(ctx: Contexto) {
   if (!podeConduzirMesa(ctx.quem, ctx.campanha)) {
     throw new Recusa('Só o mestre controla o modo de combate.');
   }
 }
 
-function exigirCombateAtivo(ctx: Contexto): EstadoDoCombate {
+export function exigirCombateAtivo(ctx: Contexto): EstadoDoCombate {
   const c = ctx.estado.combate;
   if (!c || !c.ativo || c.participantes.length === 0) {
     throw new Recusa('Não há combate ativo nesta mesa.');
@@ -38,15 +40,26 @@ function ordenarPorIniciativa(lista: ParticipanteDoCombate[]): ParticipanteDoCom
 }
 
 /**
- * Participante com personagem (do jogador ou do mestre): PV e PD vêm da ficha, que é a fonte da verdade (#234). Sem ficha no caso
- * (ou ameaça), fica com o que veio.
+ * Participante com personagem (do jogador ou do mestre): PV e PD vêm da ficha, que é a fonte da
+ * verdade (#234); armas, proteção e escudo também, lidos dos itens (#235). Sem ficha no caso (ou
+ * ameaça), fica com o que veio.
  */
-function comVidaDaFicha(ctx: Contexto, p: ParticipanteDoCombate): ParticipanteDoCombate {
+export function comVidaDaFicha(ctx: Contexto, p: ParticipanteDoCombate): ParticipanteDoCombate {
   if (!p.personagemId) return p;
   const alvo = ctx.fichaNoCaso(p.personagemId);
   if (!alvo) return p;
   const ficha = migrarFicha(alvo.ficha);
-  return { ...p, pv: ficha.pv, pvMax: ficha.pvMax, pd: ficha.pd, pdMax: ficha.pdMax };
+  const { protecao, escudo } = protecaoDosItens(ficha.itens);
+  return {
+    ...p,
+    pv: ficha.pv,
+    pvMax: ficha.pvMax,
+    pd: ficha.pd,
+    pdMax: ficha.pdMax,
+    armas: armasDosItens(ficha.itens),
+    protecao,
+    escudo,
+  };
 }
 
 /** Dano (valor negativo) ou cura (positivo) em PV ou PD de um participante, só pelo mestre. */
@@ -58,6 +71,20 @@ function ajustarParticipante(
   origem: string | null,
 ): EventoDaMesaSemSeq[] {
   exigirMestre(ctx);
+  return aplicarNaVida(ctx, participanteId, campo, delta, origem);
+}
+
+/**
+ * O ajuste em si, sem conferir quem manda: o fluxo de ataque (#235) chama daqui quando o modo
+ * automático aplica o dano depois da reação do jogador.
+ */
+export function aplicarNaVida(
+  ctx: Contexto,
+  participanteId: string,
+  campo: 'pv' | 'pd',
+  delta: number,
+  origem: string | null,
+): EventoDaMesaSemSeq[] {
   const atual = exigirCombateAtivo(ctx);
   const achado = atual.participantes.find((p) => p.id === participanteId);
   if (!achado) throw new Recusa('Participante não encontrado no combate.');
@@ -214,6 +241,7 @@ export const tratadoresDeCombate: Tratadores = {
     const primeiroAtivo = ordenados.findIndex((p) => !p.incapacitado);
     const novo: EstadoDoCombate = {
       ativo: true,
+      modoAutomacao: cmd.modo ?? 'assistido',
       rodada: 1,
       turnoIndex: primeiroAtivo >= 0 ? primeiroAtivo : 0,
       participantes: ordenados,

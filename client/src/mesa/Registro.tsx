@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import {
   fatiar,
+  NOMES_DAS_REACOES,
   type EfeitoDaVida,
   nomeDaPericia,
   type ComandoDaMesa,
@@ -26,6 +27,7 @@ import {
   type NomeDoIcone,
 } from '../ui/index.ts';
 import { DefinirDt } from './DefinirDt.tsx';
+import { textoDasRolagens, textoDoCalculo, textoDoDesfecho } from './textosDoAtaque.ts';
 import { CampoBusca } from './CampoBusca.tsx';
 import { ImagemDaPista } from './ImagemDaPista.tsx';
 
@@ -58,6 +60,7 @@ export type ItemDeAcontecimento = Extract<
       | 'combat.ended'
       | 'combat.vitalsChanged'
       | 'combat.vitalsUndone'
+      | 'combat.attackResolved'
       | 'audio.changed'
       | 'session.started'
       | 'session.ended';
@@ -78,6 +81,7 @@ export function ehAcontecimento(evento: EventoDaMesa): evento is ItemDeAcontecim
     evento.type === 'combat.ended' ||
     evento.type === 'combat.vitalsChanged' ||
     evento.type === 'combat.vitalsUndone' ||
+    evento.type === 'combat.attackResolved' ||
     evento.type === 'audio.changed' ||
     evento.type === 'session.started' ||
     evento.type === 'session.ended'
@@ -112,6 +116,7 @@ export function filtrarAcontecimentos(
           e.type === 'combat.ended' ||
           e.type === 'combat.vitalsChanged' ||
           e.type === 'combat.vitalsUndone' ||
+          e.type === 'combat.attackResolved' ||
           e.type === 'poi.lockChanged' ||
           e.type === 'session.started' ||
           e.type === 'session.ended'
@@ -152,6 +157,8 @@ function iconeDo(tipo: ItemDeAcontecimento['type']): NomeDoIcone {
     case 'combat.vitalsChanged':
     case 'combat.vitalsUndone':
       return 'heart';
+    case 'combat.attackResolved':
+      return 'sword';
     case 'audio.changed':
       return 'music';
   }
@@ -173,6 +180,7 @@ function categoriaDo(tipo: ItemDeAcontecimento['type']): string {
     case 'combat.ended':
     case 'combat.vitalsChanged':
     case 'combat.vitalsUndone':
+    case 'combat.attackResolved':
     case 'session.started':
     case 'session.ended':
     case 'poi.lockChanged':
@@ -546,6 +554,20 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
                           Esgotamento mental (d12 = {item.esgotamento.d12}):{' '}
                           <b>{item.esgotamento.nome}</b> · {item.esgotamento.efeito}
                         </span>
+                      )}
+                    </div>
+                  )}
+
+                  {item.type === 'combat.attackResolved' && (
+                    <div className="col" style={{ gap: 2 }}>
+                      <span className="small">
+                        <b>{item.atacanteNome}</b> atacou <b>{item.alvoNome}</b> ({item.arma}) ·{' '}
+                        {NOMES_DAS_REACOES[item.reacao]}
+                      </span>
+                      <span className="small muted">{textoDasRolagens(item)}</span>
+                      <span className="small">{textoDoDesfecho(item)}</span>
+                      {item.calculo && (
+                        <span className="small muted">{textoDoCalculo(item.calculo)}</span>
                       )}
                     </div>
                   )}

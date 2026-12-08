@@ -1,15 +1,26 @@
 // O combate no topo da mesa: a pílula com a rodada e de quem é o turno (todos veem) e, para o
-// mestre, "Iniciar combate", "Próximo turno" e "Encerrar combate", com a confirmação.
+// mestre, "Iniciar combate", "Próximo turno" e "Encerrar combate", com a confirmação. Também é daqui
+// que sai o fluxo de ataque (issue 235): "Atacar" na vez, a janela de reação de quem foi atacado, a de
+// resolução do mestre e o modo de automação (Manual, Assistido, Automático).
 import { useState } from 'react';
-import type {
-  BlocoDoEscudo,
-  ComandoDaMesa,
-  EstadoDoCombate,
-  Membro,
-  PersonagemNaMesa,
-  RespostaDoComando,
-  VisaoDaMesa,
+import {
+  MODOS_DE_AUTOMACAO,
+  type BlocoDoEscudo,
+  type ComandoDaMesa,
+  type EstadoDoCombate,
+  type Membro,
+  type ModoDeAutomacao,
+  type PersonagemNaMesa,
+  type RespostaDoComando,
+  type VisaoDaMesa,
 } from '@membrana/shared';
+import {
+  ehMeu,
+  JanelaDeReacao,
+  JanelaDeResolucao,
+  ModalAtaque,
+  NOMES_DOS_MODOS,
+} from '../../mesa/Ataque.tsx';
 import { ModalCombate } from '../../mesa/painel/ModalCombate.tsx';
 import { Button, Icon, Modal, useToast } from '../../ui/index.ts';
 
@@ -18,6 +29,8 @@ export interface CombateNoTopoProps {
   combate: EstadoDoCombate | null;
   mestre: boolean;
   meuId: string;
+  /** O personagem de quem está vendo: diz quando é a vez dele e quando ele é o alvo. */
+  meuPersonagemId?: string | null;
   membros: readonly Membro[];
   personagens: readonly PersonagemNaMesa[];
   /** As ameaças do Escudo, para o modal de iniciar combate. */
@@ -30,6 +43,7 @@ export function CombateNoTopo({
   combate,
   mestre,
   meuId,
+  meuPersonagemId = null,
   membros,
   personagens,
   ameacas,
@@ -38,7 +52,38 @@ export function CombateNoTopo({
   const avisos = useToast();
   const [modalCombate, setModalCombate] = useState(false);
   const [confirmarFim, setConfirmarFim] = useState(false);
+  const [atacando, setAtacando] = useState(false);
+  // A janela de reação fechada com "Depois" fica fechada até o próximo ataque.
+  const [reacaoAdiada, setReacaoAdiada] = useState<string | null>(null);
+  const [reagirPeloJogador, setReagirPeloJogador] = useState<string | null>(null);
   const participanteDaVez = combate ? (combate.participantes[combate.turnoIndex] ?? null) : null;
+
+  const modo: ModoDeAutomacao = combate?.modoAutomacao ?? 'assistido';
+  const ataque = combate?.ataque ?? null;
+  const alvoDoAtaque = ataque
+    ? (combate?.participantes.find((p) => p.id === ataque.alvoId) ?? null)
+    : null;
+  const souOAlvo = alvoDoAtaque !== null && ehMeu(alvoDoAtaque, meuId, meuPersonagemId);
+  // O alvo é de um jogador: ele reage; o mestre só reage por ele quando pede.
+  const alvoDeJogador = alvoDoAtaque !== null && alvoDoAtaque.tipo === 'jogador';
+  const reacaoAberta =
+    ataque?.fase === 'reacao' &&
+    ((!mestre && souOAlvo && reacaoAdiada !== ataque.id) ||
+      (mestre &&
+        (!alvoDeJogador || reagirPeloJogador === ataque.id) &&
+        reacaoAdiada !== ataque.id));
+  const podeAtacar =
+    combate !== null &&
+    modo !== 'manual' &&
+    !ataque &&
+    participanteDaVez !== null &&
+    !participanteDaVez.incapacitado &&
+    (mestre || ehMeu(participanteDaVez, meuId, meuPersonagemId));
+
+  async function trocarModo(novo: ModoDeAutomacao) {
+    const r = await enviar({ type: 'combat.setMode', modo: novo });
+    if (!r.ok) avisos.show({ type: 'err', title: 'Não deu para trocar o modo', text: r.motivo });
+  }
 
   async function proximoTurno() {
     const r = await enviar({ type: 'combat.nextTurn' });
@@ -62,6 +107,59 @@ export function CombateNoTopo({
             <b className="red">Combate · Rodada {combate.rodada}</b>
             {participanteDaVez && <span className="muted"> · Turno: {participanteDaVez.nome}</span>}
           </span>
+          {podeAtacar && (
+            <>
+              <span className="mesa-rodada-divisor" aria-hidden="true" />
+              <button
+                type="button"
+                className="mesa-rodada-btn"
+                onClick={() => {
+                  setAtacando(true);
+                }}
+              >
+                <Icon name="sword" size="sm" />
+                Atacar
+              </button>
+            </>
+          )}
+          {ataque?.fase === 'reacao' && (souOAlvo || mestre) && !reacaoAberta && (
+            <>
+              <span className="mesa-rodada-divisor" aria-hidden="true" />
+              <button
+                type="button"
+                className="mesa-rodada-btn"
+                onClick={() => {
+                  setReacaoAdiada(null);
+                  setReagirPeloJogador(ataque.id);
+                }}
+              >
+                <Icon name="shield" size="sm" />
+                {souOAlvo || !alvoDeJogador
+                  ? 'Reagir'
+                  : `Esperando ${alvoDoAtaque.nome} · reagir por ele`}
+              </button>
+            </>
+          )}
+          {mestre && (
+            <>
+              <span className="mesa-rodada-divisor" aria-hidden="true" />
+              <select
+                className="mesa-rodada-modo"
+                aria-label="Automação do combate"
+                title="Manual: tudo à mão. Assistido: o app rola e calcula, você aplica. Automático: aplica direto."
+                value={modo}
+                onChange={(e) => {
+                  void trocarModo(e.target.value as ModoDeAutomacao);
+                }}
+              >
+                {MODOS_DE_AUTOMACAO.map((m) => (
+                  <option key={m} value={m}>
+                    {NOMES_DOS_MODOS[m]}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
           {mestre && (
             <>
               <span className="mesa-rodada-divisor" aria-hidden="true" />
@@ -121,6 +219,39 @@ export function CombateNoTopo({
             avisos.show({ type: 'err', title: 'Não deu para iniciar o combate', text: motivo })
           }
         />
+      )}
+
+      {combate && atacando && participanteDaVez && (
+        <ModalAtaque
+          key={participanteDaVez.id}
+          open
+          onClose={() => {
+            setAtacando(false);
+          }}
+          combate={combate}
+          atacanteId={participanteDaVez.id}
+          mestre={mestre}
+          tokens={visao.tokens}
+          celula={visao.mapa?.grade.celula ?? 0}
+          enviar={enviar}
+        />
+      )}
+
+      {combate && ataque?.fase === 'reacao' && reacaoAberta && (
+        <JanelaDeReacao
+          key={ataque.id}
+          open
+          onClose={() => {
+            setReacaoAdiada(ataque.id);
+          }}
+          combate={combate}
+          ataque={ataque}
+          enviar={enviar}
+        />
+      )}
+
+      {mestre && combate && ataque?.fase === 'resolvido' && (
+        <JanelaDeResolucao key={ataque.id} combate={combate} ataque={ataque} enviar={enviar} />
       )}
 
       <Modal

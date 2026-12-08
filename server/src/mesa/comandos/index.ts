@@ -1,5 +1,6 @@
 // Todos os tratadores, por tipo de comando. Comando do contrato sem tratador é recusado com aviso.
 import type { ComandoValidado, EventoDaMesaSemSeq, TipoDeComando } from '@membrana/shared';
+import { tratadoresDeAtaque } from './ataque.ts';
 import { tratadoresDaCena } from './cena.ts';
 import { tratadoresDoChat } from './chat.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
@@ -25,6 +26,7 @@ const TRATADORES: Tratadores = {
   ...tratadoresDoBreu,
   ...tratadoresDaNevoa,
   ...tratadoresDeCombate,
+  ...tratadoresDeAtaque,
   ...tratadoresDeGrupo,
   ...tratadoresDeInvestigacao,
   ...tratadoresDeTranca,
