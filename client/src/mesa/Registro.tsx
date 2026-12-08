@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import {
   fatiar,
+  type EfeitoDaVida,
   nomeDaPericia,
   type ComandoDaMesa,
   type RespostaDoComando,
@@ -55,6 +56,8 @@ export type ItemDeAcontecimento = Extract<
       | 'combat.started'
       | 'combat.roundChanged'
       | 'combat.ended'
+      | 'combat.vitalsChanged'
+      | 'combat.vitalsUndone'
       | 'audio.changed'
       | 'session.started'
       | 'session.ended';
@@ -73,6 +76,8 @@ export function ehAcontecimento(evento: EventoDaMesa): evento is ItemDeAcontecim
     evento.type === 'combat.started' ||
     evento.type === 'combat.roundChanged' ||
     evento.type === 'combat.ended' ||
+    evento.type === 'combat.vitalsChanged' ||
+    evento.type === 'combat.vitalsUndone' ||
     evento.type === 'audio.changed' ||
     evento.type === 'session.started' ||
     evento.type === 'session.ended'
@@ -105,6 +110,8 @@ export function filtrarAcontecimentos(
           e.type === 'combat.started' ||
           e.type === 'combat.roundChanged' ||
           e.type === 'combat.ended' ||
+          e.type === 'combat.vitalsChanged' ||
+          e.type === 'combat.vitalsUndone' ||
           e.type === 'poi.lockChanged' ||
           e.type === 'session.started' ||
           e.type === 'session.ended'
@@ -142,6 +149,9 @@ function iconeDo(tipo: ItemDeAcontecimento['type']): NomeDoIcone {
     case 'session.started':
     case 'session.ended':
       return 'flag';
+    case 'combat.vitalsChanged':
+    case 'combat.vitalsUndone':
+      return 'heart';
     case 'audio.changed':
       return 'music';
   }
@@ -161,6 +171,8 @@ function categoriaDo(tipo: ItemDeAcontecimento['type']): string {
     case 'combat.started':
     case 'combat.roundChanged':
     case 'combat.ended':
+    case 'combat.vitalsChanged':
+    case 'combat.vitalsUndone':
     case 'session.started':
     case 'session.ended':
     case 'poi.lockChanged':
@@ -174,6 +186,29 @@ function tomDoVeredito(v: Veredito): 'ok' | 'crit' | 'ko' {
   if (v === 'critico') return 'crit';
   if (v === 'sucesso') return 'ok';
   return 'ko';
+}
+
+const EFEITO_DO_AJUSTE: Record<EfeitoDaVida, string> = {
+  caiu: 'caiu inconsciente',
+  acordou: 'acordou',
+  perturbado: 'ficou Perturbado',
+  recomposto: 'deixou de estar Perturbado',
+};
+
+/** "Zumbi sofreu 5 de dano (Machado) · caiu inconsciente"; sem o valor quando é segredo. */
+export function textoDoAjuste(item: Extract<EventoDaMesa, { type: 'combat.vitalsChanged' }>) {
+  const recurso = item.campo === 'pv' ? 'PV' : 'PD';
+  const dano = item.aplicado === undefined ? null : item.aplicado < 0;
+  const quanto = item.aplicado === undefined ? '' : ` ${String(Math.abs(item.aplicado))}`;
+  const acao =
+    dano === null
+      ? `teve os ${recurso} alterados`
+      : dano
+        ? `perdeu${quanto} ${recurso}`
+        : `recuperou${quanto} ${recurso}`;
+  const origem = item.origem ? ` (${item.origem})` : '';
+  const efeitos = item.efeitos.map((e) => ` · ${EFEITO_DO_AJUSTE[e]}`).join('');
+  return `${item.nome} ${acao}${origem}${efeitos}`;
 }
 
 function horarioDoItem(item: ItemDeAcontecimento): string {
@@ -501,6 +536,24 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
                       </span>
                       {hora && <span className="registro-hora">{hora}</span>}
                     </div>
+                  )}
+
+                  {item.type === 'combat.vitalsChanged' && (
+                    <div className="col" style={{ gap: 2 }}>
+                      <span className="small">{textoDoAjuste(item)}</span>
+                      {item.esgotamento && (
+                        <span className="small muted">
+                          Esgotamento mental (d12 = {item.esgotamento.d12}):{' '}
+                          <b>{item.esgotamento.nome}</b> · {item.esgotamento.efeito}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {item.type === 'combat.vitalsUndone' && (
+                    <span className="small">
+                      Ajuste de <b>{item.nome}</b> desfeito
+                    </span>
                   )}
 
                   {item.type === 'combat.ended' && (

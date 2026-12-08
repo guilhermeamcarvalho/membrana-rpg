@@ -58,6 +58,7 @@ import { CamadaDeDesenhoDoBreu, type PincelDoBreu, type TracoDoBreu } from './Br
 import { NevoaNasAreas } from './NevoaDaMembrana.tsx';
 import { CamadaDeProps } from './Props.tsx';
 import { CamadaDeTokens, raioDoToken } from './Tokens.tsx';
+import type { VidaNoToken } from './vidaNoToken.ts';
 
 Konva.pixelRatio = Math.min(typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1, 2);
 
@@ -102,6 +103,8 @@ export interface PalcoProps {
   aoAbrirPista?: (pistaId: string) => void;
   /** Token que está no turno atual do combate, para receber destaque no mapa. */
   turnoTokenId?: string | null;
+  /** PV e estado de cada token no combate (issue 234). */
+  vidas?: ReadonlyMap<string, VidaNoToken>;
   /** Sala que o mestre pediu para mostrar/focar no mapa. */
   salaFocada?: { salaId: string; seq: number } | null;
   /** Ponto (como uma pista vinda da Guia) que o mestre pediu para centralizar no mapa. */
@@ -146,6 +149,7 @@ export function Palco({
   aoAbrirPoi,
   aoAbrirPista,
   turnoTokenId = null,
+  vidas,
   salaFocada = null,
   pontoFocado = null,
   salaHoverId = null,
@@ -599,6 +603,7 @@ export function Palco({
             bloqueado={bloqueado}
             selecionado={selecao?.tipo === 'token' ? selecao.id : null}
             turnoTokenId={turnoTokenId}
+            {...(vidas && { vidas })}
             aoSelecionar={selecionarToken}
             enviar={enviar}
             aoRecusar={recusado}

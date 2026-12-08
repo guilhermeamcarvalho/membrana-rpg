@@ -68,6 +68,7 @@ import { FerramentaDoMestre, type EdicaoDeSalas } from './mestre/FerramentaDoMes
 import { PainelLateral, type AbaLateral } from './PainelLateral.tsx';
 import { TrilhaNoTopo } from '../../mesa/trilha/TrilhaNoTopo.tsx';
 import { ehMinhaVez, turnoAtual } from '../../mesa/turno.ts';
+import { vidaPorToken } from '../../mesa/vidaNoToken.ts';
 import { useAmeacasDoEscudo } from '../../mesa/ameacas.ts';
 import { AvisoSoNoComputador } from '../../mesa/celular/Aviso.tsx';
 import { BarraDaMesa, type AbaDoCelular } from '../../mesa/celular/BarraDaMesa.tsx';
@@ -493,6 +494,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const combate = visao?.combate?.ativo ? visao.combate : null;
   const participanteDaVez = combate ? (combate.participantes[combate.turnoIndex] ?? null) : null;
   const turnoTokenId = participanteDaVez?.tokenId ?? null;
+  const vidas = useMemo(() => vidaPorToken(combate), [combate]);
   const meuTurnoCombate = !mestre && ehMinhaVez(combate, meuId, detalhe?.meuPersonagem?.id ?? null);
   const acaoDoTurnoUsada = combate !== null && turnoAtual(combate).acaoImportante;
 
@@ -1076,6 +1078,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                 setAbaCelular('mapa');
               }}
               turnoTokenId={turnoTokenId}
+              vidas={vidas}
               salaFocada={salaFocada}
               pontoFocado={pontoFocado}
               salaHoverId={aberta?.id === 'salas' ? salaHoverId : null}

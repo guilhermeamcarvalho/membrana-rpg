@@ -14,6 +14,7 @@ import type {
   FacesDaTranca,
 } from '../regras/op2/desafios.ts';
 import { IDS_DAS_PERICIAS_OP2, type PericiaOp2 } from '../regras/op2/pericias.ts';
+import type { EfeitoDaVida, EstadoDeSaude } from '../regras/op2/vida.ts';
 import { esquemaPedidoDeTeste, esquemaTesteInformado, type RegistroDeTeste } from './teste-op2.ts';
 
 /** O maior lado de um mapa depois do upload é 4096 px; a folga cobre token na borda. */
@@ -433,8 +434,22 @@ const esquemaParticipanteCombate = z
     oculto: z.boolean().default(false),
     incapacitado: z.boolean().default(false),
     condicoes: z.array(z.string().min(1).max(40)).max(20).default([]),
+    /** Ameaça do Escudo de onde vieram PV, PD e proteção (#234). */
+    ameacaId: id.nullable().optional(),
+    // PV e PD da ameaça; para personagem de jogador, o servidor lê da ficha e ignora estes.
+    pv: z.int().min(0).max(999).optional(),
+    pvMax: z.int().min(1).max(999).optional(),
+    pd: z.int().min(0).max(999).optional(),
+    pdMax: z.int().min(0).max(999).optional(),
+    protecao: z.int().min(0).max(99).optional(),
   })
-  .strict();
+  .strict()
+  .refine((p) => p.pv === undefined || p.pvMax === undefined || p.pv <= p.pvMax, {
+    error: 'O PV passa do máximo.',
+  })
+  .refine((p) => p.pd === undefined || p.pdMax === undefined || p.pd <= p.pdMax, {
+    error: 'O PD passa do máximo.',
+  });
 
 const combatStart = comando('combat.start', {
   participantes: z.array(esquemaParticipanteCombate).min(1).max(50),
@@ -457,6 +472,20 @@ const combatUpdateParticipant = comando('combat.updateParticipant', {
 const combatReorder = comando('combat.reorder', {
   ordem: z.array(id).min(1).max(50),
 });
+const valorDoAjuste = z.int().min(1, { error: 'Diga quanto.' }).max(999);
+const recursoDoAjuste = z.enum(['pv', 'pd']).default('pv');
+const combatApplyDamage = comando('combat.applyDamage', {
+  participanteId: id,
+  valor: valorDoAjuste,
+  tipo: recursoDoAjuste,
+  origem: z.string().trim().min(1).max(80).optional(),
+});
+const combatApplyHeal = comando('combat.applyHeal', {
+  participanteId: id,
+  valor: valorDoAjuste,
+  tipo: recursoDoAjuste,
+});
+const combatUndoDamage = comando('combat.undoDamage', { registroId: id });
 
 const boardPing = comando('board.ping', { x: coordenada, y: coordenada });
 
@@ -550,6 +579,9 @@ export const esquemaComando = z.discriminatedUnion(
     combatRemoveParticipant,
     combatUpdateParticipant,
     combatReorder,
+    combatApplyDamage,
+    combatApplyHeal,
+    combatUndoDamage,
     boardPing,
     groupRequestTest,
     groupAdjustPd,
@@ -841,7 +873,39 @@ export interface ParticipanteDoCombate {
   oculto: boolean;
   incapacitado: boolean;
   condicoes: string[];
+  /** A ameaça do Escudo de onde veio a ficha (#234). */
+  ameacaId?: string | null | undefined;
+  /**
+   * PV e PD no combate (#234). Ameaça: a fonte da verdade é o combate. Personagem de jogador: o
+   * servidor lê da ficha e grava nela a cada ajuste. Sem `pvMax`, o participante não tem ficha.
+   * O jogador só recebe os números do próprio personagem; dos outros, `saude`.
+   */
+  pv?: number | undefined;
+  pvMax?: number | undefined;
+  pd?: number | undefined;
+  pdMax?: number | undefined;
+  protecao?: number | undefined;
+  /** Já rolou o Esgotamento mental neste combate (1ª vez Perturbado na cena). */
+  esgotamentoNaCena?: boolean;
+  /** Só na visão do jogador, no lugar dos números: como o participante parece estar. */
+  saude?: EstadoDeSaude;
 }
+
+/** Um ajuste de PV/PD que ainda pode ser desfeito: guarda como o participante estava. */
+export interface AjusteDaVidaNoCombate {
+  id: string;
+  participanteId: string;
+  campo: 'pv' | 'pd';
+  /** Quanto mudou de fato (negativo no dano). */
+  aplicado: number;
+  antes: Pick<
+    ParticipanteDoCombate,
+    'pv' | 'pd' | 'incapacitado' | 'condicoes' | 'esgotamentoNaCena'
+  >;
+}
+
+/** Quantos ajustes o mestre ainda pode desfazer. */
+export const AJUSTES_DESFAZIVEIS = 20;
 
 export interface EstadoDoCombate {
   ativo: boolean;
@@ -854,6 +918,8 @@ export interface EstadoDoCombate {
    * combates salvos antes do limite, que contam como turno novo.
    */
   turno?: TurnoNoCombate;
+  /** Os últimos ajustes de PV/PD, do mais antigo ao mais novo (#234). Só o mestre recebe. */
+  ajustes?: AjusteDaVidaNoCombate[];
 }
 
 export interface TurnoNoCombate {
@@ -1102,6 +1168,23 @@ export type EventoDaMesaSemSeq =
   | { type: 'combat.started'; rodada: number; participantes: number }
   | { type: 'combat.roundChanged'; rodada: number }
   | { type: 'combat.ended'; rodada: number }
+  /**
+   * PV ou PD de um participante mudou pela mesa (#234). O jogador recebe `aplicado` e
+   * `esgotamento` só do próprio personagem.
+   */
+  | {
+      type: 'combat.vitalsChanged';
+      registroId: string;
+      participanteId: string;
+      nome: string;
+      campo: 'pv' | 'pd';
+      aplicado?: number;
+      origem: string | null;
+      efeitos: EfeitoDaVida[];
+      /** Ficou Perturbado pela 1ª vez: o d12 rolado pelo servidor. */
+      esgotamento?: { d12: number; nome: string; efeito: string };
+    }
+  | { type: 'combat.vitalsUndone'; registroId: string; participanteId: string; nome: string }
   | { type: 'board.pinged'; autorId: string; x: number; y: number }
   /** O mestre abriu ou encerrou uma sessão de jogo: vão para o registro e para a linha do tempo. */
   | { type: 'session.started'; sessao: SessaoDeJogo }

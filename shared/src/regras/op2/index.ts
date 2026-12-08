@@ -17,3 +17,4 @@ export * from './exemplos.ts';
 export * from './acoes-da-cena.ts';
 export * from './investigacao.ts';
 export * from './combate.ts';
+export * from './vida.ts';

@@ -10,6 +10,7 @@ import {
   Group,
   Label,
   Layer,
+  Rect,
   Tag,
   Text,
   Transformer,
@@ -33,6 +34,7 @@ import {
   tamanhoDoToken,
 } from './interacao.ts';
 import { useImagem } from './useImagem.ts';
+import { COR_DA_SAUDE, type VidaNoToken } from './vidaNoToken.ts';
 
 export const raioDoToken = (token: TokenNaMesa, celula: number) =>
   Math.max(4, (token.tamanho * celula) / 2 - 3);
@@ -81,7 +83,9 @@ function TokenKonva({
   posicao,
   arrastavel,
   eventos,
+  vida,
 }: {
+  vida?: VidaNoToken | undefined;
   token: TokenNaMesa;
   celula: number;
   meu: boolean;
@@ -110,7 +114,7 @@ function TokenKonva({
       x={posicao.x}
       y={posicao.y}
       draggable={arrastavel}
-      opacity={token.oculto ? 0.62 : 1}
+      opacity={token.oculto ? 0.62 : vida?.incapacitado ? 0.55 : 1}
       {...eventos}
     >
       <Circle
@@ -226,7 +230,69 @@ function TokenKonva({
           listening={false}
         />
       )}
+      {vida && <MarcaDaVida vida={vida} raio={raio} />}
     </Group>
+  );
+}
+
+/**
+ * PV no token (issue 234): barra embaixo para quem tem os números; para os outros, só o ponto com a
+ * cor do estado. Caído/incapacitado ganha o aro vermelho tracejado.
+ */
+function MarcaDaVida({ vida, raio }: { vida: VidaNoToken; raio: number }) {
+  const c = cores();
+  const cor = c[COR_DA_SAUDE[vida.saude]];
+  const largura = raio * 1.6;
+  const altura = Math.max(3, raio * 0.16);
+  const y = raio + Math.max(3, raio * 0.12);
+  return (
+    <>
+      {vida.incapacitado && (
+        <Circle
+          radius={raio + 3}
+          stroke={c['red-hi']}
+          strokeWidth={2}
+          dash={[4, 3]}
+          strokeScaleEnabled={false}
+          listening={false}
+        />
+      )}
+      {vida.fracao !== null ? (
+        <>
+          <Rect
+            x={-largura / 2}
+            y={y}
+            width={largura}
+            height={altura}
+            cornerRadius={altura / 2}
+            fill={c['black-a85']}
+            listening={false}
+            perfectDrawEnabled={false}
+          />
+          <Rect
+            x={-largura / 2}
+            y={y}
+            width={largura * vida.fracao}
+            height={altura}
+            cornerRadius={altura / 2}
+            fill={cor}
+            listening={false}
+            perfectDrawEnabled={false}
+          />
+        </>
+      ) : (
+        <Circle
+          x={raio * 0.72}
+          y={raio * 0.72}
+          radius={Math.max(3, raio * 0.2)}
+          fill={cor}
+          stroke={c['black-a85']}
+          strokeWidth={1.5}
+          strokeScaleEnabled={false}
+          listening={false}
+        />
+      )}
+    </>
   );
 }
 
@@ -245,6 +311,8 @@ export interface CamadaDeTokensProps {
   bloqueado: boolean;
   selecionado: string | null;
   turnoTokenId?: string | null;
+  /** PV e estado de cada token no combate (issue 234), como o espectador pode ver. */
+  vidas?: ReadonlyMap<string, VidaNoToken>;
   aoSelecionar: (id: string) => void;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   aoRecusar: (motivo: string) => void;
@@ -263,6 +331,7 @@ export function CamadaDeTokens({
   bloqueado,
   selecionado,
   turnoTokenId = null,
+  vidas,
   aoSelecionar,
   enviar,
   aoRecusar,
@@ -312,6 +381,7 @@ export function CamadaDeTokens({
             comAlcas={comAlcas?.id === token.id}
             emFoco={sobre === token.id}
             noTurno={turnoTokenId === token.id}
+            vida={vidas?.get(token.id)}
             posicao={arrastando[token.id] ?? token}
             arrastavel={arrastavel}
             eventos={{

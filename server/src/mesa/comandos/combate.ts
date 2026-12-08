@@ -1,12 +1,17 @@
 // Modo de combate: controle exclusivo do mestre (iniciar, encerrar, avançar/voltar turno,
 // gerenciar participantes), além de `combat.finishTurn` para o jogador no próprio turno.
 import {
+  AJUSTES_DESFAZIVEIS,
+  ajustarVida,
+  migrarFicha,
   podeConduzirMesa,
+  rolarEsgotamentoMental,
   TURNO_NOVO,
   type EstadoDoCombate,
   type EventoDaMesaSemSeq,
   type ParticipanteDoCombate,
 } from '@membrana/shared';
+import { novoId } from '../../db/ids.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
 
 function exigirMestre(ctx: Contexto) {
@@ -30,6 +35,118 @@ function ordenarPorIniciativa(lista: ParticipanteDoCombate[]): ParticipanteDoCom
     if (a.tipo !== b.tipo) return a.tipo === 'jogador' ? -1 : 1;
     return 0;
   });
+}
+
+/**
+ * Participante com personagem (do jogador ou do mestre): PV e PD vêm da ficha, que é a fonte da verdade (#234). Sem ficha no caso
+ * (ou ameaça), fica com o que veio.
+ */
+function comVidaDaFicha(ctx: Contexto, p: ParticipanteDoCombate): ParticipanteDoCombate {
+  if (!p.personagemId) return p;
+  const alvo = ctx.fichaNoCaso(p.personagemId);
+  if (!alvo) return p;
+  const ficha = migrarFicha(alvo.ficha);
+  return { ...p, pv: ficha.pv, pvMax: ficha.pvMax, pd: ficha.pd, pdMax: ficha.pdMax };
+}
+
+/** Dano (valor negativo) ou cura (positivo) em PV ou PD de um participante, só pelo mestre. */
+function ajustarParticipante(
+  ctx: Contexto,
+  participanteId: string,
+  campo: 'pv' | 'pd',
+  delta: number,
+  origem: string | null,
+): EventoDaMesaSemSeq[] {
+  exigirMestre(ctx);
+  const atual = exigirCombateAtivo(ctx);
+  const achado = atual.participantes.find((p) => p.id === participanteId);
+  if (!achado) throw new Recusa('Participante não encontrado no combate.');
+  const p = comVidaDaFicha(ctx, achado);
+  const { pv, pvMax, pd, pdMax } = p;
+  if (pv === undefined || pvMax === undefined || pd === undefined || pdMax === undefined) {
+    throw new Recusa(`${p.nome} não tem PV e PD no combate.`);
+  }
+  const r = ajustarVida(
+    {
+      tipo: p.tipo,
+      pv,
+      pvMax,
+      pd,
+      pdMax,
+      incapacitado: p.incapacitado,
+      condicoes: p.condicoes,
+      ...(p.esgotamentoNaCena !== undefined && { esgotamentoNaCena: p.esgotamentoNaCena }),
+    },
+    campo,
+    delta,
+  );
+  if (r.aplicado === 0) {
+    const nome = campo === 'pv' ? 'PV' : 'PD';
+    throw new Recusa(
+      delta < 0 ? `${p.nome} já está com 0 ${nome}.` : `${p.nome} já está com o ${nome} máximo.`,
+    );
+  }
+
+  const registroId = novoId('aju');
+  const depois: ParticipanteDoCombate = {
+    ...p,
+    pv: r.vida.pv,
+    pd: r.vida.pd,
+    incapacitado: r.vida.incapacitado,
+    condicoes: r.vida.condicoes,
+    ...(r.vida.esgotamentoNaCena !== undefined && { esgotamentoNaCena: r.vida.esgotamentoNaCena }),
+  };
+  const ajustes = [
+    ...(atual.ajustes ?? []),
+    {
+      id: registroId,
+      participanteId,
+      campo,
+      aplicado: r.aplicado,
+      antes: {
+        pv,
+        pd,
+        incapacitado: p.incapacitado,
+        condicoes: p.condicoes,
+        ...(p.esgotamentoNaCena !== undefined && { esgotamentoNaCena: p.esgotamentoNaCena }),
+      },
+    },
+  ].slice(-AJUSTES_DESFAZIVEIS);
+  const combate: EstadoDoCombate = {
+    ...atual,
+    participantes: atual.participantes.map((x) => (x.id === participanteId ? depois : x)),
+    ajustes,
+  };
+  ctx.estado.combate = combate;
+
+  const esgotamento = r.pedeEsgotamento ? rolarEsgotamentoMental(ctx.sorteio) : null;
+  const eventos: EventoDaMesaSemSeq[] = [
+    { type: 'combat.updated', combate },
+    {
+      type: 'combat.vitalsChanged',
+      registroId,
+      participanteId,
+      nome: p.nome,
+      campo,
+      aplicado: r.aplicado,
+      origem,
+      efeitos: r.efeitos,
+      ...(esgotamento && {
+        esgotamento: { d12: esgotamento.d12, nome: esgotamento.nome, efeito: esgotamento.efeito },
+      }),
+    },
+  ];
+  // Por último: só grava na ficha quando nada mais pode recusar.
+  if (p.personagemId && ctx.fichaNoCaso(p.personagemId)) {
+    ctx.ajustarRecurso?.(p.personagemId, campo, r.aplicado);
+    eventos.push({
+      type: 'character.changed',
+      campanhaId: ctx.campanha.id,
+      personagemId: p.personagemId,
+      removido: false,
+    });
+  }
+  return eventos;
 }
 
 /**
@@ -93,7 +210,7 @@ function voltarTurno(combate: EstadoDoCombate): { combate: EstadoDoCombate; mudo
 export const tratadoresDeCombate: Tratadores = {
   'combat.start'(ctx, cmd) {
     exigirMestre(ctx);
-    const ordenados = ordenarPorIniciativa(cmd.participantes);
+    const ordenados = ordenarPorIniciativa(cmd.participantes.map((p) => comVidaDaFicha(ctx, p)));
     const primeiroAtivo = ordenados.findIndex((p) => !p.incapacitado);
     const novo: EstadoDoCombate = {
       ativo: true,
@@ -165,7 +282,10 @@ export const tratadoresDeCombate: Tratadores = {
       throw new Recusa('Este participante já está no combate.');
     }
     const ativoId = atual.participantes[atual.turnoIndex]?.id;
-    const novaLista = ordenarPorIniciativa([...atual.participantes, cmd.participante]);
+    const novaLista = ordenarPorIniciativa([
+      ...atual.participantes,
+      comVidaDaFicha(ctx, cmd.participante),
+    ]);
     const novoIdx = ativoId ? novaLista.findIndex((p) => p.id === ativoId) : 0;
     const combate: EstadoDoCombate = {
       ...atual,
@@ -255,5 +375,57 @@ export const tratadoresDeCombate: Tratadores = {
     };
     ctx.estado.combate = combate;
     return [{ type: 'combat.updated', combate }];
+  },
+
+  'combat.applyDamage'(ctx, cmd) {
+    return ajustarParticipante(ctx, cmd.participanteId, cmd.tipo, -cmd.valor, cmd.origem ?? null);
+  },
+
+  'combat.applyHeal'(ctx, cmd) {
+    return ajustarParticipante(ctx, cmd.participanteId, cmd.tipo, cmd.valor, null);
+  },
+
+  /** Desfaz o último ajuste de PV/PD de um participante (e o que ele disparou sozinho). */
+  'combat.undoDamage'(ctx, cmd) {
+    exigirMestre(ctx);
+    const atual = exigirCombateAtivo(ctx);
+    const ajustes = atual.ajustes ?? [];
+    const ajuste = ajustes.find((a) => a.id === cmd.registroId);
+    if (!ajuste) throw new Recusa('Esse ajuste não pode mais ser desfeito.');
+    const posteriores = ajustes.filter(
+      (a) =>
+        a.participanteId === ajuste.participanteId && ajustes.indexOf(a) > ajustes.indexOf(ajuste),
+    );
+    if (posteriores.length > 0) throw new Recusa('Desfaça antes o ajuste mais recente.');
+    const p = atual.participantes.find((x) => x.id === ajuste.participanteId);
+    if (!p) throw new Recusa('Participante não encontrado no combate.');
+
+    const restaurado: ParticipanteDoCombate = { ...p, ...ajuste.antes };
+    if (ajuste.antes.esgotamentoNaCena === undefined) delete restaurado.esgotamentoNaCena;
+    const combate: EstadoDoCombate = {
+      ...atual,
+      participantes: atual.participantes.map((x) => (x.id === p.id ? restaurado : x)),
+      ajustes: ajustes.filter((a) => a.id !== ajuste.id),
+    };
+    ctx.estado.combate = combate;
+    const eventos: EventoDaMesaSemSeq[] = [
+      { type: 'combat.updated', combate },
+      {
+        type: 'combat.vitalsUndone',
+        registroId: ajuste.id,
+        participanteId: p.id,
+        nome: p.nome,
+      },
+    ];
+    if (p.personagemId && ctx.fichaNoCaso(p.personagemId)) {
+      ctx.ajustarRecurso?.(p.personagemId, ajuste.campo, -ajuste.aplicado);
+      eventos.push({
+        type: 'character.changed',
+        campanhaId: ctx.campanha.id,
+        personagemId: p.personagemId,
+        removido: false,
+      });
+    }
+    return eventos;
   },
 };

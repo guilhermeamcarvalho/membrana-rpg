@@ -83,6 +83,13 @@ function montarLinhasIniciais(
       oculto: tokenCorrespondente.oculto,
       incapacitado: false,
       condicoes: [],
+      // PV e PD cheios no começo da luta: daqui em diante, a fonte é o combate (issue 234).
+      ameacaId: a.id,
+      pv: a.ficha.pvMax,
+      pvMax: a.ficha.pvMax,
+      pd: a.ficha.pdMax,
+      pdMax: a.ficha.pdMax,
+      ...(a.ficha.rd !== undefined && { protecao: a.ficha.rd }),
       incluido: true,
       dadoA: a.ficha.fisico,
       dadoB: a.ficha.percepcao ?? 'd4',
