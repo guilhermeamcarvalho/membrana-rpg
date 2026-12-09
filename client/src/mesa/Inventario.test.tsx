@@ -5,7 +5,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import {
   armasDosItens,
   ITENS_PRONTOS,
+  type FichaOp2,
   type ItemDaFicha,
+  type ItemDoMestre,
   type UsoDeItem,
   type VisaoDaMesa,
 } from '@membrana/shared';
@@ -264,5 +266,228 @@ describe('aba Itens da mesa', () => {
         itemId: 'colete',
       });
     });
+  });
+});
+
+describe('Entregar do Escudo (mestre)', () => {
+  const FACAO: ItemDoMestre = {
+    id: 'itm_1',
+    nome: 'Facão',
+    categoria: 'Armas',
+    espacos: 1,
+    descricao: 'Corta mato e gente.',
+    dados: [{ rotulo: 'Dano', expressao: 'RA+2' }],
+    criadoEm: '2026-12-01T10:00:00.000Z',
+  };
+  const LANTERNA: ItemDoMestre = { ...FACAO, id: 'itm_2', nome: 'Lanterna', categoria: 'Luz' };
+  const DAVI = personagem({}, { nome: 'Davi Moreira', itens: [] });
+  const EVA = personagem({ id: 'chr_eva' }, { nome: 'Eva Lins', itens: [] });
+  const MESTRE: VisaoDaMesa = { ...VISAO, papel: 'mestre' };
+
+  function abrirComoMestre(rotas: Parameters<typeof servidor>[0] = {}, meus = [FACAO, LANTERNA]) {
+    const chamadas = servidor({
+      'GET /api/me/itens': json(200, { itens: meus }),
+      'GET /api/personagens/chr_davi': json(200, { personagem: DAVI }),
+      'GET /api/personagens/chr_eva': json(200, { personagem: EVA }),
+      'PUT /api/personagens/chr_davi': (c) => {
+        const { ficha } = c.corpo as { ficha: FichaOp2 };
+        return json(200, { personagem: { ...DAVI, ficha } });
+      },
+      ...rotas,
+    });
+    render(
+      <ToastProvider>
+        <AbaItens
+          personagemId={null}
+          versao={0}
+          mesa={{
+            visao: MESTRE,
+            meuId: 'usr_9',
+            personagens: PERSONAGENS,
+            versoes: {},
+            enviar: vi.fn().mockResolvedValue({ ok: true }),
+          }}
+        />
+      </ToastProvider>,
+    );
+    return chamadas;
+  }
+
+  const secao = () => screen.getByRole('region', { name: 'Entregar do Escudo' });
+
+  it('entrega o item do Escudo ao personagem escolhido, com aviso', async () => {
+    const chamadas = abrirComoMestre();
+    fireEvent.click(await within(secao()).findByRole('button', { name: 'Entregar Facão a Davi' }));
+    await screen.findByText('Facão entregue a Davi');
+    const put = chamadas.find((c) => c.metodo === 'PUT');
+    expect((put?.corpo as { ficha: FichaOp2 }).ficha.itens.at(-1)).toMatchObject({
+      nome: 'Facão',
+      espacos: 1,
+      categoria: 'Armas',
+    });
+  });
+
+  it('trocar o personagem no seletor muda quem recebe', async () => {
+    abrirComoMestre();
+    await within(secao()).findByRole('button', { name: 'Entregar Facão a Davi' });
+    fireEvent.change(screen.getByLabelText('Itens de qual personagem'), {
+      target: { value: 'chr_eva' },
+    });
+    expect(
+      await within(secao()).findByRole('button', { name: 'Entregar Facão a Eva' }),
+    ).toBeTruthy();
+  });
+
+  it('sem espaço, o botão fica desativado e diz por quê', async () => {
+    const lotado = personagem(
+      {},
+      {
+        nome: 'Davi Moreira',
+        atributos: { fisico: 'd4', mente: 'd6', emocao: 'd6' },
+        itens: [{ id: 'i1', nome: 'Mochila cheia', descricao: '', espacos: 9 }],
+      },
+    );
+    abrirComoMestre({ 'GET /api/personagens/chr_davi': json(200, { personagem: lotado }) });
+    const botao = await within(secao()).findByRole<HTMLButtonElement>('button', {
+      name: 'Entregar Facão a Davi',
+    });
+    expect(botao.disabled).toBe(true);
+    expect(within(secao()).getAllByText(/Sem espaço no inventário de Davi/)).not.toHaveLength(0);
+  });
+
+  it('busca filtra os itens do Escudo', async () => {
+    abrirComoMestre();
+    await within(secao()).findByText('Lanterna');
+    fireEvent.change(within(secao()).getByLabelText('Buscar no Escudo'), {
+      target: { value: 'fac' },
+    });
+    expect(within(secao()).queryByText('Lanterna')).toBeNull();
+    expect(within(secao()).getByText('Facão')).toBeTruthy();
+  });
+
+  it('com o Escudo vazio, avisa onde cadastrar', async () => {
+    abrirComoMestre({}, []);
+    expect(await within(secao()).findByText(/Nenhum item no Escudo/)).toBeTruthy();
+  });
+
+  it('o jogador não vê a seção', async () => {
+    abrirAba();
+    await screen.findByRole('region', { name: 'Na mochila' });
+    expect(screen.queryByRole('region', { name: 'Entregar do Escudo' })).toBeNull();
+  });
+});
+
+describe('filtro por categoria do Entregar do Escudo', () => {
+  it('mostra só os itens da categoria escolhida, com Outros para os sem categoria', async () => {
+    servidor({
+      'GET /api/me/itens': json(200, {
+        itens: [
+          {
+            id: 'a',
+            nome: 'Facão',
+            categoria: 'Armas',
+            espacos: 1,
+            descricao: '',
+            dados: [],
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+          {
+            id: 'b',
+            nome: 'Lanterna',
+            categoria: 'Luz',
+            espacos: 1,
+            descricao: '',
+            dados: [],
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+          {
+            id: 'c',
+            nome: 'Amuleto',
+            categoria: '',
+            espacos: 0,
+            descricao: '',
+            dados: [],
+            criadoEm: '2026-12-01T10:00:00.000Z',
+          },
+        ] satisfies ItemDoMestre[],
+      }),
+      'GET /api/personagens/chr_davi': json(200, { personagem: personagem({}, { itens: [] }) }),
+    });
+    render(
+      <ToastProvider>
+        <AbaItens
+          personagemId={null}
+          versao={0}
+          mesa={{
+            visao: { ...VISAO, papel: 'mestre' },
+            meuId: 'usr_9',
+            personagens: PERSONAGENS,
+            versoes: {},
+            enviar: vi.fn().mockResolvedValue({ ok: true }),
+          }}
+        />
+      </ToastProvider>,
+    );
+    const secao = await screen.findByRole('region', { name: 'Entregar do Escudo' });
+    const filtro = await within(secao).findByLabelText<HTMLSelectElement>('Categoria do Escudo');
+    expect([...filtro.options].map((o) => o.textContent)).toEqual([
+      'Todas as categorias (3)',
+      'Armas (1)',
+      'Luz (1)',
+      'Outros (1)',
+    ]);
+    fireEvent.change(filtro, { target: { value: 'Luz' } });
+    expect(within(secao).getByText('Lanterna')).toBeTruthy();
+    expect(within(secao).queryByText('Facão')).toBeNull();
+    fireEvent.change(filtro, { target: { value: 'Outros' } });
+    expect(within(secao).getByText('Amuleto')).toBeTruthy();
+    expect(within(secao).queryByText('Lanterna')).toBeNull();
+  });
+});
+
+describe('paginação do Entregar do Escudo', () => {
+  it('mostra 8 por página, navega e volta à primeira ao buscar', async () => {
+    const itens: ItemDoMestre[] = Array.from({ length: 10 }, (_, i) => ({
+      id: `itm_${String(i)}`,
+      nome: `Item ${String(i + 1).padStart(2, '0')}`,
+      categoria: 'Armas',
+      espacos: 0,
+      descricao: '',
+      dados: [],
+      criadoEm: '2026-12-01T10:00:00.000Z',
+    }));
+    servidor({
+      'GET /api/me/itens': json(200, { itens }),
+      'GET /api/personagens/chr_davi': json(200, { personagem: personagem({}, { itens: [] }) }),
+    });
+    render(
+      <ToastProvider>
+        <AbaItens
+          personagemId={null}
+          versao={0}
+          mesa={{
+            visao: { ...VISAO, papel: 'mestre' },
+            meuId: 'usr_9',
+            personagens: PERSONAGENS,
+            versoes: {},
+            enviar: vi.fn().mockResolvedValue({ ok: true }),
+          }}
+        />
+      </ToastProvider>,
+    );
+    const secao = await screen.findByRole('region', { name: 'Entregar do Escudo' });
+    await within(secao).findByText('Item 01');
+    expect(within(secao).getAllByText(/^Item \d+$/)).toHaveLength(8);
+    expect(within(secao).queryByText('Item 09')).toBeNull();
+
+    const paginas = within(secao).getByRole('navigation', { name: 'Páginas do Escudo' });
+    fireEvent.click(within(paginas).getByRole('button', { name: /Próxima/ }));
+    expect(within(secao).getByText('Item 10')).toBeTruthy();
+    expect(within(secao).queryByText('Item 01')).toBeNull();
+
+    fireEvent.change(within(secao).getByLabelText('Buscar no Escudo'), {
+      target: { value: 'item 0' },
+    });
+    expect(within(secao).getByText('Item 01')).toBeTruthy();
   });
 });

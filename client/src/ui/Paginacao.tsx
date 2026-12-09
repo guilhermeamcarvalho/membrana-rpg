@@ -1,5 +1,6 @@
 // Barra de páginas numeradas: "‹ Anterior · 1 … 5 6 7 … 12 · Próxima ›". Com uma página só, some.
-// No celular, os números somem e fica "Página 6 de 12" entre as setas (ui.css).
+// No celular, os números somem e fica "Página 6 de 12" entre as setas (ui.css). Em painel estreito
+// numa tela larga, `compacta` faz o mesmo, com as setas só de ícone.
 import { numerosDaPaginacao, type Pagina } from '@membrana/shared';
 import { cx } from './cx.ts';
 import { Icon } from './Icon.tsx';
@@ -12,6 +13,8 @@ export interface PaginacaoProps {
   /** Enquanto a página nova carrega, os botões ficam desligados. */
   carregando?: boolean;
   className?: string;
+  /** Só setas e "6 de 12", para colunas estreitas (painéis da mesa) em qualquer tela. */
+  compacta?: boolean;
 }
 
 export function Paginacao({
@@ -20,13 +23,14 @@ export function Paginacao({
   rotulo = 'Páginas',
   carregando = false,
   className,
+  compacta = false,
 }: PaginacaoProps) {
   if (paginas <= 1) return null;
   const ir = (n: number) => () => {
     if (n !== pagina) aoMudar(n);
   };
   return (
-    <nav className={cx('paginacao', className)} aria-label={rotulo}>
+    <nav className={cx('paginacao', compacta && 'compacta', className)} aria-label={rotulo}>
       <button
         type="button"
         className="paginacao-seta"

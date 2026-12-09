@@ -36,4 +36,17 @@ describe('Paginacao', () => {
     expect(screen.getByRole('button', { name: 'Página 3' }).hasAttribute('disabled')).toBe(true);
     expect(screen.getByRole('button', { name: /Próxima/ }).hasAttribute('disabled')).toBe(true);
   });
+
+  it('compacta marca a barra e mantém o nome das setas para o leitor de tela', () => {
+    const aoMudar = vi.fn();
+    render(
+      <Paginacao pagina={{ pagina: 3, paginas: 5 }} aoMudar={aoMudar} rotulo="Páginas" compacta />,
+    );
+    expect(screen.getByRole('navigation', { name: 'Páginas' }).classList.contains('compacta')).toBe(
+      true,
+    );
+    expect(screen.getByText('3 de 5')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Próxima/ }));
+    expect(aoMudar).toHaveBeenCalledWith(4);
+  });
 });

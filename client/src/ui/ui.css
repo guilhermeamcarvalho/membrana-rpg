@@ -1578,6 +1578,37 @@ input.fld.paper:-webkit-autofill:focus {
   display: none;
 }
 
+/* Compacta (painéis estreitos, em qualquer tela): as setas só com o ícone e "3 de 5" no meio. */
+.paginacao.compacta {
+  justify-content: space-between;
+}
+
+.paginacao.compacta .paginacao-numeros {
+  display: none;
+}
+
+.paginacao.compacta .paginacao-onde {
+  display: inline;
+}
+
+.paginacao.compacta .paginacao-seta {
+  /* Prende o texto escondido no botão: solto, ele escapa da coluna com rolagem e estica a página. */
+  position: relative;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+}
+
+/* O texto da seta sai da vista, mas continua sendo o nome do botão para o leitor de tela. */
+.paginacao.compacta .paginacao-seta > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* No celular: só as setas e "6 de 12", para caber numa linha com alvos de toque grandes. */
 @media (max-width: 480px) {
   .paginacao {
