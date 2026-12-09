@@ -341,6 +341,57 @@ const poiUpdate = comando('poi.update', {
 }).refine(algumCampo('poiId'), NADA_PARA_MUDAR);
 const poiDelete = comando('poi.delete', { poiId: id });
 
+/* ---------- Passagens entre cenas (#230) ---------- */
+
+/** O desenho da passagem no mapa. */
+export const ICONES_DE_PASSAGEM = [
+  'porta',
+  'escada',
+  'elevador',
+  'entrada',
+  'saida',
+  'passagem',
+] as const;
+export type IconeDaPassagem = (typeof ICONES_DE_PASSAGEM)[number];
+/** Quem pode atravessar: só o mestre, o jogador pede ao mestre, ou qualquer um. */
+export const ACESSOS_DE_PASSAGEM = ['mestre', 'pedir', 'livre'] as const;
+export type AcessoDaPassagem = (typeof ACESSOS_DE_PASSAGEM)[number];
+const esquemaIconeDaPassagem = z.enum(ICONES_DE_PASSAGEM, {
+  error: 'Escolha um dos ícones de passagem.',
+});
+const esquemaAcessoDaPassagem = z.enum(ACESSOS_DE_PASSAGEM, {
+  error: 'Escolha quem pode usar a passagem.',
+});
+
+const portalCreate = comando('portal.create', {
+  destinoMapaId: id,
+  rotulo: nomeCurto,
+  icone: esquemaIconeDaPassagem.optional(),
+  x: coordenada,
+  y: coordenada,
+  acesso: esquemaAcessoDaPassagem.optional(),
+  oculto: z.boolean().optional(),
+  trazerGrupo: z.boolean().optional(),
+  /** Cria também, na cena de destino, a passagem que volta para cá. */
+  criarVolta: z.boolean().optional(),
+});
+const portalUpdate = comando('portal.update', {
+  passagemId: id,
+  destinoMapaId: id.optional(),
+  rotulo: nomeCurto.optional(),
+  icone: esquemaIconeDaPassagem.optional(),
+  x: coordenada.optional(),
+  y: coordenada.optional(),
+  /** Onde o grupo aparece na cena de destino; nulo volta ao padrão. */
+  chegada: esquemaPonto.nullable().optional(),
+  acesso: esquemaAcessoDaPassagem.optional(),
+  oculto: z.boolean().optional(),
+  trazerGrupo: z.boolean().optional(),
+}).refine(algumCampo('passagemId'), NADA_PARA_MUDAR);
+const portalDelete = comando('portal.delete', { passagemId: id });
+/** Atravessar: a cena de destino vai para a mesa (e o grupo junto, se a passagem trouxer). */
+const portalEnter = comando('portal.enter', { passagemId: id });
+
 // Pistas (Fase 3).
 const clueCreate = comando('clue.create', {
   titulo: nomeCurto,
@@ -666,6 +717,10 @@ export const esquemaComando = z.discriminatedUnion(
     poiCreate,
     poiUpdate,
     poiDelete,
+    portalCreate,
+    portalUpdate,
+    portalDelete,
+    portalEnter,
     clueCreate,
     clueUpdate,
     clueDelete,
@@ -745,6 +800,8 @@ const ROTULOS: Record<string, string> = {
   pistaId: 'pista',
   personagemId: 'personagem',
   poiId: 'ponto de interesse',
+  passagemId: 'passagem',
+  destinoMapaId: 'cena de destino',
   faixaId: 'faixa',
   aliadoId: 'aliado',
   pedidoId: 'pedido',
@@ -1200,6 +1257,8 @@ export interface EstadoDaMesa {
   nevoaAreas: AreaDeNevoa[];
   salas: SalaNaMesa[];
   pois: PoiNaMesa[];
+  /** As passagens do mapa ativo para outras cenas (#230). */
+  passagens: PassagemNaMesa[];
   pistas: PistaNaMesa[];
   comAlguem: PistaComAlguem[];
   combate?: EstadoDoCombate | null;
@@ -1274,6 +1333,7 @@ export function estadoVazioDaMesa(): EstadoDaMesa {
     nevoaAreas: [],
     salas: [],
     pois: [],
+    passagens: [],
     pistas: [],
     comAlguem: [],
     combate: null,
@@ -1285,6 +1345,35 @@ export function estadoVazioDaMesa(): EstadoDaMesa {
     sessoes: 0,
   };
 }
+
+/**
+ * Uma passagem (#230): um ponto no mapa ativo que leva a outra cena do caso. `x` e `y` são o
+ * centro, em pixels do mapa.
+ */
+export interface PassagemNaMesa {
+  id: string;
+  destinoMapaId: string;
+  rotulo: string;
+  icone: IconeDaPassagem;
+  x: number;
+  y: number;
+  /**
+   * Onde o grupo aparece na cena de destino. Nula: na passagem de lá que volta para cá ou, sem
+   * ela, no meio do mapa.
+   */
+  chegada: Ponto | null;
+  /** Atravessar leva os tokens do grupo para a chegada. */
+  trazerGrupo: boolean;
+  /** Escondida dos jogadores até o mestre revelar. */
+  oculto: boolean;
+  acesso: AcessoDaPassagem;
+}
+
+/** A passagem como o jogador recebe: sem o destino, a chegada e o resto da configuração. */
+export type PassagemParaJogador = Pick<
+  PassagemNaMesa,
+  'id' | 'rotulo' | 'icone' | 'x' | 'y' | 'acesso'
+>;
 
 /** Uma pista no mapa como o jogador recebe: sem a nota do mestre; não descoberta, só a tarja. */
 export type PistaParaJogador =
@@ -1320,6 +1409,7 @@ export interface VisaoDaMesa {
   nevoa: number;
   nevoaAreas: AreaDeNevoa[];
   pois: (PoiNaMesa | PoiParaJogador)[];
+  passagens: (PassagemNaMesa | PassagemParaJogador)[];
   pistas: (PistaNaMesa | PistaParaJogador)[];
   inventario: ItemDoInventario[];
   combate?: EstadoDoCombate | null;
@@ -1373,6 +1463,12 @@ export type EventoDaMesaSemSeq =
   | { type: 'map.changed'; mapa: MapaNaMesa }
   | { type: 'room.updated'; salaId: string; sala: SalaNaMesa | null }
   | { type: 'poi.changed'; poiId: string; poi: PoiNaMesa | PoiParaJogador | null }
+  /** Passagem criada, mudada ou (com `passagem: null`) apagada; ou sumiu da vista de quem recebe. */
+  | {
+      type: 'portal.changed';
+      passagemId: string;
+      passagem: PassagemNaMesa | PassagemParaJogador | null;
+    }
   | { type: 'clue.changed'; pistaId: string; pista: PistaNaMesa | PistaParaJogador | null }
   | { type: 'clue.received'; item: ItemDoInventario }
   | { type: 'clue.revoked'; pistaId: string; personagemId: string }

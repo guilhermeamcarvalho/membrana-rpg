@@ -35,6 +35,7 @@ const visao = (campos: Partial<VisaoDaMesa> = {}): VisaoDaMesa => ({
   nevoa: 0,
   nevoaAreas: [],
   pois: [],
+  passagens: [],
   pistas: [],
   inventario: [],
   trilha: null,
@@ -64,6 +65,33 @@ describe('aplicarEvento', () => {
     expect(aplicar(mesa, { type: 'token.moved', tokenId: 'tok_1', x: 99, y: 99, seq: 9 })).toBe(
       mesa,
     );
+  });
+
+  it('passagem: criada, mudada e apagada (issue 230)', () => {
+    const passagem = {
+      id: 'prt_1',
+      rotulo: 'Escada para o porão',
+      icone: 'escada' as const,
+      x: 10,
+      y: 20,
+      acesso: 'livre' as const,
+    };
+    let mesa = aplicar(comEstado(), {
+      type: 'portal.changed',
+      passagemId: 'prt_1',
+      passagem,
+      seq: 6,
+    });
+    expect(mesa.visao?.passagens).toEqual([passagem]);
+    mesa = aplicar(mesa, {
+      type: 'portal.changed',
+      passagemId: 'prt_1',
+      passagem: { ...passagem, x: 99 },
+      seq: 7,
+    });
+    expect(mesa.visao?.passagens).toEqual([{ ...passagem, x: 99 }]);
+    mesa = aplicar(mesa, { type: 'portal.changed', passagemId: 'prt_1', passagem: null, seq: 8 });
+    expect(mesa.visao?.passagens).toEqual([]);
   });
 
   it('movimento: arrasto provisório e posição final', () => {

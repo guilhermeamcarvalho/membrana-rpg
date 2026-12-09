@@ -313,6 +313,16 @@ export function aplicarEvento(mesa: MesaNoCliente, evento: EventoDaMesa): MesaNo
           pois: trocar(visao.pois, evento.poiId, evento.poi).sort((a, b) => a.numero - b.numero),
         },
       };
+    case 'portal.changed':
+      return {
+        ...mesa,
+        seq,
+        eventos,
+        visao: {
+          ...visao,
+          passagens: trocar(visao.passagens, evento.passagemId, evento.passagem),
+        },
+      };
     case 'poi.infoRevealed':
       return {
         ...mesa,

@@ -80,6 +80,8 @@ export interface DependenciasDaMesa {
   marcarUsadaNaCena?: Contexto['marcarUsadaNaCena'];
   /** Muda a ficha do personagem (itens na mesa). */
   mudarFicha?: Contexto['mudarFicha'];
+  /** Grava uma passagem numa cena fora da mesa (a volta). */
+  gravarPassagemEm?: Contexto['gravarPassagemEm'];
   /** O sorteio dos dados; sem ele, usa o criptográfico. */
   sorteio?: Rng;
   /**
@@ -154,6 +156,7 @@ export class Mesa {
           ...(this.#deps.ajustarRecurso && { ajustarRecurso: this.#deps.ajustarRecurso }),
           ...(this.#deps.marcarUsadaNaCena && { marcarUsadaNaCena: this.#deps.marcarUsadaNaCena }),
           ...(this.#deps.mudarFicha && { mudarFicha: this.#deps.mudarFicha }),
+          ...(this.#deps.gravarPassagemEm && { gravarPassagemEm: this.#deps.gravarPassagemEm }),
         },
         validacao.comando,
       );

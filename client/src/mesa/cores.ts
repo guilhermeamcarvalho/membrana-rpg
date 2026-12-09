@@ -12,6 +12,7 @@ const NOMES = [
   'map-darkness',
   'map-poi-vidro',
   'map-poi-descoberto',
+  'map-passagem',
   'map-ouro',
   'map-texto',
   'red-a40',

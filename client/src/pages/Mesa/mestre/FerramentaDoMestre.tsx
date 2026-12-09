@@ -4,6 +4,7 @@ import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type {
   ComandoDaMesa,
   MapaNaMesa,
+  PassagemNaMesa,
   PersonagemNaMesa,
   PoiNaMesa,
   RespostaDoComando,
@@ -16,6 +17,7 @@ import { FerramentaDoBreu } from '../../../mesa/painel/Breu.tsx';
 import { FerramentaDaNevoa, type PincelDaNevoa } from '../../../mesa/painel/Nevoa.tsx';
 import { NovoProp } from '../../../mesa/painel/NovoProp.tsx';
 import { Npcs } from '../../../mesa/painel/Npcs.tsx';
+import { FerramentaDePassagens } from '../../../mesa/painel/Passagens.tsx';
 import { FerramentaDePistas } from '../../../mesa/painel/Pistas.tsx';
 import { FerramentaDaTrilha } from '../../../mesa/painel/Trilha.tsx';
 import { FerramentaDeSalas, type TracoDaSala } from '../../../mesa/Salas.tsx';
@@ -58,6 +60,8 @@ export interface FerramentaDoMestreProps {
   /** Escolher no mapa onde fica o ponto de interesse ou a pista. */
   aoEscolherPoi: (aoClicar: (ponto: Ponto) => void) => void;
   aoEscolherPista: (aoClicar: (ponto: Ponto) => void) => void;
+  /** Escolher no mapa onde fica a passagem nova (issue 230). */
+  aoEscolherPassagem: (aoClicar: (ponto: Ponto) => void) => void;
   pistaEmEdicao?: { pistaId: string; seq: number } | null;
 }
 
@@ -80,6 +84,7 @@ export function FerramentaDoMestre({
   aoTrazerGrupo,
   aoEscolherPoi,
   aoEscolherPista,
+  aoEscolherPassagem,
   pistaEmEdicao = null,
 }: FerramentaDoMestreProps) {
   switch (ferramenta) {
@@ -154,6 +159,16 @@ export function FerramentaDoMestre({
           centroRef={centroRef}
           aoEscolherNoMapa={aoEscolherPista}
           pistaEmEdicao={pistaEmEdicao}
+        />
+      );
+    case 'passagens':
+      return (
+        <FerramentaDePassagens
+          passagens={visao.passagens.filter((p): p is PassagemNaMesa => 'destinoMapaId' in p)}
+          mapa={comMapa?.mapa ?? null}
+          cenas={mapasDoCaso}
+          enviar={enviar}
+          aoEscolherNoMapa={aoEscolherPassagem}
         />
       );
     case 'nevoa':

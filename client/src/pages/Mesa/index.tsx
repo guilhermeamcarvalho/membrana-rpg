@@ -23,6 +23,7 @@ import { mesclarEventosRegistrados } from '../../mesa/estado.ts';
 import { enviarImagemDaMesa, nomeDoArquivoSemExtensao } from '../../mesa/imagens.ts';
 import { dentroDoMapa } from '../../mesa/interacao.ts';
 import { CartaoPista } from '../../mesa/CartaoPista.tsx';
+import { CartaoPassagem } from '../../mesa/CartaoPassagem.tsx';
 import { CartaoPoi } from '../../mesa/CartaoPoi.tsx';
 import type { ModoDoPalco } from '../../mesa/medicao.ts';
 import { descreverNevoa, NevoaDaMembrana } from '../../mesa/NevoaDaMembrana.tsx';
@@ -179,6 +180,10 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const [prepararAberto, setPrepararAberto] = useState(true);
   const [escolhendoPoi, setEscolhendoPoi] = useState<((ponto: Ponto) => void) | null>(null);
   const [escolhendoPista, setEscolhendoPista] = useState<((ponto: Ponto) => void) | null>(null);
+  const [escolhendoPassagem, setEscolhendoPassagem] = useState<((ponto: Ponto) => void) | null>(
+    null,
+  );
+  const [passagemAbertaId, setPassagemAbertaId] = useState<string | null>(null);
   const [poiAbertoId, setPoiAbertoId] = useState<string | null>(null);
   const [pistaAbertaId, setPistaAbertaId] = useState<string | null>(null);
   const [modo, setModo] = useState<ModoDoPalco>('mover');
@@ -336,12 +341,22 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
       const alvo = e.target as HTMLElement | null;
       if (alvo && ['INPUT', 'TEXTAREA', 'SELECT'].includes(alvo.tagName)) return;
       if (e.key === 'Escape') {
-        if (escolhendoGrupo || escolhendoPoi || escolhendoPista || poiAbertoId || pistaAbertaId) {
+        if (
+          escolhendoGrupo ||
+          escolhendoPoi ||
+          escolhendoPista ||
+          escolhendoPassagem ||
+          poiAbertoId ||
+          pistaAbertaId ||
+          passagemAbertaId
+        ) {
           setEscolhendoGrupo(false);
           setEscolhendoPoi(null);
           setEscolhendoPista(null);
+          setEscolhendoPassagem(null);
           setPoiAbertoId(null);
           setPistaAbertaId(null);
+          setPassagemAbertaId(null);
         } else if (modo !== 'mover') {
           setModo('mover');
         } else {
@@ -403,8 +418,10 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     escolhendoGrupo,
     escolhendoPoi,
     escolhendoPista,
+    escolhendoPassagem,
     poiAbertoId,
     pistaAbertaId,
+    passagemAbertaId,
     modo,
     enviar,
     avisos,
@@ -506,6 +523,10 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     () => alvosParaVerComo(detalhe?.membros ?? [], personagens),
     [detalhe?.membros, personagens],
   );
+  const nomesDasCenas = useMemo(
+    () => Object.fromEntries(mapasDoCaso.map((m) => [m.id, m.nome])),
+    [mapasDoCaso],
+  );
   const visaoNoPalco = useMemo(
     () => (visao && mestre && vendoComo ? projetarVisaoComoJogador(visao, vendoComo) : visao),
     [visao, mestre, vendoComo],
@@ -556,6 +577,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     escolhendoGrupo ||
     escolhendoPoi !== null ||
     escolhendoPista !== null ||
+    escolhendoPassagem !== null ||
     aberta?.id === 'breu' ||
     (aberta?.id === 'salas' && (adicionandoSala || salaEmReajusteId !== null))
       ? null
@@ -1050,7 +1072,13 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                           setEscolhendoPista(null);
                           aoClicar(ponto);
                         }
-                      : null
+                      : escolhendoPassagem
+                        ? (ponto) => {
+                            const aoClicar = escolhendoPassagem;
+                            setEscolhendoPassagem(null);
+                            aoClicar(ponto);
+                          }
+                        : null
               }
               aoSoltarImagem={(arquivo, ponto) => void aoSoltarImagem(arquivo, ponto, comMapaPalco)}
               pincelDoBreu={mestre && aberta?.id === 'breu' ? pincel : null}
@@ -1089,11 +1117,20 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                   return;
                 }
                 setPistaAbertaId(null);
+                setPassagemAbertaId(null);
                 setPoiAbertoId(id);
                 setAbaCelular('mapa');
               }}
+              aoAbrirPassagem={(id) => {
+                setPoiAbertoId(null);
+                setPistaAbertaId(null);
+                setPassagemAbertaId(id);
+                setAbaCelular('mapa');
+              }}
+              nomesDasCenas={nomesDasCenas}
               aoAbrirPista={(id) => {
                 setPoiAbertoId(null);
+                setPassagemAbertaId(null);
                 setPistaAbertaId(id);
                 setAbaCelular('mapa');
               }}
@@ -1156,14 +1193,16 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           )}
 
           {/* Flutua sobre o mapa: uma faixa no fluxo empurraria o mapa bem na hora do clique. */}
-          {(escolhendoGrupo || escolhendoPoi || escolhendoPista) && (
+          {(escolhendoGrupo || escolhendoPoi || escolhendoPista || escolhendoPassagem) && (
             <div className="mesa-dica" role="status">
               <span className="small">
                 {escolhendoGrupo
                   ? 'Clique no mapa onde o grupo deve ficar.'
                   : escolhendoPoi
                     ? 'Clique no mapa onde o ponto de interesse deve ficar.'
-                    : 'Clique no mapa onde a pista deve ficar.'}
+                    : escolhendoPassagem
+                      ? 'Clique no mapa onde a passagem deve ficar.'
+                      : 'Clique no mapa onde a pista deve ficar.'}
               </span>
               <Button
                 size="sm"
@@ -1172,6 +1211,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                   setEscolhendoGrupo(false);
                   setEscolhendoPoi(null);
                   setEscolhendoPista(null);
+                  setEscolhendoPassagem(null);
                 }}
               >
                 Cancelar
@@ -1203,6 +1243,27 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                   enviar={enviar}
                   aoFechar={() => {
                     setPoiAbertoId(null);
+                  }}
+                />
+              );
+            })()}
+
+          {visaoNoPalco &&
+            passagemAbertaId &&
+            (() => {
+              const passagem = visaoNoPalco.passagens.find((p) => p.id === passagemAbertaId);
+              if (!passagem) return null;
+              return (
+                <CartaoPassagem
+                  passagem={passagem}
+                  nomeDoDestino={
+                    'destinoMapaId' in passagem
+                      ? (nomesDasCenas[passagem.destinoMapaId] ?? null)
+                      : null
+                  }
+                  enviar={enviar}
+                  aoFechar={() => {
+                    setPassagemAbertaId(null);
                   }}
                 />
               );
@@ -1361,6 +1422,9 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                   }}
                   aoEscolherPista={(aoClicar) => {
                     setEscolhendoPista(() => aoClicar);
+                  }}
+                  aoEscolherPassagem={(aoClicar) => {
+                    setEscolhendoPassagem(() => aoClicar);
                   }}
                   pistaEmEdicao={painel === 'pistas' ? pistaEmEdicao : null}
                 />

@@ -10,6 +10,7 @@ export type Ferramenta =
   | 'salas'
   | 'guia'
   | 'pistas'
+  | 'passagens'
   | 'nevoa'
   | 'trilha'
   | 'mapa';
@@ -28,7 +29,7 @@ export interface DefinicaoDeFerramenta {
 }
 
 // Na barra, as do mestre seguem a ordem de preparar uma sessão: mapa, breu, salas, peças,
-// pontos de interesse e, por fim, o clima (névoa).
+// pontos de interesse, pistas, passagens para outras cenas e, por fim, o clima (névoa).
 export const FERRAMENTAS: DefinicaoDeFerramenta[] = [
   {
     id: 'dados',
@@ -117,6 +118,16 @@ export const FERRAMENTAS: DefinicaoDeFerramenta[] = [
     tecla: 'c',
     icone: 'clue',
     rotulo: 'Pistas, ferramenta do mestre',
+    soMestre: true,
+    comMapa: true,
+  },
+  {
+    id: 'passagens',
+    curto: 'Passagens',
+    titulo: 'Passagens',
+    tecla: 'e',
+    icone: 'door2',
+    rotulo: 'Passagens para outras cenas, ferramenta do mestre',
     soMestre: true,
     comMapa: true,
   },

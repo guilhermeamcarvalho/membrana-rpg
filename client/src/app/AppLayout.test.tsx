@@ -102,6 +102,7 @@ describe('contexto da URL', () => {
         mapa: null,
         salas: [],
         pois: [],
+        passagens: [],
       }),
     });
     abrir('/campanhas/cmp_1/escudo');
