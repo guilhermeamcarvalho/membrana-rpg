@@ -9,6 +9,7 @@ import {
   donoDoPersonagemNoCaso,
   gravarEstado,
   gravarMapa,
+  gravarPassagemEm,
   gravarTesteDaMesa,
   lerEstadoSalvo,
   lerEstadosSalvos,
@@ -144,6 +145,7 @@ export class Mesas {
         mudarFicha: (personagemId, mudar) => {
           mudarFichaDoPersonagem(db, personagemId, mudar);
         },
+        gravarPassagemEm: (mapaId, passagem) => gravarPassagemEm(db, campanhaId, mapaId, passagem),
         ...(this.#sorteio && { sorteio: this.#sorteio }),
         guardarMapa: (estado) => {
           gravarMapa(db, estado);

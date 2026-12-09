@@ -117,6 +117,7 @@ const visao = (campos: Partial<VisaoDaMesa> = {}): VisaoDaMesa => ({
   nevoa: 0,
   nevoaAreas: [],
   pois: [],
+  passagens: [],
   pistas: [],
   inventario: [],
   trilha: null,

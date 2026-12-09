@@ -2,7 +2,7 @@
 // Na troca, o mapa que sai é gravado antes (Mesa.ts) e o que entra vem do banco, com os tokens,
 // os props, o breu e a névoa por área dele. A névoa geral também: cada cena lembra a sua (#229),
 // e a que não tem uma (as de antes) deixa a névoa como está.
-import { podeConduzirMesa } from '@membrana/shared';
+import { podeConduzirMesa, type EventoDaMesaSemSeq } from '@membrana/shared';
 import { novaCena } from './cena.ts';
 import { exigirMapa, Recusa, type Contexto, type Tratadores } from './contexto.ts';
 
@@ -10,24 +10,33 @@ function exigirMestre(ctx: Contexto) {
   if (!podeConduzirMesa(ctx.quem, ctx.campanha)) throw new Recusa('Só o mestre mexe no mapa.');
 }
 
+/**
+ * Põe a cena na mesa, com tudo o que está sobre ela. Quem chama confere a permissão (o mestre no
+ * `map.activate`; a passagem no `portal.enter`).
+ */
+export function ativarMapa(ctx: Contexto, mapaId: string): EventoDaMesaSemSeq[] {
+  // Já é o mapa da mesa: nada a trocar (e reler do banco perderia o que ainda não foi salvo).
+  if (ctx.estado.mapa?.id === mapaId) return [];
+  const conteudo = ctx.mapa(mapaId);
+  if (!conteudo) throw new Recusa('Esse mapa não existe mais.');
+  ctx.estado.mapa = conteudo.mapa;
+  ctx.estado.tokens = conteudo.tokens;
+  ctx.estado.props = conteudo.props;
+  ctx.estado.breu = conteudo.breu;
+  ctx.estado.nevoaAreas = conteudo.nevoaAreas;
+  if (conteudo.nevoa !== null) ctx.estado.nevoa = conteudo.nevoa;
+  ctx.estado.salas = conteudo.salas;
+  ctx.estado.pois = conteudo.pois;
+  ctx.estado.passagens = conteudo.passagens;
+  ctx.estado.pistas = conteudo.pistas;
+  // Mapa novo é cena nova: Recapitular e Compartilhar voltam a valer (RF-34).
+  return [{ type: 'map.activated', mapa: conteudo.mapa }, ...novaCena(ctx)];
+}
+
 export const tratadoresDoMapa: Tratadores = {
   'map.activate'(ctx, { mapaId }) {
     exigirMestre(ctx);
-    // Já é o mapa da mesa: nada a trocar (e reler do banco perderia o que ainda não foi salvo).
-    if (ctx.estado.mapa?.id === mapaId) return [];
-    const conteudo = ctx.mapa(mapaId);
-    if (!conteudo) throw new Recusa('Esse mapa não existe mais.');
-    ctx.estado.mapa = conteudo.mapa;
-    ctx.estado.tokens = conteudo.tokens;
-    ctx.estado.props = conteudo.props;
-    ctx.estado.breu = conteudo.breu;
-    ctx.estado.nevoaAreas = conteudo.nevoaAreas;
-    if (conteudo.nevoa !== null) ctx.estado.nevoa = conteudo.nevoa;
-    ctx.estado.salas = conteudo.salas;
-    ctx.estado.pois = conteudo.pois;
-    ctx.estado.pistas = conteudo.pistas;
-    // Mapa novo é cena nova: Recapitular e Compartilhar voltam a valer (RF-34).
-    return [{ type: 'map.activated', mapa: conteudo.mapa }, ...novaCena(ctx)];
+    return ativarMapa(ctx, mapaId);
   },
 
   'map.update'(ctx, { nome, tipo }) {

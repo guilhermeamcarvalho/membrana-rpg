@@ -20,6 +20,8 @@ import {
   type ResultadoDeIniciativa,
   type PistaNaMesa,
   type ParticipanteDoCombate,
+  type PassagemNaMesa,
+  type PassagemParaJogador,
   type PistaParaJogador,
   type PoiNaMesa,
   type PoiParaJogador,
@@ -137,6 +139,21 @@ export function poiParaJogador(poi: PoiNaMesa): PoiParaJogador {
     tudoDescoberto:
       poi.informacoes.length > 0 && poi.informacoes.every((info) => info.descoberta === true),
   };
+}
+
+/** O jogador vê a passagem que o mestre não escondeu e que não está sob o breu (como os pontos). */
+export function passagemVisivel(
+  quem: Espectador,
+  passagem: PassagemNaMesa,
+  estado: Pick<EstadoDaMesa, 'breu'>,
+) {
+  return quem.papel === 'mestre' || (!passagem.oculto && !sobBreu(estado.breu, passagem));
+}
+
+/** Passagem para o jogador: o destino, a chegada e o resto da configuração são do mestre. */
+export function passagemParaJogador(passagem: PassagemNaMesa): PassagemParaJogador {
+  const { id, rotulo, icone, x, y, acesso } = passagem;
+  return { id, rotulo, icone, x, y, acesso };
 }
 
 function inventario(estado: EstadoDaMesa): ItemDoInventario[] {
@@ -325,6 +342,7 @@ export function projetarEstado(quem: Espectador, estado: EstadoDaMesa): VisaoDaM
       tokens: estado.tokens,
       props: estado.props,
       pois: estado.pois,
+      passagens: estado.passagens,
       pistas: estado.pistas,
       inventario: inventario(estado),
       salas: estado.salas,
@@ -339,6 +357,9 @@ export function projetarEstado(quem: Espectador, estado: EstadoDaMesa): VisaoDaM
     tokens: estado.tokens.filter((t) => tokenVisivel(quem, t, estado)),
     props: estado.props.filter((p) => propVisivel(quem, p, estado)),
     pois: estado.pois.filter((p) => poiVisivel(quem, p, estado)).map(poiParaJogador),
+    passagens: estado.passagens
+      .filter((p) => passagemVisivel(quem, p, estado))
+      .map(passagemParaJogador),
     pistas: estado.pistas.map((p) => pistaParaJogador(p, estado)).filter((p) => p !== null),
     inventario: inventario(estado).filter((i) => itemVisivel(quem, i)),
   };
@@ -601,7 +622,18 @@ function projetarParaJogador(
         poi: item ? poiParaJogador(item) : null,
         seq: evento.seq,
       }));
-      return [evento, ...tokens, ...props, ...pistas, ...pois];
+      const passagens = quemMudouDeVista(
+        antes.passagens,
+        depois.passagens,
+        (p) => passagemVisivel(quem, p, antes),
+        (p) => passagemVisivel(quem, p, depois),
+      ).map(({ id, item }) => ({
+        type: 'portal.changed' as const,
+        passagemId: id,
+        passagem: item ? passagemParaJogador(item) : null,
+        seq: evento.seq,
+      }));
+      return [evento, ...tokens, ...props, ...pistas, ...pois, ...passagens];
     }
 
     case 'room.updated':
@@ -616,6 +648,17 @@ function projetarParaJogador(
       }
       const via = antes.pois.find((p) => p.id === evento.poiId);
       if (via && poiVisivel(quem, via, antes)) return [{ ...evento, poi: null }];
+      return [];
+    }
+
+    case 'portal.changed': {
+      // Como o ponto de interesse: à vista, chega sem a configuração; acabou de sumir, vira null.
+      const agora = depois.passagens.find((p) => p.id === evento.passagemId);
+      if (agora && passagemVisivel(quem, agora, depois)) {
+        return [{ ...evento, passagem: passagemParaJogador(agora) }];
+      }
+      const via = antes.passagens.find((p) => p.id === evento.passagemId);
+      if (via && passagemVisivel(quem, via, antes)) return [{ ...evento, passagem: null }];
       return [];
     }
 

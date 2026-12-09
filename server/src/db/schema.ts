@@ -13,6 +13,8 @@ import {
   type AnySQLiteColumn,
 } from 'drizzle-orm/sqlite-core';
 import {
+  ACESSOS_DE_PASSAGEM,
+  ICONES_DE_PASSAGEM,
   TIPOS_DE_CENA,
   TIPOS_DE_SISTEMA,
   type Agenda,
@@ -458,6 +460,45 @@ export const pois = sqliteTable(
   (t) => [index('pois_map').on(t.mapId)],
 );
 
+/**
+ * Passagens entre cenas (#230): um ponto no mapa de origem que leva a outra cena do caso. Apagar
+ * qualquer uma das duas cenas apaga a passagem.
+ */
+export const mapPortals = sqliteTable(
+  'map_portals',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => novoId('prt')),
+    mapId: text('map_id')
+      .notNull()
+      .references(() => maps.id, { onDelete: 'cascade' }),
+    destinoMapId: text('destino_map_id')
+      .notNull()
+      .references(() => maps.id, { onDelete: 'cascade' }),
+    rotulo: text('rotulo').notNull(),
+    icone: text('icone', { enum: ICONES_DE_PASSAGEM }).notNull().default('porta'),
+    x: real('x').notNull(),
+    y: real('y').notNull(),
+    /** Onde o grupo aparece na cena de destino: os dois, ou nenhum (o padrão). */
+    destinoX: real('destino_x'),
+    destinoY: real('destino_y'),
+    trazerGrupo: integer('trazer_grupo', { mode: 'boolean' }).notNull().default(true),
+    oculto: integer('oculto', { mode: 'boolean' }).notNull().default(false),
+    acesso: text('acesso', { enum: ACESSOS_DE_PASSAGEM }).notNull().default('mestre'),
+  },
+  (t) => [
+    index('map_portals_map').on(t.mapId),
+    // Apagar a cena de destino (cascade) sem varrer a tabela.
+    index('map_portals_destino').on(t.destinoMapId),
+    check(
+      'map_portals_icone',
+      sql`${t.icone} in ('porta', 'escada', 'elevador', 'entrada', 'saida', 'passagem')`,
+    ),
+    check('map_portals_acesso', sql`${t.acesso} in ('mestre', 'pedir', 'livre')`),
+  ],
+);
+
 /** Descobertas salvas por campanha (#86): o que o grupo já revelou de cada ponto de interesse. */
 export const poiDiscoveries = sqliteTable(
   'poi_discoveries',
@@ -603,7 +644,16 @@ export const tracks = sqliteTable(
 /** O que a mesa guarda além do mapa ativo e das pistas (estes ficam em tabelas próprias). */
 export type RestoDaMesa = Omit<
   EstadoDaMesa,
-  'mapa' | 'tokens' | 'props' | 'breu' | 'nevoaAreas' | 'salas' | 'pois' | 'pistas' | 'comAlguem'
+  | 'mapa'
+  | 'tokens'
+  | 'props'
+  | 'breu'
+  | 'nevoaAreas'
+  | 'salas'
+  | 'pois'
+  | 'passagens'
+  | 'pistas'
+  | 'comAlguem'
 >;
 
 /**

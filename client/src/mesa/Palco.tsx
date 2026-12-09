@@ -32,6 +32,7 @@ import { BarraDoProp, BarraDoToken } from './Barras.tsx';
 import { CamadaDoMapa } from './camadas/Mapa.tsx';
 import { CamadaDoBreu } from './camadas/Breu.tsx';
 import { CamadaDePistas, CamadaDePois, CamadaDeSalas } from './camadas/Elementos.tsx';
+import { CamadaDePassagens } from './camadas/Passagens.tsx';
 import { CamadaDeMedicao, CamadaDePulsos } from './camadas/Ferramentas.tsx';
 import { CamadaDeDesenhoDaSala, type TracoDaSala } from './Salas.tsx';
 import {
@@ -99,6 +100,10 @@ export interface PalcoProps {
   aoMarcarPonto?: (ponto: Ponto) => void;
   /** Clique em um marcador de ponto de interesse para abrir seu cartão (#85). */
   aoAbrirPoi?: (poiId: string) => void;
+  /** Clique numa passagem para outra cena (issue 230). */
+  aoAbrirPassagem?: (passagemId: string) => void;
+  /** O nome de cada cena do caso, pelo id: a etiqueta da passagem diz para onde leva. */
+  nomesDasCenas?: Readonly<Record<string, string>>;
   /** Clique em um marcador de pista no mapa para guardá-la ou editá-la (#87, #88). */
   aoAbrirPista?: (pistaId: string) => void;
   /** Token que está no turno atual do combate, para receber destaque no mapa. */
@@ -124,6 +129,8 @@ function doisToques(evento: TouchEvent, palco: HTMLElement): [Ponto, Ponto] | nu
   ];
 }
 
+const SEM_CENAS: Readonly<Record<string, string>> = {};
+
 /** Altura da barra do item, para ela ficar acima dele sem cobrir. */
 const ALTURA_DA_BARRA = 52;
 
@@ -147,6 +154,8 @@ export function Palco({
   ultimoPulso = null,
   aoMarcarPonto,
   aoAbrirPoi,
+  aoAbrirPassagem,
+  nomesDasCenas = SEM_CENAS,
   aoAbrirPista,
   turnoTokenId = null,
   vidas,
@@ -590,6 +599,17 @@ export function Palco({
             {...(aoAbrirPoi && { aoAbrirPoi })}
             aoMoverPoi={(poiId, ponto) => {
               void enviar({ type: 'poi.update', poiId, ...dentroDoMapa(ponto, mapa) });
+            }}
+          />
+          <CamadaDePassagens
+            passagens={visao.passagens}
+            escala={camera.escala}
+            nomesDasCenas={nomesDasCenas}
+            mestre={mestre}
+            bloqueado={bloqueado}
+            {...(aoAbrirPassagem && { aoAbrirPassagem })}
+            aoMoverPassagem={(passagemId, ponto) => {
+              void enviar({ type: 'portal.update', passagemId, ...dentroDoMapa(ponto, mapa) });
             }}
           />
           <CamadaDeTokens

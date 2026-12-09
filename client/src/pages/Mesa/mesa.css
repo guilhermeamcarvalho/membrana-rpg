@@ -1916,6 +1916,19 @@
   background: var(--panel-2);
 }
 
+/* O selo da passagem (issue 230): a mesma placa azul do mapa. */
+.cartao-passagem-selo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1.5px solid var(--map-passagem);
+  border-radius: 7px;
+  background: var(--map-poi-vidro);
+  color: var(--map-passagem);
+}
+
 .cartao-poi-cabeca {
   gap: 2px;
   min-width: 0;

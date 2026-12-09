@@ -98,6 +98,7 @@ describe('Ver como jogador (#97)', () => {
         nevoaAreas: [],
         salas: VISAO_MESTRE.salas ?? [],
         pois: VISAO_MESTRE.pois as never,
+        passagens: [],
         pistas: [],
         comAlguem: [],
         trilha: null,

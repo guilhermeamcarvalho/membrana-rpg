@@ -15,6 +15,7 @@ import {
   type EventoDaMesa,
   type FichaOp2,
   type MapaNaMesa,
+  type PassagemNaMesa,
   type OrigemDoTeste,
   type PerfilOp2,
   type PericiaOp2,
@@ -35,6 +36,7 @@ import {
   characters,
   clueHolders,
   clues,
+  mapPortals,
   maps,
   memberships,
   poiChallenges,
@@ -68,6 +70,7 @@ export interface ConteudoDoMapa {
   nevoa: number | null;
   salas: SalaNaMesa[];
   pois: PoiNaMesa[];
+  passagens: PassagemNaMesa[];
   pistas: PistaNaMesa[];
 }
 
@@ -144,6 +147,13 @@ export function lerMapa(db: Banco, campanhaId: string, mapaId: string): Conteudo
     .where(eq(pois.mapId, mapaId))
     .orderBy(asc(pois.numero), sql`"pois"."rowid"`)
     .all();
+  const passagensDoMapa = db
+    .select()
+    .from(mapPortals)
+    .where(eq(mapPortals.mapId, mapaId))
+    .orderBy(sql`"map_portals"."rowid"`)
+    .all()
+    .map(passagemDaLinha);
   const pistasDoMapa = db
     .select({
       id: clues.id,
@@ -179,8 +189,67 @@ export function lerMapa(db: Banco, campanhaId: string, mapaId: string): Conteudo
     nevoa: linha.nevoa,
     salas: salasDoMapa,
     pois: comProgressoDosPois(db, campanhaId, poisDoMapa),
+    passagens: passagensDoMapa,
     pistas: pistasDoMapa,
   };
+}
+
+/** A passagem como a mesa usa: a chegada vale só com as duas coordenadas. */
+function passagemDaLinha(linha: typeof mapPortals.$inferSelect): PassagemNaMesa {
+  return {
+    id: linha.id,
+    destinoMapaId: linha.destinoMapId,
+    rotulo: linha.rotulo,
+    icone: linha.icone,
+    x: linha.x,
+    y: linha.y,
+    chegada:
+      linha.destinoX !== null && linha.destinoY !== null
+        ? { x: linha.destinoX, y: linha.destinoY }
+        : null,
+    trazerGrupo: linha.trazerGrupo,
+    oculto: linha.oculto,
+    acesso: linha.acesso,
+  };
+}
+
+/** A linha de `map_portals` de uma passagem do mapa. */
+function linhaDaPassagem(mapaId: string, p: PassagemNaMesa) {
+  return {
+    mapId: mapaId,
+    destinoMapId: p.destinoMapaId,
+    rotulo: p.rotulo,
+    icone: p.icone,
+    x: p.x,
+    y: p.y,
+    destinoX: p.chegada?.x ?? null,
+    destinoY: p.chegada?.y ?? null,
+    trazerGrupo: p.trazerGrupo,
+    oculto: p.oculto,
+    acesso: p.acesso,
+  };
+}
+
+/**
+ * Grava uma passagem num mapa que não está na mesa (a volta criada junto com a de ida). Só se o
+ * mapa for deste caso.
+ */
+export function gravarPassagemEm(
+  db: Banco,
+  campanhaId: string,
+  mapaId: string,
+  passagem: PassagemNaMesa,
+): boolean {
+  const doCaso = db
+    .select({ id: maps.id })
+    .from(maps)
+    .where(and(eq(maps.id, mapaId), eq(maps.campaignId, campanhaId)))
+    .get();
+  if (!doCaso) return false;
+  db.insert(mapPortals)
+    .values({ id: passagem.id, ...linhaDaPassagem(mapaId, passagem) })
+    .run();
+  return true;
 }
 
 /**
@@ -233,6 +302,7 @@ function semOMapa(salvo: Partial<EstadoDaMesa>): Partial<RestoDaMesa> {
   delete resto.nevoaAreas;
   delete resto.salas;
   delete resto.pois;
+  delete resto.passagens;
   delete resto.pistas;
   delete resto.comAlguem;
   return resto;
@@ -286,6 +356,7 @@ export function lerEstadoSalvo(db: Banco, campanhaId: string): EstadoSalvo | nul
       nevoaAreas: conteudo?.nevoaAreas ?? [],
       salas: conteudo?.salas ?? [],
       pois: conteudo?.pois ?? [],
+      passagens: conteudo?.passagens ?? [],
       pistas: conteudo?.pistas ?? [],
       comAlguem: lerPosseDasPistas(db, campanhaId),
     },
@@ -401,6 +472,39 @@ function escreverMapa(tx: Transacao, estado: EstadoDaMesa) {
     tx.insert(pois)
       .values({ id: p.id, ...poi })
       .onConflictDoUpdate({ target: pois.id, set: poi })
+      .run();
+  }
+
+  // Passagens: no lugar, como os pontos. A que leva a uma cena apagada enquanto esta estava na
+  // mesa não volta ao banco (a cena de destino não existe mais).
+  tx.delete(mapPortals)
+    .where(
+      and(
+        eq(mapPortals.mapId, mapa.id),
+        notInArray(
+          mapPortals.id,
+          estado.passagens.map((p) => p.id),
+        ),
+      ),
+    )
+    .run();
+  const destinos = estado.passagens.map((p) => p.destinoMapaId);
+  const cenasQueExistem = new Set(
+    destinos.length === 0
+      ? []
+      : tx
+          .select({ id: maps.id })
+          .from(maps)
+          .where(inArray(maps.id, destinos))
+          .all()
+          .map((m) => m.id),
+  );
+  for (const p of estado.passagens) {
+    if (!cenasQueExistem.has(p.destinoMapaId)) continue;
+    const linha = linhaDaPassagem(mapa.id, p);
+    tx.insert(mapPortals)
+      .values({ id: p.id, ...linha })
+      .onConflictDoUpdate({ target: mapPortals.id, set: linha })
       .run();
   }
 

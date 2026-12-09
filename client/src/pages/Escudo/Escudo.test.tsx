@@ -40,6 +40,7 @@ function dadosIniciais() {
     },
     salas: [{ id: 'rom_1', nome: 'Cabine', area: [], notasMestre: 'Porta trancada.' }],
     pois: [],
+    passagens: [],
     pistas: [],
     inventario: [],
     personagens: [{ id: 'chr_1', donoId: 'usr_1', nome: 'Davi', perfil: 'investigador' }],
@@ -112,6 +113,7 @@ describe('Escudo do mestre', () => {
       mapa: dadosIniciais().mapa,
       salas: dadosIniciais().salas,
       pois: [],
+      passagens: [],
       pistas: [
         {
           id: 'pst_1',

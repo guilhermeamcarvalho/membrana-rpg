@@ -65,6 +65,43 @@ export function casasEmVolta(
   return casas;
 }
 
+/**
+ * "Trazer o grupo" (RF-19): cada personagem do grupo vai para uma casa em volta do ponto. Quem
+ * ainda não tem token neste mapa (como num mapa novo) ganha um, com o token da ficha. Sem grupo,
+ * nada muda. Quem chama confere a permissão.
+ */
+export function trazerGrupoPara(ctx: Contexto, { x, y }: Ponto): EventoDaMesaSemSeq[] {
+  const mapa = exigirMapa(ctx);
+  const grupo = ctx.grupo();
+  const casas = casasEmVolta({ x, y }, grupo.length, mapa.grade.celula, mapa);
+  const eventos: EventoDaMesaSemSeq[] = [];
+  grupo.forEach((personagem, i) => {
+    const casa = casas[i] ?? { x, y };
+    const token = ctx.estado.tokens.find((t) => t.personagemId === personagem.personagemId);
+    if (token) {
+      token.x = casa.x;
+      token.y = casa.y;
+      eventos.push({ type: 'token.moved', tokenId: token.id, x: casa.x, y: casa.y });
+      return;
+    }
+    const novo: TokenNaMesa = {
+      id: novoId('tok'),
+      nome: personagem.nome.slice(0, 60) || 'Sem nome',
+      imagem:
+        personagem.imagem && NOME_DE_ARQUIVO.test(personagem.imagem) ? personagem.imagem : null,
+      x: casa.x,
+      y: casa.y,
+      tamanho: 1,
+      oculto: false,
+      personagemId: personagem.personagemId,
+      donoId: personagem.donoId,
+    };
+    ctx.estado.tokens.push(novo);
+    eventos.push({ type: 'token.changed', tokenId: novo.id, token: novo });
+  });
+  return eventos;
+}
+
 export const tratadoresDeTokens: Tratadores = {
   'token.move'(ctx, { tokenId, x, y }) {
     const token = acharToken(ctx, tokenId);
@@ -132,40 +169,13 @@ export const tratadoresDeTokens: Tratadores = {
     return [{ type: 'token.changed', tokenId, token }];
   },
 
-  // "Trazer o grupo" (RF-19): cada personagem do grupo vai para uma casa em volta do ponto. Quem
-  // ainda não tem token neste mapa (como num mapa novo) ganha um, com o token da ficha.
   'token.gather'(ctx, { x, y }) {
     exigirMestre(ctx, 'Só o mestre traz o grupo.');
-    const mapa = exigirMapa(ctx);
-    const grupo = ctx.grupo();
-    if (grupo.length === 0) throw new Recusa('Ninguém do grupo escolheu um personagem ainda.');
-    const casas = casasEmVolta({ x, y }, grupo.length, mapa.grade.celula, mapa);
-    const eventos: EventoDaMesaSemSeq[] = [];
-    grupo.forEach((personagem, i) => {
-      const casa = casas[i] ?? { x, y };
-      const token = ctx.estado.tokens.find((t) => t.personagemId === personagem.personagemId);
-      if (token) {
-        token.x = casa.x;
-        token.y = casa.y;
-        eventos.push({ type: 'token.moved', tokenId: token.id, x: casa.x, y: casa.y });
-        return;
-      }
-      const novo: TokenNaMesa = {
-        id: novoId('tok'),
-        nome: personagem.nome.slice(0, 60) || 'Sem nome',
-        imagem:
-          personagem.imagem && NOME_DE_ARQUIVO.test(personagem.imagem) ? personagem.imagem : null,
-        x: casa.x,
-        y: casa.y,
-        tamanho: 1,
-        oculto: false,
-        personagemId: personagem.personagemId,
-        donoId: personagem.donoId,
-      };
-      ctx.estado.tokens.push(novo);
-      eventos.push({ type: 'token.changed', tokenId: novo.id, token: novo });
-    });
-    return eventos;
+    exigirMapa(ctx);
+    if (ctx.grupo().length === 0) {
+      throw new Recusa('Ninguém do grupo escolheu um personagem ainda.');
+    }
+    return trazerGrupoPara(ctx, { x, y });
   },
 
   'token.delete'(ctx, { tokenId }) {

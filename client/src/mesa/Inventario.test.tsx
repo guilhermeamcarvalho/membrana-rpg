@@ -49,6 +49,7 @@ const VISAO: VisaoDaMesa = {
   nevoa: 0,
   nevoaAreas: [],
   pois: [],
+  passagens: [],
   pistas: [],
   inventario: [],
   trilha: null,

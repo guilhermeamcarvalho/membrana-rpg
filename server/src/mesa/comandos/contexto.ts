@@ -6,6 +6,7 @@ import type {
   ComandoValidado,
   EstadoDaMesa,
   EventoDaMesaSemSeq,
+  PassagemNaMesa,
   RegistroDeTeste,
   Rng,
   TipoDeComando,
@@ -47,6 +48,11 @@ export interface Contexto {
   ajustarRecurso?: (personagemId: string, campo: 'pv' | 'pd', delta: number) => void;
   /** Marca uma habilidade de 1×/cena usada pela mesa (ex.: Faro ao Examinar). */
   marcarUsadaNaCena?: (personagemId: string, habilidadeId: string) => void;
+  /**
+   * Grava uma passagem numa cena que não está na mesa (a volta, #230). Falso se a cena não for do
+   * caso. Chame por último no tratador: o banco muda na hora.
+   */
+  gravarPassagemEm?: (mapaId: string, passagem: PassagemNaMesa) => boolean;
   /** Muda a ficha do personagem (itens na mesa, issue 240). Chame por último no tratador. */
   mudarFicha?: (personagemId: string, mudar: (ficha: FichaOp2) => FichaOp2) => void;
 }
