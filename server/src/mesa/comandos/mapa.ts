@@ -1,6 +1,7 @@
 // Mapa: o mestre troca o mapa da mesa (para todos ao mesmo tempo) e ajusta a grade do ativo.
 // Na troca, o mapa que sai é gravado antes (Mesa.ts) e o que entra vem do banco, com os tokens,
-// os props, o breu e a névoa por área dele.
+// os props, o breu e a névoa por área dele. A névoa geral também: cada cena lembra a sua (#229),
+// e a que não tem uma (as de antes) deixa a névoa como está.
 import { podeConduzirMesa } from '@membrana/shared';
 import { novaCena } from './cena.ts';
 import { exigirMapa, Recusa, type Contexto, type Tratadores } from './contexto.ts';
@@ -21,11 +22,20 @@ export const tratadoresDoMapa: Tratadores = {
     ctx.estado.props = conteudo.props;
     ctx.estado.breu = conteudo.breu;
     ctx.estado.nevoaAreas = conteudo.nevoaAreas;
+    if (conteudo.nevoa !== null) ctx.estado.nevoa = conteudo.nevoa;
     ctx.estado.salas = conteudo.salas;
     ctx.estado.pois = conteudo.pois;
     ctx.estado.pistas = conteudo.pistas;
     // Mapa novo é cena nova: Recapitular e Compartilhar voltam a valer (RF-34).
     return [{ type: 'map.activated', mapa: conteudo.mapa }, ...novaCena(ctx)];
+  },
+
+  'map.update'(ctx, { nome, tipo }) {
+    exigirMestre(ctx);
+    const mapa = exigirMapa(ctx);
+    if (nome !== undefined) mapa.nome = nome;
+    if (tipo !== undefined) mapa.tipo = tipo;
+    return [{ type: 'map.changed', mapa }];
   },
 
   'map.grid'(ctx, { grade }) {

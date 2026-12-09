@@ -146,6 +146,7 @@ describe('validarComando', () => {
         'mist.removeArea',
         'map.activate',
         'map.grid',
+        'map.update',
         'room.create',
         'room.update',
         'room.delete',

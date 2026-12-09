@@ -222,6 +222,19 @@ export const esquemaGrade = z
   .strict();
 const mapGrid = comando('map.grid', { grade: esquemaGrade });
 
+/** Tipos de cena (#229): tática, com grade, ou de exploração/fachada, sem grade. */
+export const TIPOS_DE_CENA = ['tatico', 'exploracao'] as const;
+export type TipoDeCena = (typeof TIPOS_DE_CENA)[number];
+export const esquemaTipoDeCena = z.enum(TIPOS_DE_CENA, {
+  error: 'Escolha mapa tático ou cena de exploração.',
+});
+
+/** O mestre renomeou ou trocou o tipo da cena que está na mesa (vem da rota PATCH do mapa). */
+const mapUpdate = comando('map.update', {
+  nome: nomeCurto.optional(),
+  tipo: esquemaTipoDeCena.optional(),
+});
+
 const roomCreate = comando('room.create', {
   nome: nomeCurto,
   area: z
@@ -646,6 +659,7 @@ export const esquemaComando = z.discriminatedUnion(
     mistRemoveArea,
     mapActivate,
     mapGrid,
+    mapUpdate,
     roomCreate,
     roomUpdate,
     roomDelete,
@@ -797,6 +811,8 @@ export interface MapaNaMesa {
   largura: number;
   altura: number;
   grade: GradeDoMapa;
+  /** Sem o campo, tática (as cenas de antes do #229). */
+  tipo?: TipoDeCena;
 }
 
 export interface TokenNaMesa {
@@ -1521,6 +1537,9 @@ export interface MapaDoCaso {
   largura: number;
   altura: number;
   grade: GradeDoMapa;
+  tipo: TipoDeCena;
+  /** A cena de dentro da qual esta fica (Hospital › Necrotério), ou nula na raiz. */
+  paiId: string | null;
   /** É o mapa que está na mesa agora. */
   ativo: boolean;
   /** ISO. */

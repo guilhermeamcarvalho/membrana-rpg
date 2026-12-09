@@ -391,7 +391,7 @@ describe('mapas prontos', () => {
       payload: { id },
     });
 
-  it('entra no caso com o tamanho e a grade do desenho; de novo, reaproveita', async () => {
+  it('entra no caso com o tamanho e a grade do desenho; de novo, vira outra cena', async () => {
     const { a, caso, ana } = await montar();
     const primeiro = await usarPronto(a, ana, caso, 'mapa:hospital');
     expect(primeiro.statusCode).toBe(201);
@@ -404,10 +404,18 @@ describe('mapas prontos', () => {
       grade: { celula: 80, deslocamentoX: 0, deslocamentoY: 0 },
     });
 
-    const segundo = await usarPronto(a, ana, caso, 'mapa:hospital');
-    expect(segundo.statusCode).toBe(200);
-    expect(segundo.json<{ mapa: MapaDoCaso }>().mapa.id).toBe(mapa.id);
-    expect(a.db.select().from(maps).all()).toHaveLength(1);
+    // #229: o mesmo desenho pode ser duas cenas, com nomes diferentes.
+    const segundo = await a.inject({
+      method: 'POST',
+      url: `/api/campanhas/${caso}/mapas/prontos`,
+      cookies: ana.cookies,
+      payload: { id: 'mapa:hospital', nome: 'Hospital dos vizinhos' },
+    });
+    expect(segundo.statusCode).toBe(201);
+    const outro = segundo.json<{ mapa: MapaDoCaso }>().mapa;
+    expect(outro.id).not.toBe(mapa.id);
+    expect(outro.nome).toBe('Hospital dos vizinhos');
+    expect(a.db.select().from(maps).all()).toHaveLength(2);
   });
 
   it('vai para a mesa como um mapa enviado e pode ser apagado (sem arquivo para apagar)', async () => {
@@ -447,5 +455,155 @@ describe('mapas prontos', () => {
       .obter(caso)
       .aplicar(ana, { type: 'token.create', nome: 'Cultista', x: 5, y: 5, imagem: 'npc:cultista' });
     expect(r.ok && r.eventos[0]).toMatchObject({ token: { imagem: 'npc:cultista' } });
+  });
+});
+
+describe('cenas (#229)', () => {
+  const editar = (a: FastifyInstance, quem: Pessoa, caso: string, mapaId: string, corpo: object) =>
+    a.inject({
+      method: 'PATCH',
+      url: `/api/campanhas/${caso}/mapas/${mapaId}`,
+      cookies: quem.cookies,
+      payload: corpo,
+    });
+
+  it('o envio cria a cena com nome, tipo, pai, breu e névoa, sem trocar a mesa', async () => {
+    const { a, caso, ana } = await montar();
+    const naMesa = mapaDeTeste(a, caso, { nome: 'Rua', ativo: true });
+    a.mesas.obter(caso);
+    const r = await enviarMapa(a, ana, caso, await jpeg(400, 300), {
+      nome: 'Necrotério',
+      tipo: 'exploracao',
+      paiId: naMesa.id,
+      comecarComBreu: 'true',
+      nevoaInicial: '70',
+    });
+    expect(r.statusCode).toBe(201);
+    const { mapa } = r.json<{ mapa: MapaDoCaso }>();
+    expect(mapa).toMatchObject({
+      nome: 'Necrotério',
+      tipo: 'exploracao',
+      paiId: naMesa.id,
+      ativo: false,
+    });
+    const linha = a.db
+      .select()
+      .from(maps)
+      .all()
+      .find((m) => m.id === mapa.id);
+    expect(linha?.nevoa).toBe(70);
+    expect(linha?.breu).toHaveLength(1);
+    expect(linha?.breu[0]).toMatchObject({
+      modo: 'cobrir',
+      forma: { tipo: 'retangulo', x: 0, y: 0, largura: 400, altura: 300 },
+    });
+    expect(a.mesas.obter(caso).estado.mapa?.id).toBe(naMesa.id);
+  });
+
+  it('sem preparo, a cena nasce tática, na raiz, sem breu e sem névoa própria', async () => {
+    const { a, caso, ana } = await montar();
+    const r = await enviarMapa(a, ana, caso, await jpeg(400, 300));
+    const { mapa } = r.json<{ mapa: MapaDoCaso }>();
+    expect(mapa).toMatchObject({ tipo: 'tatico', paiId: null });
+    const linha = a.db.select().from(maps).all()[0];
+    expect(linha).toMatchObject({ breu: [], nevoa: null });
+  });
+
+  it('pai de outro caso ou névoa fora de 0–100 são recusados', async () => {
+    const { a, caso, ana } = await montar();
+    const r = await a.inject({
+      method: 'POST',
+      url: `/api/campanhas/${caso}/mapas/prontos`,
+      cookies: ana.cookies,
+      payload: { id: 'mapa:porao', paiId: 'map_de_outro_caso' },
+    });
+    expect(r.statusCode).toBe(400);
+    expect(r.json<{ erro: { campos: Record<string, string> } }>().erro.campos).toEqual({
+      paiId: 'Escolha uma cena deste caso.',
+    });
+    const n = await enviarMapa(a, ana, caso, await jpeg(40, 30), { nevoaInicial: '101' });
+    expect(n.statusCode).toBe(400);
+    expect(a.db.select().from(maps).all()).toHaveLength(0);
+  });
+
+  it('editar troca nome, tipo e pai, e recusa ciclos', async () => {
+    const { a, caso, ana, bia } = await montar();
+    const rua = mapaDeTeste(a, caso, { nome: 'Rua' });
+    const hospital = mapaDeTeste(a, caso, { nome: 'Hospital', parentMapId: rua.id });
+    const necroterio = mapaDeTeste(a, caso, { nome: 'Necrotério', parentMapId: hospital.id });
+
+    const ok = await editar(a, ana, caso, necroterio.id, {
+      nome: 'Necrotério do Hospital',
+      tipo: 'exploracao',
+      paiId: rua.id,
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json<{ mapa: MapaDoCaso }>().mapa).toMatchObject({
+      nome: 'Necrotério do Hospital',
+      tipo: 'exploracao',
+      paiId: rua.id,
+    });
+
+    for (const paiId of [rua.id, hospital.id]) {
+      const ciclo = await editar(a, ana, caso, rua.id, { paiId });
+      expect(ciclo.statusCode).toBe(400);
+      expect(ciclo.json<{ erro: { campos: Record<string, string> } }>().erro.campos.paiId).toBe(
+        'A cena não pode ficar dentro dela mesma nem de uma subcena dela.',
+      );
+    }
+    const raiz = await editar(a, ana, caso, hospital.id, { paiId: null });
+    expect(raiz.json<{ mapa: MapaDoCaso }>().mapa.paiId).toBeNull();
+    expect((await editar(a, bia, caso, rua.id, { nome: 'X' })).statusCode).toBe(403);
+    expect((await editar(a, ana, caso, 'map_nao_existe', { nome: 'X' })).statusCode).toBe(404);
+  });
+
+  it('editar a cena da mesa muda o nome e o tipo na mesa ao vivo', async () => {
+    const { a, caso, ana } = await montar();
+    const rua = mapaDeTeste(a, caso, { nome: 'Rua', ativo: true });
+    const r = await editar(a, ana, caso, rua.id, { nome: 'Rua Augusta', tipo: 'exploracao' });
+    expect(r.statusCode).toBe(200);
+    expect(a.mesas.obter(caso).estado.mapa).toMatchObject({
+      nome: 'Rua Augusta',
+      tipo: 'exploracao',
+    });
+  });
+
+  it('apagar uma cena sobe as subcenas dela um nível', async () => {
+    const { a, caso, ana } = await montar();
+    const rua = mapaDeTeste(a, caso, { nome: 'Rua' });
+    const hospital = mapaDeTeste(a, caso, { nome: 'Hospital', parentMapId: rua.id });
+    const necroterio = mapaDeTeste(a, caso, { nome: 'Necrotério', parentMapId: hospital.id });
+    const r = await a.inject({
+      method: 'DELETE',
+      url: `/api/campanhas/${caso}/mapas/${hospital.id}`,
+      cookies: ana.cookies,
+    });
+    expect(r.statusCode).toBe(204);
+    const linha = a.db
+      .select()
+      .from(maps)
+      .all()
+      .find((m) => m.id === necroterio.id);
+    expect(linha?.parentMapId).toBe(rua.id);
+  });
+
+  it('cada cena lembra a própria névoa ao sair e voltar da mesa', async () => {
+    const { a, caso, ana } = await montar();
+    const necroterio = mapaDeTeste(a, caso, { nome: 'Necrotério', nevoa: 70 });
+    const rua = mapaDeTeste(a, caso, { nome: 'Rua', nevoa: 0 });
+    const antiga = mapaDeTeste(a, caso, { nome: 'Cena antiga' });
+    const mesa = a.mesas.obter(caso);
+    const ir = (mapaId: string) => mesa.aplicar(ana, { type: 'map.activate', mapaId });
+
+    ir(necroterio.id);
+    expect(mesa.estado.nevoa).toBe(70);
+    mesa.aplicar(ana, { type: 'mist.set', nivel: 20 });
+    ir(rua.id);
+    expect(mesa.estado.nevoa).toBe(0);
+    ir(necroterio.id);
+    expect(mesa.estado.nevoa).toBe(20);
+    // Cena sem névoa própria (de antes do #229): a névoa fica como está.
+    ir(antiga.id);
+    expect(mesa.estado.nevoa).toBe(20);
   });
 });
