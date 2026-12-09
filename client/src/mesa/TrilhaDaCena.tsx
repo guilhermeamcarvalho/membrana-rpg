@@ -1,7 +1,7 @@
 // Trilha da cena no topo da mesa, só para o mestre (issue 229): Rua › Hospital › Necrotério. Clicar numa
 // cena de cima troca a mesa para ela; se a cena ativa tem subcenas, dá para descer para uma delas.
 import type { ComandoDaMesa, RespostaDoComando } from '@membrana/shared';
-import { useToast } from '../ui/index.ts';
+import { Select, useToast } from '../ui/index.ts';
 import { caminhoDaCena, subcenasDe, type NoDeCena } from './cenas.ts';
 
 export interface TrilhaDaCenaProps {
@@ -46,7 +46,8 @@ export function TrilhaDaCena({ cenas, mapaId, enviar }: TrilhaDaCenaProps) {
         })}
         {subcenas.length > 0 && (
           <li>
-            <select
+            <Select
+              className="xs"
               aria-label="Ir para uma subcena"
               value=""
               onChange={(e) => {
@@ -59,7 +60,7 @@ export function TrilhaDaCena({ cenas, mapaId, enviar }: TrilhaDaCenaProps) {
                   {c.nome}
                 </option>
               ))}
-            </select>
+            </Select>
           </li>
         )}
       </ol>
