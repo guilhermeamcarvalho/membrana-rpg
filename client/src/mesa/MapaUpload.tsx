@@ -1,6 +1,6 @@
 // Ferramenta "Mapa e grade" do mestre (RF-14): cria cenas pelo modal "+ Nova cena" (issue 229), troca o
-// mapa da mesa (para todos ao mesmo tempo, pelo comando `map.activate`), apaga os que não estão na
-// mesa e ajusta a grade. As cenas aparecem em árvore, as de dentro recuadas.
+// mapa da mesa (para todos ao mesmo tempo, pelo comando `map.activate`), edita e apaga cenas e ajusta a
+// grade da cena tática. As cenas aparecem em árvore que recolhe, as de dentro recuadas.
 import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
 import {
   opacidadeDaGrade,
@@ -11,12 +11,14 @@ import {
   type RespostaDoComando,
 } from '@membrana/shared';
 import { ErroDaApi, pedir } from '../auth/api.ts';
-import { cenasEmArvore } from './cenas.ts';
+import { EditarCena } from './EditarCena.tsx';
+import { cenasEmArvore, semRecolhidas, subcenasDe } from './cenas.ts';
 import { NovaCena } from './NovaCena.tsx';
 import { urlDaImagem } from './prontos.ts';
 import {
   Async,
   Button,
+  cx,
   Field,
   Icon,
   Input,
@@ -42,6 +44,8 @@ interface Props {
   /** O mapa que está na mesa agora (vale mais que a lista, que pode estar velha). */
   mapaNaMesa: MapaNaMesa | null;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
+  /** Uma cena foi criada, editada ou apagada (a trilha do topo da mesa se atualiza). */
+  aoMudarCenas?: () => void;
 }
 
 const mensagem = (erro: unknown) =>
@@ -221,79 +225,169 @@ function Grade({ mapa, enviar }: { mapa: MapaNaMesa; enviar: Props['enviar'] }) 
 function MapaNaLista({
   mapa,
   nivel,
+  subcenas,
+  recolhida,
   naMesa,
+  aoAlternar,
   aoUsar,
+  aoNovaSubcena,
+  aoEditar,
   aoApagar,
 }: {
   mapa: MapaDoCaso;
   /** Profundidade na árvore de cenas: 0 na raiz. */
   nivel: number;
+  /** Quantas cenas ficam logo dentro desta. */
+  subcenas: number;
+  recolhida: boolean;
   naMesa: boolean;
+  aoAlternar: () => void;
   aoUsar: () => Promise<void>;
+  aoNovaSubcena: () => void;
+  aoEditar: () => void;
   aoApagar: () => Promise<void>;
 }) {
   const usar = useEnvio(aoUsar);
   const apagar = useEnvio(aoApagar);
   const { confirmar, janela } = useConfirmacao();
+  const detalhes = [
+    mapa.tipo === 'exploracao' ? null : `${String(mapa.largura)} × ${String(mapa.altura)} px`,
+    subcenas > 0 ? `${String(subcenas)} ${subcenas === 1 ? 'subcena' : 'subcenas'}` : null,
+  ].filter(Boolean);
   return (
     <li
-      className="mapa-na-lista"
+      className={cx('mapa-na-lista', naMesa && 'na-mesa')}
       style={nivel > 0 ? { paddingLeft: `${String(Math.min(nivel, 4) * 14)}px` } : undefined}
     >
       {janela}
-      <img className="mapa-miniatura" src={urlDaImagem(mapa.imagem)} alt="" loading="lazy" />
-      <div className="mapa-info">
-        <b title={mapa.nome}>{mapa.nome}</b>
-        <div className="small muted">
-          {mapa.tipo === 'exploracao'
-            ? 'Exploração'
-            : `${String(mapa.largura)} × ${String(mapa.altura)} px`}
-          {naMesa && ' · na mesa'}
+      <div className="mapa-na-lista-linha">
+        {subcenas > 0 ? (
+          <button
+            type="button"
+            className="mapa-dobra"
+            aria-expanded={!recolhida}
+            aria-label={`${recolhida ? 'Abrir' : 'Recolher'} as subcenas de ${mapa.nome}`}
+            onClick={aoAlternar}
+          >
+            <Icon name="down" size="sm" className={cx('dados-seta', !recolhida && 'aberta')} />
+          </button>
+        ) : (
+          <span className="mapa-dobra" aria-hidden="true" />
+        )}
+        <img className="mapa-miniatura" src={urlDaImagem(mapa.imagem)} alt="" loading="lazy" />
+        <div className="mapa-info">
+          <b title={mapa.nome}>{mapa.nome}</b>
+          <div className="row mapa-selos">
+            {naMesa && <span className="tag green">Na mesa</span>}
+            {mapa.tipo === 'exploracao' && <span className="tag ink">Exploração</span>}
+            {detalhes.length > 0 && <span className="small muted">{detalhes.join(' · ')}</span>}
+          </div>
         </div>
       </div>
-      {!naMesa && (
-        <div className="row" style={{ gap: 4 }}>
+      <div className="row mapa-na-lista-acoes">
+        {!naMesa && (
           <Button size="sm" loading={usar.enviando} onClick={() => void usar.enviar()}>
-            Usar
+            Usar na mesa
           </Button>
+        )}
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={<Icon name="plus" size="sm" />}
+          aria-label={`Nova subcena em ${mapa.nome}`}
+          title="Nova subcena"
+          onClick={aoNovaSubcena}
+        />
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={<Icon name="edit" size="sm" />}
+          aria-label={`Editar ${mapa.nome}`}
+          title="Editar cena"
+          onClick={aoEditar}
+        />
+        {!naMesa && (
           <Button
             size="sm"
             variant="ghost"
             icon={<Icon name="trash" size="sm" />}
             aria-label={`Apagar ${mapa.nome}`}
+            title="Apagar cena"
             loading={apagar.enviando}
             onClick={() => {
               confirmar({
                 titulo: `Apagar ${mapa.nome}?`,
-                mensagem: 'O mapa sai da lista do caso, com a imagem.',
+                mensagem:
+                  subcenas > 0
+                    ? `A cena sai do caso, com a imagem. ${subcenas === 1 ? 'A subcena dela sobe' : `As ${String(subcenas)} subcenas dela sobem`} um nível e continuam no caso.`
+                    : 'A cena sai do caso, com a imagem.',
                 rotulo: 'Apagar',
                 aoConfirmar: () => apagar.enviar(),
               });
             }}
           />
-        </div>
-      )}
+        )}
+      </div>
     </li>
   );
 }
 
-export function MapaUpload({ campanhaId, mapaNaMesa, enviar }: Props) {
+/** A grade da cena tática na mesa, recolhida até o mestre abrir. */
+function GradeRecolhivel({ mapa, enviar }: { mapa: MapaNaMesa; enviar: Props['enviar'] }) {
+  const [aberta, setAberta] = useState(false);
+  return (
+    <section className="col" style={{ gap: 10 }} aria-label="Grade da cena ativa">
+      <button
+        type="button"
+        className="row between dados-cabeca"
+        aria-expanded={aberta}
+        onClick={() => {
+          setAberta((a) => !a);
+        }}
+      >
+        <span className="lab">Ajustar grade da cena ativa</span>
+        <Icon name="down" size="sm" className={cx('dados-seta', aberta && 'aberta')} />
+      </button>
+      {aberta && <Grade mapa={mapa} enviar={enviar} />}
+    </section>
+  );
+}
+
+/** O que está aberto: o modal de nova cena (com o pai já escolhido) ou o de editar uma cena. */
+type Janela = { tipo: 'nova'; paiId: string | null } | { tipo: 'editar'; cena: MapaDoCaso };
+
+export function MapaUpload({ campanhaId, mapaNaMesa, enviar, aoMudarCenas }: Props) {
   const avisos = useToast();
   const caminho = `/api/campanhas/${encodeURIComponent(campanhaId)}/mapas`;
   const mapas = useCarga(caminho, (signal) =>
     pedir<{ mapas: MapaDoCaso[] }>(caminho, { signal }).then((r) => r.mapas),
   );
 
-  const [novaCena, setNovaCena] = useState(false);
+  const [janela, setJanela] = useState<Janela | null>(null);
+  const [recolhidas, setRecolhidas] = useState<ReadonlySet<string>>(() => new Set());
+  const cenas = mapas.carga.estado === 'pronto' ? mapas.carga.dados : [];
+
+  function alternar(id: string) {
+    setRecolhidas((antes) => {
+      const depois = new Set(antes);
+      if (!depois.delete(id)) depois.add(id);
+      return depois;
+    });
+  }
 
   async function usar(mapa: MapaDoCaso) {
     const r = await enviar({ type: 'map.activate', mapaId: mapa.id });
     if (!r.ok) avisos.show({ type: 'err', title: 'Não deu para trocar o mapa', text: r.motivo });
   }
 
-  /** Cena criada no modal: entra na lista e, se pedido, vai para a mesa. */
+  /** Cena criada no modal: entra na lista (o pai, se recolhido, abre) e, se pedido, vai para a mesa. */
   async function aoCriar(mapa: MapaDoCaso, irParaMesa: boolean) {
     mapas.mudar((lista) => [mapa, ...lista]);
+    if (mapa.paiId) {
+      const paiId = mapa.paiId;
+      setRecolhidas((antes) => new Set([...antes].filter((id) => id !== paiId)));
+    }
+    aoMudarCenas?.();
     if (irParaMesa) {
       await usar(mapa);
     } else {
@@ -301,13 +395,25 @@ export function MapaUpload({ campanhaId, mapaNaMesa, enviar }: Props) {
     }
   }
 
+  function aoEditar(mapa: MapaDoCaso) {
+    mapas.mudar((lista) => lista.map((m) => (m.id === mapa.id ? mapa : m)));
+    aoMudarCenas?.();
+    avisos.show({ type: 'ok', title: 'Cena salva', text: mapa.nome });
+  }
+
   async function apagar(mapa: MapaDoCaso) {
     try {
       await pedir(`${caminho}/${encodeURIComponent(mapa.id)}`, { method: 'DELETE' });
-      mapas.mudar((lista) => lista.filter((m) => m.id !== mapa.id));
-      avisos.show({ type: 'info', title: 'Mapa apagado', text: mapa.nome });
+      // As subcenas sobem um nível, como o servidor fez.
+      mapas.mudar((lista) =>
+        lista
+          .filter((m) => m.id !== mapa.id)
+          .map((m) => (m.paiId === mapa.id ? { ...m, paiId: mapa.paiId } : m)),
+      );
+      aoMudarCenas?.();
+      avisos.show({ type: 'info', title: 'Cena apagada', text: mapa.nome });
     } catch (erro) {
-      avisos.show({ type: 'err', title: 'Não deu para apagar o mapa', text: mensagem(erro) });
+      avisos.show({ type: 'err', title: 'Não deu para apagar a cena', text: mensagem(erro) });
     }
   }
 
@@ -317,23 +423,37 @@ export function MapaUpload({ campanhaId, mapaNaMesa, enviar }: Props) {
         variant="primary"
         icon={<Icon name="plus" size="sm" />}
         onClick={() => {
-          setNovaCena(true);
+          setJanela({ tipo: 'nova', paiId: null });
         }}
       >
         Nova cena
       </Button>
-      {novaCena && (
+      {janela?.tipo === 'nova' && (
         <NovaCena
           campanhaId={campanhaId}
-          cenas={mapas.carga.estado === 'pronto' ? mapas.carga.dados : []}
+          cenas={cenas}
+          paiInicial={janela.paiId}
           aoFechar={() => {
-            setNovaCena(false);
+            setJanela(null);
           }}
           aoCriar={aoCriar}
         />
       )}
+      {janela?.tipo === 'editar' && (
+        <EditarCena
+          campanhaId={campanhaId}
+          cena={janela.cena}
+          cenas={cenas}
+          aoFechar={() => {
+            setJanela(null);
+          }}
+          aoSalvar={aoEditar}
+        />
+      )}
 
-      {mapaNaMesa && <Grade key={mapaNaMesa.id} mapa={mapaNaMesa} enviar={enviar} />}
+      {mapaNaMesa && mapaNaMesa.tipo !== 'exploracao' && (
+        <GradeRecolhivel key={mapaNaMesa.id} mapa={mapaNaMesa} enviar={enviar} />
+      )}
 
       <section aria-label="Cenas do caso" className="col" style={{ gap: 8 }}>
         <span className="lab">Cenas do caso</span>
@@ -353,13 +473,24 @@ export function MapaUpload({ campanhaId, mapaNaMesa, enviar }: Props) {
         >
           {(lista) => (
             <ul className="mesa-mapas">
-              {cenasEmArvore(lista).map(({ cena: mapa, nivel }) => (
+              {semRecolhidas(cenasEmArvore(lista), recolhidas).map(({ cena: mapa, nivel }) => (
                 <MapaNaLista
                   key={mapa.id}
                   mapa={mapa}
                   nivel={nivel}
+                  subcenas={subcenasDe(lista, mapa.id).length}
+                  recolhida={recolhidas.has(mapa.id)}
                   naMesa={mapaNaMesa?.id === mapa.id}
+                  aoAlternar={() => {
+                    alternar(mapa.id);
+                  }}
                   aoUsar={() => usar(mapa)}
+                  aoNovaSubcena={() => {
+                    setJanela({ tipo: 'nova', paiId: mapa.id });
+                  }}
+                  aoEditar={() => {
+                    setJanela({ tipo: 'editar', cena: mapa });
+                  }}
                   aoApagar={() => apagar(mapa)}
                 />
               ))}

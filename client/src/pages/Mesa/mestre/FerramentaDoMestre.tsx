@@ -47,6 +47,8 @@ export interface FerramentaDoMestreProps {
   nomes: Readonly<Record<string, string>>;
   personagens: readonly PersonagemNaMesa[];
   mapasDoCaso: { id: string; nome: string }[];
+  /** Uma cena foi criada, editada ou apagada na ferramenta Mapa e grade. */
+  aoMudarCenas?: () => void;
   pincel: PincelDoBreu;
   setPincel: Dispatch<SetStateAction<PincelDoBreu>>;
   pincelDaNevoa: PincelDaNevoa;
@@ -69,6 +71,7 @@ export function FerramentaDoMestre({
   nomes,
   personagens,
   mapasDoCaso,
+  aoMudarCenas,
   pincel,
   setPincel,
   pincelDaNevoa,
@@ -81,7 +84,14 @@ export function FerramentaDoMestre({
 }: FerramentaDoMestreProps) {
   switch (ferramenta) {
     case 'mapa':
-      return <MapaUpload campanhaId={campanhaId} mapaNaMesa={visao.mapa} enviar={enviar} />;
+      return (
+        <MapaUpload
+          campanhaId={campanhaId}
+          mapaNaMesa={visao.mapa}
+          enviar={enviar}
+          {...(aoMudarCenas && { aoMudarCenas })}
+        />
+      );
     case 'tokens':
       return (
         <Npcs

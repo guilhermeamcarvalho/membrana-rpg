@@ -8,6 +8,7 @@ import {
   tituloDaPagina,
   type CampanhaDetalhe,
   type FormaDoBreu,
+  type MapaDoCaso,
   type MapaNaMesa,
   type PoiNaMesa,
   type RespostaDoRegistro,
@@ -67,6 +68,7 @@ import { PedidoDeTesteDoGrupo } from './jogador/PedidoDeTesteDoGrupo.tsx';
 import { FerramentaDoMestre, type EdicaoDeSalas } from './mestre/FerramentaDoMestre.tsx';
 import { PainelLateral, type AbaLateral } from './PainelLateral.tsx';
 import { TrilhaNoTopo } from '../../mesa/trilha/TrilhaNoTopo.tsx';
+import { TrilhaDaCena } from '../../mesa/TrilhaDaCena.tsx';
 import { ehMinhaVez, turnoAtual } from '../../mesa/turno.ts';
 import { vidaPorToken } from '../../mesa/vidaNoToken.ts';
 import { useAmeacasDoEscudo } from '../../mesa/ameacas.ts';
@@ -165,7 +167,9 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const celular = useCelular();
   const alturaVisivel = useAlturaVisivel(celular);
   const [abaCelular, setAbaCelular] = useState<AbaDoCelular>('mapa');
-  const [mapasDoCaso, setMapasDoCaso] = useState<{ id: string; nome: string }[]>([]);
+  const [mapasDoCaso, setMapasDoCaso] = useState<MapaDoCaso[]>([]);
+  // Sobe quando o mestre cria, edita ou apaga uma cena: a trilha do topo pede a lista de novo.
+  const [versaoDasCenas, setVersaoDasCenas] = useState(0);
   const [seqVistoChat, setSeqVistoChat] = useState<number | null>(null);
   const [seqVistoRegistro, setSeqVistoRegistro] = useState<number | null>(null);
   const [seqResultadoFechado, setSeqResultadoFechado] = useState(0);
@@ -507,12 +511,13 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     [visao, mestre, vendoComo],
   );
 
+  // As cenas do caso (para a Guia e a trilha da cena no topo): de novo quando a cena da mesa muda.
+  const idDaCena = visao?.mapa?.id ?? null;
+  const nomeDaCena = visao?.mapa?.nome ?? null;
   useEffect(() => {
-    if (!mestre || painel !== 'guia') return;
+    if (!mestre) return;
     let ativo = true;
-    pedir<{ mapas: { id: string; nome: string }[] }>(
-      `/api/campanhas/${encodeURIComponent(campanhaId)}/mapas`,
-    )
+    pedir<{ mapas: MapaDoCaso[] }>(`/api/campanhas/${encodeURIComponent(campanhaId)}/mapas`)
       .then((res) => {
         if (ativo) setMapasDoCaso(res.mapas);
       })
@@ -520,7 +525,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     return () => {
       ativo = false;
     };
-  }, [campanhaId, mestre, painel]);
+  }, [campanhaId, mestre, idDaCena, nomeDaCena, versaoDasCenas]);
 
   if (situacao.estado === 'excluido') {
     return (
@@ -808,6 +813,9 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
         <div className="row mesa-titulo-linha">
           <h1 className="mesa-titulo">{nomeDoCaso ?? 'Mesa'}</h1>
           {mestre && <span className="mesa-selo-mestre">Mestre</span>}
+          {mestre && visao.mapa && (
+            <TrilhaDaCena cenas={mapasDoCaso} mapaId={visao.mapa.id} enviar={enviar} />
+          )}
           {/* No combate, a vez do jogador fica visível sem procurar, e o leitor de tela anuncia. */}
           {meuTurnoCombate && (
             <span role="status" className={cx('tag', acaoDoTurnoUsada ? 'ink' : 'green')}>
@@ -1337,6 +1345,9 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                   nomes={nomes}
                   personagens={personagens}
                   mapasDoCaso={mapasDoCaso}
+                  aoMudarCenas={() => {
+                    setVersaoDasCenas((v) => v + 1);
+                  }}
                   pincel={pincel}
                   setPincel={setPincel}
                   pincelDaNevoa={pincelDaNevoa}
