@@ -76,6 +76,8 @@ describe('aplicarEvento', () => {
       y: 20,
       area: null,
       acesso: 'livre' as const,
+      tranca: null,
+      estadoTranca: null,
     };
     let mesa = aplicar(comEstado(), {
       type: 'portal.changed',

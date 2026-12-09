@@ -3,9 +3,13 @@
 // todos) e, se a passagem trouxer o grupo, os tokens dos personagens aparecem na chegada.
 // O jogador atravessa sozinho só a passagem livre que ele vê; na de pedir, pede, e o mestre aceita
 // (atravessa com o grupo) ou recusa (só quem pediu fica sabendo). A oculta nem chega a ele.
+// A passagem pode ter tranca: enquanto ela não abre (destrancar, arrombar ou a chave do mestre),
+// ninguém atravessa nem pede para atravessar.
 import {
+  criarEstadoDaTranca,
   podeConduzirMesa,
   sobBreu,
+  type ConfigDaTranca,
   type EventoDaMesaSemSeq,
   type PassagemNaMesa,
   type PedidoDePassagem,
@@ -15,6 +19,7 @@ import { novoId } from '../../db/ids.ts';
 import { exigirMapa, Recusa, type Contexto, type Tratadores } from './contexto.ts';
 import { ativarMapa } from './mapa.ts';
 import { trazerGrupoPara } from './tokens.ts';
+import { arrombar, destrancar, mexerNaTranca, type DonoDaTranca } from './tranca.ts';
 
 const NAO_EXISTE = 'Essa passagem não existe nesta cena.';
 
@@ -66,14 +71,64 @@ function exigirVisivel(ctx: Contexto, passagem: PassagemNaMesa) {
   if (passagem.oculto || sobBreu(ctx.estado.breu, passagem)) throw new Recusa(NAO_EXISTE);
 }
 
-/** O jogador atravessa sozinho só a passagem livre que ele vê. */
+/** Trancada, ninguém passa: o jogador destranca ou arromba; o mestre também tem a chave. */
+function exigirDestrancada(ctx: Contexto, passagem: PassagemNaMesa) {
+  if (!passagem.tranca || passagem.estadoTranca?.aberta) return;
+  throw new Recusa(
+    podeConduzirMesa(ctx.quem, ctx.campanha)
+      ? 'A passagem está trancada: abra com a chave antes de atravessar.'
+      : 'A passagem está trancada: destranque ou arrombe antes de atravessar.',
+  );
+}
+
+/** O jogador atravessa sozinho só a passagem livre (e aberta) que ele vê. */
 function conferirAcesso(ctx: Contexto, passagem: PassagemNaMesa) {
-  if (podeConduzirMesa(ctx.quem, ctx.campanha)) return;
-  exigirVisivel(ctx, passagem);
+  const mestre = podeConduzirMesa(ctx.quem, ctx.campanha);
+  if (!mestre) exigirVisivel(ctx, passagem);
+  exigirDestrancada(ctx, passagem);
+  if (mestre) return;
   if (passagem.acesso === 'mestre') throw new Recusa('Só o mestre abre esta passagem.');
   if (passagem.acesso === 'pedir') {
     throw new Recusa('Peça ao mestre para atravessar esta passagem.');
   }
+}
+
+/** A tranca da passagem; para o jogador, só a que ele vê. */
+function trancaDaPassagem(ctx: Contexto, passagemId: string): DonoDaTranca {
+  exigirMapa(ctx);
+  const passagem = acharPassagem(ctx, passagemId);
+  if (!podeConduzirMesa(ctx.quem, ctx.campanha)) exigirVisivel(ctx, passagem);
+  const config = passagem.tranca;
+  if (!config) throw new Recusa('Esta passagem não tem tranca.');
+  return {
+    config,
+    atual: passagem.estadoTranca ?? criarEstadoDaTranca(config, ctx.sorteio),
+    guardar: (estado) => {
+      passagem.estadoTranca = estado;
+    },
+    mudou: () => ({ type: 'portal.changed', passagemId: passagem.id, passagem }),
+    registro: (estado, motivo) => ({
+      type: 'portal.lockChanged',
+      passagemId: passagem.id,
+      rotulo: passagem.rotulo,
+      estado,
+      motivo,
+      autorId: ctx.quem.id,
+      em: new Date().toISOString(),
+    }),
+  };
+}
+
+/** Pôr, trocar ou tirar a tranca. A mesma configuração de antes não sorteia senha nova. */
+function trocarTranca(ctx: Contexto, passagem: PassagemNaMesa, tranca: ConfigDaTranca | null) {
+  if (!tranca) {
+    passagem.tranca = null;
+    passagem.estadoTranca = null;
+    return;
+  }
+  if (passagem.tranca && JSON.stringify(passagem.tranca) === JSON.stringify(tranca)) return;
+  passagem.tranca = tranca;
+  passagem.estadoTranca = criarEstadoDaTranca(tranca, ctx.sorteio);
 }
 
 function pedidosDe(ctx: Contexto): PedidoDePassagem[] {
@@ -103,7 +158,7 @@ function atravessar(ctx: Contexto, passagem: PassagemNaMesa): EventoDaMesaSemSeq
 export const tratadoresDePassagens: Tratadores = {
   'portal.create'(
     ctx,
-    { destinoMapaId, rotulo, icone, x, y, area, acesso, oculto, trazerGrupo, criarVolta },
+    { destinoMapaId, rotulo, icone, x, y, area, acesso, oculto, trazerGrupo, tranca, criarVolta },
   ) {
     exigirMestre(ctx);
     const mapa = exigirMapa(ctx);
@@ -121,6 +176,8 @@ export const tratadoresDePassagens: Tratadores = {
       trazerGrupo: trazerGrupo ?? true,
       oculto: oculto ?? false,
       acesso: acesso ?? 'mestre',
+      tranca: null,
+      estadoTranca: null,
     };
     if (criarVolta) {
       // A volta é um ponto no meio da outra cena (o mestre ajusta quando estiver lá). Uma chega
@@ -134,19 +191,34 @@ export const tratadoresDePassagens: Tratadores = {
         y: destino.mapa.altura / 2,
         area: null,
         chegada: { x: passagem.x, y: passagem.y },
+        // A tranca fica do lado de cá: de lá, a porta abre por dentro.
       };
       passagem.chegada = { x: volta.x, y: volta.y };
       if (!ctx.gravarPassagemEm?.(destino.mapa.id, volta)) {
         throw new Recusa('Não deu para criar a passagem de volta.');
       }
     }
+    if (tranca) trocarTranca(ctx, passagem, tranca);
     ctx.estado.passagens.push(passagem);
     return [{ type: 'portal.changed', passagemId: passagem.id, passagem }];
   },
 
   'portal.update'(
     ctx,
-    { passagemId, destinoMapaId, rotulo, icone, x, y, area, chegada, acesso, oculto, trazerGrupo },
+    {
+      passagemId,
+      destinoMapaId,
+      rotulo,
+      icone,
+      x,
+      y,
+      area,
+      chegada,
+      acesso,
+      oculto,
+      trazerGrupo,
+      tranca,
+    },
   ) {
     exigirMestre(ctx);
     const mapa = exigirMapa(ctx);
@@ -177,6 +249,7 @@ export const tratadoresDePassagens: Tratadores = {
     if (acesso !== undefined) passagem.acesso = acesso;
     if (oculto !== undefined) passagem.oculto = oculto;
     if (trazerGrupo !== undefined) passagem.trazerGrupo = trazerGrupo;
+    if (tranca !== undefined) trocarTranca(ctx, passagem, tranca);
     return [{ type: 'portal.changed', passagemId, passagem }];
   },
 
@@ -210,6 +283,7 @@ export const tratadoresDePassagens: Tratadores = {
     }
     const passagem = acharPassagem(ctx, passagemId);
     exigirVisivel(ctx, passagem);
+    exigirDestrancada(ctx, passagem);
     if (passagem.acesso === 'mestre') throw new Recusa('Só o mestre abre esta passagem.');
     if (passagem.acesso === 'livre') throw new Recusa('Esta passagem é livre: atravesse direto.');
     const pedidos = pedidosDe(ctx);
@@ -235,6 +309,7 @@ export const tratadoresDePassagens: Tratadores = {
 
     if (aceitar) {
       const passagem = acharPassagem(ctx, pedido.passagemId);
+      exigirDestrancada(ctx, passagem);
       // A troca de cena leva os pedidos junto (eram desta cena): o `mesa.estado` avisa todos.
       return atravessar(ctx, passagem);
     }
@@ -253,5 +328,18 @@ export const tratadoresDePassagens: Tratadores = {
         em: new Date().toISOString(),
       },
     ];
+  },
+
+  'portal.lock'(ctx, { passagemId, acao }) {
+    exigirMestre(ctx);
+    return mexerNaTranca(trancaDaPassagem(ctx, passagemId), acao, ctx.sorteio);
+  },
+
+  'portal.unlock'(ctx, { passagemId, personagemId, palpite }) {
+    return destrancar(ctx, trancaDaPassagem(ctx, passagemId), palpite, personagemId);
+  },
+
+  'portal.force'(ctx, { passagemId, personagemId }) {
+    return arrombar(ctx, trancaDaPassagem(ctx, passagemId), personagemId);
   },
 };

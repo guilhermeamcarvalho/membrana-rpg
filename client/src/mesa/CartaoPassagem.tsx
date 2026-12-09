@@ -1,16 +1,21 @@
 // O cartão de uma passagem clicada no mapa (issue 230). O mestre vê para onde leva e atravessa; o
 // jogador atravessa a passagem livre, pede ao mestre na de pedir e, na do mestre, fica sabendo
-// que depende dele.
+// que depende dele. Trancada, ninguém atravessa: o jogador destranca ou arromba (a fechadura do
+// ponto de interesse) e o mestre tem a chave.
 import { useState } from 'react';
 import type {
   ComandoDaMesa,
+  FichaOp2,
   PassagemNaMesa,
   PassagemParaJogador,
+  Personagem,
   RespostaDoComando,
 } from '@membrana/shared';
-import { Button, Icon } from '../ui/index.ts';
+import { pedir as pedirApi } from '../auth/api.ts';
+import { Button, Icon, useCarga } from '../ui/index.ts';
+import { FechaduraDoJogador, FechaduraDoMestre } from './Fechadura.tsx';
 import { DesenhoDaPassagem } from './painel/Passagens.tsx';
-import { ehPassagemDoMestre, NOMES_DOS_ACESSOS } from './passagens.ts';
+import { ehPassagemDoMestre, NOMES_DOS_ACESSOS, passagemTrancada } from './passagens.ts';
 
 export interface CartaoPassagemProps {
   passagem: PassagemNaMesa | PassagemParaJogador;
@@ -20,6 +25,12 @@ export interface CartaoPassagemProps {
   aoFechar: () => void;
   /** O jogador já pediu para atravessar esta e espera o mestre. */
   jaPediu?: boolean;
+  /** Quem destranca ou arromba (o personagem do jogador, ou o que o mestre está vendo como). */
+  meuPersonagemId?: string | null;
+  /** Muda quando a ficha muda (o PV gasto no arrombar): recarrega a ficha. */
+  versaoPersonagem?: number;
+  /** Opcional: quando omitida, carrega a ficha do personagem pela API. */
+  ficha?: FichaOp2 | null;
 }
 
 export function CartaoPassagem({
@@ -28,11 +39,45 @@ export function CartaoPassagem({
   enviar,
   aoFechar,
   jaPediu = false,
+  meuPersonagemId = null,
+  versaoPersonagem = 0,
+  ficha: fichaExterna,
 }: CartaoPassagemProps) {
   const [erro, setErro] = useState<string | null>(null);
   const [indo, setIndo] = useState(false);
   const mestre = ehPassagemDoMestre(passagem);
-  const podeAtravessar = mestre || passagem.acesso === 'livre';
+  const trancada = passagemTrancada(passagem);
+  const podeAtravessar = !trancada && (mestre || passagem.acesso === 'livre');
+
+  // A ficha diz ao jogador se ele pode destrancar (Crime) e arrombar (PV, Força bruta).
+  const urlFicha =
+    !mestre && passagem.tranca && fichaExterna === undefined && meuPersonagemId
+      ? `/api/personagens/${encodeURIComponent(meuPersonagemId)}#${String(versaoPersonagem)}`
+      : null;
+  const cargaFicha = useCarga(urlFicha, (signal) =>
+    pedirApi<{ personagem: Personagem }>(
+      `/api/personagens/${encodeURIComponent(meuPersonagemId ?? '')}`,
+      { signal },
+    ).then((r) => r.personagem.ficha),
+  );
+  const ficha =
+    fichaExterna !== undefined
+      ? fichaExterna
+      : cargaFicha.carga.estado === 'pronto'
+        ? cargaFicha.carga.dados
+        : null;
+
+  /** Manda um comando da tranca; o motivo da recusa aparece no cartão. */
+  async function naTranca(comando: ComandoDaMesa) {
+    if (indo) return false;
+    setErro(null);
+    setIndo(true);
+    const r = await enviar(comando);
+    setIndo(false);
+    if (!r.ok) setErro(r.motivo);
+    return r.ok;
+  }
+  const quem = meuPersonagemId ? { personagemId: meuPersonagemId } : {};
 
   async function atravessar() {
     if (indo) return;
@@ -83,10 +128,43 @@ export function CartaoPassagem({
             </span>
           </p>
         )}
+        {mestre && passagem.tranca && (
+          <FechaduraDoMestre
+            config={passagem.tranca}
+            estado={passagem.estadoTranca}
+            enviando={indo}
+            aoMexer={(acao) =>
+              void naTranca({ type: 'portal.lock', passagemId: passagem.id, acao })
+            }
+          />
+        )}
+        {!mestre && passagem.tranca && (
+          <FechaduraDoJogador
+            dados={passagem.tranca.dados}
+            tentativasMaximas={passagem.tranca.tentativasMaximas}
+            estado={passagem.estadoTranca}
+            ficha={ficha}
+            enviando={indo}
+            aoTentar={(palpite) =>
+              naTranca({ type: 'portal.unlock', passagemId: passagem.id, palpite, ...quem })
+            }
+            aoArrombar={() =>
+              void naTranca({ type: 'portal.force', passagemId: passagem.id, ...quem })
+            }
+          />
+        )}
+        {trancada && (
+          <p className="small muted">
+            {mestre
+              ? 'Trancada: abra com a chave para atravessar.'
+              : 'Trancada: destranque ou arrombe para passar.'}
+          </p>
+        )}
         {!mestre && passagem.acesso === 'mestre' && (
           <p className="small muted">Só o mestre abre esta passagem.</p>
         )}
-        {!mestre &&
+        {!trancada &&
+          !mestre &&
           passagem.acesso === 'pedir' &&
           (jaPediu ? (
             <p className="small muted" role="status">

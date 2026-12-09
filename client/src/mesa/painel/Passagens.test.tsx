@@ -44,6 +44,8 @@ const ESCADA: PassagemNaMesa = {
   trazerGrupo: true,
   oculto: false,
   acesso: 'mestre',
+  tranca: null,
+  estadoTranca: null,
 };
 
 function montar(passagens: PassagemNaMesa[] = [], cenas = CENAS) {
@@ -155,6 +157,53 @@ describe('Ferramenta de passagens', () => {
     });
   });
 
+  it('a tranca: escolher um modelo manda a configuração; tirar manda null', async () => {
+    const { enviar } = montar([ESCADA]);
+    fireEvent.click(screen.getByRole('button', { name: 'Editar passagem Escada para o porão' }));
+    let modal = screen.getByRole('dialog', { name: /Editar passagem/ });
+    const tranca = within(modal).getByRole('combobox', { name: 'Tranca da passagem' });
+    expect(tranca).toHaveProperty('value', 'nenhuma');
+    fireEvent.change(tranca, { target: { value: '0' } });
+    expect(within(modal).getByText(/A senha é sorteada/)).toBeTruthy();
+    fireEvent.click(within(modal).getByRole('button', { name: 'Salvar passagem' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'portal.update',
+          tranca: {
+            dados: { quantidade: 2, faces: 4 },
+            tentativasMaximas: 6,
+            arrombar: { dt: 6, pa: 6 },
+          },
+        }),
+      );
+    });
+
+    cleanup();
+    const trancada: PassagemNaMesa = {
+      ...ESCADA,
+      tranca: {
+        dados: { quantidade: 2, faces: 4 },
+        tentativasMaximas: 6,
+        arrombar: { dt: 6, pa: 10 },
+      },
+      estadoTranca: null,
+    };
+    const outro = montar([trancada]);
+    expect(screen.getByText('Trancada')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Editar passagem Escada para o porão' }));
+    modal = screen.getByRole('dialog', { name: /Editar passagem/ });
+    fireEvent.change(within(modal).getByRole('combobox', { name: 'Tranca da passagem' }), {
+      target: { value: 'nenhuma' },
+    });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Salvar passagem' }));
+    await waitFor(() => {
+      expect(outro.enviar).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'portal.update', tranca: null }),
+      );
+    });
+  });
+
   it('nova passagem de área: desenha no mapa e manda o polígono', async () => {
     const { enviar, desenho } = montar();
     fireEvent.click(screen.getByRole('button', { name: 'Nova passagem' }));
@@ -258,6 +307,8 @@ describe('Cartão da passagem', () => {
     y: 20,
     area: null,
     acesso,
+    tranca: null,
+    estadoTranca: null,
   });
 
   function abrir(passagem: PassagemNaMesa | PassagemParaJogador, destino: string | null = null) {
@@ -308,6 +359,95 @@ describe('Cartão da passagem', () => {
     );
     expect(screen.getByText('Pedido enviado. Espere o mestre.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Pedir para atravessar' })).toBeNull();
+  });
+
+  const CADEADO = {
+    dados: { quantidade: 2, faces: 4 as const },
+    tentativasMaximas: 6,
+    arrombar: { dt: 6, pa: 10 },
+  };
+  const FECHADA = {
+    tipo: 'tranca' as const,
+    tentativasUsadas: 0,
+    emperrada: false,
+    progressoArrombar: 0,
+    aberta: false,
+    historico: [],
+  };
+
+  it('trancada, o jogador destranca ou arromba e não atravessa', async () => {
+    const enviar = vi.fn<(comando: ComandoDaMesa) => Promise<{ ok: true }>>(() =>
+      Promise.resolve({ ok: true }),
+    );
+    render(
+      <CartaoPassagem
+        passagem={{
+          ...doJogador('livre'),
+          tranca: { dados: CADEADO.dados, tentativasMaximas: 6 },
+          estadoTranca: FECHADA,
+        }}
+        nomeDoDestino={null}
+        enviar={enviar}
+        aoFechar={vi.fn()}
+        meuPersonagemId="chr_davi"
+        ficha={null}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Atravessar' })).toBeNull();
+    expect(screen.getByText('Trancada: destranque ou arrombe para passar.')).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Número 1 da senha' }), {
+      target: { value: '3' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar' }));
+    expect(enviar).toHaveBeenCalledWith({
+      type: 'portal.unlock',
+      passagemId: 'prt_1',
+      palpite: [3, 1],
+      personagemId: 'chr_davi',
+    });
+    const arrombar = screen.getByRole('button', { name: /Arrombar/ });
+    await waitFor(() => {
+      expect(arrombar).toHaveProperty('disabled', false);
+    });
+    fireEvent.click(arrombar);
+    expect(enviar).toHaveBeenCalledWith({
+      type: 'portal.force',
+      passagemId: 'prt_1',
+      personagemId: 'chr_davi',
+    });
+  });
+
+  it('aberta, o jogador atravessa; a tranca aparece aberta', () => {
+    render(
+      <CartaoPassagem
+        passagem={{
+          ...doJogador('livre'),
+          tranca: { dados: CADEADO.dados, tentativasMaximas: 6 },
+          estadoTranca: { ...FECHADA, aberta: true },
+        }}
+        nomeDoDestino={null}
+        enviar={vi.fn()}
+        aoFechar={vi.fn()}
+        ficha={null}
+      />,
+    );
+    expect(screen.getByText('Aberta')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Atravessar' })).toBeTruthy();
+  });
+
+  it('trancada, o mestre vê a senha e abre com a chave', () => {
+    const { enviar } = abrir(
+      { ...ESCADA, tranca: CADEADO, estadoTranca: { ...FECHADA, senha: [3, 1] } },
+      'Porão',
+    );
+    expect(screen.getByText('3 · 1')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Atravessar' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir com a chave' }));
+    expect(enviar).toHaveBeenCalledWith({
+      type: 'portal.lock',
+      passagemId: 'prt_1',
+      acao: 'abrirChave',
+    });
   });
 
   it('o mestre vê para onde leva e atravessa qualquer uma', () => {

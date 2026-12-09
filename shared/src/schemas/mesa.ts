@@ -381,6 +381,8 @@ const portalCreate = comando('portal.create', {
   acesso: esquemaAcessoDaPassagem.optional(),
   oculto: z.boolean().optional(),
   trazerGrupo: z.boolean().optional(),
+  /** A passagem começa trancada: o jogador destranca ou arromba (a senha é sorteada). */
+  tranca: esquemaConfigDaTranca.optional(),
   /** Cria também, na cena de destino, a passagem que volta para cá. */
   criarVolta: z.boolean().optional(),
 }).refine((c) => (c.area === undefined) !== (c.x === undefined || c.y === undefined), {
@@ -400,6 +402,8 @@ const portalUpdate = comando('portal.update', {
   acesso: esquemaAcessoDaPassagem.optional(),
   oculto: z.boolean().optional(),
   trazerGrupo: z.boolean().optional(),
+  /** Tranca a passagem (com senha nova) ou, com `null`, tira a tranca. */
+  tranca: esquemaConfigDaTranca.nullable().optional(),
 }).refine(algumCampo('passagemId'), NADA_PARA_MUDAR);
 const portalDelete = comando('portal.delete', { passagemId: id });
 /** Atravessar: a cena de destino vai para a mesa (e o grupo junto, se a passagem trouxer). */
@@ -411,6 +415,22 @@ const portalResolveRequest = comando('portal.resolveRequest', {
   pedidoId: id,
   aceitar: z.boolean(),
 });
+/** O mestre mexe na tranca da passagem: senha nova, abrir com a chave ou reiniciar. */
+const portalLock = comando('portal.lock', {
+  passagemId: id,
+  acao: z.enum(['sortear', 'abrirChave', 'reiniciar']),
+});
+/** Destrancar a passagem, como a tranca do ponto de interesse: um número por dado. */
+const portalUnlock = comando('portal.unlock', {
+  passagemId: id,
+  personagemId: id.optional(),
+  palpite: z
+    .array(z.int({ error: 'Cada número da senha precisa ser inteiro.' }).min(1).max(12))
+    .min(1)
+    .max(6),
+});
+/** Arrombar a passagem: teste de Luta contra a DT da tranca, somando o RA até a PA. */
+const portalForce = comando('portal.force', { passagemId: id, personagemId: id.optional() });
 
 // Pistas (Fase 3).
 const clueCreate = comando('clue.create', {
@@ -743,6 +763,9 @@ export const esquemaComando = z.discriminatedUnion(
     portalEnter,
     portalRequest,
     portalResolveRequest,
+    portalLock,
+    portalUnlock,
+    portalForce,
     clueCreate,
     clueUpdate,
     clueDelete,
@@ -1394,13 +1417,29 @@ export interface PassagemNaMesa {
   /** Escondida dos jogadores até o mestre revelar. */
   oculto: boolean;
   acesso: AcessoDaPassagem;
+  /** A tranca da passagem; nula quando ela não tem. Enquanto não abre, ninguém atravessa. */
+  tranca: ConfigDaTranca | null;
+  /** O estado da tranca (senha, tentativas, arrombar); nulo quando a passagem não tem tranca. */
+  estadoTranca: EstadoDaTranca | null;
 }
 
-/** A passagem como o jogador recebe: sem o destino, a chegada e o resto da configuração. */
+/** A tranca da passagem como o jogador recebe: sem a DT e a PA do arrombar. */
+export interface TrancaParaJogador {
+  dados: { quantidade: number; faces: FacesDaTranca };
+  tentativasMaximas: number;
+}
+
+/**
+ * A passagem como o jogador recebe: sem o destino, a chegada e o resto da configuração; a tranca
+ * sem a senha.
+ */
 export type PassagemParaJogador = Pick<
   PassagemNaMesa,
   'id' | 'rotulo' | 'icone' | 'x' | 'y' | 'area' | 'acesso'
->;
+> & {
+  tranca: TrancaParaJogador | null;
+  estadoTranca: EstadoDaTrancaParaJogador | null;
+};
 
 /** Um jogador pediu para atravessar uma passagem e espera o mestre. */
 export interface PedidoDePassagem {
@@ -1538,6 +1577,16 @@ export type EventoDaMesaSemSeq =
       type: 'poi.lockChanged';
       poiId: string;
       poiNome: string;
+      estado: 'aberta' | 'emperrada';
+      motivo: 'chave' | 'destrancar' | 'arrombar' | 'tentativas';
+      autorId: string;
+      em: string;
+    }
+  /** A tranca de uma passagem abriu ou emperrou: vai para o registro da sessão. */
+  | {
+      type: 'portal.lockChanged';
+      passagemId: string;
+      rotulo: string;
       estado: 'aberta' | 'emperrada';
       motivo: 'chave' | 'destrancar' | 'arrombar' | 'tentativas';
       autorId: string;

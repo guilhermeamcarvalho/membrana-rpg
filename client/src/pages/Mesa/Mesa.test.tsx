@@ -447,6 +447,7 @@ describe('mapa e grade (mestre)', () => {
       nome: 'Porão',
       tipo: 'exploracao',
       paiId: 'map_rua',
+      passagemNoPai: 'true',
       comecarComBreu: 'true',
       nevoaInicial: '40',
       arquivo: { nome: 'porao-escuro.jpg', tipo: 'image/jpeg' },

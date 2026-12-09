@@ -6,8 +6,10 @@ import { useState } from 'react';
 import {
   ACESSOS_DE_PASSAGEM,
   ICONES_DE_PASSAGEM,
+  OBSTACULOS_OP2,
   type AcessoDaPassagem,
   type ComandoDaMesa,
+  type ConfigDaTranca,
   type IconeDaPassagem,
   type MapaDoCaso,
   type MapaNaMesa,
@@ -34,7 +36,13 @@ import {
   DESENHOS_DOS_ICONES,
   NOMES_DOS_ACESSOS,
   NOMES_DOS_ICONES,
+  passagemTrancada,
 } from '../passagens.ts';
+import {
+  CamposDaTranca,
+  configDoObstaculo,
+  indiceDoObstaculo,
+} from '../../mestre/CamposDaTranca.tsx';
 import { urlDaImagem } from '../prontos.ts';
 import type { TracoDaSala } from '../Salas.tsx';
 
@@ -92,7 +100,11 @@ export interface DadosDaPassagem {
   forma: FormaDaPassagem;
   /** Só na edição: onde o grupo chega (nulo: o padrão). */
   chegada: Ponto | null;
+  /** A tranca; nula: sem tranca. */
+  tranca: ConfigDaTranca | null;
 }
+
+const SEM_TRANCA = 'nenhuma';
 
 export function ModalDaPassagem({
   passagem,
@@ -121,6 +133,9 @@ export function ModalDaPassagem({
   const [criarVolta, setCriarVolta] = useState(true);
   const [forma, setForma] = useState<FormaDaPassagem>('ponto');
   const [chegada, setChegada] = useState<Ponto | null>(passagem?.chegada ?? null);
+  const [tranca, setTranca] = useState<ConfigDaTranca | null>(passagem?.tranca ?? null);
+  const trancaMudou =
+    passagem?.tranca != null && JSON.stringify(passagem.tranca) !== JSON.stringify(tranca);
   const [escolhendoChegada, setEscolhendoChegada] = useState(false);
   const cenaDeDestino = cenas.find((c) => c.id === destinoMapaId);
   const [erros, setErros] = useState<Record<string, string>>({});
@@ -150,6 +165,7 @@ export function ModalDaPassagem({
       criarVolta,
       forma,
       chegada,
+      tranca,
     });
     setSalvando(false);
     if (motivo) setErro(motivo);
@@ -303,6 +319,44 @@ export function ModalDaPassagem({
             setOculto(!oculto);
           }}
         />
+
+        <div className="col" style={{ gap: 6 }}>
+          <Field label="Tranca">
+            <Select
+              aria-label="Tranca da passagem"
+              value={tranca ? indiceDoObstaculo(tranca) : SEM_TRANCA}
+              onChange={(e) => {
+                if (e.target.value === SEM_TRANCA) {
+                  setTranca(null);
+                  return;
+                }
+                const obs = OBSTACULOS_OP2[Number(e.target.value)];
+                if (obs) setTranca(configDoObstaculo(obs));
+              }}
+            >
+              <option value={SEM_TRANCA}>Sem tranca</option>
+              {OBSTACULOS_OP2.map((o, idx) => (
+                <option key={o.nome} value={String(idx)}>
+                  {o.nome} ({o.destrancar} · {o.tentativasMaximas} tent. · DT {o.arrombarDt} · PA{' '}
+                  {o.pa})
+                </option>
+              ))}
+              {tranca && indiceDoObstaculo(tranca) === 'personalizada' && (
+                <option value="personalizada">Personalizada</option>
+              )}
+            </Select>
+          </Field>
+          {tranca && (
+            <>
+              <CamposDaTranca key={JSON.stringify(tranca)} config={tranca} aoSalvar={setTranca} />
+              <p className="small muted">
+                {trancaMudou
+                  ? 'Mudar a tranca sorteia uma senha nova e zera as tentativas.'
+                  : 'A senha é sorteada. Até destrancar, arrombar ou você abrir com a chave, ninguém atravessa.'}
+              </p>
+            </>
+          )}
+        </div>
         {!nova && (
           <div className="col" style={{ gap: 6 }}>
             <span className="lab">Onde o grupo chega</span>
@@ -519,6 +573,15 @@ function CartaoDaPassagem({
         </Tag>
         {passagem.oculto && <Tag>Escondida</Tag>}
         {!passagem.trazerGrupo && <Tag>Sem o grupo</Tag>}
+        {passagem.tranca && (
+          <Tag
+            {...(passagemTrancada(passagem)
+              ? { tone: 'red' as const }
+              : { tone: 'green' as const })}
+          >
+            {passagemTrancada(passagem) ? 'Trancada' : 'Tranca aberta'}
+          </Tag>
+        )}
       </div>
 
       <div className="row wrapx" style={{ gap: 6 }}>
@@ -572,6 +635,7 @@ function CartaoDaPassagem({
             oculto,
             trazerGrupo,
             chegada,
+            tranca,
           }) => {
             const r = await enviar({
               type: 'portal.update',
@@ -583,6 +647,9 @@ function CartaoDaPassagem({
               oculto,
               trazerGrupo,
               chegada,
+              // A mesma tranca não vai: o servidor sortearia a senha só se mudasse, mas assim o
+              // comando diz só o que o mestre mexeu.
+              ...(JSON.stringify(tranca) !== JSON.stringify(passagem.tranca) && { tranca }),
             });
             if (!r.ok) return r.motivo;
             setEditando(false);
@@ -673,8 +740,17 @@ export function FerramentaDePassagens({
           }}
           aoSalvar={(dados) => {
             setCriando(false);
-            const { forma, destinoMapaId, rotulo, icone, acesso, oculto, trazerGrupo, criarVolta } =
-              dados;
+            const {
+              forma,
+              destinoMapaId,
+              rotulo,
+              icone,
+              acesso,
+              oculto,
+              trazerGrupo,
+              criarVolta,
+              tranca,
+            } = dados;
             const configuracao = {
               destinoMapaId,
               rotulo,
@@ -683,6 +759,7 @@ export function FerramentaDePassagens({
               oculto,
               trazerGrupo,
               criarVolta,
+              ...(tranca && { tranca }),
             };
             const criar = (onde: { x: number; y: number } | { area: Ponto[] }) => {
               void enviar({ type: 'portal.create', ...configuracao, ...onde }).then((r) => {

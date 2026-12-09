@@ -54,6 +54,7 @@ export type ItemDeAcontecimento = Extract<
       | 'dice.rolled'
       | 'poi.infoRevealed'
       | 'poi.lockChanged'
+      | 'portal.lockChanged'
       | 'clue.presented'
       | 'map.activated'
       | 'round.started'
@@ -77,6 +78,7 @@ export function ehAcontecimento(evento: EventoDaMesa): evento is ItemDeAcontecim
     evento.type === 'dice.rolled' ||
     evento.type === 'poi.infoRevealed' ||
     evento.type === 'poi.lockChanged' ||
+    evento.type === 'portal.lockChanged' ||
     evento.type === 'clue.presented' ||
     evento.type === 'map.activated' ||
     evento.type === 'round.started' ||
@@ -126,6 +128,7 @@ export function filtrarAcontecimentos(
           e.type === 'item.used' ||
           e.type === 'combat.initiativesRolled' ||
           e.type === 'poi.lockChanged' ||
+          e.type === 'portal.lockChanged' ||
           e.type === 'session.started' ||
           e.type === 'session.ended'
         );
@@ -152,6 +155,7 @@ function iconeDo(tipo: ItemDeAcontecimento['type']): NomeDoIcone {
     case 'poi.infoRevealed':
       return 'clue';
     case 'poi.lockChanged':
+    case 'portal.lockChanged':
       return 'lock';
     case 'map.activated':
       return 'map';
@@ -198,6 +202,7 @@ function categoriaDo(tipo: ItemDeAcontecimento['type']): string {
     case 'session.started':
     case 'session.ended':
     case 'poi.lockChanged':
+    case 'portal.lockChanged':
       return 'cena';
     case 'audio.changed':
       return 'trilha';
@@ -248,7 +253,11 @@ function horarioDoItem(item: ItemDeAcontecimento): string {
   if (item.type === 'clue.presented') return horarioCurto(item.item.em);
   if (item.type === 'audio.changed') return horarioCurto(item.trilha?.iniciadaEm);
   if (item.type === 'session.started') return horarioCurto(item.sessao.iniciadaEm);
-  if (item.type === 'session.ended' || item.type === 'poi.lockChanged')
+  if (
+    item.type === 'session.ended' ||
+    item.type === 'poi.lockChanged' ||
+    item.type === 'portal.lockChanged'
+  )
     return horarioCurto(item.em);
   return '';
 }
@@ -298,9 +307,11 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
           case 'poi.infoRevealed':
             return item.texto.toLowerCase().includes(termo);
           case 'poi.lockChanged':
+          case 'portal.lockChanged':
             return (
-              item.poiNome.toLowerCase().includes(termo) ||
-              item.estado.toLowerCase().includes(termo)
+              (item.type === 'poi.lockChanged' ? item.poiNome : item.rotulo)
+                .toLowerCase()
+                .includes(termo) || item.estado.toLowerCase().includes(termo)
             );
           case 'clue.presented':
             return (
@@ -477,10 +488,10 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
                     </div>
                   )}
 
-                  {item.type === 'poi.lockChanged' && (
+                  {(item.type === 'poi.lockChanged' || item.type === 'portal.lockChanged') && (
                     <div className="row between" style={{ gap: 8 }}>
                       <span className="small">
-                        <b>{item.poiNome}</b>:{' '}
+                        <b>{item.type === 'poi.lockChanged' ? item.poiNome : item.rotulo}</b>:{' '}
                         {item.estado === 'aberta'
                           ? item.motivo === 'chave'
                             ? 'tranca aberta com a chave'

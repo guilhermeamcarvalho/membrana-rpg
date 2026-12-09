@@ -2,19 +2,29 @@
 // contorno azul discreto, clicável inteiro, com o desenho no meio. O desenho é uma placa quadrada de vidro escuro com o desenho
 // da passagem em azul frio (os pontos de interesse são losangos dourados; os tokens, círculos).
 // - Oculta dos jogadores (só o mestre vê): contorno tracejado e apagada.
+// - Trancada: um cadeado dourado no canto da placa, até destrancar.
 // O tamanho é fixo na tela (o grupo compensa o zoom). No hover, cresce um pouco e mostra uma
 // etiqueta com o nome e, para o mestre, a cena de destino e quem pode atravessar.
 import { memo, useState } from 'react';
 import { Group, Label, Layer, Line, Path, Rect, Tag, Text } from 'react-konva';
 import type { PassagemNaMesa, PassagemParaJogador } from '@membrana/shared';
 import { cores } from '../cores.ts';
-import { DESENHOS_DOS_ICONES, ehPassagemDoMestre, NOMES_DOS_ACESSOS } from '../passagens.ts';
+import {
+  DESENHO_DO_CADEADO,
+  DESENHOS_DOS_ICONES,
+  ehPassagemDoMestre,
+  NOMES_DOS_ACESSOS,
+  passagemTrancada,
+} from '../passagens.ts';
 
 /** Lado da placa, em pixels de tela. */
 const LADO = 26;
 const ICONE = 16;
 const ESCALA_NO_HOVER = 1.15;
 const OPACIDADE_OCULTA = 0.55;
+/** O selo do cadeado, no canto de cima à direita da placa. */
+const SELO = 14;
+const CADEADO = 9;
 
 function definirCursor(
   alvo: { getStage: () => { container: () => HTMLElement } | null },
@@ -29,10 +39,11 @@ export function rotuloDaPassagem(
   passagem: PassagemNaMesa | PassagemParaJogador,
   nomeDoDestino: string | null,
 ): string {
-  if (!ehPassagemDoMestre(passagem)) return passagem.rotulo;
+  const trancada = passagemTrancada(passagem) ? ' · Trancada' : '';
+  if (!ehPassagemDoMestre(passagem)) return `${passagem.rotulo}${trancada}`;
   const destino = `Leva a: ${nomeDoDestino ?? 'cena apagada'}`;
   const acesso = NOMES_DOS_ACESSOS[passagem.acesso];
-  return `${passagem.rotulo}\n${destino}\n${acesso}${passagem.oculto ? ' · Oculta dos jogadores' : ''}`;
+  return `${passagem.rotulo}\n${destino}\n${acesso}${trancada}${passagem.oculto ? ' · Oculta dos jogadores' : ''}`;
 }
 
 function MarcadorDePassagem({
@@ -86,6 +97,31 @@ function MarcadorDePassagem({
           lineJoin="round"
           listening={false}
         />
+        {passagemTrancada(passagem) && (
+          <Group x={LADO / 2} y={-LADO / 2} listening={false}>
+            <Rect
+              x={-SELO / 2}
+              y={-SELO / 2}
+              width={SELO}
+              height={SELO}
+              cornerRadius={SELO / 2}
+              fill={c['black-a85']}
+              stroke={c['map-ouro']}
+              strokeWidth={1}
+            />
+            <Path
+              data={DESENHO_DO_CADEADO}
+              x={-CADEADO / 2}
+              y={-CADEADO / 2}
+              scaleX={CADEADO / 24}
+              scaleY={CADEADO / 24}
+              stroke={c['map-ouro']}
+              strokeWidth={2.5}
+              lineCap="round"
+              lineJoin="round"
+            />
+          </Group>
+        )}
       </Group>
       {hover && (
         <Label x={LADO / 2 + 8} listening={false}>
