@@ -25,12 +25,7 @@ import {
   type RespostaDoComando,
 } from '@membrana/shared';
 import { pedir } from '../auth/api.ts';
-import {
-  FechaduraDoJogador,
-  HistoricoDaTranca,
-  ProgressoDoArrombar,
-  rotuloDaTranca,
-} from './Fechadura.tsx';
+import { FechaduraDoJogador, FechaduraDoMestre, rotuloDaTranca } from './Fechadura.tsx';
 import { Button, cx, Icon, Tag, useCarga, useToast } from '../ui/index.ts';
 import { SeloDoPoi } from './SeloDoPoi.tsx';
 
@@ -161,11 +156,6 @@ export function CartaoPoi({
   const estadoDesafio = poi.estadoDesafio ?? null;
   const estadoSimples = estadoDesafio && estadoDesafio.tipo !== 'tranca' ? estadoDesafio : null;
   const estadoTranca = estadoDesafio?.tipo === 'tranca' ? estadoDesafio : null;
-  const tomTranca = estadoTranca?.aberta
-    ? ('green' as const)
-    : estadoTranca?.emperrada
-      ? ('red' as const)
-      : null;
   const travado = Boolean(estadoSimples?.travado);
   const periciaAtiva = poi.pericias.some((p) => p.periciaId === pericia)
     ? pericia
@@ -352,67 +342,12 @@ export function CartaoPoi({
 
             {poi.desafio &&
               (ehDesafioTranca(poi.desafio) ? (
-                <div className="col poi-info" style={{ gap: 6 }}>
-                  <div className="row between wrapx" style={{ gap: 6 }}>
-                    <span className="lab">Tranca</span>
-                    {estadoTranca && (
-                      <Tag {...(tomTranca && { tone: tomTranca })}>
-                        {estadoTranca.aberta
-                          ? 'Aberta'
-                          : estadoTranca.emperrada
-                            ? 'Emperrada'
-                            : 'Trancada'}
-                      </Tag>
-                    )}
-                  </div>
-                  <span className="small">
-                    {poi.desafio.tranca.dados.quantidade}d{poi.desafio.tranca.dados.faces} ·{' '}
-                    {estadoTranca?.tentativasUsadas ?? 0}/{poi.desafio.tranca.tentativasMaximas}{' '}
-                    tentativas · Arrombar DT {poi.desafio.tranca.arrombar.dt}
-                  </span>
-                  <ProgressoDoArrombar
-                    progresso={estadoTranca?.progressoArrombar ?? 0}
-                    pa={poi.desafio.tranca.arrombar.pa}
-                  />
-                  {ehEstadoDaTranca(poi.estadoDesafio) && (
-                    <span className="small">
-                      Senha: <b>{poi.estadoDesafio.senha.join(' · ')}</b>
-                    </span>
-                  )}
-                  <HistoricoDaTranca historico={estadoTranca?.historico ?? []} />
-                  <div className="row wrapx" style={{ gap: 6 }}>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={enviando}
-                      onClick={() =>
-                        void disparar({ type: 'poi.lock', poiId: poi.id, acao: 'sortear' })
-                      }
-                    >
-                      Sortear de novo
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={enviando || Boolean(estadoTranca?.aberta)}
-                      onClick={() =>
-                        void disparar({ type: 'poi.lock', poiId: poi.id, acao: 'abrirChave' })
-                      }
-                    >
-                      Abrir com a chave
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={enviando}
-                      onClick={() =>
-                        void disparar({ type: 'poi.lock', poiId: poi.id, acao: 'reiniciar' })
-                      }
-                    >
-                      Reiniciar tranca
-                    </Button>
-                  </div>
-                </div>
+                <FechaduraDoMestre
+                  config={poi.desafio.tranca}
+                  estado={ehEstadoDaTranca(poi.estadoDesafio) ? poi.estadoDesafio : null}
+                  enviando={enviando}
+                  aoMexer={(acao) => void disparar({ type: 'poi.lock', poiId: poi.id, acao })}
+                />
               ) : (
                 <div className="col poi-info">
                   <span className="lab">Desafio de acesso</span>

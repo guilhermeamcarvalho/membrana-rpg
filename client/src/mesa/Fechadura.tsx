@@ -2,12 +2,15 @@
 // número por dado (sem rolar), e a fechadura responde, número a número, "tic" (baixo), "toc" (alto)
 // ou "click" (exato). O histórico de palpites é de todos na mesa, e o mestre vê o mesmo.
 // Arrombar (issue 197): teste de Luta que custa 1 PV e soma o RA; funciona também com a tranca emperrada.
+// A passagem entre cenas (issue 230) usa a mesma fechadura.
 import { useState } from 'react';
 import {
   FORCA_BRUTA,
   temHabilidade,
   tentativasPorRodada,
+  type ConfigDaTranca,
   type DicaDaTranca,
+  type EstadoDaTranca,
   type FichaOp2,
   type TentativaDeTranca,
 } from '@membrana/shared';
@@ -199,6 +202,74 @@ function ArrombarDoJogador({
           <span className="small muted">Força acumulada: {progresso}. Cada sucesso soma o RA.</span>
         )
       )}
+    </div>
+  );
+}
+
+export type AcaoDoMestreNaTranca = 'sortear' | 'abrirChave' | 'reiniciar';
+
+/** A tranca vista pelo mestre: a senha, as tentativas, o arrombar e o que ele pode fazer. */
+export function FechaduraDoMestre({
+  config,
+  estado,
+  enviando,
+  aoMexer,
+}: {
+  config: ConfigDaTranca;
+  estado: EstadoDaTranca | null;
+  enviando: boolean;
+  aoMexer: (acao: AcaoDoMestreNaTranca) => void;
+}) {
+  const tom = tomDaTranca(estado);
+  return (
+    <div className="col poi-info" style={{ gap: 6 }}>
+      <div className="row between wrapx" style={{ gap: 6 }}>
+        <span className="lab">Tranca</span>
+        {estado && <Tag {...(tom && { tone: tom })}>{rotuloDaTranca(estado)}</Tag>}
+      </div>
+      <span className="small">
+        {config.dados.quantidade}d{config.dados.faces} · {estado?.tentativasUsadas ?? 0}/
+        {config.tentativasMaximas} tentativas · Arrombar DT {config.arrombar.dt}
+      </span>
+      <ProgressoDoArrombar progresso={estado?.progressoArrombar ?? 0} pa={config.arrombar.pa} />
+      {estado && (
+        <span className="small">
+          Senha: <b>{estado.senha.join(' · ')}</b>
+        </span>
+      )}
+      <HistoricoDaTranca historico={estado?.historico ?? []} />
+      <div className="row wrapx" style={{ gap: 6 }}>
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={enviando}
+          onClick={() => {
+            aoMexer('sortear');
+          }}
+        >
+          Sortear de novo
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={enviando || Boolean(estado?.aberta)}
+          onClick={() => {
+            aoMexer('abrirChave');
+          }}
+        >
+          Abrir com a chave
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={enviando}
+          onClick={() => {
+            aoMexer('reiniciar');
+          }}
+        >
+          Reiniciar tranca
+        </Button>
+      </div>
     </div>
   );
 }

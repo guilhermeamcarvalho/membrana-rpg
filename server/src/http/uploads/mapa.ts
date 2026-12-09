@@ -20,6 +20,7 @@ import {
   type AreaDoBreu,
   type MapaDoCaso,
 } from '@membrana/shared';
+import { gravarPassagemEm } from '../../mesa/dados.ts';
 import { clues, maps, props, tokens } from '../../db/schema.ts';
 import { usuarioLogado } from '../auth/sessao.ts';
 import { campanhaVisivel } from '../campanhas/dados.ts';
@@ -80,6 +81,8 @@ const preparoDaCena = {
   paiId: idDaCena.optional(),
   comecarComBreu: z.boolean().optional(),
   nevoaInicial: nevoaDaCena.optional(),
+  /** Cria, na cena de cima, uma passagem que leva para esta (issue 230). */
+  passagemNoPai: z.boolean().optional(),
 };
 
 const esquemaDoMapaPronto = z
@@ -91,6 +94,10 @@ const esquemaDoMapa = z
   .object({
     ...preparoDaCena,
     comecarComBreu: z
+      .enum(['true', 'false'])
+      .transform((v) => v === 'true')
+      .optional(),
+    passagemNoPai: z
       .enum(['true', 'false'])
       .transform((v) => v === 'true')
       .optional(),
@@ -210,6 +217,60 @@ function colunasDoPreparo(preparo: PreparoDaCena, largura: number, altura: numbe
   };
 }
 
+/**
+ * A passagem da cena de cima para a cena nova (issue 230): um ponto no meio da cena de cima, com o
+ * nome da nova, que só o mestre atravessa (ele ajusta depois). Se a cena de cima está na mesa, a
+ * passagem entra pela mesa e aparece na hora; senão, vai direto para o banco.
+ */
+function criarPassagemNoPai(
+  app: FastifyInstance,
+  usuario: { id: string },
+  campanhaId: string,
+  paiId: string,
+  nova: typeof maps.$inferSelect,
+) {
+  const pai = app.db
+    .select({ largura: maps.largura, altura: maps.altura })
+    .from(maps)
+    .where(eq(maps.id, paiId))
+    .get();
+  if (!pai) return;
+  const lugar = { x: pai.largura / 2, y: pai.altura / 2 };
+  const mesa = app.mesas.existente(campanhaId);
+  if (mesa?.estado.mapa?.id === paiId) {
+    const r = mesa.aplicar(usuario, {
+      type: 'portal.create',
+      destinoMapaId: nova.id,
+      rotulo: nova.nome,
+      ...lugar,
+    });
+    if (r.ok) {
+      app.mesa.emitir({
+        type: 'mesa.aplicados',
+        campanhaId,
+        eventos: r.eventos,
+        antes: r.antes,
+        depois: r.depois,
+      });
+    }
+    return;
+  }
+  gravarPassagemEm(app.db, campanhaId, paiId, {
+    id: novoId('prt'),
+    destinoMapaId: nova.id,
+    rotulo: nova.nome,
+    icone: 'porta',
+    ...lugar,
+    area: null,
+    chegada: null,
+    trazerGrupo: true,
+    oculto: false,
+    acesso: 'mestre',
+    tranca: null,
+    estadoTranca: null,
+  });
+}
+
 export function rotasDeMapas(app: FastifyInstance) {
   app.get<{ Params: { id: string } }>('/campanhas/:id/mapas', (request) => {
     exigirMestre(app, request);
@@ -228,7 +289,10 @@ export function rotasDeMapas(app: FastifyInstance) {
   // cena nova (#229): o mesmo desenho pode ser "Casa — Térreo" e "Casa dos vizinhos".
   app.post<{ Params: { id: string } }>('/campanhas/:id/mapas/prontos', (request, reply) => {
     exigirMestre(app, request);
-    const { id, nome, ...preparo } = validar(esquemaDoMapaPronto, request.body ?? {});
+    const { id, nome, passagemNoPai, ...preparo } = validar(
+      esquemaDoMapaPronto,
+      request.body ?? {},
+    );
     const pronto = ehMapaPronto(id) ? MAPAS_PRONTOS.find((m) => m.id === id) : undefined;
     if (!pronto) {
       throw new ErroDaApi(400, 'DADOS_INVALIDOS', 'Confira os campos destacados.', {
@@ -250,6 +314,9 @@ export function rotasDeMapas(app: FastifyInstance) {
       })
       .returning()
       .get();
+    if (passagemNoPai && preparo.paiId) {
+      criarPassagemNoPai(app, usuarioLogado(request), campanhaId, preparo.paiId, linha);
+    }
     return reply.status(201).send({ mapa: paraApi(linha, idDoMapaNaMesa(app, campanhaId)) });
   });
 
@@ -260,7 +327,7 @@ export function rotasDeMapas(app: FastifyInstance) {
       tamanhoMaximo: LIMITE_DO_MAPA_ENVIADO,
       grandeDemais: MAPA_GRANDE,
     });
-    const { nome, ...preparo } = validar(esquemaDoMapa, envio.campos);
+    const { nome, passagemNoPai, ...preparo } = validar(esquemaDoMapa, envio.campos);
     if (!envio.arquivo || envio.arquivo.length === 0) throw SEM_ARQUIVO;
     if (preparo.paiId) exigirPai(app, campanhaId, preparo.paiId);
 
@@ -279,6 +346,9 @@ export function rotasDeMapas(app: FastifyInstance) {
       })
       .returning()
       .get();
+    if (passagemNoPai && preparo.paiId) {
+      criarPassagemNoPai(app, usuarioLogado(request), campanhaId, preparo.paiId, linha);
+    }
     return reply.status(201).send({ mapa: paraApi(linha, idDoMapaNaMesa(app, campanhaId)) });
   });
 

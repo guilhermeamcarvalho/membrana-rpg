@@ -120,4 +120,42 @@ describe('Nova cena', () => {
     });
     expect(aoFechar).toHaveBeenCalled();
   });
+
+  it('dentro de outra cena, oferece a passagem na cena pai, marcada; desmarcada, não pede', async () => {
+    const novo = { ...RUA, id: 'map_novo', nome: 'Porão', ativo: false };
+    const rota = { 'POST /api/campanhas/cmp_1/mapas/prontos': json(201, { mapa: novo }) };
+    const caixa = 'Criar passagem na cena pai apontando para esta cena';
+
+    const semPai = abrirModal(rota);
+    expect(within(semPai.modal).queryByLabelText(caixa)).toBeNull();
+    cleanup();
+
+    const { modal, chamadas, aoCriar } = abrirModal(rota, 'map_hosp');
+    expect(within(modal).getByLabelText<HTMLInputElement>(caixa).checked).toBe(true);
+    fireEvent.click(within(modal).getByRole('tab', { name: 'Mapas prontos' }));
+    fireEvent.click(within(modal).getAllByRole('button', { pressed: false })[0] as HTMLElement);
+    fireEvent.click(within(modal).getByRole('button', { name: 'Salvar no caso' }));
+    await waitFor(() => {
+      expect(aoCriar).toHaveBeenCalled();
+    });
+    expect(chamadas.find((c) => c.metodo === 'POST')?.corpo).toMatchObject({
+      paiId: 'map_hosp',
+      passagemNoPai: true,
+    });
+
+    cleanup();
+    const outra = abrirModal(rota, 'map_hosp');
+    fireEvent.click(within(outra.modal).getByLabelText(caixa));
+    fireEvent.click(within(outra.modal).getByRole('tab', { name: 'Mapas prontos' }));
+    fireEvent.click(
+      within(outra.modal).getAllByRole('button', { pressed: false })[0] as HTMLElement,
+    );
+    fireEvent.click(within(outra.modal).getByRole('button', { name: 'Salvar no caso' }));
+    await waitFor(() => {
+      expect(outra.aoCriar).toHaveBeenCalled();
+    });
+    const corpo = outra.chamadas.find((c) => c.metodo === 'POST')?.corpo;
+    expect(corpo).toMatchObject({ paiId: 'map_hosp' });
+    expect(corpo).not.toHaveProperty('passagemNoPai');
+  });
 });

@@ -42,3 +42,11 @@ export const AJUDA_DOS_ACESSOS: Record<AcessoDaPassagem, string> = {
 export const ehPassagemDoMestre = (
   passagem: PassagemNaMesa | PassagemParaJogador,
 ): passagem is PassagemNaMesa => 'destinoMapaId' in passagem;
+
+/** O cadeado do selo da passagem trancada (o mesmo ícone do app), num quadrado de 24. */
+export const DESENHO_DO_CADEADO = 'M5 11h14v10H5z M8 11V7a4 4 0 0 1 8 0v4';
+
+/** Trancada: tem tranca e ela ainda não abriu (ninguém atravessa). */
+export function passagemTrancada(passagem: PassagemNaMesa | PassagemParaJogador): boolean {
+  return passagem.tranca !== null && !passagem.estadoTranca?.aberta;
+}

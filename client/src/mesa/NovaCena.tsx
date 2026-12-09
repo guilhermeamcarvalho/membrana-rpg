@@ -1,6 +1,7 @@
 // Modal "+ Nova cena" (issue 229): a cena vem de uma imagem enviada (arrastar e soltar ou escolher, com
 // prévia) ou de um mapa pronto (grade com busca). O mestre dá nome, tipo (tática com grade ou
 // exploração sem grade), de dentro de qual cena ela fica, se nasce coberta pelo breu e a névoa dela.
+// Dentro de outra cena, pode já nascer com uma passagem na cena de cima que leva a ela (issue 230).
 // "Salvar no caso" prepara nos bastidores; "Salvar e ir para a mesa" também troca a mesa.
 import { useEffect, useId, useRef, useState, type DragEvent } from 'react';
 import {
@@ -79,6 +80,7 @@ export function NovaCena({
   const [nomeMexido, setNomeMexido] = useState(false);
   const [tipo, setTipo] = useState<TipoDeCena>('tatico');
   const [paiId, setPaiId] = useState(paiInicial ?? '');
+  const [passagemNoPai, setPassagemNoPai] = useState(true);
   const [comBreu, setComBreu] = useState(false);
   const [nevoa, setNevoa] = useState(0);
   const [erros, setErros] = useState<Record<string, string>>({});
@@ -145,6 +147,7 @@ export function NovaCena({
       ...(nome.trim() && { nome: nome.trim() }),
       tipo,
       ...(paiId && { paiId }),
+      ...(paiId && passagemNoPai && { passagemNoPai: true }),
       ...(comBreu && { comecarComBreu: true }),
       nevoaInicial: nevoa,
     };
@@ -344,6 +347,15 @@ export function NovaCena({
             ))}
           </Select>
         </Field>
+        {paiId && (
+          <Checkbox
+            label="Criar passagem na cena pai apontando para esta cena"
+            checked={passagemNoPai}
+            onChange={(e) => {
+              setPassagemNoPai(e.target.checked);
+            }}
+          />
+        )}
 
         <fieldset className="col nova-cena-preparo" style={{ gap: 8 }}>
           <legend className="lab">Preparo inicial (opcional)</legend>

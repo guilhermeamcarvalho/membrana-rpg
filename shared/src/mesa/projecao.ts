@@ -153,8 +153,30 @@ export function passagemVisivel(
 
 /** Passagem para o jogador: o destino, a chegada e o resto da configuração são do mestre. */
 export function passagemParaJogador(passagem: PassagemNaMesa): PassagemParaJogador {
-  const { id, rotulo, icone, x, y, area, acesso } = passagem;
-  return { id, rotulo, icone, x, y, area, acesso };
+  const { id, rotulo, icone, x, y, area, acesso, tranca, estadoTranca } = passagem;
+  return {
+    id,
+    rotulo,
+    icone,
+    x,
+    y,
+    area,
+    acesso,
+    // A tranca chega sem a DT e a PA do arrombar; o estado, sem a senha.
+    tranca: tranca
+      ? { dados: { ...tranca.dados }, tentativasMaximas: tranca.tentativasMaximas }
+      : null,
+    estadoTranca: estadoTranca
+      ? {
+          tipo: 'tranca',
+          tentativasUsadas: estadoTranca.tentativasUsadas,
+          emperrada: estadoTranca.emperrada,
+          progressoArrombar: estadoTranca.progressoArrombar,
+          aberta: estadoTranca.aberta,
+          historico: estadoTranca.historico,
+        }
+      : null,
+  };
 }
 
 /** Pedidos para atravessar: o jogador vê só os que ele fez. */
@@ -722,6 +744,13 @@ function projetarParaJogador(
       return poiVisivel(quem, poi, estado) ? [evento] : [];
     }
 
+    case 'portal.lockChanged': {
+      const naMesa = depois.passagens.some((p) => p.id === evento.passagemId);
+      const estado = naMesa ? depois : antes;
+      const passagem = estado.passagens.find((p) => p.id === evento.passagemId);
+      return passagem && passagemVisivel(quem, passagem, estado) ? [evento] : [];
+    }
+
     default: {
       // Evento novo sem regra de projeção não compila.
       const faltou: never = evento;
@@ -756,6 +785,7 @@ export function projetarRegistro(
       case 'session.started':
       case 'session.ended':
       case 'poi.lockChanged':
+      case 'portal.lockChanged':
       case 'item.used':
       case 'combat.initiativesRolled':
         return true;

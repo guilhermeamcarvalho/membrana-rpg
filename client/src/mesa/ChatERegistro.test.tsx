@@ -368,6 +368,43 @@ describe('Registro (Acontecimentos)', () => {
     expect(screen.getByText(/Rodada 2/)).toBeDefined();
   });
 
+  it('a tranca da passagem aberta ou emperrada aparece em Cenas e na busca pelo nome', () => {
+    const eventos: EventoDaMesa[] = [
+      {
+        type: 'portal.lockChanged',
+        passagemId: 'prt_1',
+        rotulo: 'Porta do porão',
+        estado: 'aberta',
+        motivo: 'arrombar',
+        autorId: 'usr_bia',
+        em: '2026-11-26T21:43:00.000Z',
+        seq: 1,
+      },
+      {
+        type: 'portal.lockChanged',
+        passagemId: 'prt_2',
+        rotulo: 'Portão dos fundos',
+        estado: 'emperrada',
+        motivo: 'tentativas',
+        autorId: 'usr_bia',
+        em: '2026-11-26T21:44:00.000Z',
+        seq: 2,
+      },
+    ];
+    render(
+      <Registro eventos={eventos} papel="jogador" membros={MEMBROS} personagens={PERSONAGENS} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cenas' }));
+    expect(screen.getByText('Porta do porão')).toBeDefined();
+    expect(screen.getByText(/tranca arrombada/)).toBeDefined();
+    expect(screen.getByText(/tranca emperrou/)).toBeDefined();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar no registro' }), {
+      target: { value: 'portão' },
+    });
+    expect(screen.queryByText('Porta do porão')).toBeNull();
+    expect(screen.getByText('Portão dos fundos')).toBeDefined();
+  });
+
   it('mostra o mais recente primeiro, busca por texto e separa o Registro em páginas numeradas', () => {
     const quantos = REGISTRO_POR_PAGINA + 5;
     const muitos: EventoDaMesa[] = Array.from({ length: quantos }, (_, i) => ({

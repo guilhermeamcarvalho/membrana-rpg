@@ -211,6 +211,8 @@ function passagemDaLinha(linha: typeof mapPortals.$inferSelect): PassagemNaMesa 
     trazerGrupo: linha.trazerGrupo,
     oculto: linha.oculto,
     acesso: linha.acesso,
+    tranca: linha.tranca,
+    estadoTranca: linha.tranca ? linha.estadoTranca : null,
   };
 }
 
@@ -229,6 +231,8 @@ function linhaDaPassagem(mapaId: string, p: PassagemNaMesa) {
     trazerGrupo: p.trazerGrupo,
     oculto: p.oculto,
     acesso: p.acesso,
+    tranca: p.tranca,
+    estadoTranca: p.estadoTranca,
   };
 }
 

@@ -1292,9 +1292,14 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
             (() => {
               const passagem = visaoNoPalco.passagens.find((p) => p.id === passagemAbertaId);
               if (!passagem) return null;
+              const personagemId = vendoComo
+                ? vendoComo.personagemId
+                : (detalhe?.meuPersonagem?.id ?? null);
               return (
                 <CartaoPassagem
                   passagem={passagem}
+                  meuPersonagemId={personagemId}
+                  versaoPersonagem={personagemId ? (mesa.versaoPersonagens[personagemId] ?? 0) : 0}
                   nomeDoDestino={
                     'destinoMapaId' in passagem
                       ? (nomesDasCenas[passagem.destinoMapaId] ?? null)

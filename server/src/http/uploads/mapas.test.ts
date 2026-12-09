@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import sharp from 'sharp';
 import { urlDoArquivo, type MapaDoCaso } from '@membrana/shared';
-import { maps, props, tokens } from '../../db/schema.ts';
+import { mapPortals, maps, props, tokens } from '../../db/schema.ts';
 import {
   appDeTeste,
   casoDeTeste,
@@ -498,6 +498,46 @@ describe('cenas (#229)', () => {
       forma: { tipo: 'retangulo', x: 0, y: 0, largura: 400, altura: 300 },
     });
     expect(a.mesas.obter(caso).estado.mapa?.id).toBe(naMesa.id);
+  });
+
+  it('com a passagem no pai: na cena da mesa, entra ao vivo no meio dela, com o nome da nova', async () => {
+    const { a, caso, ana } = await montar();
+    const rua = mapaDeTeste(a, caso, { nome: 'Rua', ativo: true });
+    a.mesas.obter(caso);
+    const r = await enviarMapa(a, ana, caso, await jpeg(400, 300), {
+      nome: 'Necrotério',
+      paiId: rua.id,
+      passagemNoPai: 'true',
+    });
+    const { mapa } = r.json<{ mapa: MapaDoCaso }>();
+    expect(a.mesas.obter(caso).estado.passagens).toEqual([
+      expect.objectContaining({
+        destinoMapaId: mapa.id,
+        rotulo: 'Necrotério',
+        x: rua.largura / 2,
+        y: rua.altura / 2,
+        acesso: 'mestre',
+        tranca: null,
+      }),
+    ]);
+  });
+
+  it('com a passagem no pai fora da mesa, ela vai para o banco; sem pai, nada', async () => {
+    const { a, caso, ana } = await montar();
+    const hospital = mapaDeTeste(a, caso, { nome: 'Hospital' });
+    const r = await a.inject({
+      method: 'POST',
+      url: `/api/campanhas/${caso}/mapas/prontos`,
+      cookies: ana.cookies,
+      payload: { id: 'mapa:porao', nome: 'Porão', paiId: hospital.id, passagemNoPai: true },
+    });
+    expect(r.statusCode).toBe(201);
+    const { mapa } = r.json<{ mapa: MapaDoCaso }>();
+    expect(a.db.select().from(mapPortals).all()).toEqual([
+      expect.objectContaining({ mapId: hospital.id, destinoMapId: mapa.id, rotulo: 'Porão' }),
+    ]);
+    await enviarMapa(a, ana, caso, await jpeg(400, 300), { passagemNoPai: 'true' });
+    expect(a.db.select().from(mapPortals).all()).toHaveLength(1);
   });
 
   it('sem preparo, a cena nasce tática, na raiz, sem breu e sem névoa própria', async () => {

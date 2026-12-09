@@ -3,8 +3,8 @@
 // escondida nem o destino.
 import { afterEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import type { EventoDaMesa, PassagemNaMesa } from '@membrana/shared';
-import { mapPortals, maps } from '../db/schema.ts';
+import type { EventoDaMesa, PassagemNaMesa, Rng } from '@membrana/shared';
+import { mapPortals, maps, sessionLog } from '../db/schema.ts';
 import { bancoDeTeste, casoDeTeste, mapaDeTeste } from '../teste/apoio.ts';
 import type { ResultadoDoComando } from './Mesa.ts';
 import { Mesas } from './mesas.ts';
@@ -16,12 +16,12 @@ afterEach(() => {
 });
 
 /** A rua (2000 × 1500, na mesa) e o porão (1000 × 800), no caso da Ana com o Davi da Bia. */
-function montar() {
+function montar({ sorteio }: { sorteio?: Rng } = {}) {
   const { db, sqlite } = bancoDeTeste();
   const pessoas = casoDeTeste({ db });
   const rua = mapaDeTeste({ db }, pessoas.caso, { nome: 'Rua', ativo: true });
   const porao = mapaDeTeste({ db }, pessoas.caso, { nome: 'Porão', largura: 1000, altura: 800 });
-  const mesas = new Mesas(db);
+  const mesas = new Mesas(db, sorteio ? { sorteio } : {});
   let aberto = true;
   bancos.push({
     close: () => {
@@ -294,6 +294,8 @@ describe('o que cada um recebe', () => {
         y: 400,
         area: null,
         acesso: 'livre',
+        tranca: null,
+        estadoTranca: null,
       },
     ]);
     const mestre = projetarEstado(
@@ -336,6 +338,8 @@ describe('o que cada um recebe', () => {
       y: 400,
       area: null,
       acesso: 'mestre',
+      tranca: null,
+      estadoTranca: null,
     });
   });
 
@@ -405,6 +409,8 @@ describe('passagem de área', () => {
         y: 200,
         area: FACHADA,
         acesso: 'livre',
+        tranca: null,
+        estadoTranca: null,
       },
     ]);
   });
@@ -571,5 +577,217 @@ describe('pedir para atravessar', () => {
     expect(new Mesas(m.db).obter(m.caso).estado.pedidosDePassagem).toEqual(
       m.mesa.estado.pedidosDePassagem,
     );
+  });
+});
+
+describe('passagem trancada', () => {
+  const CADEADO = {
+    dados: { quantidade: 2, faces: 4 },
+    tentativasMaximas: 3,
+    arrombar: { dt: 1, pa: 1 },
+  };
+  const jogador = (m: Montagem) => ({
+    id: m.bia.id,
+    papel: 'jogador' as const,
+    personagemId: m.davi,
+  });
+  const estadoDa = (m: Montagem, passagemId: string) => {
+    const estado = m.mesa.estado.passagens.find((p) => p.id === passagemId)?.estadoTranca;
+    if (!estado) throw new Error('sem tranca');
+    return estado;
+  };
+  const errado = (senha: number[]) => senha.map((n) => (n === 1 ? 2 : 1));
+
+  it('criar trancada sorteia a senha; o jogador recebe a tranca sem senha, DT nem PA', () => {
+    const m = montar();
+    const porta = criar(m, { acesso: 'livre', tranca: CADEADO });
+    expect(porta.tranca).toEqual(CADEADO);
+    expect(porta.estadoTranca).toMatchObject({ aberta: false, tentativasUsadas: 0 });
+    expect(porta.estadoTranca?.senha).toHaveLength(2);
+    const [vista] = projetarEstado(jogador(m), m.mesa.estado).passagens;
+    expect(vista?.tranca).toEqual({ dados: { quantidade: 2, faces: 4 }, tentativasMaximas: 3 });
+    expect(vista?.estadoTranca).toMatchObject({ aberta: false, tentativasUsadas: 0 });
+    expect(JSON.stringify(vista)).not.toMatch(/senha|arrombar|"pa"|"dt"/);
+  });
+
+  it('trancada, ninguém atravessa nem pede; o mestre também precisa da chave', () => {
+    const m = montar();
+    const livre = criar(m, { acesso: 'livre', tranca: CADEADO });
+    const pedir = criar(m, { acesso: 'pedir', tranca: CADEADO });
+    expect(motivo(m.mesa.aplicar(m.bia, { type: 'portal.enter', passagemId: livre.id }))).toBe(
+      'A passagem está trancada: destranque ou arrombe antes de atravessar.',
+    );
+    expect(motivo(m.mesa.aplicar(m.bia, { type: 'portal.request', passagemId: pedir.id }))).toBe(
+      'A passagem está trancada: destranque ou arrombe antes de atravessar.',
+    );
+    expect(motivo(m.mesa.aplicar(m.ana, { type: 'portal.enter', passagemId: livre.id }))).toBe(
+      'A passagem está trancada: abra com a chave antes de atravessar.',
+    );
+    expect(m.mesa.estado.mapa?.id).toBe(m.rua.id);
+  });
+
+  it('trancar depois do pedido: aceitar é recusado até abrir', () => {
+    const m = montar();
+    const porta = criar(m, { acesso: 'pedir' });
+    eventos(m.mesa.aplicar(m.bia, { type: 'portal.request', passagemId: porta.id }));
+    eventos(
+      m.mesa.aplicar(m.ana, { type: 'portal.update', passagemId: porta.id, tranca: CADEADO }),
+    );
+    const pedidoId = m.mesa.estado.pedidosDePassagem?.[0]?.id ?? '';
+    expect(
+      motivo(m.mesa.aplicar(m.ana, { type: 'portal.resolveRequest', pedidoId, aceitar: true })),
+    ).toBe('A passagem está trancada: abra com a chave antes de atravessar.');
+  });
+
+  it('destrancar com a senha abre, entra no registro da sessão e libera a passagem', () => {
+    const m = montar();
+    const porta = criar(m, { acesso: 'livre', tranca: CADEADO });
+    const senha = estadoDa(m, porta.id).senha;
+    eventos(
+      m.mesa.aplicar(m.bia, {
+        type: 'portal.unlock',
+        passagemId: porta.id,
+        palpite: errado(senha),
+      }),
+    );
+    expect(estadoDa(m, porta.id)).toMatchObject({ aberta: false, tentativasUsadas: 1 });
+    const abrir = m.mesa.aplicar(m.bia, {
+      type: 'portal.unlock',
+      passagemId: porta.id,
+      palpite: senha,
+    });
+    if (!abrir.ok) throw new Error(abrir.motivo);
+    expect(abrir.eventos).toContainEqual(
+      expect.objectContaining({
+        type: 'portal.lockChanged',
+        passagemId: porta.id,
+        rotulo: 'Escada para o porão',
+        estado: 'aberta',
+        motivo: 'destrancar',
+      }),
+    );
+    // O jogador recebe o aviso e a passagem aberta, ainda sem a senha.
+    const projetados = projetarEventos(jogador(m), abrir.eventos, abrir.antes, abrir.depois);
+    expect(projetados.map((e) => e.type)).toEqual(['portal.changed', 'portal.lockChanged']);
+    expect(JSON.stringify(projetados)).not.toContain('senha');
+    m.mesas.salvarTudo();
+    expect(
+      m.db
+        .select()
+        .from(sessionLog)
+        .all()
+        .map((r) => r.tipo),
+    ).toContain('portal.lockChanged');
+
+    eventos(m.mesa.aplicar(m.bia, { type: 'portal.enter', passagemId: porta.id }));
+    expect(m.mesa.estado.mapa?.id).toBe(m.porao.id);
+  });
+
+  it('errar todas as tentativas emperra: fica no registro e só arrombar ou a chave abrem', () => {
+    const m = montar();
+    const porta = criar(m, { tranca: CADEADO });
+    const palpite = errado(estadoDa(m, porta.id).senha);
+    const unlock = { type: 'portal.unlock', passagemId: porta.id, palpite };
+    eventos(m.mesa.aplicar(m.bia, unlock));
+    eventos(m.mesa.aplicar(m.bia, unlock));
+    eventos(m.mesa.aplicar(m.bia, unlock));
+    expect(eventos(m.mesa.aplicar(m.bia, unlock))).toContainEqual(
+      expect.objectContaining({
+        type: 'portal.lockChanged',
+        estado: 'emperrada',
+        motivo: 'tentativas',
+      }),
+    );
+    expect(motivo(m.mesa.aplicar(m.bia, unlock))).toBe(
+      'A tranca emperrou: agora só arrombando ou com a chave.',
+    );
+  });
+
+  it('arrombar com sucesso abre a passagem', () => {
+    const m = montar({ sorteio: () => 0.99 });
+    const porta = criar(m, { tranca: CADEADO });
+    const saida = eventos(m.mesa.aplicar(m.bia, { type: 'portal.force', passagemId: porta.id }));
+    expect(saida.map((e) => e.type)).toEqual([
+      'test.resolved',
+      'character.changed',
+      'portal.changed',
+      'portal.lockChanged',
+    ]);
+    expect(saida).toContainEqual(expect.objectContaining({ estado: 'aberta', motivo: 'arrombar' }));
+    expect(estadoDa(m, porta.id).aberta).toBe(true);
+  });
+
+  it('o mestre abre com a chave, sorteia de novo e reinicia; o jogador não mexe', () => {
+    const m = montar();
+    const porta = criar(m, { tranca: CADEADO });
+    expect(
+      motivo(
+        m.mesa.aplicar(m.bia, { type: 'portal.lock', passagemId: porta.id, acao: 'abrirChave' }),
+      ),
+    ).toBe('Só o mestre mexe nas passagens.');
+    const chave = eventos(
+      m.mesa.aplicar(m.ana, { type: 'portal.lock', passagemId: porta.id, acao: 'abrirChave' }),
+    );
+    expect(chave).toContainEqual(
+      expect.objectContaining({ type: 'portal.lockChanged', estado: 'aberta', motivo: 'chave' }),
+    );
+    eventos(
+      m.mesa.aplicar(m.ana, { type: 'portal.lock', passagemId: porta.id, acao: 'reiniciar' }),
+    );
+    expect(estadoDa(m, porta.id)).toMatchObject({ aberta: false, tentativasUsadas: 0 });
+  });
+
+  it('a passagem sem tranca e a escondida recusam destrancar', () => {
+    const m = montar();
+    const sem = criar(m);
+    const escondida = criar(m, { oculto: true, tranca: CADEADO });
+    expect(
+      motivo(m.mesa.aplicar(m.bia, { type: 'portal.unlock', passagemId: sem.id, palpite: [1, 1] })),
+    ).toBe('Esta passagem não tem tranca.');
+    expect(
+      motivo(
+        m.mesa.aplicar(m.bia, { type: 'portal.unlock', passagemId: escondida.id, palpite: [1, 1] }),
+      ),
+    ).toBe('Essa passagem não existe nesta cena.');
+    expect(motivo(m.mesa.aplicar(m.bia, { type: 'portal.force', passagemId: escondida.id }))).toBe(
+      'Essa passagem não existe nesta cena.',
+    );
+  });
+
+  it('salvar a mesma tranca mantém a senha; outra sorteia de novo; null tira a tranca', () => {
+    const m = montar();
+    const porta = criar(m, { tranca: CADEADO });
+    const unlock = {
+      type: 'portal.unlock',
+      passagemId: porta.id,
+      palpite: errado(estadoDa(m, porta.id).senha),
+    };
+    eventos(m.mesa.aplicar(m.bia, unlock));
+    const antes = estadoDa(m, porta.id);
+    eventos(
+      m.mesa.aplicar(m.ana, { type: 'portal.update', passagemId: porta.id, tranca: CADEADO }),
+    );
+    expect(estadoDa(m, porta.id)).toEqual(antes);
+    eventos(
+      m.mesa.aplicar(m.ana, {
+        type: 'portal.update',
+        passagemId: porta.id,
+        tranca: { ...CADEADO, tentativasMaximas: 5 },
+      }),
+    );
+    expect(estadoDa(m, porta.id).tentativasUsadas).toBe(0);
+    eventos(m.mesa.aplicar(m.ana, { type: 'portal.update', passagemId: porta.id, tranca: null }));
+    expect(m.mesa.estado.passagens[0]).toMatchObject({ tranca: null, estadoTranca: null });
+  });
+
+  it('a volta não leva a tranca; a tranca e o estado voltam do banco', () => {
+    const m = montar();
+    const porta = criar(m, { tranca: CADEADO, criarVolta: true });
+    const [volta] = m.db.select().from(mapPortals).where(eq(mapPortals.mapId, m.porao.id)).all();
+    expect(volta).toMatchObject({ tranca: null, estadoTranca: null });
+    m.mesas.salvarTudo();
+    const [salva] = new Mesas(m.db).obter(m.caso).estado.passagens;
+    expect(salva?.tranca).toEqual(CADEADO);
+    expect(salva?.estadoTranca).toEqual(porta.estadoTranca);
   });
 });

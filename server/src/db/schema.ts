@@ -23,7 +23,9 @@ import {
   type DadoDoItem,
   type EstruturaDoItem,
   type ConfigOp2,
+  type ConfigDaTranca,
   type DesafioDoPoi,
+  type EstadoDaTranca,
   type EstadoDaMesa,
   type EstadoDoDesafio,
   type EventoDaMesa,
@@ -488,6 +490,10 @@ export const mapPortals = sqliteTable(
     trazerGrupo: integer('trazer_grupo', { mode: 'boolean' }).notNull().default(true),
     oculto: integer('oculto', { mode: 'boolean' }).notNull().default(false),
     acesso: text('acesso', { enum: ACESSOS_DE_PASSAGEM }).notNull().default('mestre'),
+    /** A tranca da passagem (a mesma do ponto de interesse); nula quando não tem. */
+    tranca: text('tranca', { mode: 'json' }).$type<ConfigDaTranca>(),
+    /** A senha, as tentativas e o arrombar da tranca; nulo quando não tem. */
+    estadoTranca: text('estado_tranca', { mode: 'json' }).$type<EstadoDaTranca>(),
   },
   (t) => [
     index('map_portals_map').on(t.mapId),
