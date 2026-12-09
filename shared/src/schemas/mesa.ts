@@ -649,6 +649,13 @@ const esquemaArmaDoMestre = z
   })
   .strict();
 const combatSetMode = comando('combat.setMode', { modo: esquemaModo });
+/** O que o personagem gasta na rolagem (#236), como no `test.resolve`: Ímpeto e habilidades. */
+const gastosDaRolagem = {
+  /** Gasta 1 da barra do perfil para somar um d4. */
+  impeto: z.boolean().optional(),
+  /** Habilidades usadas na rolagem, como ["em-posicao"]. */
+  habilidades: z.array(z.string().trim().min(1).max(40)).max(2).optional(),
+};
 const combatAttackDeclare = comando('combat.attackDeclare', {
   atacanteId: id,
   alvoId: id,
@@ -657,10 +664,22 @@ const combatAttackDeclare = comando('combat.attackDeclare', {
   bonusDano: z.int().min(-20).max(40).optional(),
   fracoAoElemento: z.boolean().optional(),
   cobertura: z.boolean().optional(),
+  ...gastosDaRolagem,
 });
 const combatAttackReact = comando('combat.attackReact', {
   ataqueId: id,
   reacao: z.enum(['esquivar', 'revidar', 'bloquear', 'nenhuma']),
+  ...gastosDaRolagem,
+});
+/**
+ * Conjurar um ritual que o personagem conhece (#236): paga o PD (com o kit de componentes, ou +1)
+ * e, no combate, gasta a ação importante. O efeito o mestre narra.
+ */
+const ritualCast = comando('ritual.cast', {
+  ritualId: z.string().trim().min(1).max(60),
+  personagemId: id.optional(),
+  /** A forma ampliada: paga o custo extra, se o NEX alcançar. */
+  ampliado: z.boolean().optional(),
 });
 const combatAttackApply = comando('combat.attackApply', {
   ataqueId: id,
@@ -806,6 +825,7 @@ export const esquemaComando = z.discriminatedUnion(
     combatAttackReact,
     combatAttackApply,
     combatAttackCancel,
+    ritualCast,
     boardPing,
     groupRequestTest,
     groupAdjustPd,
@@ -1134,6 +1154,11 @@ export interface ParticipanteDoCombate {
   armas?: ArmaOp2[];
   /** Personagem: carrega escudo (Bloquear; 1 de proteção passiva). */
   escudo?: boolean;
+  /**
+   * Reações usadas desde o começo da última vez dele (#236). Sem limite (Cap. 4, "Reação: quando
+   * provocada"): só conta, para a mesa ver. Sem o campo, nenhuma.
+   */
+  reacoes?: number;
 }
 
 /** Um ataque em andamento (#235): esperando a reação, ou resolvido esperando o mestre aplicar. */
@@ -1151,6 +1176,9 @@ export interface AtaqueNoCombate {
   cobertura: boolean;
   /** As reações que o alvo pode escolher. */
   reacoes: ReacaoOp2[];
+  /** O que quem ataca gasta na rolagem (#236): o Ímpeto e as habilidades, rolados na resolução. */
+  impeto?: boolean;
+  habilidades?: string[];
   fase: 'reacao' | 'resolvido';
   /** Na fase `resolvido`: o que saiu, esperando "Aplicar". */
   resolucao?: ResolucaoNoCombate;
@@ -1661,6 +1689,20 @@ export type EventoDaMesaSemSeq =
   | { type: 'board.pinged'; autorId: string; x: number; y: number }
   /** Alguém usou um item, ou o uso foi aplicado ou desfeito (issue 240): vai para o registro. */
   | { type: 'item.used'; uso: UsoDeItem }
+  /** Um personagem conjurou um ritual (#236): vai para o registro. Rituais são vistos (Cap. 6). */
+  | {
+      type: 'ritual.performed';
+      personagemId: string;
+      personagemNome: string;
+      ritualId: string;
+      ritualNome: string;
+      /** O PD pago. */
+      custo: number;
+      ampliado: boolean;
+      semKit: boolean;
+      autorId: string;
+      em: string;
+    }
   /** O mestre abriu ou encerrou uma sessão de jogo: vão para o registro e para a linha do tempo. */
   | { type: 'session.started'; sessao: SessaoDeJogo }
   | { type: 'session.ended'; numero: number; em: string }

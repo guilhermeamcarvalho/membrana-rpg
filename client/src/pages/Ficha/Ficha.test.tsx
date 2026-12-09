@@ -143,6 +143,38 @@ describe('Edição de uma ficha salva', () => {
     expect(screen.getByRole('group', { name: 'PV: 7 de 17' })).toBeDefined();
   });
 
+  it('rituais: o NEX libera o círculo; marcar salva e a ficha mostra o ritual', async () => {
+    const davi = personagem();
+    const chamadas = servidor({
+      'GET /api/personagens/chr_davi': json(200, { personagem: davi }),
+      'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe() }),
+      'PUT /api/personagens/chr_davi': (c: Chamada) =>
+        json(200, {
+          personagem: {
+            ...davi,
+            ficha: (c.corpo as { ficha: FichaOp2 }).ficha,
+            atualizadoEm: '2026-11-24T12:00:00.000Z',
+          },
+        }),
+    });
+    abrir('/personagens/chr_davi/ficha');
+    await editarDavi();
+    expect(screen.getByText('Sem NEX, o personagem ainda não conhece rituais.')).toBeDefined();
+    fireEvent.change(screen.getByLabelText('NEX'), { target: { value: '1' } });
+    // NEX 1: só o 1º círculo.
+    expect(screen.queryByRole('checkbox', { name: /Localização/ })).toBeNull();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Compreensão paranormal/ }));
+    expect(screen.getByText('1 de 6')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar ficha' }));
+    await waitFor(() => {
+      expect(chamadas.find((c) => c.metodo === 'PUT')?.corpo).toMatchObject({
+        ficha: { nex: 1, rituais: ['compreensao-paranormal'] },
+      });
+    });
+    const cartao = await screen.findByLabelText('Rituais');
+    expect(within(cartao).getByText('Compreensão paranormal')).toBeDefined();
+  });
+
   it('Cancelar volta exatamente ao estado salvo, sem enviar nada', async () => {
     const chamadas = servidor({
       'GET /api/personagens/chr_davi': json(200, { personagem: personagem() }),

@@ -508,3 +508,121 @@ describe('fluxo de ataque', () => {
     ).not.toHaveProperty('ataque');
   });
 });
+
+describe('Ímpeto, habilidades e reações no ataque (#236)', () => {
+  it('quem ataca gasta o Ímpeto ao declarar: o d4 entra na rolagem e sai da ficha', () => {
+    const m = montar();
+    const declarado = ok(
+      m.mesa.aplicar(m.bia, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'p_davi',
+        alvoId: 'p_zumbi',
+        arma: 1,
+        impeto: true,
+      }),
+    );
+    expect(declarado.depois.combate?.ataque).toMatchObject({ impeto: true });
+    expect(m.fichaDaDavi().impeto).toBe(1);
+    const reagiu = ok(
+      m.mesa.aplicar(m.ana, {
+        type: 'combat.attackReact',
+        ataqueId: ataqueId(declarado),
+        reacao: 'nenhuma',
+      }),
+    );
+    const teste = reagiu.eventos.find((e) => e.type === 'test.resolved');
+    if (teste?.type !== 'test.resolved') throw new Error('sem teste');
+    expect(teste.registro.resultado.dados.some((d) => d.tipo === 'd4')).toBe(true);
+    expect(m.fichaDaDavi().impeto).toBe(0);
+  });
+
+  it('recusa na hora: ameaça sem ficha, reação sem teste e habilidade de outra ocupação', () => {
+    const m = montar();
+    expect(
+      motivo(
+        m.mesa.aplicar(m.ana, {
+          type: 'combat.attackDeclare',
+          atacanteId: 'p_zumbi',
+          alvoId: 'p_davi',
+          arma: { nome: 'Garras', base: 'RA', bonus: 2, alcance: 'corpo' },
+          impeto: true,
+        }),
+      ),
+    ).toBe('Zumbi não tem ficha de personagem para gastar na rolagem.');
+
+    const declarado = ok(
+      m.mesa.aplicar(m.ana, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'p_zumbi',
+        alvoId: 'p_davi',
+        arma: { nome: 'Garras', base: 'RA', bonus: 2, alcance: 'corpo' },
+      }),
+    );
+    expect(
+      motivo(
+        m.mesa.aplicar(m.bia, {
+          type: 'combat.attackReact',
+          ataqueId: ataqueId(declarado),
+          reacao: 'nenhuma',
+          impeto: true,
+        }),
+      ),
+    ).toBe('Esta reação não tem teste: não há onde gastar.');
+    expect(
+      motivo(
+        m.mesa.aplicar(m.bia, {
+          type: 'combat.attackReact',
+          ataqueId: ataqueId(declarado),
+          reacao: 'esquivar',
+          habilidades: ['forca-bruta'],
+        }),
+      ),
+    ).toMatch(/Força bruta/);
+    // A esquiva com Ímpeto passa e gasta o espaço da barra.
+    ok(
+      m.mesa.aplicar(m.bia, {
+        type: 'combat.attackReact',
+        ataqueId: ataqueId(declarado),
+        reacao: 'esquivar',
+        impeto: true,
+      }),
+    );
+    expect(m.fichaDaDavi().impeto).toBeLessThanOrEqual(1);
+  });
+
+  it('cada reação conta para o alvo, sem limite, e zera quando chega a vez dele', () => {
+    const m = montar();
+    const atacar = () =>
+      ok(
+        m.mesa.aplicar(m.ana, {
+          type: 'combat.attackDeclare',
+          atacanteId: 'p_zumbi',
+          alvoId: 'p_davi',
+          arma: { nome: 'Garras', base: 'RA', bonus: 0, alcance: 'corpo' },
+        }),
+      );
+    const reacoes = () =>
+      m.mesa.estado.combate?.participantes.find((p) => p.id === 'p_davi')?.reacoes;
+    const reagir = (reacao: 'esquivar' | 'nenhuma') => {
+      const declarado = atacar();
+      const r = ok(
+        m.mesa.aplicar(m.bia, {
+          type: 'combat.attackReact',
+          ataqueId: ataqueId(declarado),
+          reacao,
+        }),
+      );
+      const pendente = r.depois.combate?.ataque;
+      if (pendente)
+        ok(m.mesa.aplicar(m.ana, { type: 'combat.attackCancel', ataqueId: pendente.id }));
+    };
+    reagir('esquivar');
+    reagir('esquivar');
+    reagir('nenhuma');
+    expect(reacoes()).toBe(2);
+    ok(m.mesa.aplicar(m.ana, { type: 'combat.nextTurn' }));
+    expect(reacoes()).toBe(2);
+    ok(m.mesa.aplicar(m.ana, { type: 'combat.nextTurn' }));
+    expect(reacoes()).toBeUndefined();
+  });
+});

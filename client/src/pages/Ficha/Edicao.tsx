@@ -10,9 +10,12 @@ import {
   OCUPACOES_OP2,
   PERFIS_OP2,
   PERICIAS_OP2,
+  RITUAIS_OP2,
   avisosDaCriacao,
   esquemaFichaOp2,
+  limiteDeRituais,
   maximosDeRecursos,
+  nexMinimoDoRitual,
   ocupacaoConhecida,
   type Dado,
   type FichaOp2,
@@ -33,6 +36,72 @@ import {
   Textarea,
 } from '../../ui/index.ts';
 import './ficha.css';
+
+/**
+ * Os rituais que o personagem conhece (issue 236, Cap. 6 "Aprender"): só os que o NEX alcança, até a
+ * face do dado de Mente. Os que já estão na ficha aparecem sempre, para dar para tirar.
+ */
+function CampoDosRituais({
+  ficha,
+  erro,
+  mudar,
+  children,
+}: {
+  ficha: Pick<FichaOp2, 'nex' | 'atributos' | 'rituais'>;
+  erro: string | undefined;
+  mudar: (rituais: string[]) => void;
+  /** O campo do NEX, no topo do cartão. */
+  children: ReactNode;
+}) {
+  const limite = limiteDeRituais(ficha);
+  const cheio = ficha.rituais.length >= limite;
+  const visiveis = RITUAIS_OP2.filter(
+    (r) => ficha.rituais.includes(r.id) || nexMinimoDoRitual(r) <= ficha.nex,
+  );
+  return (
+    <Card pad className="col">
+      <div className="row between">
+        <h2 className="h3">Rituais</h2>
+        <span className="small muted">
+          {ficha.rituais.length} de {limite}
+        </span>
+      </div>
+      {children}
+      {visiveis.length === 0 ? (
+        <span className="help">Sem NEX, o personagem ainda não conhece rituais.</span>
+      ) : (
+        <fieldset className="col ficha-marcas">
+          <legend className="flabel">
+            Rituais conhecidos (até a face do dado de Mente; o círculo depende do NEX)
+          </legend>
+          {visiveis.map((r) => {
+            const conhece = ficha.rituais.includes(r.id);
+            return (
+              <Checkbox
+                key={r.id}
+                checked={conhece}
+                disabled={!conhece && cheio}
+                onChange={(e) => {
+                  mudar(
+                    e.target.checked
+                      ? [...ficha.rituais, r.id]
+                      : ficha.rituais.filter((x) => x !== r.id),
+                  );
+                }}
+                label={
+                  <span>
+                    <b>{r.nome}</b> · {r.uso}
+                  </span>
+                }
+              />
+            );
+          })}
+        </fieldset>
+      )}
+      {erro && <span className="ferr">{erro}</span>}
+    </Card>
+  );
+}
 
 function CampoOcupacao({
   valor,
@@ -171,7 +240,7 @@ function CampoOcupacao({
 }
 
 /** Os campos como a tela os edita: números ainda como texto, do jeito que a pessoa digitou. */
-type CampoNumerico = 'nivel' | 'idade' | 'pv' | 'pvMax' | 'pd' | 'pdMax';
+type CampoNumerico = 'nivel' | 'idade' | 'pv' | 'pvMax' | 'pd' | 'pdMax' | 'nex';
 export type FormDaFicha = Omit<FichaOp2, CampoNumerico> & Record<CampoNumerico, string>;
 
 export function paraForm(ficha: FichaOp2): FormDaFicha {
@@ -183,6 +252,7 @@ export function paraForm(ficha: FichaOp2): FormDaFicha {
     pvMax: String(ficha.pvMax),
     pd: String(ficha.pd),
     pdMax: String(ficha.pdMax),
+    nex: String(ficha.nex),
   };
 }
 
@@ -198,6 +268,7 @@ export function daForm(f: FormDaFicha): FichaOp2 {
     pvMax: numero(f.pvMax),
     pd: numero(f.pd),
     pdMax: numero(f.pdMax),
+    nex: numero(f.nex),
   };
 }
 
@@ -532,6 +603,16 @@ export function EdicaoDaFicha({
                 ))}
               </fieldset>
             </Card>
+
+            <CampoDosRituais
+              ficha={{ ...f, nex: Number.isFinite(numero(f.nex)) ? numero(f.nex) : 0 }}
+              erro={erro('rituais')}
+              mudar={(rituais) => {
+                mudar({ rituais });
+              }}
+            >
+              {inteiro('nex', 'NEX')}
+            </CampoDosRituais>
 
             <Card pad className="col">
               {(permitirFisico || f.modoDados === 'fisico') && (

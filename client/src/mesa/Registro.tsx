@@ -65,6 +65,7 @@ export type ItemDeAcontecimento = Extract<
       | 'combat.vitalsUndone'
       | 'combat.attackResolved'
       | 'item.used'
+      | 'ritual.performed'
       | 'combat.initiativesRolled'
       | 'audio.changed'
       | 'session.started'
@@ -89,6 +90,7 @@ export function ehAcontecimento(evento: EventoDaMesa): evento is ItemDeAcontecim
     evento.type === 'combat.vitalsUndone' ||
     evento.type === 'combat.attackResolved' ||
     evento.type === 'item.used' ||
+    evento.type === 'ritual.performed' ||
     evento.type === 'combat.initiativesRolled' ||
     evento.type === 'audio.changed' ||
     evento.type === 'session.started' ||
@@ -126,6 +128,7 @@ export function filtrarAcontecimentos(
           e.type === 'combat.vitalsUndone' ||
           e.type === 'combat.attackResolved' ||
           e.type === 'item.used' ||
+          e.type === 'ritual.performed' ||
           e.type === 'combat.initiativesRolled' ||
           e.type === 'poi.lockChanged' ||
           e.type === 'portal.lockChanged' ||
@@ -173,6 +176,8 @@ function iconeDo(tipo: ItemDeAcontecimento['type']): NomeDoIcone {
       return 'sword';
     case 'item.used':
       return 'key';
+    case 'ritual.performed':
+      return 'eye';
     case 'combat.initiativesRolled':
       return 'dice';
     case 'audio.changed':
@@ -198,6 +203,7 @@ function categoriaDo(tipo: ItemDeAcontecimento['type']): string {
     case 'combat.vitalsUndone':
     case 'combat.attackResolved':
     case 'item.used':
+    case 'ritual.performed':
     case 'combat.initiativesRolled':
     case 'session.started':
     case 'session.ended':
@@ -256,7 +262,8 @@ function horarioDoItem(item: ItemDeAcontecimento): string {
   if (
     item.type === 'session.ended' ||
     item.type === 'poi.lockChanged' ||
-    item.type === 'portal.lockChanged'
+    item.type === 'portal.lockChanged' ||
+    item.type === 'ritual.performed'
   )
     return horarioCurto(item.em);
   return '';
@@ -331,6 +338,8 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
             return (item.trilha?.nome ?? 'trilha parada').toLowerCase().includes(termo);
           case 'item.used':
             return tituloDoUso(item.uso).toLowerCase().includes(termo);
+          case 'ritual.performed':
+            return `${item.personagemNome} ${item.ritualNome}`.toLowerCase().includes(termo);
           case 'combat.initiativesRolled':
             return `iniciativa ${item.resultados.map((r) => r.nome).join(' ')}`
               .toLowerCase()
@@ -637,6 +646,17 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
                           {d}
                         </span>
                       ))}
+                    </div>
+                  )}
+
+                  {item.type === 'ritual.performed' && (
+                    <div className="row between" style={{ gap: 8 }}>
+                      <span className="small">
+                        <b>{item.personagemNome}</b> conjurou <b>{item.ritualNome}</b>
+                        {item.ampliado ? ' (ampliado)' : ''} · −{item.custo} PD
+                        {item.semKit ? ' (sem o kit)' : ''}
+                      </span>
+                      {hora && <span className="registro-hora">{hora}</span>}
                     </div>
                   )}
 

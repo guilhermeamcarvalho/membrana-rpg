@@ -256,9 +256,25 @@ export function comecarCombate(
   ];
 }
 
+/** Começa a vez do participante da vez: as reações dele voltam a contar do zero (#236). */
+function comecarVez(combate: EstadoDoCombate): EstadoDoCombate {
+  const daVez = combate.participantes[combate.turnoIndex];
+  if (daVez?.reacoes === undefined) return combate;
+  return {
+    ...combate,
+    participantes: combate.participantes.map((p) => {
+      if (p.id !== daVez.id) return p;
+      const zerado = { ...p };
+      delete zerado.reacoes;
+      return zerado;
+    }),
+  };
+}
+
 /**
  * Avança para o próximo turno (pulando incapacitados se houver outros aptos). Turno novo,
- * orçamento novo: a ação importante e o movimento voltam (turno.ts).
+ * orçamento novo: a ação importante e o movimento voltam (turno.ts), e as reações de quem
+ * começa a vez também.
  */
 function avancarTurno(combate: EstadoDoCombate): {
   combate: EstadoDoCombate;
@@ -281,7 +297,7 @@ function avancarTurno(combate: EstadoDoCombate): {
   }
 
   return {
-    combate: { ...combate, rodada, turnoIndex: idx, turno: TURNO_NOVO },
+    combate: comecarVez({ ...combate, rodada, turnoIndex: idx, turno: TURNO_NOVO }),
     mudouRodada,
   };
 }
