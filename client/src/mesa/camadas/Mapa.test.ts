@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linhasDaGrade } from './Mapa.tsx';
+import { linhasDaGrade, opacidadeDaGradeNoPalco } from './Mapa.tsx';
 
 describe('linhasDaGrade', () => {
   it('gera linhas do início até o fim pelo tamanho da célula', () => {
@@ -14,5 +14,18 @@ describe('linhasDaGrade', () => {
   it('retorna lista vazia quando o passo não é positivo', () => {
     expect(linhasDaGrade(0, 0, 100)).toEqual([]);
     expect(linhasDaGrade(0, -10, 100)).toEqual([]);
+  });
+});
+
+describe('opacidadeDaGradeNoPalco', () => {
+  const grade = { celula: 50, deslocamentoX: 0, deslocamentoY: 0, opacidade: 40 };
+
+  it('cena tática (ou de antes da issue 229, sem tipo) usa a opacidade da grade', () => {
+    expect(opacidadeDaGradeNoPalco({ grade, tipo: 'tatico' })).toBe(40);
+    expect(opacidadeDaGradeNoPalco({ grade })).toBe(40);
+  });
+
+  it('cena de exploração não desenha grade', () => {
+    expect(opacidadeDaGradeNoPalco({ grade, tipo: 'exploracao' })).toBe(0);
   });
 });

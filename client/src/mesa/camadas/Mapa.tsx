@@ -1,4 +1,4 @@
-// Camada do mapa: a imagem e a grade. Estática: não escuta clique e só redesenha quando o mapa ou
+// Camada do mapa: a imagem e a grade (só nas cenas táticas). Estática: não escuta clique e só redesenha quando o mapa ou
 // a grade mudam. A grade é um caminho só (um traço para todas as linhas), barato até no celular.
 import { memo, type ComponentProps } from 'react';
 import { Image, Layer, Rect, Shape } from 'react-konva';
@@ -14,11 +14,16 @@ export function linhasDaGrade(inicio: number, passo: number, fim: number): numbe
   return linhas;
 }
 
+/** A opacidade da grade no palco (0 a 100): cena de exploração (fachada, rua) não tem grade. */
+export function opacidadeDaGradeNoPalco(mapa: Pick<MapaNaMesa, 'grade' | 'tipo'>): number {
+  return mapa.tipo === 'exploracao' ? 0 : opacidadeDaGrade(mapa.grade);
+}
+
 export const CamadaDoMapa = memo(function CamadaDoMapa({ mapa }: { mapa: MapaNaMesa }) {
   const imagem = useImagem(mapa.imagem);
   const c = cores();
   const { largura, altura, grade } = mapa;
-  const fatorOpacidade = opacidadeDaGrade(grade) / 100;
+  const fatorOpacidade = opacidadeDaGradeNoPalco(mapa) / 100;
   const colunas =
     fatorOpacidade > 0 ? linhasDaGrade(grade.deslocamentoX, grade.celula, largura) : [];
   const linhas = fatorOpacidade > 0 ? linhasDaGrade(grade.deslocamentoY, grade.celula, altura) : [];

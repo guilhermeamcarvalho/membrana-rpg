@@ -35,7 +35,7 @@ const TIPOS_DO_MAPA = 'image/jpeg,image/png,image/webp,image/avif';
 
 type Origem = 'enviar' | 'pronto';
 
-const TIPOS: { value: TipoDeCena; label: string }[] = [
+export const TIPOS_DE_CENA_NO_FORM: { value: TipoDeCena; label: string }[] = [
   { value: 'tatico', label: 'Mapa tático (com grade)' },
   { value: 'exploracao', label: 'Exploração / fachada (sem grade)' },
 ];
@@ -321,7 +321,12 @@ export function NovaCena({
           />
         </Field>
 
-        <Segmented label="Tipo da cena" options={TIPOS} value={tipo} onChange={setTipo} />
+        <Segmented
+          label="Tipo da cena"
+          options={TIPOS_DE_CENA_NO_FORM}
+          value={tipo}
+          onChange={setTipo}
+        />
 
         <Field label="Dentro de qual cena? (opcional)" error={erros.paiId}>
           <Select

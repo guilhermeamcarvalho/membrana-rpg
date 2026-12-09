@@ -393,10 +393,55 @@
 
 .mapa-na-lista {
   display: flex;
-  gap: 10px;
-  align-items: center;
+  flex-direction: column;
+  gap: 6px;
   padding: 8px 0;
   border-bottom: 1px solid var(--line);
+}
+
+/* A cena que está na mesa: um fio vermelho à esquerda, sem mexer no recuo da árvore. */
+.mapa-na-lista.na-mesa {
+  box-shadow: inset 2px 0 0 var(--red-hi);
+}
+
+.mapa-na-lista-linha {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* Botão de abrir e recolher as subcenas; sem subcenas, só o espaço (alinha as miniaturas). */
+.mapa-dobra {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.mapa-dobra:hover {
+  color: var(--text);
+}
+
+.mapa-dobra:focus-visible {
+  outline: 2px solid var(--red-hi);
+  outline-offset: 2px;
+}
+
+.mapa-selos {
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.mapa-na-lista-acoes {
+  justify-content: flex-end;
+  gap: 4px;
 }
 
 .mapa-na-lista:last-child {
@@ -2352,4 +2397,65 @@
 
 .iniciativa-valor {
   width: 84px;
+}
+
+/* Trilha da cena (issue 229): discreta, ao lado do nome do caso; só o mestre vê. */
+.mesa-trilha-cena {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.mesa-trilha-cena ol {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--t-xs);
+  white-space: nowrap;
+}
+
+.mesa-trilha-cena li {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+}
+
+.mesa-trilha-cena li + li::before {
+  color: var(--muted);
+  content: '›';
+}
+
+.mesa-trilha-cena button,
+.mesa-trilha-cena select {
+  max-width: 14ch;
+  padding: 2px 4px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.mesa-trilha-cena button:hover,
+.mesa-trilha-cena select:hover {
+  color: var(--text);
+}
+
+.mesa-trilha-cena button:focus-visible,
+.mesa-trilha-cena select:focus-visible {
+  outline: 2px solid var(--red-hi);
+  outline-offset: 1px;
+}
+
+.mesa-trilha-cena [aria-current] {
+  max-width: 18ch;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
 }

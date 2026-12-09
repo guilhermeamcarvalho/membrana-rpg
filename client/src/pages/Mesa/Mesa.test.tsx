@@ -292,10 +292,54 @@ describe('sem mapa', () => {
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Escolher mapa' }));
     const painel = await screen.findByRole('complementary', { name: 'Mapa e grade' });
-    fireEvent.click(await within(painel).findByRole('button', { name: 'Usar' }));
+    fireEvent.click(await within(painel).findByRole('button', { name: 'Usar na mesa' }));
     await waitFor(() => {
       expect(socket().comandos).toEqual([{ type: 'map.activate', mapaId: 'map_1' }]);
     });
+  });
+});
+
+describe('trilha da cena (issue 229)', () => {
+  const rua: MapaDoCaso = { ...MAPA_NA_LISTA, id: 'map_rua', nome: 'Rua' };
+  const hospital: MapaDoCaso = { ...MAPA_NA_LISTA, paiId: 'map_rua', ativo: true };
+  const necroterio: MapaDoCaso = {
+    ...MAPA_NA_LISTA,
+    id: 'map_nec',
+    nome: 'Necrotério',
+    paiId: 'map_1',
+  };
+
+  it('o mestre vê Rua › cena ativa, sobe com um clique e desce para uma subcena', async () => {
+    await naMesa(visao({ papel: 'mestre' }), {
+      'GET /api/campanhas/cmp_1/mapas': json(200, { mapas: [rua, hospital, necroterio] }),
+    });
+    const trilha = await screen.findByRole('navigation', { name: 'Trilha da cena' });
+    expect(within(trilha).getByText(MAPA.nome).getAttribute('aria-current')).toBe('location');
+    fireEvent.click(within(trilha).getByRole('button', { name: 'Rua' }));
+    fireEvent.change(within(trilha).getByLabelText('Ir para uma subcena'), {
+      target: { value: 'map_nec' },
+    });
+    await waitFor(() => {
+      expect(socket().comandos).toEqual([
+        { type: 'map.activate', mapaId: 'map_rua' },
+        { type: 'map.activate', mapaId: 'map_nec' },
+      ]);
+    });
+  });
+
+  it('cena solta (sem pai nem subcenas) não mostra trilha; o jogador nunca vê', async () => {
+    await naMesa(visao({ papel: 'mestre' }), {
+      'GET /api/campanhas/cmp_1/mapas': json(200, { mapas: [{ ...MAPA_NA_LISTA, ativo: true }] }),
+    });
+    await screen.findByTestId('palco');
+    expect(screen.queryByRole('navigation', { name: 'Trilha da cena' })).toBeNull();
+    cleanup();
+
+    await naMesa(visao(), {
+      'GET /api/campanhas/cmp_1/mapas': json(200, { mapas: [rua, hospital, necroterio] }),
+    });
+    await screen.findByTestId('palco');
+    expect(screen.queryByRole('navigation', { name: 'Trilha da cena' })).toBeNull();
   });
 });
 
@@ -326,13 +370,16 @@ describe('mapa e grade (mestre)', () => {
   it('o mapa da mesa aparece marcado e sem os botões de usar e apagar', async () => {
     await doMestre();
     const painel = await abrirPainel();
-    expect(await within(painel).findByText(/na mesa/)).toBeDefined();
-    expect(within(painel).queryByRole('button', { name: 'Usar' })).toBeNull();
+    expect(await within(painel).findByText('Na mesa')).toBeDefined();
+    expect(within(painel).queryByRole('button', { name: 'Usar na mesa' })).toBeNull();
+    expect(within(painel).queryByRole('button', { name: `Apagar ${MAPA.nome}` })).toBeNull();
   });
 
   it('ajustar a grade manda o comando com números; recusa aparece no campo', async () => {
     await doMestre();
     const painel = await abrirPainel();
+    expect(within(painel).queryByLabelText('Tamanho da célula (px)')).toBeNull();
+    fireEvent.click(within(painel).getByRole('button', { name: 'Ajustar grade da cena ativa' }));
     fireEvent.change(within(painel).getByLabelText('Tamanho da célula (px)'), {
       target: { value: '70' },
     });
