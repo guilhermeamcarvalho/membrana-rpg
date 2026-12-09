@@ -41,6 +41,7 @@ import {
   useToast,
 } from '../ui/index.ts';
 import { ModalAtaque } from './Ataque.tsx';
+import { EntregarDoEscudo } from './EntregarDoEscudo.tsx';
 import { resumoDoUso, tituloDoUso } from './usosDeItens.ts';
 import '../itens/itens.css';
 
@@ -105,6 +106,9 @@ export function AbaItens({
         versao={mesa ? (mesa.versoes[id] ?? 0) : versao}
         {...(mesa && { mesa })}
       />
+      {mestre && !personagemId && (
+        <EntregarDoEscudo key={`escudo-${id}`} personagemId={id} versao={mesa.versoes[id] ?? 0} />
+      )}
     </div>
   );
 }

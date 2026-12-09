@@ -11,19 +11,23 @@ import {
   espacosOcupados,
   estruturaDoItem,
   MAX_DADOS_DO_ITEM,
-  textoDosDadosDoItem,
-  type DadoDoItem,
   type EstruturaDoItem,
-  type FichaOp2,
-  type ItemDaFicha,
   type ItemDoMestre,
-  type Personagem,
   type PersonagemNaMesa,
 } from '@membrana/shared';
 import { ErroDaApi, pedir } from '../../auth/api.ts';
 import { EditorDaEstrutura } from '../../itens/EditorDaEstrutura.tsx';
+import {
+  combina,
+  doMestre,
+  motivoParaNaoEntregar,
+  nomeDeQuemRecebe,
+  semAcento,
+  URL_DOS_ITENS,
+  useEntregaNaFicha,
+  type ItemNaLista,
+} from '../../itens/entrega.ts';
 import { estruturaLimpa, etiquetasDaEstrutura } from '../../itens/estrutura.ts';
-import { primeiroNome } from '../../personagens/formatos.ts';
 import {
   Async,
   Button,
@@ -38,39 +42,6 @@ import {
   useCarga,
   useToast,
 } from '../../ui/index.ts';
-import { MAX_ITENS, novoIdDeItem } from '../Ficha/Abas.tsx';
-
-const URL_DOS_ITENS = '/api/me/itens';
-
-/** Um item do mestre como a lista e a entrega o veem. */
-interface ItemNaLista extends EstruturaDoItem {
-  chave: string;
-  nome: string;
-  categoria: string;
-  espacos: number;
-  descricao: string;
-  dados: DadoDoItem[];
-}
-
-const doMestre = (item: ItemDoMestre): ItemNaLista => ({
-  chave: item.id,
-  nome: item.nome,
-  categoria: item.categoria,
-  espacos: item.espacos,
-  descricao: item.descricao,
-  dados: item.dados,
-  ...estruturaDoItem(item),
-});
-
-/** Para a busca: sem acento e sem diferença de maiúscula. */
-const semAcento = (texto: string) =>
-  texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-
-const combina = (item: ItemNaLista, termo: string) =>
-  !termo ||
-  semAcento(
-    `${item.nome} ${item.categoria} ${item.descricao} ${textoDosDadosDoItem(item.dados)}`,
-  ).includes(termo);
 
 const textoDosEspacos = (n: number) => `${String(n)} ${n === 1 ? 'espaço' : 'espaços'}`;
 
@@ -108,89 +79,15 @@ function Resumo({ item }: { item: ItemNaLista }) {
 /* ---------- Entregar a uma ficha do caso ---------- */
 
 function EntregarNaFicha({ item, personagemId }: { item: ItemNaLista; personagemId: string }) {
-  const toast = useToast();
-  const url = `/api/personagens/${encodeURIComponent(personagemId)}`;
-  const uso = useCarga(url, (signal) =>
-    pedir<{ personagem: Personagem }>(url, { signal }).then((r) => r.personagem),
-  );
-  const [salvando, setSalvando] = useState(false);
-
-  async function salvarItens(ficha: FichaOp2, itens: ItemDaFicha[]) {
-    const { personagem } = await pedir<{ personagem: Personagem }>(url, {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ficha: { ...ficha, itens } }),
-    });
-    uso.mudar(() => personagem);
-    return personagem.ficha;
-  }
-
+  const { uso, salvando, entregar } = useEntregaNaFicha(personagemId);
   return (
     <Async uso={uso} falha="A ficha não carregou." esqueleto={<Skeleton width="60%" />}>
       {({ ficha }) => {
-        const espacos = espacosDeItens(ficha.atributos);
-        const ocupados = espacosOcupados(ficha.itens);
-        const nome = primeiroNome(ficha.nome) || ficha.nome;
-        const motivo =
-          ficha.itens.length >= MAX_ITENS
-            ? `O inventário de ${nome} atingiu o máximo de ${String(MAX_ITENS)} itens.`
-            : ocupados + item.espacos > espacos
-              ? `Sem espaço no inventário de ${nome} (${String(ocupados)}/${String(espacos)} espaços).`
-              : null;
-
-        async function entregar() {
-          if (motivo || salvando) return;
-          const antes = ficha.itens;
-          // O item vai inteiro: dados, ações, cargas, passivo e maldição (issue 239).
-          const novo: ItemDaFicha = {
-            id: novoIdDeItem(antes, Date.now()),
-            nome: item.nome.slice(0, 80),
-            descricao: item.descricao.slice(0, 500),
-            espacos: item.espacos,
-            ...(item.categoria && { categoria: item.categoria }),
-            ...(item.dados.length > 0 && { dados: item.dados }),
-            ...estruturaDoItem(item),
-          };
-          setSalvando(true);
-          try {
-            const salva = await salvarItens(ficha, [...antes, novo]);
-            toast.show({
-              type: 'ok',
-              title: `${item.nome} entregue a ${nome}`,
-              text: `${String(espacosOcupados(salva.itens))}/${String(espacos)} espaços ocupados.`,
-              action: {
-                label: 'Desfazer',
-                onClick: () => {
-                  void salvarItens(salva, antes).then(
-                    () => {
-                      toast.show({ type: 'info', title: `${item.nome} saiu do inventário` });
-                    },
-                    () => {
-                      toast.show({
-                        type: 'err',
-                        title: 'Não foi possível desfazer',
-                        text: 'Tire o item direto na ficha.',
-                      });
-                    },
-                  );
-                },
-              },
-            });
-          } catch (e) {
-            toast.show({
-              type: 'err',
-              title: 'Não deu para entregar o item',
-              text: e instanceof ErroDaApi ? e.message : 'Tente de novo em instantes.',
-            });
-          } finally {
-            setSalvando(false);
-          }
-        }
-
+        const motivo = motivoParaNaoEntregar(ficha, item);
         return (
           <div className="col" style={{ gap: 6 }}>
             <span className="small muted">
-              {ocupados}/{espacos} espaços ocupados
+              {espacosOcupados(ficha.itens)}/{espacosDeItens(ficha.atributos)} espaços ocupados
             </span>
             {motivo && (
               <span className="small red" role="alert">
@@ -202,9 +99,9 @@ function EntregarNaFicha({ item, personagemId }: { item: ItemNaLista; personagem
               variant="primary"
               disabled={motivo !== null}
               loading={salvando}
-              onClick={() => void entregar()}
+              onClick={() => void entregar(ficha, item)}
             >
-              Entregar a {nome}
+              Entregar a {nomeDeQuemRecebe(ficha)}
             </Button>
           </div>
         );
