@@ -286,7 +286,15 @@ describe('o que cada um recebe', () => {
     const jogador = { id: m.bia.id, papel: 'jogador' as const, personagemId: m.davi };
     const visao = projetarEstado(jogador, m.mesa.estado);
     expect(visao.passagens).toEqual([
-      { id: vista.id, rotulo: vista.rotulo, icone: 'escada', x: 300, y: 400, acesso: 'livre' },
+      {
+        id: vista.id,
+        rotulo: vista.rotulo,
+        icone: 'escada',
+        x: 300,
+        y: 400,
+        area: null,
+        acesso: 'livre',
+      },
     ]);
     const mestre = projetarEstado(
       { id: m.ana.id, papel: 'mestre', personagemId: null },
@@ -326,6 +334,7 @@ describe('o que cada um recebe', () => {
       icone: 'escada',
       x: 9,
       y: 400,
+      area: null,
       acesso: 'mestre',
     });
   });
@@ -371,5 +380,196 @@ describe('gravar no banco', () => {
       m.mesas.salvarTudo();
     }).not.toThrow();
     expect(m.db.select().from(mapPortals).all()).toEqual([]);
+  });
+});
+
+describe('passagem de área', () => {
+  const FACHADA = [
+    { x: 100, y: 100 },
+    { x: 300, y: 100 },
+    { x: 300, y: 300 },
+    { x: 100, y: 300 },
+  ];
+
+  it('o centro é o meio da área; a área vai para o jogador, o destino não', () => {
+    const m = montar();
+    const fachada = criar(m, { x: undefined, y: undefined, area: FACHADA, acesso: 'livre' });
+    expect(fachada).toMatchObject({ area: FACHADA, x: 200, y: 200 });
+    const jogador = { id: m.bia.id, papel: 'jogador' as const, personagemId: m.davi };
+    expect(projetarEstado(jogador, m.mesa.estado).passagens).toEqual([
+      {
+        id: fachada.id,
+        rotulo: fachada.rotulo,
+        icone: 'escada',
+        x: 200,
+        y: 200,
+        area: FACHADA,
+        acesso: 'livre',
+      },
+    ]);
+  });
+
+  it('um ponto ou uma área: nem os dois, nem nenhum', () => {
+    const m = montar();
+    const base = { type: 'portal.create', destinoMapaId: m.porao.id, rotulo: 'Casa' };
+    expect(motivo(m.mesa.aplicar(m.ana, base))).toBe(
+      'Diga onde fica a passagem: um ponto ou uma área.',
+    );
+    expect(motivo(m.mesa.aplicar(m.ana, { ...base, x: 1, y: 1, area: FACHADA }))).toBe(
+      'Diga onde fica a passagem: um ponto ou uma área.',
+    );
+  });
+
+  it('arrastar leva a área inteira; redesenhar troca a área; o ponto não vira área', () => {
+    const m = montar();
+    const fachada = criar(m, { x: undefined, y: undefined, area: FACHADA });
+    eventos(
+      m.mesa.aplicar(m.ana, { type: 'portal.update', passagemId: fachada.id, x: 250, y: 200 }),
+    );
+    expect(m.mesa.estado.passagens[0]).toMatchObject({
+      x: 250,
+      y: 200,
+      area: [
+        { x: 150, y: 100 },
+        { x: 350, y: 100 },
+        { x: 350, y: 300 },
+        { x: 150, y: 300 },
+      ],
+    });
+    const triangulo = [
+      { x: 0, y: 0 },
+      { x: 30, y: 0 },
+      { x: 0, y: 30 },
+    ];
+    eventos(
+      m.mesa.aplicar(m.ana, { type: 'portal.update', passagemId: fachada.id, area: triangulo }),
+    );
+    expect(m.mesa.estado.passagens[0]).toMatchObject({ area: triangulo, x: 10, y: 10 });
+
+    const ponto = criar(m);
+    expect(
+      motivo(
+        m.mesa.aplicar(m.ana, { type: 'portal.update', passagemId: ponto.id, area: triangulo }),
+      ),
+    ).toBe('Esta passagem é um ponto: mova o ponto no mapa.');
+  });
+
+  it('a área volta do banco', () => {
+    const m = montar();
+    const fachada = criar(m, { x: undefined, y: undefined, area: FACHADA });
+    m.mesas.salvarTudo();
+    expect(new Mesas(m.db).obter(m.caso).estado.passagens).toEqual([fachada]);
+  });
+});
+
+describe('pedir para atravessar', () => {
+  function pedir(m: Montagem, passagemId: string) {
+    return m.mesa.aplicar(m.bia, { type: 'portal.request', passagemId });
+  }
+
+  it('o jogador pede; o mestre vê o pedido e o outro jogador não', () => {
+    const m = montar();
+    const porta = criar(m, { acesso: 'pedir' });
+    const r = pedir(m, porta.id);
+    const [evento] = eventos(r);
+    expect(evento).toMatchObject({
+      type: 'portal.requestsChanged',
+      pedidos: [{ passagemId: porta.id, rotulo: porta.rotulo, autorId: m.bia.id }],
+    });
+    if (!r.ok) return;
+    const caio = { id: m.caio.id, papel: 'jogador' as const, personagemId: null };
+    const bia = { id: m.bia.id, papel: 'jogador' as const, personagemId: m.davi };
+    expect(projetarEventos(caio, r.eventos, r.antes, r.depois)).toMatchObject([
+      { type: 'portal.requestsChanged', pedidos: [] },
+    ]);
+    expect(projetarEstado(bia, m.mesa.estado).pedidosDePassagem).toHaveLength(1);
+    expect(projetarEstado(caio, m.mesa.estado).pedidosDePassagem).toEqual([]);
+  });
+
+  it('pedir duas vezes, pedir na livre, na do mestre ou na escondida é recusado', () => {
+    const m = montar();
+    const porta = criar(m, { acesso: 'pedir' });
+    eventos(pedir(m, porta.id));
+    expect(motivo(pedir(m, porta.id))).toBe('Você já pediu para atravessar. Espere o mestre.');
+    expect(motivo(pedir(m, criar(m, { acesso: 'livre' }).id))).toBe(
+      'Esta passagem é livre: atravesse direto.',
+    );
+    expect(motivo(pedir(m, criar(m).id))).toBe('Só o mestre abre esta passagem.');
+    expect(motivo(pedir(m, criar(m, { acesso: 'pedir', oculto: true }).id))).toBe(
+      'Essa passagem não existe nesta cena.',
+    );
+    expect(motivo(m.mesa.aplicar(m.ana, { type: 'portal.request', passagemId: porta.id }))).toBe(
+      'O mestre atravessa direto, sem pedir.',
+    );
+  });
+
+  it('aceitar atravessa com o grupo e leva todos os pedidos da cena', () => {
+    const m = montar();
+    const porta = criar(m, { acesso: 'pedir' });
+    eventos(pedir(m, porta.id));
+    const pedidoId = m.mesa.estado.pedidosDePassagem?.[0]?.id ?? '';
+    expect(
+      motivo(m.mesa.aplicar(m.bia, { type: 'portal.resolveRequest', pedidoId, aceitar: true })),
+    ).toBe('Só o mestre mexe nas passagens.');
+    const r = m.mesa.aplicar(m.ana, { type: 'portal.resolveRequest', pedidoId, aceitar: true });
+    expect(eventos(r)[0]).toMatchObject({ type: 'map.activated', mapa: { id: m.porao.id } });
+    expect(m.mesa.estado.pedidosDePassagem).toEqual([]);
+    expect(tokenDoDavi(m)).toBeDefined();
+    if (!r.ok) return;
+    const bia = { id: m.bia.id, papel: 'jogador' as const, personagemId: m.davi };
+    const estado = projetarEventos(bia, r.eventos, r.antes, r.depois).find(
+      (e) => e.type === 'mesa.estado',
+    );
+    expect(estado?.type === 'mesa.estado' && estado.estado.pedidosDePassagem).toEqual([]);
+  });
+
+  it('recusar tira o pedido e avisa só quem pediu', () => {
+    const m = montar();
+    const porta = criar(m, { acesso: 'pedir' });
+    eventos(pedir(m, porta.id));
+    const pedidoId = m.mesa.estado.pedidosDePassagem?.[0]?.id ?? '';
+    const saida = eventos(
+      m.mesa.aplicar(m.ana, { type: 'portal.resolveRequest', pedidoId, aceitar: false }),
+    );
+    expect(saida).toMatchObject([
+      { type: 'portal.requestsChanged', pedidos: [] },
+      {
+        type: 'chat.message',
+        para: m.bia.id,
+        texto: 'O mestre não abriu a passagem Escada para o porão agora.',
+      },
+    ]);
+    expect(m.mesa.estado.mapa?.id).toBe(m.rua.id);
+    expect(
+      motivo(m.mesa.aplicar(m.ana, { type: 'portal.resolveRequest', pedidoId, aceitar: true })),
+    ).toBe('Esse pedido não está mais esperando.');
+  });
+
+  it('apagar a passagem tira os pedidos dela', () => {
+    const m = montar();
+    const porta = criar(m, { acesso: 'pedir' });
+    eventos(pedir(m, porta.id));
+    const saida = eventos(m.mesa.aplicar(m.ana, { type: 'portal.delete', passagemId: porta.id }));
+    expect(saida).toContainEqual(
+      expect.objectContaining({ type: 'portal.requestsChanged', pedidos: [] }),
+    );
+  });
+
+  it('trocar de cena por fora também leva os pedidos', () => {
+    const m = montar();
+    const porta = criar(m, { acesso: 'pedir' });
+    eventos(pedir(m, porta.id));
+    eventos(m.mesa.aplicar(m.ana, { type: 'map.activate', mapaId: m.porao.id }));
+    expect(m.mesa.estado.pedidosDePassagem).toEqual([]);
+  });
+
+  it('o pedido sobrevive ao servidor reiniciar', () => {
+    const m = montar();
+    const porta = criar(m, { acesso: 'pedir' });
+    eventos(pedir(m, porta.id));
+    m.mesas.salvarTudo();
+    expect(new Mesas(m.db).obter(m.caso).estado.pedidosDePassagem).toEqual(
+      m.mesa.estado.pedidosDePassagem,
+    );
   });
 });

@@ -1,5 +1,6 @@
 // O cartão de uma passagem clicada no mapa (issue 230). O mestre vê para onde leva e atravessa; o
-// jogador atravessa a passagem livre e, nas outras, fica sabendo que depende do mestre.
+// jogador atravessa a passagem livre, pede ao mestre na de pedir e, na do mestre, fica sabendo
+// que depende dele.
 import { useState } from 'react';
 import type {
   ComandoDaMesa,
@@ -17,9 +18,17 @@ export interface CartaoPassagemProps {
   nomeDoDestino: string | null;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   aoFechar: () => void;
+  /** O jogador já pediu para atravessar esta e espera o mestre. */
+  jaPediu?: boolean;
 }
 
-export function CartaoPassagem({ passagem, nomeDoDestino, enviar, aoFechar }: CartaoPassagemProps) {
+export function CartaoPassagem({
+  passagem,
+  nomeDoDestino,
+  enviar,
+  aoFechar,
+  jaPediu = false,
+}: CartaoPassagemProps) {
   const [erro, setErro] = useState<string | null>(null);
   const [indo, setIndo] = useState(false);
   const mestre = ehPassagemDoMestre(passagem);
@@ -33,6 +42,15 @@ export function CartaoPassagem({ passagem, nomeDoDestino, enviar, aoFechar }: Ca
     setIndo(false);
     if (r.ok) aoFechar();
     else setErro(r.motivo);
+  }
+
+  async function pedir() {
+    if (indo) return;
+    setErro(null);
+    setIndo(true);
+    const r = await enviar({ type: 'portal.request', passagemId: passagem.id });
+    setIndo(false);
+    if (!r.ok) setErro(r.motivo);
   }
 
   return (
@@ -68,9 +86,22 @@ export function CartaoPassagem({ passagem, nomeDoDestino, enviar, aoFechar }: Ca
         {!mestre && passagem.acesso === 'mestre' && (
           <p className="small muted">Só o mestre abre esta passagem.</p>
         )}
-        {!mestre && passagem.acesso === 'pedir' && (
-          <p className="small muted">Peça ao mestre para atravessar esta passagem.</p>
-        )}
+        {!mestre &&
+          passagem.acesso === 'pedir' &&
+          (jaPediu ? (
+            <p className="small muted" role="status">
+              Pedido enviado. Espere o mestre.
+            </p>
+          ) : (
+            <Button
+              variant="primary"
+              icon={<Icon name="send" size="sm" />}
+              loading={indo}
+              onClick={() => void pedir()}
+            >
+              Pedir para atravessar
+            </Button>
+          ))}
         {podeAtravessar && (
           <Button
             variant="primary"

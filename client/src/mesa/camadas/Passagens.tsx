@@ -1,10 +1,11 @@
-// As passagens para outras cenas no palco (issue 230): uma placa quadrada de vidro escuro com o desenho
+// As passagens para outras cenas no palco (issue 230). A de área (uma fachada, uma casa) é um
+// contorno azul discreto, clicável inteiro, com o desenho no meio. O desenho é uma placa quadrada de vidro escuro com o desenho
 // da passagem em azul frio (os pontos de interesse são losangos dourados; os tokens, círculos).
 // - Oculta dos jogadores (só o mestre vê): contorno tracejado e apagada.
 // O tamanho é fixo na tela (o grupo compensa o zoom). No hover, cresce um pouco e mostra uma
 // etiqueta com o nome e, para o mestre, a cena de destino e quem pode atravessar.
 import { memo, useState } from 'react';
-import { Group, Label, Layer, Path, Rect, Tag, Text } from 'react-konva';
+import { Group, Label, Layer, Line, Path, Rect, Tag, Text } from 'react-konva';
 import type { PassagemNaMesa, PassagemParaJogador } from '@membrana/shared';
 import { cores } from '../cores.ts';
 import { DESENHOS_DOS_ICONES, ehPassagemDoMestre, NOMES_DOS_ACESSOS } from '../passagens.ts';
@@ -114,6 +115,41 @@ function MarcadorDePassagem({
   );
 }
 
+/** A área clicável: um contorno azul discreto, que acende no hover. */
+function AreaDaPassagem({
+  area,
+  hover,
+  oculta,
+}: {
+  area: readonly { x: number; y: number }[];
+  hover: boolean;
+  oculta: boolean;
+}) {
+  const c = cores();
+  const pontos = area.flatMap((p) => [p.x, p.y]);
+  return (
+    <>
+      <Line
+        points={pontos}
+        closed
+        fill={c['map-passagem']}
+        opacity={hover ? 0.28 : 0.1}
+        strokeEnabled={false}
+      />
+      <Line
+        points={pontos}
+        closed
+        stroke={c['map-passagem']}
+        strokeWidth={hover ? 2.5 : 1.5}
+        strokeScaleEnabled={false}
+        opacity={oculta && !hover ? OPACIDADE_OCULTA : 1}
+        {...(oculta && { dash: [6, 4] })}
+        listening={false}
+      />
+    </>
+  );
+}
+
 export const CamadaDePassagens = memo(function CamadaDePassagens({
   passagens,
   escala,
@@ -140,56 +176,84 @@ export const CamadaDePassagens = memo(function CamadaDePassagens({
 
   return (
     <Layer listening={interativo || arrastavel}>
-      {passagens.map((passagem) => (
-        <Group
-          key={passagem.id}
-          // Nome e id para os testes de navegador acharem o marcador no palco.
-          name="passagem"
-          id={passagem.id}
-          x={passagem.x}
-          y={passagem.y}
-          scaleX={inv}
-          scaleY={inv}
-          draggable={arrastavel}
-          listening={interativo || arrastavel}
-          onMouseEnter={(e) => {
-            if (arrastavel) definirCursor(e.target, 'grab');
-            else if (interativo) definirCursor(e.target, 'pointer');
-            e.currentTarget.moveToTop();
-            setHoverId(passagem.id);
-          }}
-          onMouseLeave={(e) => {
-            definirCursor(e.target, '');
-            setHoverId((atual) => (atual === passagem.id ? null : atual));
-          }}
-          onDragStart={(e) => {
-            if (arrastavel) definirCursor(e.target, 'grabbing');
-          }}
-          onDragEnd={(e) => {
-            if (!arrastavel) return;
-            definirCursor(e.target, 'grab');
-            aoMoverPassagem?.(passagem.id, { x: e.target.x(), y: e.target.y() });
-          }}
-          onClick={(e) => {
-            if (!interativo) return;
-            e.cancelBubble = true;
-            aoAbrirPassagem?.(passagem.id);
-          }}
-          onTap={(e) => {
-            if (!interativo) return;
-            e.cancelBubble = true;
-            aoAbrirPassagem?.(passagem.id);
-          }}
-        >
+      {passagens.map((passagem) => {
+        const hover = hoverId === passagem.id;
+        const marcador = (
           <MarcadorDePassagem
             passagem={passagem}
             nomeDoDestino={
               ehPassagemDoMestre(passagem) ? (nomesDasCenas[passagem.destinoMapaId] ?? null) : null
             }
-            hover={hoverId === passagem.id}
+            hover={hover}
           />
-        </Group>
-      ))}
+        );
+        const { area } = passagem;
+        // A de ponto: o grupo fica no ponto, com tamanho fixo na tela. A de área: o grupo fica na
+        // origem do mapa (a área em pixels do mapa) e o desenho, no centro, com tamanho fixo.
+        return (
+          <Group
+            key={passagem.id}
+            // Nome e id para os testes de navegador acharem a passagem no palco.
+            name="passagem"
+            id={passagem.id}
+            {...(area
+              ? { x: 0, y: 0 }
+              : { x: passagem.x, y: passagem.y, scaleX: inv, scaleY: inv })}
+            draggable={arrastavel}
+            listening={interativo || arrastavel}
+            onMouseEnter={(e) => {
+              if (arrastavel) definirCursor(e.target, 'grab');
+              else if (interativo) definirCursor(e.target, 'pointer');
+              e.currentTarget.moveToTop();
+              setHoverId(passagem.id);
+            }}
+            onMouseLeave={(e) => {
+              definirCursor(e.target, '');
+              setHoverId((atual) => (atual === passagem.id ? null : atual));
+            }}
+            onDragStart={(e) => {
+              if (arrastavel) definirCursor(e.target, 'grabbing');
+            }}
+            onDragEnd={(e) => {
+              if (!arrastavel) return;
+              definirCursor(e.target, 'grab');
+              if (!area) {
+                aoMoverPassagem?.(passagem.id, { x: e.target.x(), y: e.target.y() });
+                return;
+              }
+              // A área andou o tanto que o grupo andou: o servidor leva todos os pontos junto.
+              const [dx, dy] = [e.target.x(), e.target.y()];
+              e.target.position({ x: 0, y: 0 });
+              aoMoverPassagem?.(passagem.id, { x: passagem.x + dx, y: passagem.y + dy });
+            }}
+            onClick={(e) => {
+              if (!interativo) return;
+              e.cancelBubble = true;
+              aoAbrirPassagem?.(passagem.id);
+            }}
+            onTap={(e) => {
+              if (!interativo) return;
+              e.cancelBubble = true;
+              aoAbrirPassagem?.(passagem.id);
+            }}
+          >
+            {area ? (
+              <>
+                <AreaDaPassagem
+                  area={area}
+                  hover={hover}
+                  oculta={ehPassagemDoMestre(passagem) && passagem.oculto}
+                />
+                <Group x={passagem.x} y={passagem.y} scaleX={inv} scaleY={inv}>
+                  {marcador}
+                </Group>
+              </>
+            ) : (
+              marcador
+            )}
+          </Group>
+        );
+      })}
     </Layer>
   );
 });

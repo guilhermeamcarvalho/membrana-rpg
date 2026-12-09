@@ -141,7 +141,8 @@ Segredo escondido só no navegador não é segredo. A função `projetarPara` (`
 | Névoa (cena inteira e áreas) | Recebe | Recebe igual (só visual; não esconde nada) |
 | Salas e notas secretas das salas | Recebe | Nunca recebe |
 | Pontos de interesse (`pois`) | Recebe completo (incluindo DTs, `contextoMestre` e `destinoMapaId`) | Recebe sem `contextoMestre`, sem `destinoMapaId` e sem DTs; informações não descobertas vão como tarja |
-| Passagens entre cenas (`passagens`) | Recebe completas (destino, chegada, se leva o grupo, se está escondida e quem atravessa) | Recebe só as que não estão escondidas nem sob o breu, com nome, desenho, posição e quem atravessa; nunca o destino |
+| Passagens entre cenas (`passagens`) | Recebe completas (destino, chegada, se leva o grupo, se está escondida e quem atravessa) | Recebe só as que não estão escondidas nem sob o breu, com nome, desenho, posição (ou a área desenhada) e quem atravessa; nunca o destino nem a chegada |
+| Pedidos para atravessar uma passagem | Recebe todos | Recebe só os próprios |
 | Pistas ocultas no mapa | Recebe | Não recebe |
 | Nota do mestre de uma pista (`notaMestre`) | Recebe | Nunca recebe |
 | Pistas no inventário (`clue_holders`) | Recebe todas | Só as próprias e as já apresentadas |
@@ -179,6 +180,7 @@ Todos os comandos enviados pelo cliente (`cmd`) e eventos enviados pelo servidor
 | `room.create`, `room.update`, `room.delete` | `room.changed` | Mestre | Só o mestre |
 | `poi.create`, `poi.update`, `poi.delete` | `poi.changed` | Mestre | Projetado por papel |
 | `portal.create`, `portal.update`, `portal.delete`, `portal.enter` | `portal.changed`; ao atravessar, `map.activated` (+ `mesa.estado`) e os tokens do grupo na chegada | Mestre (criar, mudar, apagar e atravessar qualquer uma); jogador atravessa só a passagem livre que vê | Todos; o jogador não recebe a passagem escondida nem sob o breu, e da que recebe vê só nome, desenho, posição e acesso (nunca o destino) |
+| `portal.request`, `portal.resolveRequest` | `portal.requestsChanged`; aceitar atravessa (como `portal.enter`), recusar manda um `chat.message` só para quem pediu | Jogador pede na passagem de pedir que vê; mestre aceita ou recusa | Mestre vê todos os pedidos; o jogador, só os dele |
 | `poi.investigate` | `poi.infoRevealed`, `poi.changed` | Jogador / mestre | Conforme descoberta |
 | `clue.create`, `clue.update`, `clue.delete` | `clue.changed` | Mestre | Mestre; jogador só se visível |
 | `clue.send`, `clue.revoke`, `clue.take`, `clue.present` | `clue.received`, `clue.revoked`, `clue.presented` | Mestre (`send`/`revoke`), jogador (`take`/`present`) | Mestre e dono, ou todos (`presented`) |

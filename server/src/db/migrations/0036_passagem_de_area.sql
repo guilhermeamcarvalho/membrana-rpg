@@ -1,0 +1,1 @@
+ALTER TABLE `map_portals` ADD `area` text;

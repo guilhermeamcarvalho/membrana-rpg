@@ -157,6 +157,8 @@ describe('validarComando', () => {
         'portal.update',
         'portal.delete',
         'portal.enter',
+        'portal.request',
+        'portal.resolveRequest',
         'clue.create',
         'clue.update',
         'clue.delete',

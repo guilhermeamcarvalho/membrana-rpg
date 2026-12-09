@@ -74,6 +74,7 @@ describe('aplicarEvento', () => {
       icone: 'escada' as const,
       x: 10,
       y: 20,
+      area: null,
       acesso: 'livre' as const,
     };
     let mesa = aplicar(comEstado(), {

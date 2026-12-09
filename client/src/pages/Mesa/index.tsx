@@ -25,6 +25,7 @@ import { dentroDoMapa } from '../../mesa/interacao.ts';
 import { CartaoPista } from '../../mesa/CartaoPista.tsx';
 import { CartaoPassagem } from '../../mesa/CartaoPassagem.tsx';
 import { CartaoPoi } from '../../mesa/CartaoPoi.tsx';
+import { PedidosDePassagem } from '../../mesa/PedidosDePassagem.tsx';
 import type { ModoDoPalco } from '../../mesa/medicao.ts';
 import { descreverNevoa, NevoaDaMembrana } from '../../mesa/NevoaDaMembrana.tsx';
 import type { PincelDoBreu } from '../../mesa/Breu.tsx';
@@ -184,6 +185,10 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     null,
   );
   const [passagemAbertaId, setPassagemAbertaId] = useState<string | null>(null);
+  const [desenhandoPassagem, setDesenhandoPassagem] = useState<{
+    traco: TracoDaSala;
+    aoDesenhar: (area: Ponto[]) => void;
+  } | null>(null);
   const [poiAbertoId, setPoiAbertoId] = useState<string | null>(null);
   const [pistaAbertaId, setPistaAbertaId] = useState<string | null>(null);
   const [modo, setModo] = useState<ModoDoPalco>('mover');
@@ -346,6 +351,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           escolhendoPoi ||
           escolhendoPista ||
           escolhendoPassagem ||
+          desenhandoPassagem ||
           poiAbertoId ||
           pistaAbertaId ||
           passagemAbertaId
@@ -354,6 +360,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           setEscolhendoPoi(null);
           setEscolhendoPista(null);
           setEscolhendoPassagem(null);
+          setDesenhandoPassagem(null);
           setPoiAbertoId(null);
           setPistaAbertaId(null);
           setPassagemAbertaId(null);
@@ -419,6 +426,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     escolhendoPoi,
     escolhendoPista,
     escolhendoPassagem,
+    desenhandoPassagem,
     poiAbertoId,
     pistaAbertaId,
     passagemAbertaId,
@@ -578,6 +586,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     escolhendoPoi !== null ||
     escolhendoPista !== null ||
     escolhendoPassagem !== null ||
+    desenhandoPassagem !== null ||
     aberta?.id === 'breu' ||
     (aberta?.id === 'salas' && (adicionandoSala || salaEmReajusteId !== null))
       ? null
@@ -1086,11 +1095,24 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               tracoDaNevoa={mestre && aberta?.id === 'nevoa' ? pincelDaNevoa.forma : null}
               aoDesenharNevoa={(forma) => void desenharNevoa(forma)}
               tracoDaSala={
-                mestre && aberta?.id === 'salas' && (adicionandoSala || salaEmReajusteId !== null)
-                  ? tracoSala
-                  : null
+                // A área de uma passagem se desenha como a de uma sala.
+                desenhandoPassagem
+                  ? desenhandoPassagem.traco
+                  : mestre &&
+                      aberta?.id === 'salas' &&
+                      (adicionandoSala || salaEmReajusteId !== null)
+                    ? tracoSala
+                    : null
               }
-              aoDesenharSala={(area) => void criarOuReajustarSala(area)}
+              aoDesenharSala={(area) => {
+                if (desenhandoPassagem) {
+                  const { aoDesenhar } = desenhandoPassagem;
+                  setDesenhandoPassagem(null);
+                  aoDesenhar(area);
+                  return;
+                }
+                void criarOuReajustarSala(area);
+              }}
               modo={modoEfetivo ?? 'mover'}
               ultimoPulso={mesa.ultimoPulso}
               aoMarcarPonto={(ponto) => void marcarPonto(ponto)}
@@ -1177,6 +1199,14 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
             />
           )}
 
+          {mestre && !vendoComo && (
+            <PedidosDePassagem
+              pedidos={visao.pedidosDePassagem ?? []}
+              nomes={nomes}
+              enviar={enviar}
+            />
+          )}
+
           {meuTurnoCombate && (
             <div className="mesa-dica mesa-turno-banner" role="status">
               <span className="small">
@@ -1193,7 +1223,11 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           )}
 
           {/* Flutua sobre o mapa: uma faixa no fluxo empurraria o mapa bem na hora do clique. */}
-          {(escolhendoGrupo || escolhendoPoi || escolhendoPista || escolhendoPassagem) && (
+          {(escolhendoGrupo ||
+            escolhendoPoi ||
+            escolhendoPista ||
+            escolhendoPassagem ||
+            desenhandoPassagem) && (
             <div className="mesa-dica" role="status">
               <span className="small">
                 {escolhendoGrupo
@@ -1202,7 +1236,11 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                     ? 'Clique no mapa onde o ponto de interesse deve ficar.'
                     : escolhendoPassagem
                       ? 'Clique no mapa onde a passagem deve ficar.'
-                      : 'Clique no mapa onde a pista deve ficar.'}
+                      : desenhandoPassagem?.traco === 'retangulo'
+                        ? 'Arraste no mapa para desenhar a área da passagem.'
+                        : desenhandoPassagem
+                          ? 'Clique os cantos da área da passagem; feche no primeiro ponto ou com Enter.'
+                          : 'Clique no mapa onde a pista deve ficar.'}
               </span>
               <Button
                 size="sm"
@@ -1212,6 +1250,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                   setEscolhendoPoi(null);
                   setEscolhendoPista(null);
                   setEscolhendoPassagem(null);
+                  setDesenhandoPassagem(null);
                 }}
               >
                 Cancelar
@@ -1262,6 +1301,9 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                       : null
                   }
                   enviar={enviar}
+                  jaPediu={(visaoNoPalco.pedidosDePassagem ?? []).some(
+                    (p) => p.passagemId === passagem.id && p.autorId === meuId,
+                  )}
                   aoFechar={() => {
                     setPassagemAbertaId(null);
                   }}
@@ -1425,6 +1467,9 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                   }}
                   aoEscolherPassagem={(aoClicar) => {
                     setEscolhendoPassagem(() => aoClicar);
+                  }}
+                  aoDesenharPassagem={(traco, aoDesenhar) => {
+                    setDesenhandoPassagem({ traco, aoDesenhar });
                   }}
                   pistaEmEdicao={painel === 'pistas' ? pistaEmEdicao : null}
                 />

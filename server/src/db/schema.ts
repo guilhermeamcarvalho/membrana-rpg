@@ -480,6 +480,8 @@ export const mapPortals = sqliteTable(
     icone: text('icone', { enum: ICONES_DE_PASSAGEM }).notNull().default('porta'),
     x: real('x').notNull(),
     y: real('y').notNull(),
+    /** O polígono clicável da passagem desenhada; nulo na de ponto. */
+    area: text('area', { mode: 'json' }).$type<Ponto[]>(),
     /** Onde o grupo aparece na cena de destino: os dois, ou nenhum (o padrão). */
     destinoX: real('destino_x'),
     destinoY: real('destino_y'),
