@@ -41,6 +41,12 @@ select.fld:focus {
     linear-gradient(45deg, transparent 50%, var(--text) 50%),
     linear-gradient(135deg, var(--text) 50%, transparent 50%);
 }
+select.fld.xs {
+  padding-right: 24px;
+  background-position:
+    right 13px center,
+    right 8px center;
+}
 select.fld[aria-invalid='true'] {
   background-color: var(--red-a08);
 }

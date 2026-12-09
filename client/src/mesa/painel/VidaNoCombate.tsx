@@ -9,7 +9,7 @@ import {
   type EstadoDeSaude,
   type ParticipanteDoCombate,
 } from '@membrana/shared';
-import { cx } from '../../ui/index.ts';
+import { cx, Input } from '../../ui/index.ts';
 
 const TOM_DA_SAUDE: Record<EstadoDeSaude, string> = {
   ileso: 'ok',
@@ -105,8 +105,8 @@ export function VidaNoCombate({
       {temPd && <Barra rotulo="PD" atual={p.pd ?? 0} maximo={p.pdMax ?? 0} classe="pd" />}
       {mestre && (
         <div className="vida-atalhos">
-          <input
-            className="input vida-valor"
+          <Input
+            className="xs vida-valor"
             type="number"
             min={1}
             max={999}

@@ -118,6 +118,14 @@
   padding-bottom: 6px;
   font-size: var(--t-sm);
 }
+/* Compacto, para barras do topo e linhas apertadas (trilha da cena, modo do combate). */
+.fld.xs {
+  width: auto;
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: var(--t-xs);
+  font-weight: 700;
+}
 .btn.icon {
   width: 44px;
   padding: 0;

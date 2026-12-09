@@ -23,7 +23,7 @@ import {
 } from '../../mesa/Ataque.tsx';
 import { JanelaDeIniciativa, vagasQueRolo } from '../../mesa/Iniciativa.tsx';
 import { ModalCombate } from '../../mesa/painel/ModalCombate.tsx';
-import { Button, Icon, Modal, useToast } from '../../ui/index.ts';
+import { Button, Icon, Modal, Select, useToast } from '../../ui/index.ts';
 import {
   RevelacaoDoDado,
   revelacaoDaIniciativa,
@@ -182,8 +182,8 @@ export function CombateNoTopo({
           {mestre && (
             <>
               <span className="mesa-rodada-divisor" aria-hidden="true" />
-              <select
-                className="mesa-rodada-modo"
+              <Select
+                className="xs mesa-rodada-modo"
                 aria-label="Automação do combate"
                 title="Manual: tudo à mão. Assistido: o app rola e calcula, você aplica. Automático: aplica direto."
                 value={modo}
@@ -196,7 +196,7 @@ export function CombateNoTopo({
                     {NOMES_DOS_MODOS[m]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </>
           )}
           {mestre && (

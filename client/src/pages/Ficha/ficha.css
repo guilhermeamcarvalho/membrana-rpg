@@ -448,7 +448,7 @@
   max-height: 240px;
   overflow-y: auto;
   border-radius: var(--r);
-  border: 1px solid var(--border);
+  border: 1px solid var(--line-2);
   background: var(--panel-2);
   box-shadow: var(--shadow-menu);
   scrollbar-width: thin;
