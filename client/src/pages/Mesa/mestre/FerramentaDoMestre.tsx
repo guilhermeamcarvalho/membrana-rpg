@@ -3,6 +3,7 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type {
   ComandoDaMesa,
+  MapaDoCaso,
   MapaNaMesa,
   PassagemNaMesa,
   PersonagemNaMesa,
@@ -17,7 +18,11 @@ import { FerramentaDoBreu } from '../../../mesa/painel/Breu.tsx';
 import { FerramentaDaNevoa, type PincelDaNevoa } from '../../../mesa/painel/Nevoa.tsx';
 import { NovoProp } from '../../../mesa/painel/NovoProp.tsx';
 import { Npcs } from '../../../mesa/painel/Npcs.tsx';
-import { FerramentaDePassagens } from '../../../mesa/painel/Passagens.tsx';
+import {
+  FerramentaDePassagens,
+  type AoDesenharArea,
+  type AoEscolherPonto,
+} from '../../../mesa/painel/Passagens.tsx';
 import { FerramentaDePistas } from '../../../mesa/painel/Pistas.tsx';
 import { FerramentaDaTrilha } from '../../../mesa/painel/Trilha.tsx';
 import { FerramentaDeSalas, type TracoDaSala } from '../../../mesa/Salas.tsx';
@@ -48,7 +53,7 @@ export interface FerramentaDoMestreProps {
   centroRef: RefObject<Ponto | null>;
   nomes: Readonly<Record<string, string>>;
   personagens: readonly PersonagemNaMesa[];
-  mapasDoCaso: { id: string; nome: string }[];
+  mapasDoCaso: MapaDoCaso[];
   /** Uma cena foi criada, editada ou apagada na ferramenta Mapa e grade. */
   aoMudarCenas?: () => void;
   pincel: PincelDoBreu;
@@ -60,8 +65,9 @@ export interface FerramentaDoMestreProps {
   /** Escolher no mapa onde fica o ponto de interesse ou a pista. */
   aoEscolherPoi: (aoClicar: (ponto: Ponto) => void) => void;
   aoEscolherPista: (aoClicar: (ponto: Ponto) => void) => void;
-  /** Escolher no mapa onde fica a passagem nova (issue 230). */
-  aoEscolherPassagem: (aoClicar: (ponto: Ponto) => void) => void;
+  /** Escolher no mapa onde fica a passagem nova, ou desenhar a área dela (issue 230). */
+  aoEscolherPassagem: AoEscolherPonto;
+  aoDesenharPassagem: AoDesenharArea;
   pistaEmEdicao?: { pistaId: string; seq: number } | null;
 }
 
@@ -85,6 +91,7 @@ export function FerramentaDoMestre({
   aoEscolherPoi,
   aoEscolherPista,
   aoEscolherPassagem,
+  aoDesenharPassagem,
   pistaEmEdicao = null,
 }: FerramentaDoMestreProps) {
   switch (ferramenta) {
@@ -169,6 +176,7 @@ export function FerramentaDoMestre({
           cenas={mapasDoCaso}
           enviar={enviar}
           aoEscolherNoMapa={aoEscolherPassagem}
+          aoDesenharNoMapa={aoDesenharPassagem}
         />
       );
     case 'nevoa':

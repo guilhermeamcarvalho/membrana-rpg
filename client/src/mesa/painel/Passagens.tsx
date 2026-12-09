@@ -1,6 +1,7 @@
-// Ferramenta "Passagens" do mestre (issue 230): as passagens da cena na mesa para outras cenas do caso.
-// Criar abre o modal (para onde leva, nome, desenho, quem atravessa) e depois pede o ponto no
-// mapa. Cada passagem da lista se edita, se esconde dos jogadores, se apaga ou se atravessa.
+// Ferramenta "Passagens" do mestre (issue 230): as passagens da cena na mesa para outras cenas do
+// caso. Criar abre o modal (para onde leva, nome, desenho, quem atravessa, ponto ou área) e depois
+// pede o ponto ou o desenho no mapa. Cada passagem da lista se edita (inclusive onde o grupo chega,
+// numa prévia da outra cena), se esconde dos jogadores, se apaga ou se atravessa.
 import { useState } from 'react';
 import {
   ACESSOS_DE_PASSAGEM,
@@ -8,6 +9,7 @@ import {
   type AcessoDaPassagem,
   type ComandoDaMesa,
   type IconeDaPassagem,
+  type MapaDoCaso,
   type MapaNaMesa,
   type PassagemNaMesa,
   type RespostaDoComando,
@@ -33,8 +35,25 @@ import {
   NOMES_DOS_ACESSOS,
   NOMES_DOS_ICONES,
 } from '../passagens.ts';
+import { urlDaImagem } from '../prontos.ts';
+import type { TracoDaSala } from '../Salas.tsx';
 
 type Enviar = (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
+
+/** Uma cena do caso, com o que a prévia da chegada precisa. */
+export type CenaDoCaso = Pick<MapaDoCaso, 'id' | 'nome' | 'imagem' | 'largura' | 'altura'>;
+
+/** Como a passagem nova é marcada no mapa: um ponto ou uma área desenhada. */
+export type FormaDaPassagem = 'ponto' | TracoDaSala;
+const OPCOES_DE_FORMA: { value: FormaDaPassagem; label: string }[] = [
+  { value: 'ponto', label: 'Ponto' },
+  { value: 'retangulo', label: 'Retângulo' },
+  { value: 'poligono', label: 'Polígono' },
+];
+
+/** Escolher no mapa: o ponto da passagem, ou desenhar a área dela. */
+export type AoEscolherPonto = (aoClicar: (ponto: Ponto) => void) => void;
+export type AoDesenharArea = (traco: TracoDaSala, aoDesenhar: (area: Ponto[]) => void) => void;
 
 /** O desenho da passagem, no padrão dos ícones do app. */
 export function DesenhoDaPassagem({ icone }: { icone: IconeDaPassagem }) {
@@ -69,6 +88,10 @@ export interface DadosDaPassagem {
   oculto: boolean;
   trazerGrupo: boolean;
   criarVolta: boolean;
+  /** Só na nova. */
+  forma: FormaDaPassagem;
+  /** Só na edição: onde o grupo chega (nulo: o padrão). */
+  chegada: Ponto | null;
 }
 
 export function ModalDaPassagem({
@@ -76,14 +99,17 @@ export function ModalDaPassagem({
   cenas,
   aoFechar,
   aoSalvar,
+  aoRedesenhar,
 }: {
   /** Sem ela, é uma passagem nova. */
   passagem?: PassagemNaMesa;
   /** As cenas para onde a passagem pode levar (sem a que está na mesa). */
-  cenas: readonly { id: string; nome: string }[];
+  cenas: readonly CenaDoCaso[];
   aoFechar: () => void;
   /** Devolve o motivo, se não deu. */
   aoSalvar: (dados: DadosDaPassagem) => Promise<string | null>;
+  /** Na passagem de área: fecha o modal e redesenha a área no mapa. */
+  aoRedesenhar?: (traco: TracoDaSala) => void;
 }) {
   const nova = !passagem;
   const [destinoMapaId, setDestinoMapaId] = useState(passagem?.destinoMapaId ?? '');
@@ -93,6 +119,10 @@ export function ModalDaPassagem({
   const [oculto, setOculto] = useState(passagem?.oculto ?? false);
   const [trazerGrupo, setTrazerGrupo] = useState(passagem?.trazerGrupo ?? true);
   const [criarVolta, setCriarVolta] = useState(true);
+  const [forma, setForma] = useState<FormaDaPassagem>('ponto');
+  const [chegada, setChegada] = useState<Ponto | null>(passagem?.chegada ?? null);
+  const [escolhendoChegada, setEscolhendoChegada] = useState(false);
+  const cenaDeDestino = cenas.find((c) => c.id === destinoMapaId);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -118,6 +148,8 @@ export function ModalDaPassagem({
       oculto,
       trazerGrupo,
       criarVolta,
+      forma,
+      chegada,
     });
     setSalvando(false);
     if (motivo) setErro(motivo);
@@ -134,7 +166,11 @@ export function ModalDaPassagem({
             Cancelar
           </Button>
           <Button variant="primary" loading={salvando} onClick={() => void salvar()}>
-            {nova ? 'Escolher o lugar no mapa' : 'Salvar passagem'}
+            {!nova
+              ? 'Salvar passagem'
+              : forma === 'ponto'
+                ? 'Escolher o lugar no mapa'
+                : 'Desenhar no mapa'}
           </Button>
         </div>
       }
@@ -154,6 +190,8 @@ export function ModalDaPassagem({
               const id = e.target.value;
               setDestinoMapaId(id);
               setErros({});
+              // A chegada marcada era da outra cena.
+              if (id !== passagem?.destinoMapaId) setChegada(null);
               // Nome sugerido: o da cena, enquanto o mestre não escreveu outro.
               const nomeDaCena = cenas.find((c) => c.id === id)?.nome;
               if (nomeDaCena && (!rotulo.trim() || cenas.some((c) => c.nome === rotulo))) {
@@ -184,6 +222,46 @@ export function ModalDaPassagem({
             }}
           />
         </Field>
+
+        {nova ? (
+          <div className="col" style={{ gap: 6 }}>
+            <span className="lab">Como marcar no mapa</span>
+            <Segmented
+              label="Como marcar no mapa"
+              options={OPCOES_DE_FORMA}
+              value={forma}
+              onChange={setForma}
+            />
+            <p className="small muted">
+              {forma === 'ponto'
+                ? 'Um ícone num ponto, como uma porta ou uma escada.'
+                : 'Uma área clicável, como a fachada de um prédio ou uma casa inteira.'}
+            </p>
+          </div>
+        ) : (
+          passagem.area &&
+          aoRedesenhar && (
+            <div className="row wrapx" style={{ gap: 6 }}>
+              <span className="small muted grow">Passagem de área.</span>
+              <Button
+                size="sm"
+                onClick={() => {
+                  aoRedesenhar('retangulo');
+                }}
+              >
+                Redesenhar como retângulo
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  aoRedesenhar('poligono');
+                }}
+              >
+                Redesenhar como polígono
+              </Button>
+            </div>
+          )
+        )}
 
         <Field label="Desenho no mapa">
           <Select
@@ -225,6 +303,39 @@ export function ModalDaPassagem({
             setOculto(!oculto);
           }}
         />
+        {!nova && (
+          <div className="col" style={{ gap: 6 }}>
+            <span className="lab">Onde o grupo chega</span>
+            <p className="small muted">
+              {chegada
+                ? 'No ponto marcado da outra cena.'
+                : 'Na passagem de volta ou, sem ela, no meio do mapa.'}
+            </p>
+            <div className="row wrapx" style={{ gap: 6 }}>
+              <Button
+                size="sm"
+                aria-haspopup="dialog"
+                disabled={!cenaDeDestino}
+                onClick={() => {
+                  setEscolhendoChegada(true);
+                }}
+              >
+                Marcar a chegada na outra cena
+              </Button>
+              {chegada && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setChegada(null);
+                  }}
+                >
+                  Voltar ao padrão
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
         {nova && (
           <Checkbox
             label="Criar a passagem de volta na outra cena"
@@ -242,6 +353,86 @@ export function ModalDaPassagem({
           </p>
         )}
       </form>
+      {escolhendoChegada && cenaDeDestino && (
+        <ModalDaChegada
+          cena={cenaDeDestino}
+          inicial={chegada}
+          aoFechar={() => {
+            setEscolhendoChegada(false);
+          }}
+          aoEscolher={(ponto) => {
+            setChegada(ponto);
+            setEscolhendoChegada(false);
+          }}
+        />
+      )}
+    </Modal>
+  );
+}
+
+/**
+ * A prévia da outra cena: clicar marca onde o grupo chega. O ponto é guardado em pixels do mapa
+ * (a imagem é mostrada menor, então a conta passa pela proporção).
+ */
+export function ModalDaChegada({
+  cena,
+  inicial,
+  aoFechar,
+  aoEscolher,
+}: {
+  cena: CenaDoCaso;
+  inicial: Ponto | null;
+  aoFechar: () => void;
+  aoEscolher: (ponto: Ponto) => void;
+}) {
+  const [ponto, setPonto] = useState<Ponto | null>(inicial);
+  return (
+    <Modal
+      open
+      title={`Chegada em ${cena.nome}`}
+      onClose={aoFechar}
+      footer={
+        <div className="row nova-cena-acoes">
+          <Button variant="ghost" onClick={aoFechar}>
+            Cancelar
+          </Button>
+          <Button
+            variant="primary"
+            disabled={!ponto}
+            onClick={() => {
+              if (ponto) aoEscolher(ponto);
+            }}
+          >
+            Usar este ponto
+          </Button>
+        </div>
+      }
+    >
+      <p className="small muted">Clique no mapa onde o grupo deve aparecer.</p>
+      <button
+        type="button"
+        className="chegada-previa"
+        aria-label={`Mapa de ${cena.nome}: clique onde o grupo chega`}
+        onClick={(e) => {
+          const caixa = e.currentTarget.getBoundingClientRect();
+          if (caixa.width === 0 || caixa.height === 0) return;
+          const fx = Math.min(1, Math.max(0, (e.clientX - caixa.left) / caixa.width));
+          const fy = Math.min(1, Math.max(0, (e.clientY - caixa.top) / caixa.height));
+          setPonto({ x: Math.round(fx * cena.largura), y: Math.round(fy * cena.altura) });
+        }}
+      >
+        <img src={urlDaImagem(cena.imagem)} alt="" draggable={false} />
+        {ponto && (
+          <span
+            className="chegada-marca"
+            aria-hidden="true"
+            style={{
+              left: `${String((ponto.x / cena.largura) * 100)}%`,
+              top: `${String((ponto.y / cena.altura) * 100)}%`,
+            }}
+          />
+        )}
+      </button>
     </Modal>
   );
 }
@@ -258,11 +449,13 @@ function CartaoDaPassagem({
   nomeDoDestino,
   cenas,
   enviar,
+  aoDesenharNoMapa,
 }: {
   passagem: PassagemNaMesa;
   nomeDoDestino: string | null;
-  cenas: readonly { id: string; nome: string }[];
+  cenas: readonly CenaDoCaso[];
   enviar: Enviar;
+  aoDesenharNoMapa: AoDesenharArea;
 }) {
   const avisos = useToast();
   const { confirmar, janela } = useConfirmacao();
@@ -362,7 +555,24 @@ function CartaoDaPassagem({
           aoFechar={() => {
             setEditando(false);
           }}
-          aoSalvar={async ({ destinoMapaId, rotulo, icone, acesso, oculto, trazerGrupo }) => {
+          aoRedesenhar={(traco) => {
+            setEditando(false);
+            aoDesenharNoMapa(traco, (area) => {
+              void mandar(
+                { type: 'portal.update', passagemId: passagem.id, area },
+                'Não deu para redesenhar',
+              );
+            });
+          }}
+          aoSalvar={async ({
+            destinoMapaId,
+            rotulo,
+            icone,
+            acesso,
+            oculto,
+            trazerGrupo,
+            chegada,
+          }) => {
             const r = await enviar({
               type: 'portal.update',
               passagemId: passagem.id,
@@ -372,6 +582,7 @@ function CartaoDaPassagem({
               acesso,
               oculto,
               trazerGrupo,
+              chegada,
             });
             if (!r.ok) return r.motivo;
             setEditando(false);
@@ -387,10 +598,12 @@ export interface FerramentaDePassagensProps {
   passagens: readonly PassagemNaMesa[];
   mapa: MapaNaMesa | null;
   /** Todas as cenas do caso. */
-  cenas: readonly { id: string; nome: string }[];
+  cenas: readonly CenaDoCaso[];
   enviar: Enviar;
   /** O próximo clique no mapa escolhe onde a passagem nova fica. */
-  aoEscolherNoMapa: (aoClicar: (ponto: Ponto) => void) => void;
+  aoEscolherNoMapa: AoEscolherPonto;
+  /** Desenhar no mapa a área da passagem (como o desenho de uma sala). */
+  aoDesenharNoMapa: AoDesenharArea;
 }
 
 export function FerramentaDePassagens({
@@ -399,6 +612,7 @@ export function FerramentaDePassagens({
   cenas,
   enviar,
   aoEscolherNoMapa,
+  aoDesenharNoMapa,
 }: FerramentaDePassagensProps) {
   const avisos = useToast();
   const [criando, setCriando] = useState(false);
@@ -445,6 +659,7 @@ export function FerramentaDePassagens({
               nomeDoDestino={nomes.get(p.destinoMapaId) ?? null}
               cenas={outras}
               enviar={enviar}
+              aoDesenharNoMapa={aoDesenharNoMapa}
             />
           ))
         )}
@@ -458,8 +673,19 @@ export function FerramentaDePassagens({
           }}
           aoSalvar={(dados) => {
             setCriando(false);
-            aoEscolherNoMapa((ponto) => {
-              void enviar({ type: 'portal.create', ...dados, x: ponto.x, y: ponto.y }).then((r) => {
+            const { forma, destinoMapaId, rotulo, icone, acesso, oculto, trazerGrupo, criarVolta } =
+              dados;
+            const configuracao = {
+              destinoMapaId,
+              rotulo,
+              icone,
+              acesso,
+              oculto,
+              trazerGrupo,
+              criarVolta,
+            };
+            const criar = (onde: { x: number; y: number } | { area: Ponto[] }) => {
+              void enviar({ type: 'portal.create', ...configuracao, ...onde }).then((r) => {
                 if (r.ok) {
                   avisos.show({ type: 'ok', title: `Passagem ${dados.rotulo} criada` });
                 } else {
@@ -470,7 +696,16 @@ export function FerramentaDePassagens({
                   });
                 }
               });
-            });
+            };
+            if (forma === 'ponto') {
+              aoEscolherNoMapa((ponto) => {
+                criar({ x: ponto.x, y: ponto.y });
+              });
+            } else {
+              aoDesenharNoMapa(forma, (area) => {
+                criar({ area });
+              });
+            }
             return Promise.resolve(null);
           }}
         />

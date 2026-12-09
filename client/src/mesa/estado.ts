@@ -323,6 +323,8 @@ export function aplicarEvento(mesa: MesaNoCliente, evento: EventoDaMesa): MesaNo
           passagens: trocar(visao.passagens, evento.passagemId, evento.passagem),
         },
       };
+    case 'portal.requestsChanged':
+      return { ...mesa, seq, eventos, visao: { ...visao, pedidosDePassagem: evento.pedidos } };
     case 'poi.infoRevealed':
       return {
         ...mesa,

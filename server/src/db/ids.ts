@@ -33,7 +33,9 @@ export type PrefixoDeId =
   /** Uso de item na mesa (issue 240). */
   | 'uso'
   /** Passagem entre cenas (#230). */
-  | 'prt';
+  | 'prt'
+  /** Pedido do jogador para atravessar uma passagem (#230). */
+  | 'ppd';
 
 export function novoId(prefixo: PrefixoDeId): string {
   return `${prefixo}_${gerar()}`;

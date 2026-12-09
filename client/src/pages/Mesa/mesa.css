@@ -2466,3 +2466,59 @@
   color: var(--text);
   text-overflow: ellipsis;
 }
+
+/* A prévia da outra cena para marcar a chegada da passagem (issue 230). */
+.chegada-previa {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin-top: var(--s2);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  background: var(--map-floor);
+  cursor: crosshair;
+}
+
+.chegada-previa img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chegada-marca {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--map-passagem);
+  border-radius: 50%;
+  background: var(--map-poi-vidro);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* Pedidos dos jogadores para atravessar uma passagem (issue 230): embaixo do mapa, longe da dica. */
+.mesa-pedidos-passagem {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  transform: translateX(-50%);
+}
+
+.mesa-pedido-passagem {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--map-passagem);
+  border-radius: var(--r);
+  background: var(--panel-glass);
+  box-shadow: var(--shadow-md);
+  white-space: nowrap;
+}

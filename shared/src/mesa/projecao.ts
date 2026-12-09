@@ -22,6 +22,7 @@ import {
   type ParticipanteDoCombate,
   type PassagemNaMesa,
   type PassagemParaJogador,
+  type PedidoDePassagem,
   type PistaParaJogador,
   type PoiNaMesa,
   type PoiParaJogador,
@@ -152,8 +153,17 @@ export function passagemVisivel(
 
 /** Passagem para o jogador: o destino, a chegada e o resto da configuração são do mestre. */
 export function passagemParaJogador(passagem: PassagemNaMesa): PassagemParaJogador {
-  const { id, rotulo, icone, x, y, acesso } = passagem;
-  return { id, rotulo, icone, x, y, acesso };
+  const { id, rotulo, icone, x, y, area, acesso } = passagem;
+  return { id, rotulo, icone, x, y, area, acesso };
+}
+
+/** Pedidos para atravessar: o jogador vê só os que ele fez. */
+export function pedidosDePassagemPara(
+  quem: Espectador,
+  pedidos: readonly PedidoDePassagem[] | undefined,
+): PedidoDePassagem[] {
+  const todos = pedidos ?? [];
+  return quem.papel === 'mestre' ? [...todos] : todos.filter((p) => p.autorId === quem.id);
 }
 
 function inventario(estado: EstadoDaMesa): ItemDoInventario[] {
@@ -333,6 +343,7 @@ export function projetarEstado(quem: Espectador, estado: EstadoDaMesa): VisaoDaM
     cena: cenaPara(quem, estado.cena),
     usosDeItens: estado.usosDeItens ?? [],
     iniciativa: iniciativaPara(quem, estado.iniciativa),
+    pedidosDePassagem: pedidosDePassagemPara(quem, estado.pedidosDePassagem),
   };
   if (quem.papel === 'mestre') {
     return {
@@ -495,6 +506,9 @@ function projetarParaJogador(
 
     case 'scene.changed':
       return [{ ...evento, cena: cenaPara(quem, evento.cena) }];
+
+    case 'portal.requestsChanged':
+      return [{ ...evento, pedidos: pedidosDePassagemPara(quem, evento.pedidos) }];
 
     case 'combat.initiativeChanged':
       return [{ ...evento, iniciativa: iniciativaPara(quem, evento.iniciativa) }];

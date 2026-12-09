@@ -203,6 +203,7 @@ function passagemDaLinha(linha: typeof mapPortals.$inferSelect): PassagemNaMesa 
     icone: linha.icone,
     x: linha.x,
     y: linha.y,
+    area: linha.area,
     chegada:
       linha.destinoX !== null && linha.destinoY !== null
         ? { x: linha.destinoX, y: linha.destinoY }
@@ -222,6 +223,7 @@ function linhaDaPassagem(mapaId: string, p: PassagemNaMesa) {
     icone: p.icone,
     x: p.x,
     y: p.y,
+    area: p.area,
     destinoX: p.chegada?.x ?? null,
     destinoY: p.chegada?.y ?? null,
     trazerGrupo: p.trazerGrupo,
@@ -310,9 +312,27 @@ function semOMapa(salvo: Partial<EstadoDaMesa>): Partial<RestoDaMesa> {
 
 /** O que vai para `table_states`: campo a campo, para um campo novo no estado não ficar de fora. */
 function restoDe(estado: EstadoDaMesa): RestoDaMesa {
-  const { nevoa, combate = null, trilha, guia, escudo, pedidoDeTeste = null, cena } = estado;
+  const {
+    nevoa,
+    combate = null,
+    trilha,
+    guia,
+    escudo,
+    pedidoDeTeste = null,
+    cena,
+    pedidosDePassagem,
+  } = estado;
   // A cena (RF-34) só vai quando existe: mesas sem Recapitular nem Compartilhar ficam como antes.
-  return { nevoa, combate, trilha, guia, escudo, pedidoDeTeste, ...(cena && { cena }) };
+  return {
+    nevoa,
+    combate,
+    trilha,
+    guia,
+    escudo,
+    pedidoDeTeste,
+    ...(cena && { cena }),
+    ...(pedidosDePassagem && pedidosDePassagem.length > 0 && { pedidosDePassagem }),
+  };
 }
 
 /** Quem guarda cada pista no caso (`clue_holders`), já com título, texto e imagem para sobreviver à troca de mapa. */

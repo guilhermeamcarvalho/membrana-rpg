@@ -29,6 +29,9 @@ export function ativarMapa(ctx: Contexto, mapaId: string): EventoDaMesaSemSeq[] 
   ctx.estado.pois = conteudo.pois;
   ctx.estado.passagens = conteudo.passagens;
   ctx.estado.pistas = conteudo.pistas;
+  // Os pedidos para atravessar eram das passagens da cena que saiu. Vão embora sem evento: o
+  // `mesa.estado` que segue a troca já leva a lista vazia.
+  ctx.estado.pedidosDePassagem = [];
   // Mapa novo é cena nova: Recapitular e Compartilhar voltam a valer (RF-34).
   return [{ type: 'map.activated', mapa: conteudo.mapa }, ...novaCena(ctx)];
 }
