@@ -6,6 +6,8 @@
 //     dados do Escudo. Resolve com `resolverAtaque` (ordem oficial do dano).
 //   - Modo assistido: o resultado espera o "Aplicar" do mestre (`combat.attackApply`), que pode
 //     ajustar o valor. Automático: o dano entra na hora. Manual: o fluxo fica desligado.
+//   - Ímpeto e habilidades (#236): quem ataca escolhe ao declarar, quem reage ao reagir; são
+//     conferidos na hora e gastos na rolagem. Cada reação conta para o alvo (sem limite).
 import {
   type ArmaOp2,
   alcanceDoAtaque,
@@ -17,6 +19,7 @@ import {
   migrarFicha,
   periciaDaReacao,
   podeConduzirMesa,
+  prepararTeste,
   reacoesPossiveis,
   resolverAtaque,
   resolverTeste,
@@ -36,6 +39,42 @@ import { exigirCargaDaArma, gastarCargaDaArma } from './itens.ts';
 import { gastarAcaoDoTeste } from './turno.ts';
 
 const ehMestre = (ctx: Contexto) => podeConduzirMesa(ctx.quem, ctx.campanha);
+
+/** O que o personagem gasta na rolagem: o Ímpeto e as habilidades, como no `test.resolve`. */
+interface GastosDaRolagem {
+  impeto?: boolean | undefined;
+  habilidades?: string[] | undefined;
+}
+
+const temGastos = (g: GastosDaRolagem) => g.impeto === true || (g.habilidades?.length ?? 0) > 0;
+
+/** Só o que foi pedido, sem campos vazios. */
+const soOsGastos = (g: GastosDaRolagem): Pick<AtaqueNoCombate, 'impeto' | 'habilidades'> => ({
+  ...(g.impeto && { impeto: true }),
+  ...(g.habilidades?.length && { habilidades: g.habilidades }),
+});
+
+/**
+ * Confere antes de rolar se o personagem pode gastar o que pediu nesta perícia (saldo da barra,
+ * habilidade da ficha, uso na cena): a recusa vem agora, não no meio da resolução.
+ */
+function conferirGastos(
+  ctx: Contexto,
+  p: ParticipanteDoCombate,
+  periciaId: PericiaOp2 | null,
+  gastos: GastosDaRolagem,
+) {
+  if (!temGastos(gastos)) return;
+  if (!periciaId) throw new Recusa('Esta reação não tem teste: não há onde gastar.');
+  const noCaso = p.personagemId ? ctx.fichaNoCaso(p.personagemId) : null;
+  if (!noCaso) throw new Recusa(`${p.nome} não tem ficha de personagem para gastar na rolagem.`);
+  try {
+    prepararTeste(migrarFicha(noCaso.ficha), { periciaId, ...gastos });
+  } catch (erro) {
+    if (erro instanceof ErroDeRegra) throw new Recusa(erro.message);
+    throw erro;
+  }
+}
 
 /** Quem pode agir pelo participante: o mestre, o dono do token ou o dono do personagem. */
 function controla(ctx: Contexto, p: ParticipanteDoCombate): boolean {
@@ -83,13 +122,18 @@ function rolar(
   p: ParticipanteDoCombate,
   periciaId: PericiaOp2,
   dt: number | null,
+  gastos: GastosDaRolagem = {},
 ): { rolagem: RolagemDoAtaque; eventos: EventoDaMesaSemSeq[]; testeId: string | null } {
   const noCaso = p.personagemId ? ctx.fichaNoCaso(p.personagemId) : null;
   if (p.personagemId && noCaso) {
     const personagemId = p.personagemId;
     let teste;
     try {
-      teste = testarPericia(migrarFicha(noCaso.ficha), { periciaId, dt }, ctx.sorteio);
+      teste = testarPericia(
+        migrarFicha(noCaso.ficha),
+        { periciaId, dt, ...soOsGastos(gastos) },
+        ctx.sorteio,
+      );
     } catch (erro) {
       if (erro instanceof ErroDeRegra) throw new Recusa(erro.message);
       throw erro;
@@ -146,6 +190,7 @@ function resolver(
   combate: EstadoDoCombate,
   ataque: AtaqueNoCombate,
   reacao: AtaqueNoCombate['reacoes'][number],
+  gastosDaDefesa: GastosDaRolagem = {},
 ): EventoDaMesaSemSeq[] {
   const atacante = comVidaDaFicha(ctx, participante(combate, ataque.atacanteId));
   const alvo = comVidaDaFicha(ctx, participante(combate, ataque.alvoId));
@@ -161,7 +206,7 @@ function resolver(
   let defesa: RolagemDoAtaque | null = null;
   let testeDaDefesa: string | null = null;
   if (periciaDaDefesa) {
-    const d = rolar(ctx, alvo, periciaDaDefesa, null);
+    const d = rolar(ctx, alvo, periciaDaDefesa, null, gastosDaDefesa);
     defesa = d.rolagem;
     testeDaDefesa = d.testeId;
     eventos.push(...d.eventos);
@@ -171,7 +216,7 @@ function resolver(
     : ehADistancia(ataque.arma) && ataque.cobertura
       ? DT_COBERTURA_PARCIAL
       : DT_ATAQUE_BLOQUEADO;
-  const a = rolar(ctx, atacante, periciaDoAtaque, dtDoAtaque);
+  const a = rolar(ctx, atacante, periciaDoAtaque, dtDoAtaque, ataque);
   eventos.push(...a.eventos);
   if (testeDaDefesa) {
     const julgado = ctx.julgarTeste(testeDaDefesa, a.rolagem.total);
@@ -318,6 +363,8 @@ export const tratadoresDeAtaque: Tratadores = {
       );
     }
     exigirQuePossaRolar(ctx, atacante);
+    const gastos = soOsGastos(cmd);
+    conferirGastos(ctx, atacante, ehADistancia(arma) ? 'pontaria' : 'luta', gastos);
     // A arma que gasta carga (Rajada) precisa de carga; ela sai no fim, quando nada mais recusa.
     const cargaDe =
       arma.consomeCarga && arma.itemId && atacante.personagemId
@@ -346,6 +393,7 @@ export const tratadoresDeAtaque: Tratadores = {
         incapacitado: alvo.incapacitado,
         condicoes: alvo.condicoes,
       }),
+      ...gastos,
       fase: 'reacao',
     };
     const carga = () =>
@@ -366,7 +414,19 @@ export const tratadoresDeAtaque: Tratadores = {
     const alvo = participante(combate, ataque.alvoId);
     if (!controla(ctx, alvo)) throw new Recusa(`Quem reage é quem joga com ${alvo.nome}.`);
     if (!ataque.reacoes.includes(cmd.reacao)) throw new Recusa('Essa reação não vale aqui.');
-    return resolver(ctx, combate, ataque, cmd.reacao);
+    const gastos = soOsGastos(cmd);
+    conferirGastos(ctx, alvo, periciaDaReacao(cmd.reacao), gastos);
+    // A reação conta para o alvo até a próxima vez dele (sem limite: Cap. 4, "quando provocada").
+    const comReacao: EstadoDoCombate =
+      cmd.reacao === 'nenhuma'
+        ? combate
+        : {
+            ...combate,
+            participantes: combate.participantes.map((p) =>
+              p.id === alvo.id ? { ...p, reacoes: (p.reacoes ?? 0) + 1 } : p,
+            ),
+          };
+    return resolver(ctx, comReacao, ataque, cmd.reacao, gastos);
   },
 
   'combat.attackApply'(ctx, cmd) {

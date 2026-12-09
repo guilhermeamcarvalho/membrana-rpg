@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { esquemaDado } from '../sistemas.ts';
 import { camposDaEstruturaDoItem, esquemaDadoDoItem, MAX_DADOS_DO_ITEM } from './itens.ts';
 import { NIVEL_MAXIMO } from './campanha.ts';
+import { RITUAIS_OP2 } from '../regras/op2/paranormal.ts';
 import {
   IDS_DAS_PERICIAS_OP2,
   IDS_DOS_ATRIBUTOS_OP2,
@@ -118,6 +119,18 @@ export const esquemaFichaOp2 = z
     especializado: z.boolean().default(false),
     /** Marcas permanentes (casa, Cap. 7), pelo nome: "Mão trêmula", "Insônia"... */
     marcas: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
+    /**
+     * Os rituais que o personagem conhece (#236), pelo id dos 28 do livro (Cap. 6). O limite (a face
+     * do dado de Mente) e o NEX de cada círculo ficam com a tela da ficha e com o conjurar.
+     */
+    rituais: z
+      .array(
+        z.string().refine((id) => RITUAIS_OP2.some((r) => r.id === id), {
+          error: 'Esse ritual não existe.',
+        }),
+      )
+      .max(12, { error: 'No máximo 12 rituais.' })
+      .default([]),
 
     itens: z.array(esquemaItemDaFicha).max(100),
     anotacoes: z.string().max(20000),
@@ -138,6 +151,9 @@ export const esquemaFichaOp2 = z
         path: ['impetoAtributo'],
         message: 'Apenas o Executor (Ímpeto) sobe atributo gastando 3 espaços da barra.',
       });
+    }
+    if (new Set(f.rituais).size !== f.rituais.length) {
+      ctx.addIssue({ code: 'custom', path: ['rituais'], message: 'Esse ritual já está na ficha.' });
     }
     const ids = f.itens.map((i) => i.id);
     if (new Set(ids).size !== ids.length) {

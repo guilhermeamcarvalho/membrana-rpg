@@ -503,6 +503,7 @@ function projetarParaJogador(
     case 'session.started':
     case 'session.ended':
     case 'item.used':
+    case 'ritual.performed':
       return [evento];
 
     // DT e veredito são do mestre: o jogador vê o total e os dados (decisão A da revisão).
@@ -787,6 +788,7 @@ export function projetarRegistro(
       case 'poi.lockChanged':
       case 'portal.lockChanged':
       case 'item.used':
+      case 'ritual.performed':
       case 'combat.initiativesRolled':
         return true;
       default:

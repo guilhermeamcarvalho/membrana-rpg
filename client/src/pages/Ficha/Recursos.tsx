@@ -15,10 +15,12 @@ import {
   nomeDaPericia,
   nomeDoAtributo,
   recursoDoPerfil,
+  ritualPorId,
   temImpeto,
   type AtributoOp2,
   type FichaOp2,
   type Habilidade,
+  type RitualOp2,
 } from '@membrana/shared';
 import { Button, Card, Chip, cx, Icon, MAX_CAIXAS, Meter, Modal } from '../../ui/index.ts';
 import { habilidadeDisponivel, type Armados } from './extras.ts';
@@ -422,4 +424,23 @@ export function CartoesDeHabilidade({
       </Card>
     );
   });
+}
+
+/** Os rituais que o personagem conhece (issue 236): o uso, o efeito e a forma ampliada, do livro. */
+export function CartaoDosRituais({ ficha }: { ficha: FichaOp2 }) {
+  const rituais = ficha.rituais.map(ritualPorId).filter((r): r is RitualOp2 => r !== undefined);
+  if (rituais.length === 0) return null;
+  return (
+    <Card pad className="col" style={{ gap: 10 }} aria-label="Rituais">
+      <span className="lab">Rituais</span>
+      {rituais.map((r) => (
+        <div key={r.id} className="col" style={{ gap: 2 }}>
+          <b>{r.nome}</b>
+          <span className="small muted">{r.uso}</span>
+          <span className="small">{r.efeito}</span>
+          <span className="small muted">Ampliado: {r.ampliado}</span>
+        </div>
+      ))}
+    </Card>
+  );
 }

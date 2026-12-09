@@ -466,6 +466,7 @@ export function fichaNova({
     aptidoes: [],
     especializado: false,
     marcas: [],
+    rituais: [],
     itens: [],
     anotacoes: '',
     modoDados: 'virtual',

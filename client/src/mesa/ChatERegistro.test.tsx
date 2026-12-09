@@ -368,6 +368,35 @@ describe('Registro (Acontecimentos)', () => {
     expect(screen.getByText(/Rodada 2/)).toBeDefined();
   });
 
+  it('o ritual conjurado aparece em Cenas com o custo, e a busca acha pelo nome', () => {
+    const eventos: EventoDaMesa[] = [
+      {
+        type: 'ritual.performed',
+        personagemId: 'chr_davi',
+        personagemNome: 'Davi Rocha',
+        ritualId: 'luz',
+        ritualNome: 'Luz',
+        custo: 2,
+        ampliado: false,
+        semKit: true,
+        autorId: 'usr_bia',
+        em: '2026-11-26T21:43:00.000Z',
+        seq: 1,
+      },
+    ];
+    render(
+      <Registro eventos={eventos} papel="jogador" membros={MEMBROS} personagens={PERSONAGENS} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cenas' }));
+    expect(screen.getByText(/conjurou/).textContent).toBe(
+      'Davi Rocha conjurou Luz · −2 PD (sem o kit)',
+    );
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar no registro' }), {
+      target: { value: 'luz' },
+    });
+    expect(screen.getByText(/conjurou/)).toBeDefined();
+  });
+
   it('a tranca da passagem aberta ou emperrada aparece em Cenas e na busca pelo nome', () => {
     const eventos: EventoDaMesa[] = [
       {

@@ -46,7 +46,13 @@ import { EdicaoDaFicha } from './Edicao.tsx';
 import { depoisDoTeste, NADA_ARMADO, previaDoTeste, type Armados } from './extras.ts';
 import { mensagemDe, useFichaAoVivo } from './gravacao.ts';
 import { Pericias } from './Pericias.tsx';
-import { Atributos, CartaoDoImpeto, CartoesDeHabilidade, VidaESanidade } from './Recursos.tsx';
+import {
+  Atributos,
+  CartaoDoImpeto,
+  CartaoDosRituais,
+  CartoesDeHabilidade,
+  VidaESanidade,
+} from './Recursos.tsx';
 import { Topo } from './Topo.tsx';
 import './ficha.css';
 
@@ -405,6 +411,7 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
                 }));
               }}
             />
+            <CartaoDosRituais ficha={ficha} />
           </div>
 
           <Pericias
