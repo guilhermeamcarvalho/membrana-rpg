@@ -973,8 +973,6 @@ export function Escudo() {
                         temMapa={Boolean(escudo.mapa)}
                         mapa={escudo.mapa}
                         enviar={executar}
-                        criarEmModal
-                        editarEmModal
                         centroPadrao={
                           escudo.mapa
                             ? { x: escudo.mapa.largura / 2, y: escudo.mapa.altura / 2 }
@@ -1002,8 +1000,6 @@ export function Escudo() {
                         mapa={escudo.mapa}
                         mapas={escudo.mapas ?? []}
                         aoExecutar={executar}
-                        criarEmModal
-                        editarEmModal
                         centroPadrao={
                           escudo.mapa
                             ? { x: escudo.mapa.largura / 2, y: escudo.mapa.altura / 2 }

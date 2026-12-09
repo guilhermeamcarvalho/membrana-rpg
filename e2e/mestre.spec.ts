@@ -80,14 +80,19 @@ test('jornada completa do mestre e isolamento dos segredos do escudo', async ({
     await page.goto(`/campanhas/${campanhaId}/mesa`);
     await expect(page.getByText('Ao vivo')).toBeVisible();
     await page.getByRole('button', { name: 'Mapa e grade, ferramenta do mestre' }).click();
-    await page.getByLabel('Arquivo do mapa').setInputFiles({
+    await page
+      .getByRole('complementary', { name: 'Mapa e grade' })
+      .getByRole('button', { name: 'Nova cena' })
+      .click();
+    const modalCena = page.getByRole('dialog', { name: 'Nova cena' });
+    await modalCena.getByLabel('Arquivo do mapa').setInputFiles({
       name: 'estacao-subterranea.png',
       mimeType: 'image/png',
       buffer: gerarPng(800, 600),
     });
-    const itemMapa = page.locator('.mapa-na-lista', { hasText: 'estacao-subterranea' });
-    await expect(itemMapa).toBeVisible();
-    await itemMapa.getByRole('button', { name: 'Usar' }).click();
+    await modalCena.getByRole('button', { name: 'Salvar e ir para a mesa' }).click();
+    await expect(modalCena).toBeHidden();
+    await expect(page.locator('.mapa-na-lista', { hasText: 'estacao-subterranea' })).toBeVisible();
 
     // Aguarda o palco do mestre e do jogador exibirem o mapa enviado.
     await expect(page.locator('.mesa-palco canvas').first()).toBeVisible();
@@ -122,7 +127,7 @@ test('jornada completa do mestre e isolamento dos segredos do escudo', async ({
     await modalPoi.getByLabel('Nome do ponto de interesse').fill('Mesa de som');
     await modalPoi.getByLabel('Descrição para cena').fill('Faders no máximo.');
     await modalPoi.getByLabel('Contexto do mestre (secreto)').fill(SEGREDO_POI);
-    await modalPoi.getByRole('button', { name: 'Adicionar ponto no mapa' }).click();
+    await modalPoi.getByRole('button', { name: 'Criar ponto' }).click();
     await expect(page.getByText('Mesa de som')).toBeVisible();
 
     // 5c. Pista oculta com nota secreta do mestre
@@ -131,7 +136,7 @@ test('jornada completa do mestre e isolamento dos segredos do escudo', async ({
     await modalPista.getByLabel('Título da nova pista').fill('Fita 33');
     await modalPista.getByLabel('Texto para o jogador').fill(CONTEUDO_PISTA_OCULTA);
     await modalPista.getByLabel('Nota do mestre (secreta)').fill(SEGREDO_PISTA_NOTA);
-    await modalPista.getByRole('button', { name: 'Adicionar pista no mapa' }).click();
+    await modalPista.getByRole('button', { name: 'Criar pista' }).click();
     await expect(page.getByText('Fita 33')).toBeVisible();
 
     // 5d. Segredo no Escudo (salvo nas notas privadas do Escudo)

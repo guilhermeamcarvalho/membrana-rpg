@@ -11,7 +11,18 @@ import {
   type RespostaDoComando,
   type SalaNaMesa,
 } from '@membrana/shared';
-import { Button, Field, Icon, Input, Textarea, useConfirmacao, useToast } from '../ui/index.ts';
+import {
+  Button,
+  Field,
+  Icon,
+  Input,
+  Modal,
+  Segmented,
+  soltarFoco,
+  Textarea,
+  useConfirmacao,
+  useToast,
+} from '../ui/index.ts';
 import { cores } from './cores.ts';
 import {
   cliqueNoPoligono,
@@ -221,6 +232,12 @@ function CartaoDaSala({
     if (!r.ok) avisos.show({ type: 'err', title: 'Não deu para salvar a sala', text: r.motivo });
   }
 
+  // Os campos salvam ao perder o foco: Concluir solta o foco antes de fechar para não perder nada.
+  function concluir() {
+    soltarFoco();
+    setAberto(false);
+  }
+
   return (
     <div
       className="mesa-bloco card sala-item"
@@ -273,13 +290,13 @@ function CartaoDaSala({
           )}
           <Button
             size="sm"
-            variant={aberto ? 'secondary' : 'ghost'}
+            variant="ghost"
             icon={<Icon name="edit" size="sm" />}
             aria-label={`Editar ${sala.nome}`}
-            title={aberto ? 'Fechar edição' : 'Editar sala'}
-            aria-expanded={aberto}
+            title="Editar sala"
+            aria-haspopup="dialog"
             onClick={() => {
-              setAberto((v) => !v);
+              setAberto(true);
             }}
           />
           <Button
@@ -304,7 +321,16 @@ function CartaoDaSala({
           {janela}
         </div>
       </div>
-      {aberto && (
+      <Modal
+        open={aberto}
+        title={`Editar sala · ${sala.nome}`}
+        onClose={concluir}
+        footer={
+          <Button variant="primary" onClick={concluir}>
+            Concluir
+          </Button>
+        }
+      >
         <div className="col" style={{ gap: 8 }}>
           <Field label="Nome da sala">
             <Input
@@ -331,31 +357,8 @@ function CartaoDaSala({
               }}
             />
           </Field>
-          <div className="row between wrapx" style={{ gap: 6 }}>
-            {aoReajustarTamanho && (
-              <Button
-                size="sm"
-                variant={reajustando ? 'primary' : 'secondary'}
-                aria-pressed={reajustando}
-                onClick={() => {
-                  aoReajustarTamanho(sala.id);
-                }}
-              >
-                {reajustando ? 'Desenhando novo tamanho…' : 'Reajustar tamanho no mapa'}
-              </Button>
-            )}
-            <Button
-              size="sm"
-              variant="primary"
-              onClick={() => {
-                void salvar();
-              }}
-            >
-              Salvar
-            </Button>
-          </div>
         </div>
-      )}
+      </Modal>
     </div>
   );
 }
@@ -391,6 +394,7 @@ export function FerramentaDeSalas({
     ? (salas.find((s) => s.id === salaEmReajusteId) ?? null)
     : null;
   const desenhando = adicionandoSala || salaEmReajuste !== null;
+  const [novaAberta, setNovaAberta] = useState(false);
   return (
     <div className="col">
       <p className="small muted">Áreas visíveis apenas para o mestre e usadas no breu.</p>
@@ -401,11 +405,68 @@ export function FerramentaDeSalas({
           wide
           variant="primary"
           aria-pressed={adicionandoSala}
+          {...(!adicionandoSala && { 'aria-haspopup': 'dialog' as const })}
           icon={<Icon name="plus" size="sm" />}
-          onClick={aoAlternarAdicionando}
+          onClick={() => {
+            if (adicionandoSala) aoAlternarAdicionando();
+            else setNovaAberta(true);
+          }}
         >
           {adicionandoSala ? 'Desenhando nova sala…' : 'Adicionar sala'}
         </Button>
+      )}
+
+      {aoAlternarAdicionando && (
+        <Modal
+          open={novaAberta}
+          title="Nova sala"
+          onClose={() => {
+            setNovaAberta(false);
+          }}
+          footer={
+            <>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setNovaAberta(false);
+                }}
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  // O modal sai da frente para o mestre desenhar a área no mapa.
+                  setNovaAberta(false);
+                  aoAlternarAdicionando();
+                }}
+              >
+                Desenhar no mapa
+              </Button>
+            </>
+          }
+        >
+          <div className="col" style={{ gap: 10 }}>
+            <Field label="Nome da sala">
+              <Input
+                placeholder="Ex.: Recepção, Estúdio B…"
+                value={nomeNovaSala}
+                onChange={(e) => {
+                  aoMudarNomeNovaSala(e.target.value);
+                }}
+              />
+            </Field>
+            <Segmented
+              label="Traço no mapa"
+              options={[
+                { value: 'retangulo', label: 'Retângulo' },
+                { value: 'poligono', label: 'Polígono' },
+              ]}
+              value={traco}
+              onChange={aoMudarTraco}
+            />
+          </div>
+        </Modal>
       )}
 
       {adicionandoSala && aoAlternarAdicionando && (
@@ -432,18 +493,6 @@ export function FerramentaDeSalas({
             Cancelar
           </Button>
         </div>
-      )}
-
-      {adicionandoSala && (
-        <Field label="Nome da próxima sala">
-          <Input
-            placeholder="Ex.: Recepção, Estúdio B…"
-            value={nomeNovaSala}
-            onChange={(e) => {
-              aoMudarNomeNovaSala(e.target.value);
-            }}
-          />
-        </Field>
       )}
 
       {desenhando && (

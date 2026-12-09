@@ -674,23 +674,82 @@ function EdicaoDoPoi({
   );
 }
 
-function CartaoDoPoi({
+/**
+ * A edição de um ponto num modal: a mesma no Escudo, na ferramenta Pontos de interesse e na Guia
+ * da mesa. Os campos salvam ao perder o foco; Concluir solta o foco antes de fechar.
+ */
+export function ModalEditarPoi({
   poi,
   salas,
   mapas = [],
   aoExecutar,
-  editarEmModal = false,
+  aberto,
+  aoFechar,
 }: {
   poi: PoiNaMesa;
   salas: readonly SalaNaMesa[];
   mapas?: readonly { id: string; nome: string }[];
   aoExecutar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
-  /** No Escudo, a edição abre num modal; no painel da mesa, abre embaixo do cartão. */
-  editarEmModal?: boolean;
+  aberto: boolean;
+  aoFechar: () => void;
+}) {
+  const avisos = useToast();
+  const [mostrarPrevia, setMostrarPrevia] = useState(false);
+
+  async function atualizar(
+    campos: Omit<Extract<ComandoDaMesa, { type: 'poi.update' }>, 'type' | 'poiId'>,
+  ) {
+    const r = await aoExecutar({ type: 'poi.update', poiId: poi.id, ...campos });
+    if (!r.ok)
+      avisos.show({ type: 'err', title: 'Não deu para atualizar o ponto', text: r.motivo });
+  }
+
+  // Os campos de texto salvam ao perder o foco: solta o foco antes de fechar para não perder nada.
+  function fechar() {
+    soltarFoco();
+    aoFechar();
+  }
+
+  return (
+    <Modal
+      open={aberto}
+      title={`Editar ponto ${String(poi.numero)} · ${poi.nome}`}
+      onClose={fechar}
+      footer={
+        <Button variant="primary" onClick={fechar}>
+          Concluir
+        </Button>
+      }
+    >
+      <EdicaoDoPoi
+        key={`${poi.id}-${poi.nome}-${poi.salaId ?? ''}-${poi.destinoMapaId ?? ''}-${poi.descricao}-${poi.contextoMestre}`}
+        poi={poi}
+        salas={salas}
+        mapas={mapas}
+        atualizar={atualizar}
+        aoExecutar={aoExecutar}
+        mostrarPrevia={mostrarPrevia}
+        aoAlternarPrevia={() => {
+          setMostrarPrevia((v) => !v);
+        }}
+      />
+    </Modal>
+  );
+}
+
+function CartaoDoPoi({
+  poi,
+  salas,
+  mapas = [],
+  aoExecutar,
+}: {
+  poi: PoiNaMesa;
+  salas: readonly SalaNaMesa[];
+  mapas?: readonly { id: string; nome: string }[];
+  aoExecutar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
 }) {
   const avisos = useToast();
   const [aberto, setAberto] = useState(false);
-  const [mostrarPrevia, setMostrarPrevia] = useState(false);
   const { confirmar, janela } = useConfirmacao();
 
   const descobertas = poi.informacoes.filter((i) => i.descoberta).length;
@@ -704,27 +763,6 @@ function CartaoDoPoi({
     if (!r.ok)
       avisos.show({ type: 'err', title: 'Não deu para atualizar o ponto', text: r.motivo });
   }
-
-  // Os campos de texto salvam ao perder o foco: solta o foco antes de fechar para não perder nada.
-  function fecharEdicao() {
-    soltarFoco();
-    setAberto(false);
-  }
-
-  const edicao = (
-    <EdicaoDoPoi
-      key={`${poi.id}-${poi.nome}-${poi.salaId ?? ''}-${poi.destinoMapaId ?? ''}-${poi.descricao}-${poi.contextoMestre}`}
-      poi={poi}
-      salas={salas}
-      mapas={mapas}
-      atualizar={atualizar}
-      aoExecutar={aoExecutar}
-      mostrarPrevia={mostrarPrevia}
-      aoAlternarPrevia={() => {
-        setMostrarPrevia((v) => !v);
-      }}
-    />
-  );
 
   return (
     <div className="mesa-bloco card" style={{ padding: '10px 12px' }}>
@@ -772,14 +810,12 @@ function CartaoDoPoi({
             size="sm"
             variant="ghost"
             aria-label={`Editar ${poi.nome}`}
-            {...(editarEmModal
-              ? { 'aria-haspopup': 'dialog' as const }
-              : { 'aria-expanded': aberto })}
+            aria-haspopup="dialog"
             onClick={() => {
-              setAberto((v) => !v);
+              setAberto(true);
             }}
           >
-            {aberto && !editarEmModal ? 'Fechar' : 'Editar'}
+            Editar
           </Button>
           <Button
             size="sm"
@@ -803,23 +839,16 @@ function CartaoDoPoi({
         </div>
       </div>
 
-      {editarEmModal ? (
-        <Modal
-          open={aberto}
-          size="lg"
-          title={`Editar ponto ${String(poi.numero)} · ${poi.nome}`}
-          onClose={fecharEdicao}
-          footer={
-            <Button variant="primary" onClick={fecharEdicao}>
-              Concluir
-            </Button>
-          }
-        >
-          {edicao}
-        </Modal>
-      ) : (
-        aberto && edicao
-      )}
+      <ModalEditarPoi
+        poi={poi}
+        salas={salas}
+        mapas={mapas}
+        aoExecutar={aoExecutar}
+        aberto={aberto}
+        aoFechar={() => {
+          setAberto(false);
+        }}
+      />
     </div>
   );
 }
@@ -833,8 +862,6 @@ export function EditorPoi({
   aoExecutar,
   aoEscolherNoMapa,
   centroPadrao,
-  criarEmModal = false,
-  editarEmModal = false,
 }: {
   salas: readonly SalaNaMesa[];
   pois: readonly PoiNaMesa[];
@@ -844,9 +871,6 @@ export function EditorPoi({
   aoExecutar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   aoEscolherNoMapa?: (aoClicar: (ponto: Ponto) => void) => void;
   centroPadrao?: Ponto;
-  criarEmModal?: boolean;
-  /** Abre a edição de cada ponto num modal (o Escudo do mestre). */
-  editarEmModal?: boolean;
 }) {
   const avisos = useToast();
   const [modalAberto, setModalAberto] = useState(false);
@@ -930,53 +954,51 @@ export function EditorPoi({
           </Select>
         </Field>
       )}
-      {criarEmModal && (
-        <>
-          <Field label="Sala">
-            <Select
-              value={salaNova}
-              onChange={(e) => {
-                setSalaNova(e.target.value);
-              }}
-            >
-              <option value="">Sem sala definida</option>
-              {salas.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.nome}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Descrição para cena">
-            <Textarea
-              rows={2}
-              placeholder="O que aparece no cartão do ponto…"
-              value={descricaoNova}
-              onChange={(e) => {
-                setDescricaoNova(e.target.value);
-              }}
-            />
-          </Field>
-          {mapa && (
-            <MiniMapaSeletor
-              mapa={mapa}
-              ponto={pontoModal}
-              aoMudar={setPontoModal}
-              rotulo="Posição do ponto no mapa"
-            />
-          )}
-          <Field label="Contexto do mestre (secreto)">
-            <Textarea
-              rows={2}
-              placeholder="Só você lê este campo…"
-              value={contextoNovo}
-              onChange={(e) => {
-                setContextoNovo(e.target.value);
-              }}
-            />
-          </Field>
-        </>
-      )}
+      <>
+        <Field label="Sala">
+          <Select
+            value={salaNova}
+            onChange={(e) => {
+              setSalaNova(e.target.value);
+            }}
+          >
+            <option value="">Sem sala definida</option>
+            {salas.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.nome}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Descrição para cena">
+          <Textarea
+            rows={2}
+            placeholder="O que aparece no cartão do ponto…"
+            value={descricaoNova}
+            onChange={(e) => {
+              setDescricaoNova(e.target.value);
+            }}
+          />
+        </Field>
+        {mapa && (
+          <MiniMapaSeletor
+            mapa={mapa}
+            ponto={pontoModal}
+            aoMudar={setPontoModal}
+            rotulo="Posição do ponto no mapa"
+          />
+        )}
+        <Field label="Contexto do mestre (secreto)">
+          <Textarea
+            rows={2}
+            placeholder="Só você lê este campo…"
+            value={contextoNovo}
+            onChange={(e) => {
+              setContextoNovo(e.target.value);
+            }}
+          />
+        </Field>
+      </>
       <Checkbox
         label="Criar escondido dos jogadores"
         checked={ocultoNovo}
@@ -984,22 +1006,32 @@ export function EditorPoi({
           setOcultoNovo(e.target.checked);
         }}
       />
-      <Button
-        size="sm"
-        variant="primary"
-        icon={<Icon name="pin" size="sm" />}
-        onClick={() => {
-          if (aoEscolherNoMapa) {
-            aoEscolherNoMapa((ponto) => {
-              void criarEm(ponto);
-            });
-          } else {
-            void criarEm(criarEmModal && mapa ? pontoModal : (centroPadrao ?? { x: 200, y: 200 }));
-          }
-        }}
-      >
-        {aoEscolherNoMapa ? 'Marcar novo ponto no mapa' : 'Adicionar ponto no mapa'}
-      </Button>
+      <div className="row wrapx end" style={{ gap: 6 }}>
+        {aoEscolherNoMapa && (
+          <Button
+            variant="secondary"
+            icon={<Icon name="pin" size="sm" />}
+            onClick={() => {
+              // O modal sai da frente para o mestre clicar no mapa da mesa; o que já foi preenchido fica.
+              setModalAberto(false);
+              aoEscolherNoMapa((ponto) => {
+                void criarEm(ponto);
+              });
+            }}
+          >
+            Marcar no mapa da mesa
+          </Button>
+        )}
+        <Button
+          variant="primary"
+          icon={<Icon name="plus" size="sm" />}
+          onClick={() => {
+            void criarEm(mapa ? pontoModal : (centroPadrao ?? { x: 200, y: 200 }));
+          }}
+        >
+          Criar ponto
+        </Button>
+      </div>
     </div>
   );
 
@@ -1007,7 +1039,7 @@ export function EditorPoi({
     <div className="col" style={{ gap: 10 }}>
       {!temMapa ? (
         <p className="small muted">Ponha um mapa na mesa para criar pontos de interesse.</p>
-      ) : criarEmModal ? (
+      ) : (
         <>
           <div className="row">
             <Button
@@ -1032,8 +1064,6 @@ export function EditorPoi({
             {formularioNovoPoi}
           </Modal>
         </>
-      ) : (
-        formularioNovoPoi
       )}
 
       {pois.length > 2 && (
@@ -1060,7 +1090,6 @@ export function EditorPoi({
               salas={salas}
               mapas={outrosMapas}
               aoExecutar={aoExecutar}
-              editarEmModal={editarEmModal}
             />
           ))}
         </div>

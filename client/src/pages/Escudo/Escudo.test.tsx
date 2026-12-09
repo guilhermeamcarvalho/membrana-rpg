@@ -126,7 +126,7 @@ describe('Escudo do mestre', () => {
       ],
       inventario: [],
     });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar pista no mapa' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Criar pista' }));
 
     await waitFor(() => {
       expect(pedirMock).toHaveBeenCalledWith(

@@ -51,7 +51,7 @@ const POI: PoiNaMesa = {
 };
 
 describe('Guia de cena na mesa (#95)', () => {
-  it('edita abertura, gerencia checklist do roteiro, nota da sala e edição rápida de POI', async () => {
+  it('edita abertura, nota da sala e ponto em modais e gerencia o checklist do roteiro', async () => {
     const notasIniciais = {
       ...modeloPadraoDoEscudo(),
       guia: {
@@ -90,12 +90,33 @@ describe('Guia de cena na mesa (#95)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
     expect(await screen.findByText('Revelar a fita 33')).toBeDefined();
 
-    // Editar nota da sala envia room.update
+    // Editar a abertura abre um modal; Salvar grava nas notas do Escudo.
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Abertura da cena' })).getByRole('button', {
+        name: 'Editar',
+      }),
+    );
+    const modalAbertura = await screen.findByRole('dialog', { name: 'Editar abertura' });
+    fireEvent.change(within(modalAbertura).getByLabelText('Texto de abertura da cena'), {
+      target: { value: 'O rádio liga sozinho.' },
+    });
+    fireEvent.click(within(modalAbertura).getByRole('button', { name: 'Salvar abertura' }));
+    await waitFor(() => {
+      expect(
+        chamadas.some(
+          (c) => c.metodo === 'PUT' && JSON.stringify(c.corpo).includes('O rádio liga sozinho.'),
+        ),
+      ).toBe(true);
+    });
+    expect(screen.queryByRole('dialog', { name: 'Editar abertura' })).toBeNull();
+
+    // Editar nota da sala abre um modal e envia room.update
     fireEvent.click(screen.getByRole('button', { name: 'Editar nota' }));
-    fireEvent.change(screen.getByLabelText('Nota do mestre da sala'), {
+    const modalSala = await screen.findByRole('dialog', { name: 'Nota da sala · Estúdio B' });
+    fireEvent.change(within(modalSala).getByLabelText('Nota do mestre da sala'), {
       target: { value: 'A porta tranca sozinha.' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Salvar nota' }));
+    fireEvent.click(within(modalSala).getByRole('button', { name: 'Salvar nota' }));
     await waitFor(() => {
       expect(enviar).toHaveBeenCalledWith({
         type: 'room.update',
@@ -103,14 +124,15 @@ describe('Guia de cena na mesa (#95)', () => {
         notasMestre: 'A porta tranca sozinha.',
       });
     });
+    expect(screen.queryByRole('dialog', { name: 'Nota da sala · Estúdio B' })).toBeNull();
 
-    // Edição rápida de POI envia poi.update
-    const secaoPois = screen.getByRole('region', { name: 'Pontos de interesse da cena' });
-    fireEvent.click(within(secaoPois).getByRole('button', { name: 'Editar' }));
-    fireEvent.change(within(secaoPois).getByLabelText('Nome'), {
-      target: { value: 'Console de áudio' },
-    });
-    fireEvent.click(within(secaoPois).getByRole('button', { name: 'Salvar ponto' }));
+    // Editar o ponto abre o mesmo modal do Escudo; o nome salva ao concluir.
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Mesa de som' }));
+    const modalPoi = await screen.findByRole('dialog', { name: 'Editar ponto 1 · Mesa de som' });
+    const nome = within(modalPoi).getByLabelText('Nome do ponto');
+    nome.focus();
+    fireEvent.change(nome, { target: { value: 'Console de áudio' } });
+    fireEvent.click(within(modalPoi).getByRole('button', { name: 'Concluir' }));
     await waitFor(() => {
       expect(enviar).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -120,6 +142,7 @@ describe('Guia de cena na mesa (#95)', () => {
         }),
       );
     });
+    expect(screen.queryByRole('dialog', { name: /Editar ponto/ })).toBeNull();
   });
 
   it('lista as pistas da cena com visibilidade, posse e atalhos Abrir e Editar (RF-53)', async () => {

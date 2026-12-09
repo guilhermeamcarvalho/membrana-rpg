@@ -1,23 +1,29 @@
 // Mapas do caso (RF-14), enviados ou prontos, e as imagens da mesa (token, RF-24; prop, RF-20).
 // Registradas pelo plugin de uploads (index.ts), com o prefixo /api e login exigido.
 // Trocar o mapa da mesa não passa por aqui: é o comando `map.activate`, para todos ao mesmo tempo.
+// Cenas (#229): criar não mexe na mesa; cada uma tem tipo (tática ou exploração), pode ficar dentro
+// de outra (sem ciclos), nascer coberta pelo breu e com a névoa dela.
 import { basename, extname } from 'node:path';
 import { and, desc, eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
   ehMapaPronto,
+  esquemaTipoDeCena,
   GRADE_PADRAO,
   MAPAS_PRONTOS,
   LIMITE_DA_IMAGEM,
   LIMITE_DO_MAPA_ENVIADO,
   podeConduzirMesa,
+  NIVEL_MAXIMO_DA_NEVOA,
   USOS_DE_IMAGEM_DA_MESA,
+  type AreaDoBreu,
   type MapaDoCaso,
 } from '@membrana/shared';
 import { clues, maps, props, tokens } from '../../db/schema.ts';
 import { usuarioLogado } from '../auth/sessao.ts';
 import { campanhaVisivel } from '../campanhas/dados.ts';
+import { novoId } from '../../db/ids.ts';
 import { ErroDaApi, validar } from '../erros.ts';
 import {
   apagarSeLivre,
@@ -54,19 +60,55 @@ const SEM_ARQUIVO = new ErroDaApi(400, 'DADOS_INVALIDOS', 'Confira os campos des
   arquivo: 'Escolha uma imagem.',
 });
 
+const nomeDaCena = z
+  .string()
+  .trim()
+  .min(1, { error: 'Dê um nome à cena.' })
+  .max(60, { error: 'No máximo 60 caracteres.' });
+
+const idDaCena = z.string().max(60);
+
+const nevoaDaCena = z
+  .int({ error: 'A névoa é um número inteiro.' })
+  .min(0, { error: 'A névoa vai de 0 a 100.' })
+  .max(NIVEL_MAXIMO_DA_NEVOA, { error: 'A névoa vai de 0 a 100.' });
+
+/** O preparo de uma cena nova, igual no envio e no mapa pronto. */
+const preparoDaCena = {
+  nome: nomeDaCena.optional(),
+  tipo: esquemaTipoDeCena.optional(),
+  paiId: idDaCena.optional(),
+  comecarComBreu: z.boolean().optional(),
+  nevoaInicial: nevoaDaCena.optional(),
+};
+
+const esquemaDoMapaPronto = z
+  .object({ id: z.string({ error: 'Escolha um dos mapas prontos.' }).max(60), ...preparoDaCena })
+  .strict();
+
+/** No envio (multipart) os campos chegam como texto: "true" e "40" viram booleano e número. */
 const esquemaDoMapa = z
   .object({
-    nome: z
+    ...preparoDaCena,
+    comecarComBreu: z
+      .enum(['true', 'false'])
+      .transform((v) => v === 'true')
+      .optional(),
+    nevoaInicial: z
       .string()
-      .trim()
-      .min(1, { error: 'Dê um nome ao mapa.' })
-      .max(60, { error: 'No máximo 60 caracteres.' })
+      .regex(/^\d+$/, { error: 'A névoa é um número inteiro.' })
+      .transform(Number)
+      .pipe(nevoaDaCena)
       .optional(),
   })
   .strict();
 
-const esquemaDoMapaPronto = z
-  .object({ id: z.string({ error: 'Escolha um dos mapas prontos.' }).max(60) })
+const esquemaDaEdicao = z
+  .object({
+    nome: nomeDaCena.optional(),
+    tipo: esquemaTipoDeCena.optional(),
+    paiId: idDaCena.nullable().optional(),
+  })
   .strict();
 
 const esquemaDaImagem = z
@@ -105,8 +147,66 @@ function paraApi(linha: typeof maps.$inferSelect, naMesa: string | null | undefi
     largura: linha.largura,
     altura: linha.altura,
     grade: linha.grade,
+    tipo: linha.tipo,
+    paiId: linha.parentMapId,
     ativo: naMesa === undefined ? linha.ativo : naMesa === linha.id,
     criadoEm: linha.criadoEm.toISOString(),
+  };
+}
+
+const paiInvalido = (motivo: string) =>
+  new ErroDaApi(400, 'DADOS_INVALIDOS', 'Confira os campos destacados.', { paiId: motivo });
+
+/** A cena de cima tem de ser deste caso. */
+function exigirPai(app: FastifyInstance, campanhaId: string, paiId: string) {
+  const pai = app.db
+    .select({ id: maps.id })
+    .from(maps)
+    .where(and(eq(maps.id, paiId), eq(maps.campaignId, campanhaId)))
+    .get();
+  if (!pai) throw paiInvalido('Escolha uma cena deste caso.');
+}
+
+/** Pôr `mapaId` dentro de `paiId` fecharia um ciclo: o pai é ele mesmo ou está abaixo dele. */
+function fechaCiclo(app: FastifyInstance, mapaId: string, paiId: string): boolean {
+  const vistos = new Set<string>();
+  let atual: string | null = paiId;
+  while (atual && !vistos.has(atual)) {
+    if (atual === mapaId) return true;
+    vistos.add(atual);
+    const linha = app.db
+      .select({ pai: maps.parentMapId })
+      .from(maps)
+      .where(eq(maps.id, atual))
+      .get();
+    atual = linha?.pai ?? null;
+  }
+  return false;
+}
+
+interface PreparoDaCena {
+  tipo?: 'tatico' | 'exploracao' | undefined;
+  paiId?: string | undefined;
+  comecarComBreu?: boolean | undefined;
+  nevoaInicial?: number | undefined;
+}
+
+/** As colunas que o preparo define: tipo, pai, névoa e, se pedido, o breu cobrindo o mapa todo. */
+function colunasDoPreparo(preparo: PreparoDaCena, largura: number, altura: number) {
+  const breu: AreaDoBreu[] = preparo.comecarComBreu
+    ? [
+        {
+          id: novoId('nev'),
+          modo: 'cobrir',
+          forma: { tipo: 'retangulo', x: 0, y: 0, largura, altura },
+        },
+      ]
+    : [];
+  return {
+    tipo: preparo.tipo ?? 'tatico',
+    parentMapId: preparo.paiId ?? null,
+    nevoa: preparo.nevoaInicial ?? null,
+    breu,
   };
 }
 
@@ -124,11 +224,11 @@ export function rotasDeMapas(app: FastifyInstance) {
     return { mapas: linhas.map((l) => paraApi(l, naMesa)) };
   });
 
-  // Mapa pronto do site (RF-14): entra no caso com a grade que bate com o desenho. Usar o mesmo
-  // pronto de novo devolve o que o caso já tem (com os tokens, props e breu dele).
+  // Mapa pronto do site (RF-14): entra no caso com a grade que bate com o desenho. Cada uso cria uma
+  // cena nova (#229): o mesmo desenho pode ser "Casa — Térreo" e "Casa dos vizinhos".
   app.post<{ Params: { id: string } }>('/campanhas/:id/mapas/prontos', (request, reply) => {
     exigirMestre(app, request);
-    const { id } = validar(esquemaDoMapaPronto, request.body ?? {});
+    const { id, nome, ...preparo } = validar(esquemaDoMapaPronto, request.body ?? {});
     const pronto = ehMapaPronto(id) ? MAPAS_PRONTOS.find((m) => m.id === id) : undefined;
     if (!pronto) {
       throw new ErroDaApi(400, 'DADOS_INVALIDOS', 'Confira os campos destacados.', {
@@ -136,53 +236,105 @@ export function rotasDeMapas(app: FastifyInstance) {
       });
     }
     const campanhaId = request.params.id;
-    const naMesa = idDoMapaNaMesa(app, campanhaId);
-    const existente = app.db
-      .select()
-      .from(maps)
-      .where(and(eq(maps.campaignId, campanhaId), eq(maps.imagem, pronto.id)))
-      .get();
-    if (existente) return reply.status(200).send({ mapa: paraApi(existente, naMesa) });
+    if (preparo.paiId) exigirPai(app, campanhaId, preparo.paiId);
     const linha = app.db
       .insert(maps)
       .values({
         campaignId: campanhaId,
-        nome: pronto.nome,
+        nome: nome ?? pronto.nome,
         imagem: pronto.id,
         largura: pronto.largura,
         altura: pronto.altura,
         grade: { ...GRADE_PADRAO, celula: pronto.celula },
+        ...colunasDoPreparo(preparo, pronto.largura, pronto.altura),
       })
       .returning()
       .get();
-    return reply.status(201).send({ mapa: paraApi(linha, naMesa) });
+    return reply.status(201).send({ mapa: paraApi(linha, idDoMapaNaMesa(app, campanhaId)) });
   });
 
   app.post<{ Params: { id: string } }>('/campanhas/:id/mapas', async (request, reply) => {
     exigirMestre(app, request);
+    const campanhaId = request.params.id;
     const envio = await lerMultipart(request, {
       tamanhoMaximo: LIMITE_DO_MAPA_ENVIADO,
       grandeDemais: MAPA_GRANDE,
     });
-    const { nome } = validar(esquemaDoMapa, envio.campos);
+    const { nome, ...preparo } = validar(esquemaDoMapa, envio.campos);
     if (!envio.arquivo || envio.arquivo.length === 0) throw SEM_ARQUIVO;
+    if (preparo.paiId) exigirPai(app, campanhaId, preparo.paiId);
 
     const { imagem, largura, altura } = await converterMapa(envio.arquivo);
     const arquivo = await salvarImagem(app.config.UPLOADS_DIR, imagem);
     const linha = app.db
       .insert(maps)
       .values({
-        campaignId: request.params.id,
+        campaignId: campanhaId,
         nome: nome ?? nomeDoArquivo(envio.nomeOriginal),
         imagem: arquivo,
         largura,
         altura,
         grade: GRADE_PADRAO,
+        ...colunasDoPreparo(preparo, largura, altura),
       })
       .returning()
       .get();
-    return reply.status(201).send({ mapa: paraApi(linha, idDoMapaNaMesa(app, request.params.id)) });
+    return reply.status(201).send({ mapa: paraApi(linha, idDoMapaNaMesa(app, campanhaId)) });
   });
+
+  // Editar a cena (#229): nome, tipo e de dentro de qual outra ela fica, sem ciclos. Se ela está na
+  // mesa, o nome e o tipo mudam para todos na hora (comando `map.update`).
+  app.patch<{ Params: { id: string; mapaId: string } }>(
+    '/campanhas/:id/mapas/:mapaId',
+    (request) => {
+      exigirMestre(app, request);
+      const { usuario } = casoDe(app, request);
+      const { id: campanhaId, mapaId } = request.params;
+      const edicao = validar(esquemaDaEdicao, request.body ?? {});
+      const linha = app.db
+        .select()
+        .from(maps)
+        .where(and(eq(maps.id, mapaId), eq(maps.campaignId, campanhaId)))
+        .get();
+      if (!linha) throw MAPA_NAO_ENCONTRADO;
+      if (edicao.paiId) {
+        exigirPai(app, campanhaId, edicao.paiId);
+        if (fechaCiclo(app, mapaId, edicao.paiId)) {
+          throw paiInvalido('A cena não pode ficar dentro dela mesma nem de uma subcena dela.');
+        }
+      }
+      const atualizada = app.db
+        .update(maps)
+        .set({
+          ...(edicao.nome !== undefined && { nome: edicao.nome }),
+          ...(edicao.tipo !== undefined && { tipo: edicao.tipo }),
+          ...(edicao.paiId !== undefined && { parentMapId: edicao.paiId }),
+        })
+        .where(eq(maps.id, mapaId))
+        .returning()
+        .get();
+
+      const mesa = app.mesas.existente(campanhaId);
+      const mudouNaMesa = edicao.nome !== undefined || edicao.tipo !== undefined;
+      if (mesa?.estado.mapa?.id === mapaId && mudouNaMesa) {
+        const r = mesa.aplicar(usuario, {
+          type: 'map.update',
+          ...(edicao.nome !== undefined && { nome: edicao.nome }),
+          ...(edicao.tipo !== undefined && { tipo: edicao.tipo }),
+        });
+        if (r.ok) {
+          app.mesa.emitir({
+            type: 'mesa.aplicados',
+            campanhaId,
+            eventos: r.eventos,
+            antes: r.antes,
+            depois: r.depois,
+          });
+        }
+      }
+      return { mapa: paraApi(atualizada, idDoMapaNaMesa(app, campanhaId)) };
+    },
+  );
 
   app.delete<{ Params: { id: string; mapaId: string } }>(
     '/campanhas/:id/mapas/:mapaId',
@@ -226,6 +378,12 @@ export function rotasDeMapas(app: FastifyInstance) {
           .all()
           .flatMap((c) => (c.imagem ? [c.imagem] : [])),
       ]);
+      // As subcenas sobem um nível: ficam dentro da cena de cima desta (ou na raiz).
+      app.db
+        .update(maps)
+        .set({ parentMapId: linha.parentMapId })
+        .where(eq(maps.parentMapId, mapaId))
+        .run();
       app.db.delete(maps).where(eq(maps.id, mapaId)).run();
       for (const imagem of imagens) {
         await apagarSeLivre(app.db, app.config.UPLOADS_DIR, imagem, (n) => app.mesas.usaArquivo(n));

@@ -123,7 +123,13 @@ const visao = (campos: Partial<VisaoDaMesa> = {}): VisaoDaMesa => ({
   ...campos,
 });
 
-const MAPA_NA_LISTA: MapaDoCaso = { ...MAPA, ativo: false, criadoEm: '2026-11-20T10:00:00Z' };
+const MAPA_NA_LISTA: MapaDoCaso = {
+  ...MAPA,
+  tipo: 'tatico',
+  paiId: null,
+  ativo: false,
+  criadoEm: '2026-11-20T10:00:00Z',
+};
 
 function abrirMesa(rotas: Parameters<typeof servidor>[0] = {}) {
   const chamadas = servidor({
@@ -345,30 +351,60 @@ describe('mapa e grade (mestre)', () => {
   it('mapa acima de 20 MB é barrado antes de enviar, com o aviso do design', async () => {
     const chamadas = await doMestre();
     const painel = await abrirPainel();
+    fireEvent.click(within(painel).getByRole('button', { name: 'Nova cena' }));
+    const modal = await screen.findByRole('dialog', { name: 'Nova cena' });
     const grande = new File(['x'], 'enorme.jpg', { type: 'image/jpeg' });
     Object.defineProperty(grande, 'size', { value: 21 * 1024 * 1024 });
-    fireEvent.change(within(painel).getByLabelText('Arquivo do mapa'), {
+    fireEvent.change(within(modal).getByLabelText('Arquivo do mapa'), {
       target: { files: [grande] },
     });
-    expect(await screen.findByText('Mapa acima de 20 MB. Reduza para 4096 px.')).toBeDefined();
+    expect(
+      await within(modal).findByText('Mapa acima de 20 MB. Reduza para 4096 px.'),
+    ).toBeDefined();
+    fireEvent.click(within(modal).getByRole('button', { name: 'Salvar no caso' }));
     expect(chamadas.some((c) => c.metodo === 'POST')).toBe(false);
   });
 
-  it('enviar mapa: entra na lista', async () => {
-    const novo: MapaDoCaso = { ...MAPA_NA_LISTA, id: 'map_2', nome: 'Porão' };
+  it('nova cena enviada: salva no caso com o preparo, sem trocar a mesa', async () => {
+    const rua: MapaDoCaso = { ...MAPA_NA_LISTA, id: 'map_rua', nome: 'Rua' };
+    const novo: MapaDoCaso = { ...MAPA_NA_LISTA, id: 'map_2', nome: 'Porão', paiId: 'map_rua' };
     const chamadas = await naMesa(visao({ papel: 'mestre' }), {
-      'GET /api/campanhas/cmp_1/mapas': json(200, { mapas: [] }),
+      'GET /api/campanhas/cmp_1/mapas': json(200, { mapas: [rua] }),
       'POST /api/campanhas/cmp_1/mapas': json(201, { mapa: novo }),
     });
     const painel = await abrirPainel();
-    await within(painel).findByText('Nenhum mapa ainda. Envie o primeiro.');
-    fireEvent.change(within(painel).getByLabelText('Arquivo do mapa'), {
-      target: { files: [new File(['x'], 'porao.jpg', { type: 'image/jpeg' })] },
+    await within(painel).findByText('Rua');
+    fireEvent.click(within(painel).getByRole('button', { name: 'Nova cena' }));
+    const modal = await screen.findByRole('dialog', { name: 'Nova cena' });
+    fireEvent.change(within(modal).getByLabelText('Arquivo do mapa'), {
+      target: { files: [new File(['x'], 'porao-escuro.jpg', { type: 'image/jpeg' })] },
+    });
+    // O nome vem do arquivo e dá para trocar.
+    expect(within(modal).getByLabelText('Nome da cena')).toHaveProperty('value', 'porao-escuro');
+    fireEvent.change(within(modal).getByLabelText('Nome da cena'), { target: { value: 'Porão' } });
+    fireEvent.click(within(modal).getByRole('button', { name: /Exploração/ }));
+    fireEvent.change(within(modal).getByLabelText('Dentro de qual cena? (opcional)'), {
+      target: { value: 'map_rua' },
+    });
+    fireEvent.click(within(modal).getByLabelText('Começar coberta pelo breu'));
+    fireEvent.change(within(modal).getByLabelText('Névoa da Membrana'), {
+      target: { value: '40' },
+    });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Salvar no caso' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Nova cena' })).toBeNull();
+    });
+    expect(chamadas.find((c) => c.metodo === 'POST')?.corpo).toEqual({
+      nome: 'Porão',
+      tipo: 'exploracao',
+      paiId: 'map_rua',
+      comecarComBreu: 'true',
+      nevoaInicial: '40',
+      arquivo: { nome: 'porao-escuro.jpg', tipo: 'image/jpeg' },
     });
     expect(await within(painel).findByText('Porão')).toBeDefined();
-    expect(chamadas.find((c) => c.metodo === 'POST')?.corpo).toEqual({
-      arquivo: { nome: 'porao.jpg', tipo: 'image/jpeg' },
-    });
+    expect(socket().comandos).toEqual([]);
   });
 });
 
@@ -514,10 +550,12 @@ describe('ferramentas de tokens e props (mestre)', () => {
     meioDaTela({ x: 320, y: 240 });
     fireEvent.keyDown(window, { key: 't' });
     const painel = await screen.findByRole('complementary', { name: 'Tokens e NPCs' });
-    fireEvent.change(within(painel).getByLabelText('Nome'), { target: { value: ' A Voz ' } });
-    fireEvent.change(within(painel).getByLabelText('Tamanho'), { target: { value: '2' } });
-    fireEvent.click(within(painel).getByLabelText('Começa oculto'));
-    fireEvent.click(within(painel).getByRole('button', { name: 'Pôr no mapa' }));
+    fireEvent.click(within(painel).getByRole('button', { name: 'Novo NPC' }));
+    const novo = await screen.findByRole('dialog', { name: 'Novo NPC' });
+    fireEvent.change(within(novo).getByLabelText('Nome'), { target: { value: ' A Voz ' } });
+    fireEvent.change(within(novo).getByLabelText('Tamanho'), { target: { value: '2' } });
+    fireEvent.click(within(novo).getByLabelText('Começa oculto'));
+    fireEvent.click(within(novo).getByRole('button', { name: 'Pôr no mapa' }));
     await waitFor(() => {
       expect(socket().comandos).toEqual([
         { type: 'token.create', nome: 'A Voz', x: 320, y: 240, tamanho: 2, oculto: true },
@@ -530,8 +568,14 @@ describe('ferramentas de tokens e props (mestre)', () => {
     await screen.findByTestId('palco');
     fireEvent.keyDown(window, { key: 't' });
     const painel = await screen.findByRole('complementary', { name: 'Tokens e NPCs' });
-    fireEvent.click(within(painel).getByRole('button', { name: 'Pôr no mapa' }));
-    expect(await within(painel).findByText('Dê um nome.')).toBeDefined();
+    fireEvent.click(within(painel).getByRole('button', { name: 'Novo NPC' }));
+    const novo = await screen.findByRole('dialog', { name: 'Novo NPC' });
+    fireEvent.click(within(novo).getByRole('button', { name: 'Pôr no mapa' }));
+    expect(await within(novo).findByText('Dê um nome.')).toBeDefined();
+    fireEvent.click(within(novo).getByRole('button', { name: 'Fechar' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Novo NPC' })).toBeNull();
+    });
     fireEvent.click(within(painel).getByRole('button', { name: 'Ocultar Davi' }));
     fireEvent.click(within(painel).getByRole('button', { name: 'Remover Davi' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remover' }));
@@ -608,14 +652,16 @@ describe('arte pronta (mestre)', () => {
     await screen.findByTestId('palco');
     fireEvent.keyDown(window, { key: 't' });
     const painel = await screen.findByRole('complementary', { name: 'Tokens e NPCs' });
-    fireEvent.click(within(painel).getByRole('button', { name: 'Escolher modelo' }));
-    const modelos = within(painel).getByRole('group', { name: 'Modelos de NPC' });
+    fireEvent.click(within(painel).getByRole('button', { name: 'Novo NPC' }));
+    const novo = await screen.findByRole('dialog', { name: 'Novo NPC' });
+    fireEvent.click(within(novo).getByRole('button', { name: 'Escolher modelo' }));
+    const modelos = within(novo).getByRole('group', { name: 'Modelos de NPC' });
     fireEvent.change(within(modelos).getByRole('searchbox'), { target: { value: 'cultista' } });
     fireEvent.click(within(modelos).getByRole('button', { name: 'Escolher Cultista' }));
-    expect(within(painel).getByLabelText('Nome')).toHaveProperty('value', 'Cultista');
-    expect(within(painel).getByRole('button', { name: 'Modelo: Cultista' })).toBeDefined();
+    expect(within(novo).getByLabelText('Nome')).toHaveProperty('value', 'Cultista');
+    expect(within(novo).getByRole('button', { name: 'Modelo: Cultista' })).toBeDefined();
 
-    fireEvent.click(within(painel).getByRole('button', { name: 'Pôr no mapa' }));
+    fireEvent.click(within(novo).getByRole('button', { name: 'Pôr no mapa' }));
     await waitFor(() => {
       expect(socket().comandos).toEqual([
         {
@@ -630,7 +676,7 @@ describe('arte pronta (mestre)', () => {
       ]);
     });
     // O modelo continua escolhido para pôr outro igual.
-    expect(within(painel).getByLabelText('Nome')).toHaveProperty('value', 'Cultista');
+    expect(within(novo).getByLabelText('Nome')).toHaveProperty('value', 'Cultista');
   });
 
   it('nome digitado à mão não é trocado pelo do modelo', async () => {
@@ -638,10 +684,12 @@ describe('arte pronta (mestre)', () => {
     await screen.findByTestId('palco');
     fireEvent.keyDown(window, { key: 't' });
     const painel = await screen.findByRole('complementary', { name: 'Tokens e NPCs' });
-    fireEvent.change(within(painel).getByLabelText('Nome'), { target: { value: 'Irmão Caio' } });
-    fireEvent.click(within(painel).getByRole('button', { name: 'Escolher modelo' }));
-    fireEvent.click(within(painel).getByRole('button', { name: 'Escolher Cultista' }));
-    expect(within(painel).getByLabelText('Nome')).toHaveProperty('value', 'Irmão Caio');
+    fireEvent.click(within(painel).getByRole('button', { name: 'Novo NPC' }));
+    const novo = await screen.findByRole('dialog', { name: 'Novo NPC' });
+    fireEvent.change(within(novo).getByLabelText('Nome'), { target: { value: 'Irmão Caio' } });
+    fireEvent.click(within(novo).getByRole('button', { name: 'Escolher modelo' }));
+    fireEvent.click(within(novo).getByRole('button', { name: 'Escolher Cultista' }));
+    expect(within(novo).getByLabelText('Nome')).toHaveProperty('value', 'Irmão Caio');
   });
 
   it('mapa pronto: entra no caso e vai para a mesa', async () => {
@@ -657,15 +705,26 @@ describe('arte pronta (mestre)', () => {
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Escolher mapa' }));
     const painel = await screen.findByRole('complementary', { name: 'Mapa e grade' });
-    const prontos = within(painel).getByRole('region', { name: 'Mapas prontos' });
-    fireEvent.click(within(prontos).getByRole('button', { name: 'Usar o mapa Porão' }));
+    await within(painel).findByText('Nenhuma cena ainda. Crie a primeira.');
+    fireEvent.click(within(painel).getByRole('button', { name: 'Nova cena' }));
+    const modal = await screen.findByRole('dialog', { name: 'Nova cena' });
+    fireEvent.click(within(modal).getByRole('tab', { name: 'Mapas prontos' }));
+    fireEvent.change(within(modal).getByLabelText('Buscar mapa pronto'), {
+      target: { value: 'porão' },
+    });
+    fireEvent.click(within(modal).getByRole('button', { name: /^Porão/ }));
+    expect(within(modal).getByLabelText('Nome da cena')).toHaveProperty('value', 'Porão');
+    fireEvent.click(within(modal).getByRole('button', { name: 'Salvar e ir para a mesa' }));
     await waitFor(() => {
       expect(socket().comandos).toEqual([{ type: 'map.activate', mapaId: 'map_9' }]);
     });
     expect(chamadas.find((c) => c.url.endsWith('/mapas/prontos'))?.corpo).toEqual({
       id: 'mapa:porao',
+      nome: 'Porão',
+      tipo: 'tatico',
+      nevoaInicial: 0,
     });
-    const doCaso = within(painel).getByRole('region', { name: 'Mapas do caso' });
+    const doCaso = within(painel).getByRole('region', { name: 'Cenas do caso' });
     expect(await within(doCaso).findByText('Porão')).toBeDefined();
   });
 });
@@ -1395,10 +1454,20 @@ describe('layout recolhível, painel do jogador e quem está na mesa', () => {
     expect(await screen.findByRole('heading', { name: 'Salas (1)' })).toBeDefined();
     expect(await screen.findByText('Recepção')).toBeDefined();
     const btnAdicionar = screen.getByRole('button', { name: 'Adicionar sala' });
+    // Nova sala: nome e traço num modal; Desenhar no mapa fecha o modal e liga o desenho.
     fireEvent.click(btnAdicionar);
+    const novaSala = await screen.findByRole('dialog', { name: 'Nova sala' });
+    fireEvent.change(within(novaSala).getByLabelText('Nome da sala'), {
+      target: { value: 'Arquivo' },
+    });
+    fireEvent.click(within(novaSala).getByRole('button', { name: 'Desenhar no mapa' }));
+    expect(screen.queryByRole('dialog', { name: 'Nova sala' })).toBeNull();
     expect(await screen.findByText('Desenhe no mapa a área da nova sala.')).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Editar Recepção' }));
-    expect(await screen.findByDisplayValue('Recepção')).toBeDefined();
+    const modalSala = await screen.findByRole('dialog', { name: 'Editar sala · Recepção' });
+    expect(within(modalSala).getByDisplayValue('Recepção')).toBeDefined();
+    fireEvent.click(within(modalSala).getByRole('button', { name: 'Concluir' }));
+    expect(screen.queryByRole('dialog', { name: 'Editar sala · Recepção' })).toBeNull();
     const btnTamanho = screen.getByRole('button', {
       name: 'Redimensionar área de Recepção',
     });
@@ -1411,6 +1480,13 @@ describe('layout recolhível, painel do jogador e quem está na mesa', () => {
       screen.getByRole('button', { name: 'Pontos de interesse, ferramenta do mestre' }),
     );
     expect(await screen.findByText('Balcão')).toBeDefined();
+
+    // Editar o ponto abre o mesmo modal do Escudo, e Concluir fecha.
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Balcão' }));
+    const modal = await screen.findByRole('dialog', { name: 'Editar ponto 1 · Balcão' });
+    expect(within(modal).getByLabelText('Nome do ponto')).toHaveProperty('value', 'Balcão');
+    fireEvent.click(within(modal).getByRole('button', { name: 'Concluir' }));
+    expect(screen.queryByRole('dialog', { name: 'Editar ponto 1 · Balcão' })).toBeNull();
   });
 
   it('cartão do ponto de interesse: custos visíveis, tarjas pretas e envio de poi.investigate (#85, #86)', async () => {
@@ -1540,12 +1616,15 @@ describe('pistas na mesa (#87, #88, #89)', () => {
     });
 
     // Escolhe ilustração genérica e marca nova pista no mapa.
-    fireEvent.click(within(painel).getByRole('button', { name: 'Ilustração genérica' }));
-    fireEvent.click(within(painel).getByRole('button', { name: /Chave antiga/i }));
-    fireEvent.change(within(painel).getByLabelText('Título da nova pista'), {
+    fireEvent.click(within(painel).getByRole('button', { name: 'Adicionar pista' }));
+    const novaPista = await screen.findByRole('dialog', { name: 'Nova pista' });
+    fireEvent.click(within(novaPista).getByRole('button', { name: 'Ilustração genérica' }));
+    fireEvent.click(within(novaPista).getByRole('button', { name: /Chave antiga/i }));
+    fireEvent.change(within(novaPista).getByLabelText('Título da nova pista'), {
       target: { value: 'Chave do porão' },
     });
-    fireEvent.click(within(painel).getByRole('button', { name: 'Marcar no mapa' }));
+    fireEvent.click(within(novaPista).getByRole('button', { name: 'Marcar no mapa da mesa' }));
+    expect(screen.queryByRole('dialog', { name: 'Nova pista' })).toBeNull();
     expect(await screen.findByText('Clique no mapa onde a pista deve ficar.')).toBeDefined();
     act(() => {
       palco().aoEscolherPonto?.({ x: 240, y: 180 });
@@ -2051,7 +2130,7 @@ describe('atalhos de teclado', () => {
 });
 
 describe('pistas na aba Guia (RF-53)', () => {
-  it('mestre vê visibilidade e posse na Guia e usa Abrir para focar no mapa e Editar para abrir Pistas na pista', async () => {
+  it('mestre vê visibilidade e posse na Guia e usa Abrir para focar no mapa e Editar para abrir a edição da pista', async () => {
     const pista1 = {
       id: 'pst_1',
       titulo: 'Diário rasgado',
@@ -2118,9 +2197,11 @@ describe('pistas na aba Guia (RF-53)', () => {
     fireEvent.click(
       within(secaoPistas).getByRole('button', { name: 'Editar pista Chave enferrujada' }),
     );
-    const painelPistas = await screen.findByRole('complementary', { name: 'Pistas' });
-    expect(within(painelPistas).getByDisplayValue('Chave enferrujada')).toBeDefined();
-    expect(within(painelPistas).getByDisplayValue('Abre o armário.')).toBeDefined();
+    // Abre a ferramenta Pistas com a edição da pista num modal.
+    expect(await screen.findByRole('complementary', { name: 'Pistas' })).toBeDefined();
+    const modal = await screen.findByRole('dialog', { name: 'Editar pista · Chave enferrujada' });
+    expect(within(modal).getByDisplayValue('Chave enferrujada')).toBeDefined();
+    expect(within(modal).getByDisplayValue('Abre o armário.')).toBeDefined();
   });
 });
 

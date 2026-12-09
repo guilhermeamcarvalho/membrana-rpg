@@ -1,9 +1,8 @@
-// Ferramenta "Mapa e grade" do mestre (RF-14): envia mapas, troca o mapa da mesa (para todos ao
-// mesmo tempo, pelo comando `map.activate`), apaga os que não estão na mesa e ajusta a grade.
+// Ferramenta "Mapa e grade" do mestre (RF-14): cria cenas pelo modal "+ Nova cena" (issue 229), troca o
+// mapa da mesa (para todos ao mesmo tempo, pelo comando `map.activate`), apaga os que não estão na
+// mesa e ajusta a grade. As cenas aparecem em árvore, as de dentro recuadas.
 import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
 import {
-  LIMITE_DO_MAPA_ENVIADO,
-  MAPAS_PRONTOS,
   opacidadeDaGrade,
   type ComandoDaMesa,
   type GradeDoMapa,
@@ -12,6 +11,8 @@ import {
   type RespostaDoComando,
 } from '@membrana/shared';
 import { ErroDaApi, pedir } from '../auth/api.ts';
+import { cenasEmArvore } from './cenas.ts';
+import { NovaCena } from './NovaCena.tsx';
 import { urlDaImagem } from './prontos.ts';
 import {
   Async,
@@ -26,8 +27,6 @@ import {
   useToast,
 } from '../ui/index.ts';
 
-/** O mesmo aviso do servidor (artboard Componentes), dado antes de enviar 20 MB à toa. */
-export const AVISO_DE_MAPA_GRANDE = 'Mapa acima de 20 MB. Reduza para 4096 px.';
 /** Quanto esperar a régua de opacidade parar antes de mandar a grade. */
 export const ESPERA_OPACIDADE_GRADE_MS = 150;
 
@@ -221,11 +220,14 @@ function Grade({ mapa, enviar }: { mapa: MapaNaMesa; enviar: Props['enviar'] }) 
 
 function MapaNaLista({
   mapa,
+  nivel,
   naMesa,
   aoUsar,
   aoApagar,
 }: {
   mapa: MapaDoCaso;
+  /** Profundidade na árvore de cenas: 0 na raiz. */
+  nivel: number;
   naMesa: boolean;
   aoUsar: () => Promise<void>;
   aoApagar: () => Promise<void>;
@@ -234,13 +236,19 @@ function MapaNaLista({
   const apagar = useEnvio(aoApagar);
   const { confirmar, janela } = useConfirmacao();
   return (
-    <li className="mapa-na-lista">
+    <li
+      className="mapa-na-lista"
+      style={nivel > 0 ? { paddingLeft: `${String(Math.min(nivel, 4) * 14)}px` } : undefined}
+    >
       {janela}
       <img className="mapa-miniatura" src={urlDaImagem(mapa.imagem)} alt="" loading="lazy" />
       <div className="mapa-info">
         <b title={mapa.nome}>{mapa.nome}</b>
         <div className="small muted">
-          {mapa.largura} × {mapa.altura} px{naMesa && ' · na mesa'}
+          {mapa.tipo === 'exploracao'
+            ? 'Exploração'
+            : `${String(mapa.largura)} × ${String(mapa.altura)} px`}
+          {naMesa && ' · na mesa'}
         </div>
       </div>
       {!naMesa && (
@@ -269,77 +277,28 @@ function MapaNaLista({
   );
 }
 
-function MapaPronto({
-  pronto,
-  aoUsar,
-}: {
-  pronto: (typeof MAPAS_PRONTOS)[number];
-  aoUsar: () => Promise<void>;
-}) {
-  const usar = useEnvio(aoUsar);
-  return (
-    <li className="mapa-pronto">
-      <img src={urlDaImagem(pronto.id)} alt="" loading="lazy" />
-      <div className="mapa-info">
-        <b title={pronto.nome}>{pronto.nome}</b>
-        <div className="small muted">{pronto.descricao}</div>
-      </div>
-      <Button
-        size="sm"
-        loading={usar.enviando}
-        aria-label={`Usar o mapa ${pronto.nome}`}
-        onClick={() => void usar.enviar()}
-      >
-        Usar
-      </Button>
-    </li>
-  );
-}
-
 export function MapaUpload({ campanhaId, mapaNaMesa, enviar }: Props) {
   const avisos = useToast();
-  const arquivo = useRef<HTMLInputElement>(null);
   const caminho = `/api/campanhas/${encodeURIComponent(campanhaId)}/mapas`;
   const mapas = useCarga(caminho, (signal) =>
     pedir<{ mapas: MapaDoCaso[] }>(caminho, { signal }).then((r) => r.mapas),
   );
 
-  const envio = useEnvio(async (escolhido: File) => {
-    if (escolhido.size > LIMITE_DO_MAPA_ENVIADO) {
-      avisos.show({ type: 'err', title: 'Mapa grande demais', text: AVISO_DE_MAPA_GRANDE });
-      return;
-    }
-    const corpo = new FormData();
-    corpo.append('arquivo', escolhido);
-    try {
-      const { mapa } = await pedir<{ mapa: MapaDoCaso }>(caminho, { method: 'POST', body: corpo });
-      mapas.mudar((lista) => [mapa, ...lista]);
-      avisos.show({ type: 'ok', title: 'Mapa enviado', text: mapa.nome });
-    } catch (erro) {
-      avisos.show({ type: 'err', title: 'Não deu para enviar o mapa', text: mensagem(erro) });
-    }
-  });
+  const [novaCena, setNovaCena] = useState(false);
 
   async function usar(mapa: MapaDoCaso) {
     const r = await enviar({ type: 'map.activate', mapaId: mapa.id });
     if (!r.ok) avisos.show({ type: 'err', title: 'Não deu para trocar o mapa', text: r.motivo });
   }
 
-  /** Mapa pronto (RF-14): entra no caso (ou volta, se já estava) e vai para a mesa. */
-  async function usarPronto(id: string) {
-    let mapa: MapaDoCaso;
-    try {
-      ({ mapa } = await pedir<{ mapa: MapaDoCaso }>(`${caminho}/prontos`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ id }),
-      }));
-    } catch (erro) {
-      avisos.show({ type: 'err', title: 'Não deu para usar o mapa', text: mensagem(erro) });
-      return;
+  /** Cena criada no modal: entra na lista e, se pedido, vai para a mesa. */
+  async function aoCriar(mapa: MapaDoCaso, irParaMesa: boolean) {
+    mapas.mudar((lista) => [mapa, ...lista]);
+    if (irParaMesa) {
+      await usar(mapa);
+    } else {
+      avisos.show({ type: 'ok', title: 'Cena salva no caso', text: mapa.nome });
     }
-    mapas.mudar((lista) => (lista.some((m) => m.id === mapa.id) ? lista : [mapa, ...lista]));
-    await usar(mapa);
   }
 
   async function apagar(mapa: MapaDoCaso) {
@@ -354,34 +313,30 @@ export function MapaUpload({ campanhaId, mapaNaMesa, enviar }: Props) {
 
   return (
     <div className="col" style={{ gap: 18 }}>
-      <div className="col" style={{ gap: 8 }}>
-        <input
-          ref={arquivo}
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/avif"
-          hidden
-          aria-label="Arquivo do mapa"
-          onChange={(e) => {
-            const escolhido = e.target.files?.[0];
-            e.target.value = '';
-            if (escolhido) void envio.enviar(escolhido);
+      <Button
+        variant="primary"
+        icon={<Icon name="plus" size="sm" />}
+        onClick={() => {
+          setNovaCena(true);
+        }}
+      >
+        Nova cena
+      </Button>
+      {novaCena && (
+        <NovaCena
+          campanhaId={campanhaId}
+          cenas={mapas.carga.estado === 'pronto' ? mapas.carga.dados : []}
+          aoFechar={() => {
+            setNovaCena(false);
           }}
+          aoCriar={aoCriar}
         />
-        <Button
-          variant="primary"
-          icon={<Icon name="upload" size="sm" />}
-          loading={envio.enviando}
-          onClick={() => arquivo.current?.click()}
-        >
-          Enviar mapa
-        </Button>
-        <p className="small muted">JPG, PNG ou WebP até 20 MB. Fica com até 4096 px.</p>
-      </div>
+      )}
 
       {mapaNaMesa && <Grade key={mapaNaMesa.id} mapa={mapaNaMesa} enviar={enviar} />}
 
-      <section aria-label="Mapas do caso" className="col" style={{ gap: 8 }}>
-        <span className="lab">Mapas do caso</span>
+      <section aria-label="Cenas do caso" className="col" style={{ gap: 8 }}>
+        <span className="lab">Cenas do caso</span>
         <Async
           uso={mapas}
           falha="Os mapas não carregaram."
@@ -393,15 +348,16 @@ export function MapaUpload({ campanhaId, mapaNaMesa, enviar }: Props) {
           }
           vazio={{
             se: (lista) => lista.length === 0,
-            mostrar: <p className="small muted">Nenhum mapa ainda. Envie o primeiro.</p>,
+            mostrar: <p className="small muted">Nenhuma cena ainda. Crie a primeira.</p>,
           }}
         >
           {(lista) => (
             <ul className="mesa-mapas">
-              {lista.map((mapa) => (
+              {cenasEmArvore(lista).map(({ cena: mapa, nivel }) => (
                 <MapaNaLista
                   key={mapa.id}
                   mapa={mapa}
+                  nivel={nivel}
                   naMesa={mapaNaMesa?.id === mapa.id}
                   aoUsar={() => usar(mapa)}
                   aoApagar={() => apagar(mapa)}
@@ -410,15 +366,6 @@ export function MapaUpload({ campanhaId, mapaNaMesa, enviar }: Props) {
             </ul>
           )}
         </Async>
-      </section>
-
-      <section aria-label="Mapas prontos" className="col" style={{ gap: 8 }}>
-        <span className="lab">Mapas prontos</span>
-        <ul className="mesa-mapas">
-          {MAPAS_PRONTOS.map((pronto) => (
-            <MapaPronto key={pronto.id} pronto={pronto} aoUsar={() => usarPronto(pronto.id)} />
-          ))}
-        </ul>
       </section>
     </div>
   );

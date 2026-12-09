@@ -258,7 +258,7 @@ export async function criarPoiComTrancaPelaTela(
   await page.getByRole('button', { name: 'Adicionar ponto' }).click();
   const modal = page.getByRole('dialog', { name: 'Novo ponto de interesse' });
   await modal.getByLabel('Nome do ponto de interesse').fill(nome);
-  await modal.getByRole('button', { name: 'Adicionar ponto no mapa' }).click();
+  await modal.getByRole('button', { name: 'Criar ponto' }).click();
   await page.getByRole('button', { name: `Editar ${nome}` }).click();
 
   for (const info of informacoes) {

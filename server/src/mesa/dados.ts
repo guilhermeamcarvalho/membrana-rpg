@@ -64,6 +64,8 @@ export interface ConteudoDoMapa {
   props: PropNaMesa[];
   breu: AreaDoBreu[];
   nevoaAreas: AreaDeNevoa[];
+  /** A névoa da Membrana guardada na cena (#229), ou nula se ela não tem uma. */
+  nevoa: number | null;
   salas: SalaNaMesa[];
   pois: PoiNaMesa[];
   pistas: PistaNaMesa[];
@@ -168,11 +170,13 @@ export function lerMapa(db: Banco, campanhaId: string, mapaId: string): Conteudo
       largura: linha.largura,
       altura: linha.altura,
       grade: linha.grade,
+      tipo: linha.tipo,
     },
     tokens: tokensDoMapa,
     props: propsDoMapa,
     breu: linha.breu,
     nevoaAreas: linha.nevoaAreas,
+    nevoa: linha.nevoa,
     salas: salasDoMapa,
     pois: comProgressoDosPois(db, campanhaId, poisDoMapa),
     pistas: pistasDoMapa,
@@ -307,12 +311,18 @@ export function lerEstadosSalvos(db: Banco): EstadoSalvo[] {
   return ids.flatMap((id) => lerEstadoSalvo(db, id) ?? []);
 }
 
-/** Grava o breu, a névoa por área, a grade, os tokens e os props do mapa (sem mexer em qual está ativo). */
+/** Grava o breu, a névoa (geral e por área), a grade, os tokens e os props do mapa (sem mexer em qual está ativo). */
 function escreverMapa(tx: Transacao, estado: EstadoDaMesa) {
   const { mapa } = estado;
   if (!mapa) return;
   tx.update(maps)
-    .set({ grade: mapa.grade, breu: estado.breu, nevoaAreas: estado.nevoaAreas })
+    // A névoa geral vai junto: é a que a cena terá ao voltar à mesa (#229).
+    .set({
+      grade: mapa.grade,
+      breu: estado.breu,
+      nevoaAreas: estado.nevoaAreas,
+      nevoa: estado.nevoa,
+    })
     .where(eq(maps.id, mapa.id))
     .run();
 

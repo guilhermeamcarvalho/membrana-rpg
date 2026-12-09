@@ -239,6 +239,13 @@
       "when": 1796749691843,
       "tag": "0033_estrutura_dos_itens",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1796821448704,
+      "tag": "0034_cenas_em_arvore",
+      "breakpoints": true
     }
   ]
 }

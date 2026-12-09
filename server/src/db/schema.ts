@@ -10,8 +10,10 @@ import {
   sqliteTable,
   text,
   uniqueIndex,
+  type AnySQLiteColumn,
 } from 'drizzle-orm/sqlite-core';
 import {
+  TIPOS_DE_CENA,
   TIPOS_DE_SISTEMA,
   type Agenda,
   type AreaDoBreu,
@@ -338,10 +340,24 @@ export const maps = sqliteTable(
       .notNull()
       .default(sql`'[]'`),
     ativo: integer('ativo', { mode: 'boolean' }).notNull().default(false),
+    /** A cena de dentro da qual esta fica (#229). Apagar a de cima solta as de baixo. */
+    parentMapId: text('parent_map_id').references((): AnySQLiteColumn => maps.id, {
+      onDelete: 'set null',
+    }),
+    /** Tática (com grade) ou de exploração/fachada (sem grade). */
+    tipo: text('tipo', { enum: TIPOS_DE_CENA }).notNull().default('tatico'),
+    /**
+     * A névoa da Membrana (0 a 100) da cena: a inicial e, depois, a que estava quando a mesa saiu
+     * dela. Nula nas cenas de antes do #229: a troca não mexe na névoa.
+     */
+    nevoa: integer('nevoa'),
     criadoEm: criadoEm(),
   },
   (t) => [
     index('maps_campaign').on(t.campaignId),
+    index('maps_parent').on(t.parentMapId),
+    check('maps_tipo', sql`${t.tipo} in ('tatico', 'exploracao')`),
+    check('maps_nevoa', sql`${t.nevoa} is null or (${t.nevoa} between 0 and 100)`),
     // Nunca dois mapas ativos no mesmo caso.
     uniqueIndex('maps_um_ativo')
       .on(t.campaignId)

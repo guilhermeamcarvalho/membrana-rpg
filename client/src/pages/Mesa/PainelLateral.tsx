@@ -41,6 +41,8 @@ export interface PainelLateralProps {
   nomesDePersonagens: Readonly<Record<string, string>>;
   versaoPersonagens: Readonly<Record<string, number>>;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
+  /** Os mapas do caso, para o atalho de um ponto para outro mapa (Guia). */
+  mapasDoCaso: readonly { id: string; nome: string }[];
   aoFocarSala: (salaId: string) => void;
   aoAbrirPoi: (poiId: string) => void;
   aoAbrirPista: (pistaId: string) => void;
@@ -64,6 +66,7 @@ export function PainelLateral({
   nomesDePersonagens,
   versaoPersonagens,
   enviar,
+  mapasDoCaso,
   aoFocarSala,
   aoAbrirPoi,
   aoAbrirPista,
@@ -156,6 +159,7 @@ export function PainelLateral({
             inventario={visao.inventario}
             nomesDePersonagens={nomesDePersonagens}
             enviar={enviar}
+            mapas={mapasDoCaso}
             aoFocarSala={aoFocarSala}
             aoAbrirPoi={aoAbrirPoi}
             aoAbrirPista={aoAbrirPista}
