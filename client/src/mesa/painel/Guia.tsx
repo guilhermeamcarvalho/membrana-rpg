@@ -16,15 +16,16 @@ import { pedir } from '../../auth/api.ts';
 import {
   Button,
   Checkbox,
-  Field,
   Icon,
   Input,
+  Modal,
   Select,
   Tag,
   Textarea,
   useConfirmacao,
   useToast,
 } from '../../ui/index.ts';
+import { ModalEditarPoi } from '../../mestre/EditorPoi.tsx';
 import { SeloDoPoi } from '../SeloDoPoi.tsx';
 
 const GUIA_VAZIO: GuiaDaCena = { abertura: '', roteiro: [] };
@@ -37,6 +38,8 @@ export interface GuiaDaCenaNaMesaProps {
   inventario?: readonly ItemDoInventario[];
   nomesDePersonagens?: Readonly<Record<string, string>>;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
+  /** Os mapas do caso, para o atalho de um ponto para outro mapa. */
+  mapas?: readonly { id: string; nome: string }[];
   aoFocarSala?: (salaId: string) => void;
   aoAbrirPoi?: (poiId: string) => void;
   aoAbrirPista?: (pistaId: string) => void;
@@ -75,6 +78,7 @@ export function Guia({
   inventario = [],
   nomesDePersonagens = {},
   enviar,
+  mapas = [],
   aoFocarSala,
   aoAbrirPoi,
   aoAbrirPista,
@@ -90,9 +94,6 @@ export function Guia({
   const [editandoSala, setEditandoSala] = useState(false);
   const [notaSalaDraft, setNotaSalaDraft] = useState('');
   const [editandoPoiId, setEditandoPoiId] = useState<string | null>(null);
-  const [poiNomeDraft, setPoiNomeDraft] = useState('');
-  const [poiDescDraft, setPoiDescDraft] = useState('');
-  const [poiContextoDraft, setPoiContextoDraft] = useState('');
 
   useEffect(() => {
     let ativo = true;
@@ -189,29 +190,7 @@ export function Guia({
     setEditandoSala(false);
   }
 
-  function iniciarEdicaoPoi(poi: PoiNaMesa) {
-    setEditandoPoiId(poi.id);
-    setPoiNomeDraft(poi.nome);
-    setPoiDescDraft(poi.descricao);
-    setPoiContextoDraft(poi.contextoMestre);
-  }
-
-  async function salvarPoi() {
-    if (!editandoPoiId) return;
-    const r = await enviar({
-      type: 'poi.update',
-      poiId: editandoPoiId,
-      nome: poiNomeDraft.trim() || 'Ponto de interesse',
-      descricao: poiDescDraft,
-      contextoMestre: poiContextoDraft,
-    });
-    if (!r.ok) {
-      avisos.show({ type: 'err', title: 'Não deu para atualizar o ponto', text: r.motivo });
-      return;
-    }
-    setEditandoPoiId(null);
-  }
-
+  const poiEmEdicao = editandoPoiId ? pois.find((p) => p.id === editandoPoiId) : undefined;
   const passosFeitos = guia.roteiro.filter((r) => r.feito).length;
 
   return (
@@ -235,34 +214,34 @@ export function Guia({
             <Button
               size="sm"
               variant="ghost"
+              aria-haspopup="dialog"
               onClick={() => {
-                if (editandoAbertura) {
-                  setEditandoAbertura(false);
-                } else {
-                  setAberturaDraft(guia.abertura);
-                  setEditandoAbertura(true);
-                }
+                setAberturaDraft(guia.abertura);
+                setEditandoAbertura(true);
               }}
             >
-              {editandoAbertura ? 'Cancelar' : 'Editar'}
+              Editar
             </Button>
           </div>
         </div>
 
-        {editandoAbertura ? (
-          <div className="col" style={{ gap: 6 }}>
-            <Textarea
-              aria-label="Texto de abertura da cena"
-              rows={3}
-              placeholder="Descreva a cena para ler em voz alta ao grupo…"
-              value={aberturaDraft}
-              onChange={(e) => {
-                setAberturaDraft(e.target.value);
-              }}
-            />
-            <div className="row end">
+        <Modal
+          open={editandoAbertura}
+          title="Editar abertura"
+          onClose={() => {
+            setEditandoAbertura(false);
+          }}
+          footer={
+            <>
               <Button
-                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setEditandoAbertura(false);
+                }}
+              >
+                Cancelar
+              </Button>
+              <Button
                 variant="primary"
                 onClick={() => {
                   void salvarGuia({ ...guia, abertura: aberturaDraft });
@@ -271,9 +250,21 @@ export function Guia({
               >
                 Salvar abertura
               </Button>
-            </div>
-          </div>
-        ) : guia.abertura.trim() ? (
+            </>
+          }
+        >
+          <Textarea
+            aria-label="Texto de abertura da cena"
+            rows={6}
+            placeholder="Descreva a cena para ler em voz alta ao grupo…"
+            value={aberturaDraft}
+            onChange={(e) => {
+              setAberturaDraft(e.target.value);
+            }}
+          />
+        </Modal>
+
+        {guia.abertura.trim() ? (
           <blockquote
             className="small"
             style={{
@@ -396,16 +387,13 @@ export function Guia({
               <Button
                 size="sm"
                 variant="ghost"
+                aria-haspopup="dialog"
                 onClick={() => {
-                  if (editandoSala) {
-                    setEditandoSala(false);
-                  } else {
-                    setNotaSalaDraft(salaSelecionada.notasMestre);
-                    setEditandoSala(true);
-                  }
+                  setNotaSalaDraft(salaSelecionada.notasMestre);
+                  setEditandoSala(true);
                 }}
               >
-                {editandoSala ? 'Cancelar' : 'Editar nota'}
+                Editar nota
               </Button>
             </div>
           )}
@@ -430,24 +418,41 @@ export function Guia({
               ))}
             </Select>
 
-            {salaSelecionada &&
-              (editandoSala ? (
-                <div className="col" style={{ gap: 6 }}>
-                  <Textarea
-                    aria-label="Nota do mestre da sala"
-                    rows={3}
-                    value={notaSalaDraft}
-                    onChange={(e) => {
-                      setNotaSalaDraft(e.target.value);
-                    }}
-                  />
-                  <div className="row end">
-                    <Button size="sm" variant="primary" onClick={() => void salvarNotaDaSala()}>
+            {salaSelecionada && (
+              <Modal
+                open={editandoSala}
+                title={`Nota da sala · ${salaSelecionada.nome}`}
+                onClose={() => {
+                  setEditandoSala(false);
+                }}
+                footer={
+                  <>
+                    <Button
+                      variant="ghost"
+                      onClick={() => {
+                        setEditandoSala(false);
+                      }}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button variant="primary" onClick={() => void salvarNotaDaSala()}>
                       Salvar nota
                     </Button>
-                  </div>
-                </div>
-              ) : salaSelecionada.notasMestre.trim() ? (
+                  </>
+                }
+              >
+                <Textarea
+                  aria-label="Nota do mestre da sala"
+                  rows={5}
+                  value={notaSalaDraft}
+                  onChange={(e) => {
+                    setNotaSalaDraft(e.target.value);
+                  }}
+                />
+              </Modal>
+            )}
+            {salaSelecionada &&
+              (salaSelecionada.notasMestre.trim() ? (
                 <p className="small muted" style={{ whiteSpace: 'pre-wrap' }}>
                   {salaSelecionada.notasMestre}
                 </p>
@@ -473,7 +478,6 @@ export function Guia({
           <div className="col" style={{ gap: 6 }}>
             {poisDaSala.map((poi) => {
               const st = statusDoPoi(poi);
-              const editando = editandoPoiId === poi.id;
               return (
                 <div
                   key={poi.id}
@@ -499,7 +503,7 @@ export function Guia({
                       <span className={`tag ${st.classe}`.trim()}>{st.rotulo}</span>
                     </div>
                     <div className="row" style={{ gap: 4 }}>
-                      {aoAbrirPoi && !editando && (
+                      {aoAbrirPoi && (
                         <Button
                           size="sm"
                           variant="ghost"
@@ -513,62 +517,22 @@ export function Guia({
                       <Button
                         size="sm"
                         variant="ghost"
+                        aria-label={`Editar ${poi.nome}`}
+                        aria-haspopup="dialog"
                         onClick={() => {
-                          if (editando) {
-                            setEditandoPoiId(null);
-                          } else {
-                            iniciarEdicaoPoi(poi);
-                          }
+                          setEditandoPoiId(poi.id);
                         }}
                       >
-                        {editando ? 'Cancelar' : 'Editar'}
+                        Editar
                       </Button>
                     </div>
                   </div>
 
-                  {editando ? (
-                    <div className="col" style={{ gap: 6 }}>
-                      <Field label="Nome">
-                        <Input
-                          value={poiNomeDraft}
-                          onChange={(e) => {
-                            setPoiNomeDraft(e.target.value);
-                          }}
-                        />
-                      </Field>
-                      <Field label="Descrição visível">
-                        <Textarea
-                          rows={2}
-                          value={poiDescDraft}
-                          onChange={(e) => {
-                            setPoiDescDraft(e.target.value);
-                          }}
-                        />
-                      </Field>
-                      <Field label="Contexto do mestre">
-                        <Textarea
-                          rows={2}
-                          value={poiContextoDraft}
-                          onChange={(e) => {
-                            setPoiContextoDraft(e.target.value);
-                          }}
-                        />
-                      </Field>
-                      <div className="row end">
-                        <Button size="sm" variant="primary" onClick={() => void salvarPoi()}>
-                          Salvar ponto
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <>
-                      {poi.descricao && <p className="small muted">{poi.descricao}</p>}
-                      {poi.contextoMestre && (
-                        <p className="small gold" style={{ margin: 0 }}>
-                          Mestre: {poi.contextoMestre}
-                        </p>
-                      )}
-                    </>
+                  {poi.descricao && <p className="small muted">{poi.descricao}</p>}
+                  {poi.contextoMestre && (
+                    <p className="small gold" style={{ margin: 0 }}>
+                      Mestre: {poi.contextoMestre}
+                    </p>
                   )}
                 </div>
               );
@@ -576,6 +540,19 @@ export function Guia({
           </div>
         )}
       </section>
+
+      {poiEmEdicao && (
+        <ModalEditarPoi
+          poi={poiEmEdicao}
+          salas={salas}
+          mapas={mapas}
+          aoExecutar={enviar}
+          aberto
+          aoFechar={() => {
+            setEditandoPoiId(null);
+          }}
+        />
+      )}
 
       <hr className="hr" />
 

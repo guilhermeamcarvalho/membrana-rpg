@@ -139,6 +139,7 @@ export function FerramentaDoMestre({
           inventario={visao.inventario}
           personagens={personagens}
           temMapa={Boolean(comMapa)}
+          mapa={comMapa?.mapa ?? null}
           enviar={enviar}
           centroRef={centroRef}
           aoEscolherNoMapa={aoEscolherPista}

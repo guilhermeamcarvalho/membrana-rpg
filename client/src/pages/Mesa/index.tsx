@@ -631,6 +631,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
         nomesDePersonagens={nomesDePersonagens}
         versaoPersonagens={mesa.versaoPersonagens}
         enviar={enviar}
+        mapasDoCaso={mapasDoCaso}
         aoFocarSala={(salaId) => {
           setSalaFocada((prev) => ({ salaId, seq: (prev?.seq ?? 0) + 1 }));
         }}
@@ -730,6 +731,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               inventario={atual.inventario}
               nomesDePersonagens={nomesDePersonagens}
               enviar={enviar}
+              mapas={mapasDoCaso}
               aoFocarSala={(salaId) => {
                 mostrarSalaNoMapa(salaId);
                 setAbaCelular('mapa');

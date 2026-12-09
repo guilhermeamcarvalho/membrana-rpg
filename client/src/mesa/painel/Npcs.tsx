@@ -25,6 +25,7 @@ import {
   Field,
   Icon,
   Input,
+  Modal,
   Skeleton,
   useCarga,
   useConfirmacao,
@@ -121,7 +122,6 @@ function NovoNpc({
         void criar.enviar();
       }}
     >
-      <span className="lab">Novo NPC</span>
       <Field label="Nome" error={erro}>
         <Input
           value={nome}
@@ -365,6 +365,7 @@ function PersonagensDoMestre({
 }
 
 export function Npcs({ campanhaId, visao, enviar, centroRef, nomes, aoTrazerGrupo }: Props) {
+  const [novoAberto, setNovoAberto] = useState(false);
   return (
     <div className="col" style={{ gap: 18 }}>
       <div className="col" style={{ gap: 6 }}>
@@ -384,7 +385,28 @@ export function Npcs({ campanhaId, visao, enviar, centroRef, nomes, aoTrazerGrup
         centroRef={centroRef}
       />
 
-      <NovoNpc campanhaId={campanhaId} enviar={enviar} centroRef={centroRef} visao={visao} />
+      <div className="col" style={{ gap: 6 }}>
+        <Button
+          variant="primary"
+          icon={<Icon name="plus" size="sm" />}
+          aria-haspopup="dialog"
+          onClick={() => {
+            setNovoAberto(true);
+          }}
+        >
+          Novo NPC
+        </Button>
+        {/* Fica aberto depois de pôr no mapa: com o modelo escolhido, dá para pôr vários seguidos. */}
+        <Modal
+          open={novoAberto}
+          title="Novo NPC"
+          onClose={() => {
+            setNovoAberto(false);
+          }}
+        >
+          <NovoNpc campanhaId={campanhaId} enviar={enviar} centroRef={centroRef} visao={visao} />
+        </Modal>
+      </div>
 
       <section aria-label="Tokens no mapa" className="col" style={{ gap: 8 }}>
         <span className="lab">No mapa</span>

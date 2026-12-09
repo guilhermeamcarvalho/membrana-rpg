@@ -215,7 +215,6 @@ function CartaoDaPistaNoPainel({
   inventario,
   personagens,
   enviar,
-  editarEmModal = false,
   abrirPedidoSeq = 0,
 }: {
   campanhaId: string;
@@ -223,8 +222,6 @@ function CartaoDaPistaNoPainel({
   inventario: readonly ItemDoInventario[];
   personagens: readonly PersonagemNaMesa[];
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
-  /** No Escudo, a edição abre num modal; no painel da mesa, abre embaixo do cartão. */
-  editarEmModal?: boolean;
   /** Incrementa quando o mestre pede para editar esta pista vindo da Guia. */
   abrirPedidoSeq?: number;
 }) {
@@ -295,14 +292,12 @@ function CartaoDaPistaNoPainel({
             size="sm"
             variant="ghost"
             aria-label={`Editar pista ${pista.titulo}`}
-            {...(editarEmModal
-              ? { 'aria-haspopup': 'dialog' as const }
-              : { 'aria-expanded': aberto })}
+            aria-haspopup="dialog"
             onClick={() => {
-              setAberto((v) => !v);
+              setAberto(true);
             }}
           >
-            {aberto && !editarEmModal ? 'Fechar' : 'Editar'}
+            Editar
           </Button>
           <Button
             size="sm"
@@ -367,22 +362,18 @@ function CartaoDaPistaNoPainel({
         </div>
       )}
 
-      {editarEmModal ? (
-        <Modal
-          open={aberto}
-          title={`Editar pista · ${pista.titulo}`}
-          onClose={fecharEdicao}
-          footer={
-            <Button variant="primary" onClick={fecharEdicao}>
-              Concluir
-            </Button>
-          }
-        >
-          {edicao}
-        </Modal>
-      ) : (
-        aberto && edicao
-      )}
+      <Modal
+        open={aberto}
+        title={`Editar pista · ${pista.titulo}`}
+        onClose={fecharEdicao}
+        footer={
+          <Button variant="primary" onClick={fecharEdicao}>
+            Concluir
+          </Button>
+        }
+      >
+        {edicao}
+      </Modal>
     </div>
   );
 }
@@ -398,8 +389,6 @@ export function FerramentaDePistas({
   aoEscolherNoMapa,
   centroRef,
   centroPadrao,
-  criarEmModal = false,
-  editarEmModal = false,
   pistaEmEdicao = null,
 }: {
   campanhaId: string;
@@ -412,9 +401,6 @@ export function FerramentaDePistas({
   aoEscolherNoMapa?: (aoClicar: (ponto: Ponto) => void) => void;
   centroRef?: RefObject<Ponto | null>;
   centroPadrao?: Ponto;
-  criarEmModal?: boolean;
-  /** Abre a edição de cada pista num modal (o Escudo do mestre). */
-  editarEmModal?: boolean;
   /** Pedido vindo da Guia para abrir direto a edição de uma pista específica. */
   pistaEmEdicao?: { pistaId: string; seq: number } | null;
 }) {
@@ -607,7 +593,7 @@ export function FerramentaDePistas({
         </Select>
       </Field>
 
-      {criarEmModal && mapa && (
+      {mapa && (
         <MiniMapaSeletor
           mapa={mapa}
           ponto={pontoModal}
@@ -640,36 +626,34 @@ export function FerramentaDePistas({
           setManterVisivel((v) => !v);
         }}
       />
-      <div className="row wrapx" style={{ gap: 6 }}>
+      <div className="row wrapx end" style={{ gap: 6 }}>
         {aoEscolherNoMapa && (
           <Button
-            size="sm"
-            variant="primary"
+            variant="secondary"
             icon={<Icon name="clue" size="sm" />}
-            loading={criando}
+            disabled={criando}
             onClick={() => {
+              // O modal sai da frente para o mestre clicar no mapa da mesa; o que já foi preenchido fica.
+              setModalAberto(false);
               aoEscolherNoMapa((ponto) => {
                 void criarEm(ponto);
               });
             }}
           >
-            Marcar no mapa
+            Marcar no mapa da mesa
           </Button>
         )}
         <Button
-          size="sm"
-          {...(!aoEscolherNoMapa && { variant: 'primary' as const })}
-          icon={aoEscolherNoMapa ? undefined : <Icon name="clue" size="sm" />}
+          variant="primary"
+          icon={<Icon name="plus" size="sm" />}
           loading={criando}
           onClick={() => {
             void criarEm(
-              criarEmModal && mapa
-                ? pontoModal
-                : (centroRef?.current ?? centroPadrao ?? { x: 200, y: 200 }),
+              mapa ? pontoModal : (centroRef?.current ?? centroPadrao ?? { x: 200, y: 200 }),
             );
           }}
         >
-          {aoEscolherNoMapa ? 'Pôr no centro' : 'Adicionar pista no mapa'}
+          Criar pista
         </Button>
       </div>
     </div>
@@ -682,35 +666,32 @@ export function FerramentaDePistas({
         pistas ocultas nunca saem para os jogadores.
       </p>
 
-      {temMapa &&
-        (criarEmModal ? (
-          <>
-            <div className="row">
-              <Button
-                size="sm"
-                variant="primary"
-                icon={<Icon name="plus" size="sm" />}
-                onClick={() => {
-                  if (mapa) setPontoModal({ x: mapa.largura / 2, y: mapa.altura / 2 });
-                  setModalAberto(true);
-                }}
-              >
-                Adicionar pista
-              </Button>
-            </div>
-            <Modal
-              open={modalAberto}
-              onClose={() => {
-                setModalAberto(false);
+      {temMapa && (
+        <>
+          <div className="row">
+            <Button
+              size="sm"
+              variant="primary"
+              icon={<Icon name="plus" size="sm" />}
+              onClick={() => {
+                if (mapa) setPontoModal({ x: mapa.largura / 2, y: mapa.altura / 2 });
+                setModalAberto(true);
               }}
-              title="Nova pista"
             >
-              {formularioNovaPista}
-            </Modal>
-          </>
-        ) : (
-          formularioNovaPista
-        ))}
+              Adicionar pista
+            </Button>
+          </div>
+          <Modal
+            open={modalAberto}
+            onClose={() => {
+              setModalAberto(false);
+            }}
+            title="Nova pista"
+          >
+            {formularioNovaPista}
+          </Modal>
+        </>
+      )}
 
       {!temMapa && <p className="small muted">Ative um mapa na mesa para cadastrar pistas nele.</p>}
 
@@ -762,7 +743,6 @@ export function FerramentaDePistas({
               inventario={inventario}
               personagens={personagens}
               enviar={enviar}
-              editarEmModal={editarEmModal}
               abrirPedidoSeq={pistaEmEdicao?.pistaId === pista.id ? pistaEmEdicao.seq : 0}
             />
           ))
