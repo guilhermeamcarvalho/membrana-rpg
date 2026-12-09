@@ -28,7 +28,10 @@ describe('rituais', () => {
   });
 
   it('todo ritual tem forma ampliada legível; sem NEX no texto, vale o do ritual', () => {
-    for (const r of RITUAIS_OP2) expect(formaAmpliada(r), r.id).not.toBeNull();
+    for (const r of RITUAIS_OP2) expect(() => formaAmpliada(r), r.id).not.toThrow();
+    expect(() => formaAmpliada({ ...ritual('luz'), ampliado: 'Sem custo extra.' })).toThrow(
+      'Forma ampliada ilegível em luz.',
+    );
     expect(formaAmpliada(ritual('compreensao-paranormal'))).toEqual({ pd: 1, nex: 3 });
     expect(formaAmpliada(ritual('luz'))).toEqual({ pd: 1, nex: 1 });
   });
@@ -62,6 +65,9 @@ describe('rituais', () => {
     expect(() => prepararConjuracao({ ...ficha, pd: 1 }, 'compreensao-paranormal')).toThrow(
       'Sem PD suficiente: Compreensão paranormal custa 2 PD (sem o kit de componentes).',
     );
+    expect(() =>
+      prepararConjuracao({ ...ficha, pd: 0, itens: [KIT] }, 'compreensao-paranormal'),
+    ).toThrow(/^Sem PD suficiente: Compreensão paranormal custa 1 PD\.$/);
   });
 
   it('a ficha guarda só rituais do livro, sem repetir; ficha antiga vem sem nenhum', () => {

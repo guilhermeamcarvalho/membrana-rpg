@@ -27,10 +27,13 @@ export function nexMinimoDoRitual(ritual: RitualOp2): number {
   );
 }
 
-/** A forma ampliada: "+2 PD, NEX 3: ..." vira { pd: 2, nex: 3 }. Sem NEX no texto, vale o do ritual. */
-export function formaAmpliada(ritual: RitualOp2): { pd: number; nex: number } | null {
+/**
+ * A forma ampliada: "+2 PD, NEX 3: ..." vira { pd: 2, nex: 3 }. Sem NEX no texto, vale o do ritual.
+ * Todo ritual do livro tem uma; texto fora desse formato é erro nos dados.
+ */
+export function formaAmpliada(ritual: RitualOp2): { pd: number; nex: number } {
   const m = /^\+(\d+) PD(?:, NEX (\d+))?/.exec(ritual.ampliado);
-  if (!m) return null;
+  if (!m) throw new Error(`Forma ampliada ilegível em ${ritual.id}.`);
   return { pd: Number(m[1]), nex: m[2] ? Number(m[2]) : nexMinimoDoRitual(ritual) };
 }
 
@@ -78,13 +81,12 @@ export function prepararConjuracao(
   const ampliado = opcoes.ampliado === true;
   const forma = formaAmpliada(ritual);
   if (ampliado) {
-    if (!forma) throw new ErroDeRegra('ampliado', `${ritual.nome} não tem forma ampliada.`);
     if (ficha.nex < forma.nex) {
       throw new ErroDeRegra('ampliado', `A forma ampliada exige NEX ${String(forma.nex)}.`);
     }
   }
   const semKit = !temKitDeComponentes(ficha);
-  const custo = ritual.custoPd + (ampliado && forma ? forma.pd : 0) + (semKit ? 1 : 0);
+  const custo = ritual.custoPd + (ampliado ? forma.pd : 0) + (semKit ? 1 : 0);
   if (ficha.pd < custo) {
     throw new ErroDeRegra(
       'pd',
