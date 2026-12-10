@@ -105,3 +105,14 @@ export function pinca(camera: Camera, antes: [Ponto, Ponto], agora: [Ponto, Pont
   const comZoom = zoomNoPonto(camera, camera.escala * abertura, centroAntes);
   return arrastar(comZoom, centroAgora.x - centroAntes.x, centroAgora.y - centroAntes.y);
 }
+
+/**
+ * A câmera no instante `t` (0 a 1) do caminho de `de` até `para`, com entrada e saída suaves:
+ * a câmera puxada pelo mestre (issue 244) desliza até o ponto, sem salto.
+ */
+export function caminhoDaCamera(de: Camera, para: Camera, t: number): Camera {
+  const u = Math.min(1, Math.max(0, t));
+  const k = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+  const entre = (a: number, b: number) => a + (b - a) * k;
+  return { x: entre(de.x, para.x), y: entre(de.y, para.y), escala: entre(de.escala, para.escala) };
+}

@@ -158,7 +158,8 @@ const propUpdate = comando('prop.update', {
   tamanho: tamanhoDeProp.optional(),
   rotacao: rotacao.optional(),
   travado: z.boolean().optional(),
-  ordem: z.int().min(0).max(10_000).optional(),
+  /** A camada: maior fica por cima. Negativa vale ("Enviar para trás", issue 244). */
+  ordem: z.int().min(-10_000).max(10_000).optional(),
 }).refine(algumCampo('propId'), NADA_PARA_MUDAR);
 const propDelete = comando('prop.delete', { propId: id });
 /** Posição do prop durante o arrasto do mestre: não grava (como o token). */
@@ -688,7 +689,12 @@ const combatAttackApply = comando('combat.attackApply', {
 });
 const combatAttackCancel = comando('combat.attackCancel', { ataqueId: id });
 
-const boardPing = comando('board.ping', { x: coordenada, y: coordenada });
+const boardPing = comando('board.ping', {
+  x: coordenada,
+  y: coordenada,
+  /** Só o mestre (issue 244): leva a câmera de todos até o ponto. */
+  puxarCamera: z.literal(true).optional(),
+});
 
 const groupRequestTest = comando('group.requestTest', {
   periciaId: z.enum(IDS_DAS_PERICIAS_OP2),
@@ -1686,7 +1692,14 @@ export type EventoDaMesaSemSeq =
       dano: number;
       aplicado: boolean;
     }
-  | { type: 'board.pinged'; autorId: string; x: number; y: number }
+  | {
+      type: 'board.pinged';
+      autorId: string;
+      x: number;
+      y: number;
+      /** O mestre puxou a câmera de todos para o ponto (issue 244). */
+      puxarCamera?: true;
+    }
   /** Alguém usou um item, ou o uso foi aplicado ou desfeito (issue 240): vai para o registro. */
   | { type: 'item.used'; uso: UsoDeItem }
   /** Um personagem conjurou um ritual (#236): vai para o registro. Rituais são vistos (Cap. 6). */

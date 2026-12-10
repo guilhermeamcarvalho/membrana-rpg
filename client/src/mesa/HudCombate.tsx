@@ -23,9 +23,15 @@ import { ModalAtaque } from './Ataque.tsx';
 import { movimentoRestante, quemAHudConduz } from './hud.ts';
 import { JanelaDeRituais } from './Rituais.tsx';
 
-/** A arma na mira: uma da ficha (índice em `armas`), um golpe da ameaça, ou a descrita na hora. */
+/**
+ * A arma na mira: uma da ficha (índice em `armas`), um golpe da ameaça, a descrita na hora, ou a
+ * escolher no ataque (o "Atacar este alvo" do menu do token, issue 244).
+ */
 export type ArmaDaMira =
-  { tipo: 'arma'; indice: number } | { tipo: 'golpe'; indice: number } | { tipo: 'outra' };
+  | { tipo: 'arma'; indice: number }
+  | { tipo: 'golpe'; indice: number }
+  | { tipo: 'outra' }
+  | { tipo: 'escolher' };
 
 export interface Mira {
   atacanteId: string;

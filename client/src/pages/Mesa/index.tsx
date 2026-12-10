@@ -73,7 +73,8 @@ import { TrilhaNoTopo } from '../../mesa/trilha/TrilhaNoTopo.tsx';
 import { TrilhaDaCena } from '../../mesa/TrilhaDaCena.tsx';
 import { ehMinhaVez, turnoAtual } from '../../mesa/turno.ts';
 import { HudCombate, useFichaDoPersonagem, type Mira } from '../../mesa/HudCombate.tsx';
-import { participanteNoPonto } from '../../mesa/hud.ts';
+import { ataquePeloToken, participanteNoPonto } from '../../mesa/hud.ts';
+import { useDesfazer } from '../../mesa/useDesfazer.ts';
 import { vidaPorToken } from '../../mesa/vidaNoToken.ts';
 import { useAmeacasDoEscudo } from '../../mesa/ameacas.ts';
 import { AvisoSoNoComputador } from '../../mesa/celular/Aviso.tsx';
@@ -159,7 +160,10 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const idAbas = useId();
   const { sessao } = useMe();
   const avisos = useToast();
-  const { mesa, situacao, fila, enviar, tentarAgora } = useMesaAoVivo(campanhaId);
+  const { mesa, situacao, fila, enviar: enviarDaRede, tentarAgora } = useMesaAoVivo(campanhaId);
+  // Todo comando passa pelo desfazer (issue 244): o que o servidor aceita e se desfaz entra na
+  // pilha do Ctrl+Z (movimento de token, mudança de prop, traço do Breu).
+  const { enviar, desfazer } = useDesfazer(mesa.visao, enviarDaRede);
   const [painel, setPainel] = useState<Ferramenta | null>(null);
   const [aba, setAba] = useState<AbaLateral>('chat');
   const [paineis, setPaineis] = useState<PaineisSalvos>(lerPaineisSalvos);
@@ -349,6 +353,15 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     const aoTeclar = (e: KeyboardEvent) => {
       const alvo = e.target as HTMLElement | null;
       if (alvo && ['INPUT', 'TEXTAREA', 'SELECT'].includes(alvo.tagName)) return;
+      // Ctrl+Z (Cmd+Z no Mac): desfaz a última ação sua no mapa (issue 244).
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
+        if (alvo?.isContentEditable) return;
+        e.preventDefault();
+        void desfazer().then((r) => {
+          avisos.show({ type: r.ok ? 'ok' : 'warn', title: r.texto });
+        });
+        return;
+      }
       if (e.key === 'Escape') {
         if (mira) {
           setMira(null);
@@ -429,6 +442,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     mestre,
     temMapa,
     mira,
+    desfazer,
     escolhendoGrupo,
     escolhendoPoi,
     escolhendoPista,
@@ -1187,6 +1201,16 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               vidas={vidas}
               salaFocada={salaFocada}
               pontoFocado={pontoFocado}
+              podeAtacarToken={(token) =>
+                combate !== null &&
+                ataquePeloToken(combate, token, { mestre, meuId, meuPersonagemId }) !== null
+              }
+              aoAtacarToken={(token) => {
+                const ataque =
+                  combate && ataquePeloToken(combate, token, { mestre, meuId, meuPersonagemId });
+                if (ataque) setMira({ ...ataque, arma: { tipo: 'escolher' }, impeto: false });
+              }}
+              {...(mestre && { aoTrazerGrupo: (ponto: Ponto) => void trazerGrupo(ponto) })}
               salaHoverId={aberta?.id === 'salas' ? salaHoverId : null}
             />
           ) : (

@@ -12,6 +12,7 @@ import {
   podeArrastar,
   poligonoDe,
   pontoLivre,
+  ordemDeTras,
   proximaOrdem,
   retanguloEntre,
   rotacaoNormal,
@@ -82,6 +83,10 @@ describe('interações do palco', () => {
     });
     expect(proximaOrdem([prop(0), prop(4), prop(2)])).toBe(5);
     expect(proximaOrdem([])).toBe(0);
+    // "Enviar para trás" (issue 244): uma camada abaixo de todos, mesmo abaixo de zero.
+    expect(ordemDeTras([prop(0), prop(4), prop(2)])).toBe(-1);
+    expect(ordemDeTras([prop(3)])).toBe(2);
+    expect(ordemDeTras([])).toBe(0);
   });
 
   it('o rótulo mostra de quem é o token', () => {

@@ -59,3 +59,20 @@ export function quemAHudConduz(
   const meu = combate.participantes.find((p) => ehMeu(p, quem.meuId, quem.meuPersonagemId));
   return meu ? { participante: meu, naVez: daVez?.id === meu.id } : null;
 }
+
+/**
+ * "Atacar este alvo" no menu do token (issue 244): quem a HUD conduz ataca o participante desse
+ * token, se pode agora (na vez, sem ataque em andamento, fora do modo manual). Nulo: não oferece.
+ */
+export function ataquePeloToken(
+  combate: EstadoDoCombate,
+  token: Pick<TokenNaMesa, 'id'>,
+  quem: { mestre: boolean; meuId: string; meuPersonagemId: string | null },
+): { atacanteId: string; alvoId: string } | null {
+  const conduz = quemAHudConduz(combate, quem);
+  if (!conduz?.naVez || conduz.participante.incapacitado) return null;
+  if (combate.ataque || combate.modoAutomacao === 'manual') return null;
+  const alvo = combate.participantes.find((p) => p.tokenId === token.id);
+  if (!alvo || alvo.id === conduz.participante.id) return null;
+  return { atacanteId: conduz.participante.id, alvoId: alvo.id };
+}

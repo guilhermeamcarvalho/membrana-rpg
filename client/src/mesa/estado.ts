@@ -265,7 +265,13 @@ export function aplicarEvento(mesa: MesaNoCliente, evento: EventoDaMesa): MesaNo
         ...mesa,
         seq,
         eventos,
-        ultimoPulso: { seq, autorId: evento.autorId, x: evento.x, y: evento.y },
+        ultimoPulso: {
+          seq,
+          autorId: evento.autorId,
+          x: evento.x,
+          y: evento.y,
+          ...(evento.puxarCamera && { puxarCamera: true }),
+        },
       };
     case 'map.changed':
       return { ...mesa, seq, eventos, visao: { ...visao, mapa: evento.mapa } };

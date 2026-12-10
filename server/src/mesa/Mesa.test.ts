@@ -970,6 +970,16 @@ describe('dados avulsos, testes da ficha e chat', () => {
       'Ponha um mapa na mesa antes.',
     );
   });
+
+  it('board.ping com puxarCamera (issue 244): só o mestre puxa a câmera de todos', () => {
+    const m = montar();
+    expect(
+      eventos(m.mesa.aplicar(m.ana, { type: 'board.ping', x: 50, y: 60, puxarCamera: true })),
+    ).toMatchObject([{ type: 'board.pinged', autorId: m.ana.id, x: 50, y: 60, puxarCamera: true }]);
+    expect(
+      motivo(m.mesa.aplicar(m.bia, { type: 'board.ping', x: 50, y: 60, puxarCamera: true })),
+    ).toBe('Só o mestre puxa a câmera de todos.');
+  });
 });
 
 describe('salas e pontos de interesse (#82, #83)', () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   arrastar,
+  caminhoDaCamera,
   centralizarEm,
   enquadrar,
   ESCALA_MAXIMA,
@@ -80,5 +81,18 @@ describe('câmera', () => {
       ],
     );
     expect(arrastada).toEqual(arrastar(camera, 30, 40));
+  });
+});
+
+describe('câmera puxada pelo mestre (issue 244)', () => {
+  it('vai de uma câmera à outra com suavidade: começa devagar, termina devagar', () => {
+    const de = { x: 0, y: 0, escala: 1 };
+    const para = { x: 100, y: -40, escala: 1 };
+    expect(caminhoDaCamera(de, para, 0)).toEqual(de);
+    expect(caminhoDaCamera(de, para, 1)).toEqual(para);
+    expect(caminhoDaCamera(de, para, 0.5)).toEqual({ x: 50, y: -20, escala: 1 });
+    // Suave: no primeiro quarto, anda menos de um quarto do caminho.
+    expect(caminhoDaCamera(de, para, 0.25).x).toBeLessThan(25);
+    expect(caminhoDaCamera(de, para, 2)).toEqual(para);
   });
 });

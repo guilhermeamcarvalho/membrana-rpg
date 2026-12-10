@@ -59,6 +59,11 @@ describe('validarComando', () => {
     expect(motivo({ type: 'prop.update', propId: 'prp_1' })).toBe('Diga o que mudar.');
   });
 
+  it('a camada do prop pode ficar negativa ("Enviar para trás", issue 244)', () => {
+    expect(validarComando({ type: 'prop.update', propId: 'prp_1', ordem: -3 }).ok).toBe(true);
+    expect(validarComando({ type: 'prop.update', propId: 'prp_1', ordem: -10_001 }).ok).toBe(false);
+  });
+
   it('tamanho do token aceita valores manuais entre 0,25 e 10 células', () => {
     expect(
       validarComando({ type: 'token.create', nome: 'Golem', x: 1, y: 1, tamanho: 0.25 }).ok,

@@ -5,12 +5,15 @@
 // arrasta token e prop.
 // Clicar num token ou prop seleciona e mostra a barra dele; as setas movem o token uma célula;
 // Esc tira a seleção. Com a ferramenta do breu aberta, o botão esquerdo desenha (Breu.tsx).
+// Clique direito parado (ou toque longo) abre o menu de contexto do que está sob ele; Alt + clique
+// marca um ponto e Shift + clique do mestre puxa a câmera de todos para lá (issue 244).
 // Desempenho no celular: as camadas estáticas não escutam clique, a grade é um
 // traço só e a densidade de pixels vai no máximo a 2.
 import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -25,10 +28,22 @@ import type {
   FormaDoBreu,
   MapaNaMesa,
   RespostaDoComando,
+  TokenNaMesa,
   VisaoDaMesa,
 } from '@membrana/shared';
-import { Icon, useToast } from '../ui/index.ts';
-import { BarraDoProp, BarraDoToken } from './Barras.tsx';
+import { Icon, useConfirmacao, useToast } from '../ui/index.ts';
+import { BarraDoProp, BarraDoToken, nomeDoProp } from './Barras.tsx';
+import { MenuDeContexto } from './MenuDeContexto.tsx';
+import {
+  alvoNoPonto,
+  cliqueParado,
+  comandoDoItem,
+  criarToqueLongo,
+  itensDoMenu,
+  type AcaoDoMenu,
+  type AlvoDoMenu,
+  type ItemDoMenu,
+} from './menuDoPalco.ts';
 import { CamadaDoMapa } from './camadas/Mapa.tsx';
 import { CamadaDoBreu } from './camadas/Breu.tsx';
 import { CamadaDePistas, CamadaDePois, CamadaDeSalas } from './camadas/Elementos.tsx';
@@ -37,6 +52,7 @@ import { CamadaDeMedicao, CamadaDePulsos } from './camadas/Ferramentas.tsx';
 import { CamadaDeDesenhoDaSala, type TracoDaSala } from './Salas.tsx';
 import {
   arrastar,
+  caminhoDaCamera,
   centralizarEm,
   centroDaArea,
   enquadrar,
@@ -116,7 +132,31 @@ export interface PalcoProps {
   pontoFocado?: { x: number; y: number; seq: number } | null;
   /** Sala sob o cursor do mouse na lista, para destaque suave no mapa. */
   salaHoverId?: string | null;
+  /** A HUD do turno pode atacar este token agora: o menu oferece "Atacar este alvo" (issue 244). */
+  podeAtacarToken?: (token: TokenNaMesa) => boolean;
+  /** "Atacar este alvo" no menu: entra no ataque da HUD com este alvo. */
+  aoAtacarToken?: (token: TokenNaMesa) => void;
+  /** "Trazer o grupo aqui" no menu do mestre. */
+  aoTrazerGrupo?: (ponto: Ponto) => void;
 }
+
+/** O menu de contexto aberto: o que está sob o clique, o ponto do mapa e onde ele aparece. */
+interface MenuAberto {
+  alvo: AlvoDoMenu;
+  ponto: Ponto;
+  tela: Ponto;
+  itens: ItemDoMenu[];
+}
+
+/** Quanto a câmera leva para chegar ao ponto puxado pelo mestre. */
+const DURACAO_DA_CAMERA_PUXADA_MS = 600;
+
+const reduzirMovimento = () =>
+  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Largura e altura aproximadas do menu, para ele não sair do palco. */
+const LARGURA_DO_MENU = 240;
+const ALTURA_DO_ITEM = 36;
 
 /** Os dois toques, na tela, relativos ao palco. */
 function doisToques(evento: TouchEvent, palco: HTMLElement): [Ponto, Ponto] | null {
@@ -162,6 +202,9 @@ export function Palco({
   salaFocada = null,
   pontoFocado = null,
   salaHoverId = null,
+  podeAtacarToken,
+  aoAtacarToken,
+  aoTrazerGrupo,
 }: PalcoProps) {
   const { mapa } = visao;
   const avisos = useToast();
@@ -176,6 +219,23 @@ export function Palco({
   const [selecao, setSelecao] = useState<Selecao>(null);
   const [medicao, setMedicao] = useState<Medicao | null>(null);
   const [pulsos, setPulsos] = useState<PulsoNoMapa[]>([]);
+  const [menu, setMenu] = useState<MenuAberto | null>(null);
+  const [focoPuxado, setFocoPuxado] = useState<PulsoNoMapa | null>(null);
+  const { confirmar, janela: janelaDeConfirmacao } = useConfirmacao();
+  /** Onde o botão direito apertou (na tela): soltar perto dali abre o menu. */
+  const inicioDoDireito = useRef<Ponto | null>(null);
+  const abrirMenuNoToque = useRef<(tela: Ponto) => void>(() => undefined);
+  const toqueLongo = useRef<ReturnType<typeof criarToqueLongo> | null>(null);
+  useEffect(() => {
+    const toque = criarToqueLongo((tela) => {
+      abrirMenuNoToque.current(tela);
+    });
+    toqueLongo.current = toque;
+    return () => {
+      toque.cancelar();
+    };
+  }, []);
+  const cameraAtual = useRef<Camera | null>(null);
   const [ultimoPulsoVisto, setUltimoPulsoVisto] = useState<number | null>(null);
   const ultimoPonto = useRef<Ponto | null>(null);
   const ultimosToques = useRef<[Ponto, Ponto] | null>(null);
@@ -264,6 +324,7 @@ export function Palco({
 
   if (ultimoPulso && ultimoPulso.seq !== ultimoPulsoVisto) {
     setUltimoPulsoVisto(ultimoPulso.seq);
+    if (ultimoPulso.puxarCamera) setFocoPuxado(ultimoPulso);
     setPulsos((atuais) =>
       atuais.some((p) => p.seq === ultimoPulso.seq) ? atuais : [...atuais, ultimoPulso],
     );
@@ -288,6 +349,31 @@ export function Palco({
     }, DURACAO_DO_PULSO_MS);
     timersDosPulsos.current.set(seq, timer);
   }, [ultimoPulso]);
+
+  // O mestre puxou a câmera de todos (issue 244): ela desliza até o ponto (ou pula, com menos
+  // movimento pedido pelo sistema).
+  useLayoutEffect(() => {
+    cameraAtual.current = camera;
+  }, [camera]);
+  useEffect(() => {
+    const de = cameraAtual.current;
+    if (!focoPuxado || !tamanho || !de) return;
+    const para = centralizarEm(de, focoPuxado, tamanho);
+    const duracao = reduzirMovimento() ? 0 : DURACAO_DA_CAMERA_PUXADA_MS;
+    const inicio = performance.now();
+    let quadro = 0;
+    const passo = (agora: number) => {
+      const t = duracao === 0 ? 1 : (agora - inicio) / duracao;
+      setCamera(caminhoDaCamera(de, para, t));
+      if (t < 1) quadro = requestAnimationFrame(passo);
+    };
+    quadro = requestAnimationFrame(passo);
+    return () => {
+      cancelAnimationFrame(quadro);
+    };
+    // Só quando chega um pulso novo: mudar o tamanho no meio não refaz o caminho.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focoPuxado]);
 
   const meio = useCallback(
     (): Ponto => ({ x: (tamanho?.largura ?? 0) / 2, y: (tamanho?.altura ?? 0) / 2 }),
@@ -359,6 +445,10 @@ export function Palco({
     setCamera((c) => c && zoomNoPonto(c, c.escala * fator, meio()));
   };
 
+  const fecharMenu = useCallback(() => {
+    setMenu(null);
+  }, []);
+
   const recusado = useCallback(
     (motivo: string) => {
       avisos.show({ type: 'warn', title: motivo });
@@ -372,8 +462,90 @@ export function Palco({
     setSelecao({ tipo: 'prop', id });
   }, []);
 
+  /** Abre o menu de contexto no ponto da tela (relativo ao palco), se houver o que oferecer. */
+  function abrirMenu(tela: Ponto) {
+    if (!camera || !tamanho || escolhendo || desenhando) return;
+    const ponto = dentroDoMapa(paraOMapa(camera, tela), mapa);
+    const alvo = alvoNoPonto(ponto, visao, mapa.grade.celula);
+    const itens = itensDoMenu(alvo, {
+      mestre,
+      podeAtacar: alvo.tipo === 'token' && (podeAtacarToken?.(alvo.token) ?? false),
+    });
+    if (itens.length === 0) return;
+    setMedicao(null);
+    setMenu({
+      alvo,
+      ponto,
+      itens,
+      tela: {
+        x: Math.max(8, Math.min(tela.x, tamanho.largura - LARGURA_DO_MENU)),
+        y: Math.max(8, Math.min(tela.y, tamanho.altura - (itens.length + 1) * ALTURA_DO_ITEM - 8)),
+      },
+    });
+  }
+  useLayoutEffect(() => {
+    abrirMenuNoToque.current = abrirMenu;
+  });
+
+  function resposta(r: RespostaDoComando) {
+    if (!r.ok) recusado(r.motivo);
+  }
+
+  /** Um item do menu: o que a mesa faz aqui, ou o comando dele. */
+  function escolherNoMenu(acao: AcaoDoMenu) {
+    const aberto = menu;
+    setMenu(null);
+    if (!aberto) return;
+    const { alvo, ponto } = aberto;
+    if (alvo.tipo === 'token') {
+      const { token } = alvo;
+      if (acao === 'centralizar') {
+        if (tamanho) setCamera((c) => c && centralizarEm(c, token, tamanho));
+        return;
+      }
+      if (acao === 'atacar') {
+        aoAtacarToken?.(token);
+        return;
+      }
+      if (acao === 'apagar-token') {
+        confirmar({
+          titulo: `Remover ${token.nome}?`,
+          mensagem: `O token de ${token.nome} sai do mapa.`,
+          rotulo: 'Remover',
+          aoConfirmar: () => enviar({ type: 'token.delete', tokenId: token.id }).then(resposta),
+        });
+        return;
+      }
+    }
+    if (alvo.tipo === 'prop' && acao === 'apagar-prop') {
+      const { prop } = alvo;
+      confirmar({
+        titulo: `Remover ${nomeDoProp(prop)}?`,
+        mensagem: 'O prop sai do mapa.',
+        rotulo: 'Remover',
+        aoConfirmar: () =>
+          enviar({ type: 'prop.delete', propId: prop.id }).then((r) => {
+            resposta(r);
+            if (r.ok && selecao?.id === prop.id) setSelecao(null);
+          }),
+      });
+      return;
+    }
+    if (acao === 'trazer-grupo') {
+      aoTrazerGrupo?.(ponto);
+      return;
+    }
+    const comando = comandoDoItem(acao, alvo, ponto, {
+      mapa,
+      tokens: visao.tokens,
+      props: visao.props,
+    });
+    if (comando) void enviar(comando).then(resposta);
+  }
+
   function aoRolar(e: KonvaEventObject<WheelEvent>) {
     e.evt.preventDefault();
+    setMenu(null);
     const ponto = e.target.getStage()?.getPointerPosition();
     if (!ponto) return;
     const fator = e.evt.deltaY > 0 ? 1 / PASSO_DO_ZOOM : PASSO_DO_ZOOM;
@@ -387,6 +559,7 @@ export function Palco({
     const botaoDireito = e.evt.button === 2;
     const arrastarNoVazio =
       e.evt.button === 0 && noVazio && !escolhendo && !desenhando && modoAtivo === 'mover';
+    inicioDoDireito.current = botaoDireito ? { x: e.evt.clientX, y: e.evt.clientY } : null;
     if (botaoDoMeio || botaoDireito || (espaco && e.evt.button === 0) || arrastarNoVazio) {
       e.evt.preventDefault();
       ultimoPonto.current = { x: e.evt.clientX, y: e.evt.clientY };
@@ -416,12 +589,21 @@ export function Palco({
     }
   }
 
-  function aoSoltarMouse() {
+  function aoSoltarMouse(e: KonvaEventObject<MouseEvent>) {
     if (medicao) setMedicao(null);
+    const inicio = inicioDoDireito.current;
+    inicioDoDireito.current = null;
+    // Clique direito parado abre o menu; arrastado, só moveu a câmera.
+    if (e.evt.button !== 2 || !inicio) return;
+    if (!cliqueParado(inicio, { x: e.evt.clientX, y: e.evt.clientY })) return;
+    const tela = e.target.getStage()?.getPointerPosition();
+    if (tela) abrirMenu(tela);
   }
 
   /** Clique no vazio tira a seleção; escolhendo ou marcando um ponto, o clique responde ali. */
   function aoClicar(e: KonvaEventObject<MouseEvent | TouchEvent>) {
+    // O toque longo já abriu o menu: soltar o dedo não é um toque no mapa.
+    if (e.type === 'tap' && toqueLongo.current?.disparou()) return;
     if (aoEscolherPonto) {
       const ponto = e.target.getStage()?.getRelativePointerPosition();
       if (ponto) aoEscolherPonto(dentroDoMapa(ponto, mapa));
@@ -432,11 +614,41 @@ export function Palco({
       if (ponto) aoMarcarPonto(dentroDoMapa(ponto, mapa));
       return;
     }
+    // Alt + clique marca um ponto; Shift + clique do mestre puxa a câmera de todos (issue 244).
+    const evt = e.evt;
+    if (
+      modoAtivo === 'mover' &&
+      !desenhando &&
+      'altKey' in evt &&
+      (evt.altKey || (evt.shiftKey && mestre))
+    ) {
+      const ponto = e.target.getStage()?.getRelativePointerPosition();
+      if (ponto) {
+        void enviar({
+          type: 'board.ping',
+          ...dentroDoMapa(ponto, mapa),
+          ...(!evt.altKey && { puxarCamera: true as const }),
+        }).then(resposta);
+      }
+      return;
+    }
     // Apertar num item e soltar no vazio (como ao tentar arrastar um prop travado) não conta.
     if (e.target === e.target.getStage() && comecouNoVazio.current) setSelecao(null);
   }
 
+  /** O dedo, na tela, relativo ao palco. */
+  function noPalco(toque: Touch | undefined): Ponto | null {
+    const caixaDoPalco = caixa.current?.getBoundingClientRect();
+    if (!toque || !caixaDoPalco) return null;
+    return { x: toque.clientX - caixaDoPalco.left, y: toque.clientY - caixaDoPalco.top };
+  }
+
   function aoTocar(e: KonvaEventObject<TouchEvent>) {
+    // Toque longo (issue 244): um dedo parado abre o menu; mexer, soltar ou dois dedos cancelam.
+    const dedo = e.evt.touches.length === 1 ? noPalco(e.evt.touches[0]) : null;
+    if (!dedo) toqueLongo.current?.cancelar();
+    else if (e.type === 'touchstart') toqueLongo.current?.comecar(dedo);
+    else toqueLongo.current?.mover(dedo);
     if (e.type === 'touchstart' && e.evt.touches.length === 1) {
       comecouNoVazio.current = e.target === e.target.getStage();
       if (medindo) {
@@ -477,6 +689,7 @@ export function Palco({
   }
 
   function aoSoltarDedo(e: KonvaEventObject<TouchEvent>) {
+    toqueLongo.current?.cancelar();
     if (e.evt.touches.length < 2) ultimosToques.current = null;
     if (e.evt.touches.length === 0) setMedicao(null);
   }
@@ -692,6 +905,23 @@ export function Palco({
           }}
         />
       )}
+
+      {menu && (
+        <MenuDeContexto
+          titulo={
+            menu.alvo.tipo === 'token'
+              ? menu.alvo.token.nome
+              : menu.alvo.tipo === 'prop' && mestre
+                ? nomeDoProp(menu.alvo.prop)
+                : 'Mapa'
+          }
+          itens={menu.itens}
+          posicao={{ left: menu.tela.x, top: menu.tela.y }}
+          aoEscolher={escolherNoMenu}
+          aoFechar={fecharMenu}
+        />
+      )}
+      {janelaDeConfirmacao}
 
       <div className="zoom" role="toolbar" aria-label="Zoom do mapa">
         <button
