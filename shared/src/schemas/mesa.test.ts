@@ -352,3 +352,33 @@ describe('tipos para o client', () => {
     expect(true).toBe(true);
   });
 });
+
+describe('dados físicos no ataque', () => {
+  const declarar = (dadosFisicos: unknown) =>
+    validarComando({
+      type: 'combat.attackDeclare',
+      atacanteId: 'p_davi',
+      alvoId: 'p_zumbi',
+      arma: 1,
+      dadosFisicos,
+    });
+
+  it('aceita os valores dos dados e o d8 da falha crítica, no ataque e na reação', () => {
+    expect(declarar({ valores: [7, 3] }).ok).toBe(true);
+    expect(declarar({ valores: [1, 1], falhaCritica: { d8: 3, d4: 2 } }).ok).toBe(true);
+    expect(
+      validarComando({
+        type: 'combat.attackReact',
+        ataqueId: 'atq_1',
+        reacao: 'esquivar',
+        dadosFisicos: { valores: [4, 2, 1] },
+      }).ok,
+    ).toBe(true);
+  });
+
+  it('recusa sem valores, com mais de 4 dados ou com o modo "só o resultado"', () => {
+    expect(declarar({ valores: [] }).ok).toBe(false);
+    expect(declarar({ valores: [1, 2, 3, 4, 5] }).ok).toBe(false);
+    expect(declarar({ modo: 'veredito', veredito: 'sucesso' }).ok).toBe(false);
+  });
+});

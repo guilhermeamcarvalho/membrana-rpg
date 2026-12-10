@@ -10,7 +10,7 @@ import {
   type Rng,
 } from '@membrana/shared';
 import { eq } from 'drizzle-orm';
-import { characters } from '../db/schema.ts';
+import { campaigns, characters } from '../db/schema.ts';
 import { bancoDeTeste, casoDeTeste, mapaDeTeste } from '../teste/apoio.ts';
 import type { ResultadoDoComando } from './Mesa.ts';
 import { Mesas } from './mesas.ts';
@@ -49,13 +49,17 @@ const ZUMBI: FichaDeAmeaca = {
   rd: 1,
 };
 
-function montar(modo?: 'manual' | 'assistido' | 'automatico') {
+function montar(
+  modo?: 'manual' | 'assistido' | 'automatico',
+  { modoDados = 'virtual' }: { modoDados?: 'virtual' | 'fisico' } = {},
+) {
   const { db, sqlite } = bancoDeTeste();
   const pessoas = casoDeTeste({ db });
   mapaDeTeste({ db }, pessoas.caso, { ativo: true });
   // A Davi leva uma faca, um escudo e um colete (os textos como o catálogo grava na ficha).
   const ficha = {
     ...fichaDoDavi(),
+    modoDados,
     itens: [
       { id: 'faca', nome: 'Faca', descricao: 'Cat. 0 · Corpo a corpo · Dano: RA+1', espacos: 1 },
       {
@@ -118,7 +122,7 @@ function montar(modo?: 'manual' | 'assistido' | 'automatico') {
   if (!inicio.ok) throw new Error(inicio.motivo);
   const fichaDaDavi = () =>
     migrarFicha(db.select().from(characters).where(eq(characters.id, pessoas.davi)).get()?.ficha);
-  return { mesa, sorteio, fichaDaDavi, ...pessoas };
+  return { mesa, sorteio, fichaDaDavi, db, ...pessoas };
 }
 
 function ok(r: ResultadoDoComando) {
@@ -624,5 +628,178 @@ describe('Ímpeto, habilidades e reações no ataque (#236)', () => {
     expect(reacoes()).toBe(2);
     ok(m.mesa.aplicar(m.ana, { type: 'combat.nextTurn' }));
     expect(reacoes()).toBeUndefined();
+  });
+});
+
+describe('dados físicos no ataque', () => {
+  const daviAtacaComAFaca = (dadosFisicos?: { valores: number[]; falhaCritica?: { d8: number } }) =>
+    ({
+      type: 'combat.attackDeclare',
+      atacanteId: 'p_davi',
+      alvoId: 'p_zumbi',
+      arma: 1,
+      ...(dadosFisicos && { dadosFisicos }),
+    }) as const;
+
+  it('o jogador informa os dados do ataque e o mestre os da esquiva do zumbi: nada é sorteado', () => {
+    const { mesa, ana, bia, davi, sorteio } = montar('assistido', { modoDados: 'fisico' });
+    // Se o servidor rolasse, sairia 1 em todos os dados (falha crítica dos dois lados).
+    sorteio.trocar(0);
+    const declarado = ok(mesa.aplicar(bia, daviAtacaComAFaca({ valores: [8, 7] })));
+    // Os dados esperam a reação: o mestre vê, o jogador (nem o dono) não.
+    expect(declarado.depois.combate?.ataque?.dadosFisicos).toEqual({ valores: [8, 7] });
+    const visaoBia = projetarEstado(
+      { id: bia.id, papel: 'jogador', personagemId: davi },
+      declarado.depois,
+    );
+    expect(visaoBia.combate?.ataque).not.toHaveProperty('dadosFisicos');
+
+    // Esquiva do zumbi (Físico d8, Acrobacia d4): 3 e 2 = 5. Luta da Davi: 8 e 7 = 15.
+    const reagiu = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackReact',
+        ataqueId: ataqueId(declarado),
+        reacao: 'esquivar',
+        dadosFisicos: { valores: [3, 2] },
+      }),
+    );
+    const r = resolvido(reagiu.eventos);
+    expect(r).toMatchObject({
+      acertou: true,
+      sofreId: 'p_zumbi',
+      ataque: { total: 15, ra: 8, rb: 7, veredito: 'sucesso' },
+      defesa: { total: 5, ra: 3, rb: 2 },
+      // O dano vem dos dados informados: RA 8 + Faca 1 − proteção 1.
+      dano: 8,
+    });
+    const registro = reagiu.eventos.find((e) => e.type === 'test.resolved');
+    expect(registro).toMatchObject({ registro: { origem: 'fisico', periciaId: 'luta' } });
+  });
+
+  it('o jogador em dados físicos reage informando os dados da esquiva', () => {
+    const { mesa, ana, bia, sorteio } = montar('assistido', { modoDados: 'fisico' });
+    // Luta do zumbi: 1 e 1 no sorteio (falha crítica): a esquiva informada vence.
+    sorteio.trocar(0);
+    const declarado = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'p_zumbi',
+        alvoId: 'p_davi',
+        arma: { nome: 'Garras', base: 'RA', bonus: 2, alcance: 'corpo' },
+      }),
+    );
+    const reagiu = ok(
+      mesa.aplicar(bia, {
+        type: 'combat.attackReact',
+        ataqueId: ataqueId(declarado),
+        reacao: 'esquivar',
+        dadosFisicos: { valores: [6, 4] },
+      }),
+    );
+    const r = resolvido(reagiu.eventos);
+    expect(r).toMatchObject({ acertou: false, defesa: { total: 10, ra: 6, rb: 4 } });
+    expect(reagiu.eventos.find((e) => e.type === 'test.resolved')).toMatchObject({
+      registro: { origem: 'fisico', periciaId: 'acrobacia' },
+    });
+  });
+
+  it('o mestre informa os dados do ataque da ameaça', () => {
+    const { mesa, ana, sorteio } = montar('assistido');
+    sorteio.trocar(0);
+    // Luta do zumbi (Físico d8, Luta d10): 6 e 9 = 15 contra a DT 7 (a Davi não reage).
+    const declarado = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'p_zumbi',
+        alvoId: 'p_davi',
+        arma: { nome: 'Garras', base: 'RA', bonus: 2, alcance: 'corpo' },
+        dadosFisicos: { valores: [6, 9] },
+      }),
+    );
+    const reagiu = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackReact',
+        ataqueId: ataqueId(declarado),
+        reacao: 'nenhuma',
+      }),
+    );
+    expect(resolvido(reagiu.eventos)).toMatchObject({
+      acertou: true,
+      ataque: { total: 15, ra: 9, rb: 6 },
+    });
+  });
+
+  it('o mestre rola na mão pela ficha do jogador, mesmo em dados virtuais', () => {
+    const { mesa, ana } = montar('assistido');
+    const declarado = ok(mesa.aplicar(ana, daviAtacaComAFaca({ valores: [5, 5] })));
+    expect(declarado.depois.combate?.ataque?.dadosFisicos).toEqual({ valores: [5, 5] });
+  });
+
+  it('confere os dados ao declarar: valor fora do dado ou falha crítica sem o d8', () => {
+    const { mesa, bia } = montar('assistido', { modoDados: 'fisico' });
+    expect(motivo(mesa.aplicar(bia, daviAtacaComAFaca({ valores: [9, 7] })))).toMatch(/d8/);
+    expect(motivo(mesa.aplicar(bia, daviAtacaComAFaca({ valores: [1, 1] })))).toMatch(
+      /Falha crítica/,
+    );
+    // Nada mudou: a ação importante não foi gasta.
+    expect(mesa.estado.combate?.ataque ?? null).toBeNull();
+    expect(mesa.estado.combate?.turno?.acaoImportante ?? false).toBe(false);
+    // Com o d8 da tabela, vale.
+    ok(mesa.aplicar(bia, daviAtacaComAFaca({ valores: [1, 1], falhaCritica: { d8: 2 } })));
+  });
+
+  it('a ameaça não rola a tabela de falha crítica', () => {
+    const { mesa, ana } = montar('assistido');
+    expect(
+      motivo(
+        mesa.aplicar(ana, {
+          type: 'combat.attackDeclare',
+          atacanteId: 'p_zumbi',
+          alvoId: 'p_davi',
+          arma: { nome: 'Garras', base: 'RA', bonus: 2, alcance: 'corpo' },
+          dadosFisicos: { valores: [1, 1], falhaCritica: { d8: 2 } },
+        }),
+      ),
+    ).toMatch(/ameaça/i);
+  });
+
+  it('segue o modo da ficha e a opção do caso', () => {
+    const virtual = montar('assistido');
+    expect(
+      motivo(virtual.mesa.aplicar(virtual.bia, daviAtacaComAFaca({ valores: [8, 7] }))),
+    ).toMatch(/dados virtuais/);
+
+    const fisico = montar('assistido', { modoDados: 'fisico' });
+    expect(motivo(fisico.mesa.aplicar(fisico.bia, daviAtacaComAFaca()))).toMatch(/dados físicos/);
+    fisico.db
+      .update(campaigns)
+      .set({ dadosFisicos: false })
+      .where(eq(campaigns.id, fisico.caso))
+      .run();
+    expect(motivo(fisico.mesa.aplicar(fisico.bia, daviAtacaComAFaca({ valores: [8, 7] })))).toMatch(
+      /não permite dados físicos/,
+    );
+  });
+
+  it('sem reação, não há o que informar', () => {
+    const { mesa, ana, bia } = montar('assistido');
+    const declarado = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'p_zumbi',
+        alvoId: 'p_davi',
+        arma: { nome: 'Garras', base: 'RA', bonus: 2, alcance: 'corpo' },
+      }),
+    );
+    expect(
+      motivo(
+        mesa.aplicar(bia, {
+          type: 'combat.attackReact',
+          ataqueId: ataqueId(declarado),
+          reacao: 'nenhuma',
+          dadosFisicos: { valores: [3, 3] },
+        }),
+      ),
+    ).toMatch(/Sem reação/);
   });
 });

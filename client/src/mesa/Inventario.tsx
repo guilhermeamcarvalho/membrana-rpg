@@ -598,6 +598,7 @@ function ListaDeItens({
           celula={mesa.visao.mapa?.grade.celula ?? 0}
           enviar={mesa.enviar}
           armaInicial={atacandoCom}
+          ficha={ficha}
         />
       )}
     </div>
