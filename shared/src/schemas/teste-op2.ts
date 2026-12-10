@@ -31,6 +31,24 @@ const numeroDeDado = z
   .min(0, { error: 'Informe um número de 1 para cima.' })
   .max(99, { error: 'Informe um número até 99.' });
 
+/** Na falha crítica: o d8 da tabela e, em Acidente e Frustração, o d4 da perda. */
+const esquemaFalhaCriticaInformada = z
+  .object({ d8: numeroDeDado, d4: numeroDeDado.optional() })
+  .strict();
+
+/**
+ * Os dados físicos de uma rolagem do ataque (issue de dados físicos no combate): um valor por dado,
+ * na ordem atributo, perícia e extras, e o d8 da falha crítica. Sem "só o resultado": o teste
+ * oposto precisa do total, da RA e da RB.
+ */
+export const esquemaDadosInformados = z
+  .object({
+    valores: z.array(numeroDeDado).min(1).max(4, { error: 'No máximo 4 dados.' }),
+    falhaCritica: esquemaFalhaCriticaInformada.optional(),
+  })
+  .strict();
+export type DadosInformados = z.infer<typeof esquemaDadosInformados>;
+
 export const VEREDITOS = ['sucesso', 'falha', 'critico', 'falhaCritica'] as const;
 
 /**
@@ -63,7 +81,7 @@ export const esquemaTesteInformado = esquemaPedidoDeTeste
       { error: 'Informe os dados ou só o resultado.' },
     ),
     /** Na falha crítica: o d8 da tabela e, em Acidente e Frustração, o d4 da perda. */
-    falhaCritica: z.object({ d8: numeroDeDado, d4: numeroDeDado.optional() }).strict().optional(),
+    falhaCritica: esquemaFalhaCriticaInformada.optional(),
   })
   .strict();
 export type TesteInformado = z.input<typeof esquemaTesteInformado>;

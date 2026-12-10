@@ -19,7 +19,13 @@ import type { TipoDeAcaoDoItem } from './itens.ts';
 import type { Dado } from '../regras/dados.ts';
 import type { ArmaOp2, CalculoMostrado, ReacaoOp2, RolagemDoAtaque } from '../regras/op2/ataque.ts';
 import { esquemaFichaDeAmeaca, type FichaDeAmeaca } from './escudo.ts';
-import { esquemaPedidoDeTeste, esquemaTesteInformado, type RegistroDeTeste } from './teste-op2.ts';
+import {
+  esquemaDadosInformados,
+  esquemaPedidoDeTeste,
+  esquemaTesteInformado,
+  type DadosInformados,
+  type RegistroDeTeste,
+} from './teste-op2.ts';
 
 /** O maior lado de um mapa depois do upload é 4096 px; a folga cobre token na borda. */
 export const LIMITE_DO_MAPA = 8192;
@@ -656,6 +662,8 @@ const gastosDaRolagem = {
   impeto: z.boolean().optional(),
   /** Habilidades usadas na rolagem, como ["em-posicao"]. */
   habilidades: z.array(z.string().trim().min(1).max(40)).max(2).optional(),
+  /** Rolou na mão: os valores dos dados (sem eles, o servidor rola). */
+  dadosFisicos: esquemaDadosInformados.optional(),
 };
 const combatAttackDeclare = comando('combat.attackDeclare', {
   atacanteId: id,
@@ -1185,6 +1193,8 @@ export interface AtaqueNoCombate {
   /** O que quem ataca gasta na rolagem (#236): o Ímpeto e as habilidades, rolados na resolução. */
   impeto?: boolean;
   habilidades?: string[];
+  /** Quem ataca rolou na mão: os dados esperam a reação. Só o servidor e o mestre veem. */
+  dadosFisicos?: DadosInformados;
   fase: 'reacao' | 'resolvido';
   /** Na fase `resolvido`: o que saiu, esperando "Aplicar". */
   resolucao?: ResolucaoNoCombate;

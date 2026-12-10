@@ -1,6 +1,7 @@
 // O ataque na mesa (issue 235): a janela de atacar (alvo, arma, modificadores), a de reagir (para quem
 // foi atacado) e a de resolução do mestre no modo assistido ("Aplicar −X PV"). O servidor rola e
-// calcula tudo; aqui só se escolhe e se mostra.
+// calcula tudo; aqui só se escolhe e se mostra. Com dados físicos, quem rola na mão informa os
+// valores antes de mandar: o jogador segue o modo da ficha; o mestre escolhe a cada rolagem.
 import { useState } from 'react';
 import {
   alcanceDoAtaque,
@@ -12,16 +13,28 @@ import {
   type ArmaOp2,
   type AtaqueNoCombate,
   type ComandoDaMesa,
+  type DadosInformados,
   type EstadoDoCombate,
   type FichaOp2,
   type ModoDeAutomacao,
   type ParticipanteDoCombate,
+  type PericiaOp2,
   type ReacaoOp2,
   type RespostaDoComando,
   type TokenNaMesa,
 } from '@membrana/shared';
-import { Button, Checkbox, Field, Input, Modal, Select, useToast } from '../ui/index.ts';
+import {
+  Button,
+  Checkbox,
+  Field,
+  Input,
+  Modal,
+  ModalDadosFisicos,
+  Select,
+  useToast,
+} from '../ui/index.ts';
 import { NADA_ARMADO, type Armados } from '../pages/Ficha/extras.ts';
+import { ModalDadosDaAmeaca } from './DadosDaAmeaca.tsx';
 import { ChipsDeGastos, gastosDaRolagem } from './GastosDaRolagem.tsx';
 import { textoDasRolagens, textoDoCalculo, textoDoDesfecho } from './textosDoAtaque.ts';
 
@@ -46,6 +59,77 @@ const NOMES_DO_ALCANCE = {
   medio: 'médio',
   longo: 'longo',
 } as const;
+
+/**
+ * Pede os dados físicos de uma rolagem: pela ficha do personagem (com o Ímpeto, as habilidades e a
+ * falha crítica) ou pelos dados do Escudo da ameaça. Sem DT: o teste oposto se decide no servidor.
+ */
+function PedirDados({
+  participante,
+  ficha,
+  periciaId,
+  gastos,
+  enviando,
+  aoEnviar,
+  aoCancelar,
+}: {
+  participante: ParticipanteDoCombate;
+  ficha: FichaOp2 | null;
+  periciaId: PericiaOp2;
+  gastos: ReturnType<typeof gastosDaRolagem>;
+  enviando: boolean;
+  aoEnviar: (dados: DadosInformados) => void;
+  aoCancelar: () => void;
+}) {
+  if (ficha) {
+    return (
+      <ModalDadosFisicos
+        ficha={ficha}
+        pedido={{ periciaId, dt: null, ...gastos }}
+        enviando={enviando}
+        ocultarVeredito
+        aoEnviar={(relato) => {
+          if (relato.resultado.modo !== 'dados') return;
+          aoEnviar({
+            valores: relato.resultado.valores,
+            ...(relato.falhaCritica && { falhaCritica: relato.falhaCritica }),
+          });
+        }}
+        aoCancelar={aoCancelar}
+      />
+    );
+  }
+  if (!participante.ficha) return null;
+  return (
+    <ModalDadosDaAmeaca
+      nome={participante.nome}
+      ficha={participante.ficha}
+      periciaId={periciaId}
+      enviando={enviando}
+      aoEnviar={(valores) => {
+        aoEnviar({ valores });
+      }}
+      aoCancelar={aoCancelar}
+    />
+  );
+}
+
+/** O mestre pode rolar na mão por quem tem com que rolar aqui: a ficha aberta ou a do Escudo. */
+const mestreRolaNaMao = (ficha: FichaOp2 | null, p: ParticipanteDoCombate | undefined) =>
+  !!ficha || !!p?.ficha;
+
+/** A escolha do mestre de rolar na mão. */
+function ChaveDaMao({ ligada, aoMudar }: { ligada: boolean; aoMudar: (v: boolean) => void }) {
+  return (
+    <Checkbox
+      label="Rolar na mão (dados físicos)"
+      checked={ligada}
+      onChange={(e) => {
+        aoMudar(e.target.checked);
+      }}
+    />
+  );
+}
 
 /** "3,2 quadrados" com uma casa. */
 export const formatarQuadrados = (q: number) =>
@@ -138,8 +222,12 @@ export function ModalAtaque({
   const [fraco, setFraco] = useState(false);
   const [cobertura, setCobertura] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  const [escolheuAMao, setEscolheuAMao] = useState(false);
+  const [pedindoDados, setPedindoDados] = useState(false);
 
   if (!atacante) return null;
+  const chaveDaMao = mestre && mestreRolaNaMao(ficha, atacante);
+  const naMao = mestre ? chaveDaMao && escolheuAMao : ficha?.modoDados === 'fisico';
   const golpe = escolha.startsWith('g') ? golpes[Number(escolha.slice(1))] : undefined;
   const arma =
     escolha === 'outra'
@@ -154,7 +242,7 @@ export function ModalAtaque({
   const bonus = Number(bonusDano);
   const bonusValido = Number.isInteger(bonus) && bonus >= -20 && bonus <= 40;
 
-  async function atacar() {
+  async function atacar(dadosFisicos?: DadosInformados) {
     if (!alvo || !bonusValido) return;
     setEnviando(true);
     const r = await enviar({
@@ -166,6 +254,7 @@ export function ModalAtaque({
       ...(fraco && { fracoAoElemento: true }),
       ...(cobertura && ehADistancia(arma) && { cobertura: true }),
       ...gastosDaRolagem(ficha, periciaDoAtaque, armados),
+      ...(dadosFisicos && { dadosFisicos }),
     });
     setEnviando(false);
     if (!r.ok) {
@@ -173,6 +262,22 @@ export function ModalAtaque({
       return;
     }
     onClose();
+  }
+
+  if (open && pedindoDados) {
+    return (
+      <PedirDados
+        participante={atacante}
+        ficha={ficha}
+        periciaId={periciaDoAtaque}
+        gastos={gastosDaRolagem(ficha, periciaDoAtaque, armados)}
+        enviando={enviando}
+        aoEnviar={(dados) => void atacar(dados)}
+        aoCancelar={() => {
+          setPedindoDados(false);
+        }}
+      />
+    );
   }
 
   return (
@@ -189,7 +294,10 @@ export function ModalAtaque({
             variant="primary"
             loading={enviando}
             disabled={!alvo || !bonusValido || alcance?.dentro === false}
-            onClick={() => void atacar()}
+            onClick={() => {
+              if (naMao) setPedindoDados(true);
+              else void atacar();
+            }}
           >
             Atacar
           </Button>
@@ -337,6 +445,7 @@ export function ModalAtaque({
             aoMudar={setArmados}
           />
         )}
+        {chaveDaMao && <ChaveDaMao ligada={escolheuAMao} aoMudar={setEscolheuAMao} />}
       </div>
     </Modal>
   );
@@ -350,6 +459,7 @@ export function JanelaDeReacao({
   ataque,
   enviar,
   ficha = null,
+  mestre = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -358,10 +468,17 @@ export function JanelaDeReacao({
   enviar: Enviar;
   /** A ficha de quem reage, para gastar Ímpeto e habilidades na rolagem (issue 236). */
   ficha?: FichaOp2 | null;
+  /** O mestre escolhe se rola na mão; o jogador segue o modo da ficha. */
+  mestre?: boolean;
 }) {
   const avisos = useToast();
   const [enviando, setEnviando] = useState<ReacaoOp2 | null>(null);
   const [armados, setArmados] = useState<Armados>(NADA_ARMADO);
+  const [escolheuAMao, setEscolheuAMao] = useState(false);
+  const [pedindoDados, setPedindoDados] = useState<ReacaoOp2 | null>(null);
+  const quemReage = combate.participantes.find((p) => p.id === ataque.alvoId);
+  const chaveDaMao = mestre && mestreRolaNaMao(ficha, quemReage);
+  const naMao = mestre ? chaveDaMao && escolheuAMao : ficha?.modoDados === 'fisico';
   const pericias = ataque.reacoes.flatMap((r) => {
     const p = periciaDaReacao(r);
     return p ? [p] : [];
@@ -370,16 +487,38 @@ export function JanelaDeReacao({
   const atacante = nome(ataque.atacanteId) ?? 'Alguém';
   const alvo = nome(ataque.alvoId) ?? 'o alvo';
 
-  async function reagir(reacao: ReacaoOp2) {
+  async function reagir(reacao: ReacaoOp2, dadosFisicos?: DadosInformados) {
     setEnviando(reacao);
     const r = await enviar({
       type: 'combat.attackReact',
       ataqueId: ataque.id,
       reacao,
       ...gastosDaRolagem(ficha, periciaDaReacao(reacao), armados),
+      ...(dadosFisicos && { dadosFisicos }),
     });
     setEnviando(null);
-    if (!r.ok) avisos.show({ type: 'err', title: 'Reação recusada', text: r.motivo });
+    if (!r.ok) {
+      avisos.show({ type: 'err', title: 'Reação recusada', text: r.motivo });
+      return;
+    }
+    setPedindoDados(null);
+  }
+
+  const periciaPedida = pedindoDados && periciaDaReacao(pedindoDados);
+  if (open && pedindoDados && periciaPedida && quemReage) {
+    return (
+      <PedirDados
+        participante={quemReage}
+        ficha={ficha}
+        periciaId={periciaPedida}
+        gastos={gastosDaRolagem(ficha, periciaPedida, armados)}
+        enviando={enviando !== null}
+        aoEnviar={(dados) => void reagir(pedindoDados, dados)}
+        aoCancelar={() => {
+          setPedindoDados(null);
+        }}
+      />
+    );
   }
 
   return (
@@ -398,7 +537,10 @@ export function JanelaDeReacao({
               className="ataque-reacao"
               loading={enviando === r}
               disabled={enviando !== null}
-              onClick={() => void reagir(r)}
+              onClick={() => {
+                if (naMao && periciaDaReacao(r)) setPedindoDados(r);
+                else void reagir(r);
+              }}
             >
               <span className="col" style={{ alignItems: 'flex-start', gap: 2 }}>
                 <b>{NOMES_DAS_REACOES[r]}</b>
@@ -409,6 +551,9 @@ export function JanelaDeReacao({
         </div>
         {ficha && pericias.length > 0 && (
           <ChipsDeGastos ficha={ficha} pericias={pericias} armados={armados} aoMudar={setArmados} />
+        )}
+        {chaveDaMao && pericias.length > 0 && (
+          <ChaveDaMao ligada={escolheuAMao} aoMudar={setEscolheuAMao} />
         )}
       </div>
     </Modal>

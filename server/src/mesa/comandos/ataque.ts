@@ -8,8 +8,13 @@
 //     ajustar o valor. Automático: o dano entra na hora. Manual: o fluxo fica desligado.
 //   - Ímpeto e habilidades (#236): quem ataca escolhe ao declarar, quem reage ao reagir; são
 //     conferidos na hora e gastos na rolagem. Cada reação conta para o alvo (sem limite).
+//   - Dados físicos: quem rola na mão informa os valores no próprio comando (quem ataca ao declarar,
+//     quem reage ao reagir). O jogador segue o modo da ficha e a opção do caso, como no
+//     `test.report`; o mestre informa quando quiser, também pelas ameaças. Os dados do ataque
+//     esperam a reação no estado (só o mestre os vê) e entram na resolução no lugar do sorteio.
 import {
   type ArmaOp2,
+  type DadosInformados,
   alcanceDoAtaque,
   DESARMADO,
   DT_ATAQUE_BLOQUEADO,
@@ -21,8 +26,11 @@ import {
   podeConduzirMesa,
   prepararTeste,
   reacoesPossiveis,
+  registrarTesteInformado,
+  type RelatoDeTesteOp2,
   resolverAtaque,
   resolverTeste,
+  resolverTesteInformado,
   testarPericia,
   testeDeAmeaca,
   type AtaqueNoCombate,
@@ -102,6 +110,68 @@ function distanciaEntre(
   return Math.hypot(tb.x - ta.x, tb.y - ta.y) / celula;
 }
 
+/** Os dados informados no formato do teste com dados físicos (`test.report`). */
+const relatoDos = (dados: DadosInformados): RelatoDeTesteOp2 => ({
+  resultado: { modo: 'dados', valores: dados.valores },
+  ...(dados.falhaCritica && { falhaCritica: dados.falhaCritica }),
+});
+
+function pelaRegra<T>(regra: () => T): T {
+  try {
+    return regra();
+  } catch (erro) {
+    if (erro instanceof ErroDeRegra) throw new Recusa(erro.message);
+    throw erro;
+  }
+}
+
+/**
+ * Confere, antes de gravar qualquer coisa, se a rolagem pode (ou precisa) vir de dados físicos e se
+ * os valores servem para os dados do teste. O jogador segue o modo da ficha e a opção do caso; o
+ * mestre rola na mão quando quiser.
+ */
+function conferirDados(
+  ctx: Contexto,
+  p: ParticipanteDoCombate,
+  periciaId: PericiaOp2,
+  gastos: GastosDaRolagem,
+  dados: DadosInformados | undefined,
+) {
+  const noCaso = p.personagemId ? ctx.fichaNoCaso(p.personagemId) : null;
+  if (noCaso) {
+    const ficha = migrarFicha(noCaso.ficha);
+    if (!ehMestre(ctx)) {
+      if (!dados && ficha.modoDados === 'fisico') {
+        throw new Recusa(
+          'Esta ficha está no modo de dados físicos: role na mão e informe os dados.',
+        );
+      }
+      if (dados && ficha.modoDados !== 'fisico') {
+        throw new Recusa('Esta ficha está no modo de dados virtuais: quem rola é o app.');
+      }
+      if (dados && !noCaso.dadosFisicos) {
+        throw new Recusa(
+          'O mestre deste caso não permite dados físicos. Troque a ficha para dados virtuais.',
+        );
+      }
+    }
+    if (dados) {
+      pelaRegra(() =>
+        registrarTesteInformado(
+          ficha,
+          { periciaId, dt: null, ...soOsGastos(gastos) },
+          relatoDos(dados),
+        ),
+      );
+    }
+    return;
+  }
+  if (!dados || !p.ficha) return;
+  if (dados.falhaCritica) throw new Recusa('A ameaça não rola a tabela de falha crítica.');
+  const ficha = p.ficha;
+  pelaRegra(() => resolverTesteInformado(testeDeAmeaca(ficha, periciaId, null), dados.valores));
+}
+
 /** Tem com que rolar: personagem com ficha no caso ou ameaça com os dados do Escudo. */
 function podeRolar(ctx: Contexto, p: ParticipanteDoCombate): boolean {
   return (p.personagemId !== null && ctx.fichaNoCaso(p.personagemId) !== null) || !!p.ficha;
@@ -115,7 +185,8 @@ function exigirQuePossaRolar(ctx: Contexto, p: ParticipanteDoCombate) {
 
 /**
  * Rola uma perícia do participante. Personagem: pela ficha, com tudo o que `test.resolve` faz
- * (gasta e ganha Ímpeto, falha crítica, registro). Ameaça: os dados do Escudo, sem gravar nada.
+ * (gasta e ganha Ímpeto, falha crítica, registro). Ameaça: os dados do Escudo, sem gravar nada. Com
+ * os dados físicos, valem os valores informados (como no `test.report`), e nada é sorteado.
  */
 function rolar(
   ctx: Contexto,
@@ -123,25 +194,22 @@ function rolar(
   periciaId: PericiaOp2,
   dt: number | null,
   gastos: GastosDaRolagem = {},
+  dados?: DadosInformados,
 ): { rolagem: RolagemDoAtaque; eventos: EventoDaMesaSemSeq[]; testeId: string | null } {
   const noCaso = p.personagemId ? ctx.fichaNoCaso(p.personagemId) : null;
   if (p.personagemId && noCaso) {
     const personagemId = p.personagemId;
-    let teste;
-    try {
-      teste = testarPericia(
-        migrarFicha(noCaso.ficha),
-        { periciaId, dt, ...soOsGastos(gastos) },
-        ctx.sorteio,
-      );
-    } catch (erro) {
-      if (erro instanceof ErroDeRegra) throw new Recusa(erro.message);
-      throw erro;
-    }
+    const ficha = migrarFicha(noCaso.ficha);
+    const pedido = { periciaId, dt, ...soOsGastos(gastos) };
+    const teste = pelaRegra(() =>
+      dados
+        ? registrarTesteInformado(ficha, pedido, relatoDos(dados))
+        : testarPericia(ficha, pedido, ctx.sorteio),
+    );
     const registro = ctx.gravarTeste({
       personagemId,
       autorId: ctx.quem.id,
-      origem: 'virtual',
+      origem: dados ? 'fisico' : 'virtual',
       periciaId,
       teste,
     });
@@ -158,9 +226,9 @@ function rolar(
   // exigirQuePossaRolar já garantiu a ficha da ameaça.
   const ficha = p.ficha;
   if (!ficha) throw new Recusa(`${p.nome} não tem ficha para rolar.`);
-  const { total, ra, rb, veredito } = resolverTeste(
-    testeDeAmeaca(ficha, periciaId, dt),
-    ctx.sorteio,
+  const teste = testeDeAmeaca(ficha, periciaId, dt);
+  const { total, ra, rb, veredito } = pelaRegra(() =>
+    dados ? resolverTesteInformado(teste, dados.valores) : resolverTeste(teste, ctx.sorteio),
   );
   return { rolagem: { total, ra, rb, veredito }, eventos: [], testeId: null };
 }
@@ -191,6 +259,7 @@ function resolver(
   ataque: AtaqueNoCombate,
   reacao: AtaqueNoCombate['reacoes'][number],
   gastosDaDefesa: GastosDaRolagem = {},
+  dadosDaDefesa?: DadosInformados,
 ): EventoDaMesaSemSeq[] {
   const atacante = comVidaDaFicha(ctx, participante(combate, ataque.atacanteId));
   const alvo = comVidaDaFicha(ctx, participante(combate, ataque.alvoId));
@@ -206,7 +275,7 @@ function resolver(
   let defesa: RolagemDoAtaque | null = null;
   let testeDaDefesa: string | null = null;
   if (periciaDaDefesa) {
-    const d = rolar(ctx, alvo, periciaDaDefesa, null, gastosDaDefesa);
+    const d = rolar(ctx, alvo, periciaDaDefesa, null, gastosDaDefesa, dadosDaDefesa);
     defesa = d.rolagem;
     testeDaDefesa = d.testeId;
     eventos.push(...d.eventos);
@@ -216,7 +285,7 @@ function resolver(
     : ehADistancia(ataque.arma) && ataque.cobertura
       ? DT_COBERTURA_PARCIAL
       : DT_ATAQUE_BLOQUEADO;
-  const a = rolar(ctx, atacante, periciaDoAtaque, dtDoAtaque, ataque);
+  const a = rolar(ctx, atacante, periciaDoAtaque, dtDoAtaque, ataque, ataque.dadosFisicos);
   eventos.push(...a.eventos);
   if (testeDaDefesa) {
     const julgado = ctx.julgarTeste(testeDaDefesa, a.rolagem.total);
@@ -364,7 +433,9 @@ export const tratadoresDeAtaque: Tratadores = {
     }
     exigirQuePossaRolar(ctx, atacante);
     const gastos = soOsGastos(cmd);
-    conferirGastos(ctx, atacante, ehADistancia(arma) ? 'pontaria' : 'luta', gastos);
+    const periciaDoAtaque = ehADistancia(arma) ? 'pontaria' : 'luta';
+    conferirGastos(ctx, atacante, periciaDoAtaque, gastos);
+    conferirDados(ctx, atacante, periciaDoAtaque, gastos, cmd.dadosFisicos);
     // A arma que gasta carga (Rajada) precisa de carga; ela sai no fim, quando nada mais recusa.
     const cargaDe =
       arma.consomeCarga && arma.itemId && atacante.personagemId
@@ -394,6 +465,7 @@ export const tratadoresDeAtaque: Tratadores = {
         condicoes: alvo.condicoes,
       }),
       ...gastos,
+      ...(cmd.dadosFisicos && { dadosFisicos: cmd.dadosFisicos }),
       fase: 'reacao',
     };
     const carga = () =>
@@ -415,7 +487,15 @@ export const tratadoresDeAtaque: Tratadores = {
     if (!controla(ctx, alvo)) throw new Recusa(`Quem reage é quem joga com ${alvo.nome}.`);
     if (!ataque.reacoes.includes(cmd.reacao)) throw new Recusa('Essa reação não vale aqui.');
     const gastos = soOsGastos(cmd);
-    conferirGastos(ctx, alvo, periciaDaReacao(cmd.reacao), gastos);
+    const periciaDaDefesa = periciaDaReacao(cmd.reacao);
+    conferirGastos(ctx, alvo, periciaDaDefesa, gastos);
+    if (periciaDaDefesa) {
+      conferirDados(ctx, alvo, periciaDaDefesa, gastos, cmd.dadosFisicos);
+    } else if (cmd.dadosFisicos) {
+      throw new Recusa(
+        `${cmd.reacao === 'nenhuma' ? 'Sem reação' : 'Bloquear não rola'}: não há dados a informar.`,
+      );
+    }
     // A reação conta para o alvo até a próxima vez dele (sem limite: Cap. 4, "quando provocada").
     const comReacao: EstadoDoCombate =
       cmd.reacao === 'nenhuma'
@@ -426,7 +506,7 @@ export const tratadoresDeAtaque: Tratadores = {
               p.id === alvo.id ? { ...p, reacoes: (p.reacoes ?? 0) + 1 } : p,
             ),
           };
-    return resolver(ctx, comReacao, ataque, cmd.reacao, gastos);
+    return resolver(ctx, comReacao, ataque, cmd.reacao, gastos, cmd.dadosFisicos);
   },
 
   'combat.attackApply'(ctx, cmd) {
