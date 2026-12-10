@@ -195,8 +195,10 @@ describe('conexão', () => {
       combate: { ...combate, turno: { acaoImportante: true, inicio: null } },
       seq: 2,
     });
-    expect(await screen.findByText('Ação usada')).toBeDefined();
+    // Na etiqueta do topo e na pílula da HUD do turno (issue 236).
+    expect(await screen.findAllByText('Ação usada')).toHaveLength(2);
     expect(screen.queryByText('Sua vez')).toBeNull();
+    expect(screen.getByRole('region', { name: 'Turno no combate' })).toBeDefined();
   });
 
   it('recusada pelo servidor: diz por quê e leva de volta à Central', async () => {

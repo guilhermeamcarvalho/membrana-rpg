@@ -1,7 +1,8 @@
 // O teste de uma ameaça do Escudo (#94): o dado do atributo e o da perícia, contra a DT, com a
 // mesma `resolverTeste` dos jogadores. A ficha da ameaça só tem algumas perícias; as outras são d4.
 import type { Dado } from '../dados.ts';
-import type { FichaDeAmeaca } from '../../schemas/escudo.ts';
+import type { FichaDeAmeaca, GolpeDaAmeaca } from '../../schemas/escudo.ts';
+import type { ArmaOp2 } from './ataque.ts';
 import { atributoDaPericia, type PericiaOp2 } from './pericias.ts';
 import type { TesteOp2 } from './teste.ts';
 
@@ -39,3 +40,6 @@ export function testeDeAmeaca(
     periciaId,
   };
 }
+
+/** O golpe da ameaça como a arma do ataque (#236): mesma resolução que a de um personagem. */
+export const armaDoGolpe = (golpe: GolpeDaAmeaca): ArmaOp2 => ({ ...golpe, dispersa: false });

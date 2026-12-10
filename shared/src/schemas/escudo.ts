@@ -17,8 +17,24 @@ export interface FichaDeAmeaca {
   pvMax: number;
   pdMax: number;
   rd?: number | undefined;
+  /** Texto livre: o que não cabe num golpe (dano mental, alvos duplos, efeitos). */
   ataques?: string | undefined;
+  /** Os golpes que a mesa rola (#236): cada um vira a arma do ataque. */
+  golpes?: GolpeDaAmeaca[] | undefined;
   patamar?: 'capanga' | 'tenente' | 'chefe' | undefined;
+}
+
+/**
+ * Um golpe da ameaça (#236, Cap. 8 "Ataques"): o teste é Físico + Luta ou Mente + Pontaria, pelo
+ * alcance, e o dano é RA (ou RB) + bônus, como numa arma.
+ */
+export interface GolpeDaAmeaca {
+  nome: string;
+  base: 'RA' | 'RB';
+  bonus: number;
+  alcance: 'corpo' | 'curto' | 'medio' | 'longo';
+  /** Corpo a corpo: até quantos quadrados alcança. */
+  quadrados: number;
 }
 
 export interface BlocoDoEscudo {
@@ -65,6 +81,14 @@ const textoId = z.string().trim().min(1).max(64);
 const tituloCurto = z.string().trim().min(1, { error: 'Escreva um título.' }).max(120);
 const textoBloco = z.string().max(4000);
 
+export const esquemaGolpeDaAmeaca = z.object({
+  nome: z.string().trim().min(1).max(60),
+  base: z.enum(['RA', 'RB']),
+  bonus: z.int().min(-20).max(40),
+  alcance: z.enum(['corpo', 'curto', 'medio', 'longo']),
+  quadrados: z.int().min(1).max(5),
+});
+
 export const esquemaFichaDeAmeaca = z.object({
   fisico: esquemaDado,
   mente: esquemaDado,
@@ -80,6 +104,7 @@ export const esquemaFichaDeAmeaca = z.object({
   pdMax: z.number().int().min(0).max(999),
   rd: z.number().int().min(0).max(99).optional(),
   ataques: z.string().max(1000).optional(),
+  golpes: z.array(esquemaGolpeDaAmeaca).max(6).optional(),
   patamar: z.enum(['capanga', 'tenente', 'chefe']).optional(),
 });
 

@@ -1,0 +1,275 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  DESARMADO,
+  fichaDoDavi,
+  RITUAIS_OP2,
+  type EstadoDoCombate,
+  type FichaDeAmeaca,
+  type ParticipanteDoCombate,
+  type TokenNaMesa,
+} from '@membrana/shared';
+import { ToastProvider } from '../ui/index.ts';
+import { HudCombate, type Mira } from './HudCombate.tsx';
+
+afterEach(cleanup);
+
+const FACA = { ...DESARMADO, nome: 'Faca', base: 'RA' as const, bonus: 1 };
+const GARRAS = { nome: 'Garras', base: 'RA', bonus: 3, alcance: 'corpo', quadrados: 1 } as const;
+
+const FICHA_ZUMBI: FichaDeAmeaca = {
+  fisico: 'd8',
+  mente: 'd4',
+  emocao: 'd4',
+  acrobacia: 'd4',
+  luta: 'd8',
+  pontaria: 'd4',
+  pvMax: 8,
+  pdMax: 0,
+  golpes: [GARRAS],
+};
+
+const DAVI: ParticipanteDoCombate = {
+  id: 'p_davi',
+  tipo: 'jogador',
+  nome: 'Davi',
+  tokenId: 'tok_davi',
+  donoId: 'usr_bia',
+  personagemId: 'chr_davi',
+  iniciativa: 12,
+  oculto: false,
+  incapacitado: false,
+  condicoes: [],
+  armas: [DESARMADO, FACA],
+  reacoes: 1,
+};
+const ZUMBI: ParticipanteDoCombate = {
+  ...DAVI,
+  id: 'p_zumbi',
+  tipo: 'npc',
+  nome: 'Zumbi',
+  tokenId: 'tok_z',
+  donoId: null,
+  personagemId: null,
+  armas: [],
+  reacoes: 0,
+  ficha: FICHA_ZUMBI,
+};
+
+const combate = (turnoIndex: number, extra: Partial<EstadoDoCombate> = {}): EstadoDoCombate => ({
+  ativo: true,
+  rodada: 1,
+  turnoIndex,
+  participantes: [DAVI, ZUMBI],
+  turno: { acaoImportante: false, inicio: null },
+  ...extra,
+});
+
+const token = (id: string, x: number): TokenNaMesa =>
+  ({
+    id,
+    x,
+    y: 25,
+    nome: id,
+    tamanho: 1,
+    oculto: false,
+    donoId: null,
+    imagem: null,
+  }) as TokenNaMesa;
+
+const RITUAL = (() => {
+  const r = RITUAIS_OP2.find((x) => x.circulo === 1 && x.elemento !== 'medo');
+  if (!r) throw new Error('Sem ritual de 1º círculo nos dados.');
+  return r;
+})();
+
+function montar(
+  c: EstadoDoCombate,
+  {
+    mestre = false,
+    mira = null,
+    ficha = { ...fichaDoDavi(), impeto: 2, nex: 1, rituais: [RITUAL.id] },
+  }: { mestre?: boolean; mira?: Mira | null; ficha?: ReturnType<typeof fichaDoDavi> | null } = {},
+) {
+  const enviar = vi.fn().mockResolvedValue({ ok: true });
+  const aoMirar = vi.fn();
+  render(
+    <ToastProvider>
+      <HudCombate
+        combate={c}
+        tokens={[token('tok_davi', 25), token('tok_z', 75)]}
+        celula={50}
+        mestre={mestre}
+        meuId={mestre ? 'usr_m' : 'usr_bia'}
+        meuPersonagemId={mestre ? null : 'chr_davi'}
+        ficha={ficha}
+        celular={false}
+        mira={mira}
+        aoMirar={aoMirar}
+        enviar={enviar}
+      />
+    </ToastProvider>,
+  );
+  return { enviar, aoMirar, hud: screen.getByRole('region', { name: 'Turno no combate' }) };
+}
+
+describe('HUD do jogador (issue 236)', () => {
+  it('na vez: orçamento do turno, armas, rituais, Ímpeto e encerrar turno', () => {
+    const { enviar, aoMirar, hud } = montar(combate(0));
+    expect(within(hud).getByText('Ação livre')).toBeTruthy();
+    expect(within(hud).getByText('Movimento 6/6')).toBeTruthy();
+    expect(within(hud).getByText('Reações 1')).toBeTruthy();
+
+    fireEvent.click(within(hud).getByRole('button', { name: /\+d4/ }));
+    fireEvent.click(within(hud).getByRole('button', { name: 'Atacar com Faca' }));
+    expect(aoMirar).toHaveBeenCalledWith({
+      atacanteId: 'p_davi',
+      arma: { tipo: 'arma', indice: 1 },
+      impeto: true,
+    });
+
+    fireEvent.click(within(hud).getByRole('button', { name: 'Encerrar turno' }));
+    expect(enviar).toHaveBeenCalledWith({ type: 'combat.finishTurn' });
+  });
+
+  it('com a ação usada e o token já andando, mostra o que sobrou', () => {
+    const { hud } = montar(
+      combate(0, { turno: { acaoImportante: true, inicio: { x: 25, y: 25 } } }),
+    );
+    expect(within(hud).getByText('Ação usada')).toBeTruthy();
+    expect(within(hud).getByText('Movimento 6/6')).toBeTruthy();
+  });
+
+  it('os rituais abrem a janela de conjurar', () => {
+    const { hud } = montar(combate(0));
+    fireEvent.click(within(hud).getByRole('button', { name: 'Rituais' }));
+    expect(screen.getByRole('button', { name: `Conjurar ${RITUAL.nome}` })).toBeTruthy();
+  });
+
+  it('fora da vez: compacta, só as reações', () => {
+    const { hud } = montar(combate(1));
+    expect(within(hud).getByText('Reações 1')).toBeTruthy();
+    expect(within(hud).queryByRole('button', { name: 'Atacar com Faca' })).toBeNull();
+    expect(within(hud).queryByRole('button', { name: 'Encerrar turno' })).toBeNull();
+  });
+
+  it('com um ataque em andamento, as armas esperam', () => {
+    const { hud } = montar(
+      combate(0, { ataque: { id: 'atq_1' } as NonNullable<EstadoDoCombate['ataque']> }),
+    );
+    expect(within(hud).getByRole('button', { name: 'Atacar com Faca' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+  });
+
+  it('mirando: a dica e o cancelar; com o alvo escolhido, abre o ataque já preenchido', () => {
+    const mira: Mira = { atacanteId: 'p_davi', arma: { tipo: 'arma', indice: 1 }, impeto: false };
+    const { aoMirar, hud } = montar(combate(0), { mira });
+    expect(within(hud).getByText(/Clique no alvo/)).toBeTruthy();
+    fireEvent.click(within(hud).getByRole('button', { name: 'Cancelar mira' }));
+    expect(aoMirar).toHaveBeenCalledWith(null);
+    cleanup();
+
+    montar(combate(0), { mira: { ...mira, alvoId: 'p_zumbi' } });
+    const janela = screen.getByRole('dialog', { name: 'Davi ataca' });
+    expect(within(janela).getByRole('combobox', { name: 'Alvo' })).toHaveProperty(
+      'value',
+      'p_zumbi',
+    );
+    expect(within(janela).getByRole('combobox', { name: 'Arma' })).toHaveProperty('value', '1');
+  });
+});
+
+describe('HUD do mestre (issue 236)', () => {
+  it('na vez da ameaça: os golpes da ficha e o próximo turno', () => {
+    const { enviar, aoMirar, hud } = montar(combate(1), { mestre: true, ficha: null });
+    fireEvent.click(within(hud).getByRole('button', { name: 'Atacar com Garras' }));
+    expect(aoMirar).toHaveBeenCalledWith({
+      atacanteId: 'p_zumbi',
+      arma: { tipo: 'golpe', indice: 0 },
+      impeto: false,
+    });
+    fireEvent.click(within(hud).getByRole('button', { name: 'Próximo turno' }));
+    expect(enviar).toHaveBeenCalledWith({ type: 'combat.nextTurn' });
+  });
+
+  it('ameaça sem golpes: um Atacar que abre a arma descrita', () => {
+    const semGolpes = { ...ZUMBI, ficha: { ...FICHA_ZUMBI, golpes: [] } };
+    const { aoMirar, hud } = montar(
+      { ...combate(1), participantes: [DAVI, semGolpes] },
+      { mestre: true, ficha: null },
+    );
+    fireEvent.click(within(hud).getByRole('button', { name: 'Atacar' }));
+    expect(aoMirar).toHaveBeenCalledWith({
+      atacanteId: 'p_zumbi',
+      arma: { tipo: 'outra' },
+      impeto: false,
+    });
+  });
+
+  it('na vez de um jogador, a HUD do mestre não aparece', () => {
+    render(
+      <ToastProvider>
+        <HudCombate
+          combate={combate(0)}
+          tokens={[]}
+          celula={50}
+          mestre
+          meuId="usr_m"
+          meuPersonagemId={null}
+          ficha={null}
+          celular={false}
+          mira={null}
+          aoMirar={vi.fn()}
+          enviar={vi.fn()}
+        />
+      </ToastProvider>,
+    );
+    expect(screen.queryByRole('region', { name: 'Turno no combate' })).toBeNull();
+  });
+});
+
+describe('sem mapa para mirar', () => {
+  it('sem o token de quem ataca no mapa, a arma abre o ataque direto, com a lista de alvos', () => {
+    const enviar = vi.fn();
+    const aoMirar = vi.fn();
+    render(
+      <ToastProvider>
+        <HudCombate
+          combate={combate(0)}
+          tokens={[]}
+          celula={0}
+          mestre={false}
+          meuId="usr_bia"
+          meuPersonagemId="chr_davi"
+          ficha={null}
+          celular={false}
+          mira={null}
+          aoMirar={aoMirar}
+          enviar={enviar}
+        />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Atacar com Faca' }));
+    expect(aoMirar).toHaveBeenCalledWith({
+      atacanteId: 'p_davi',
+      arma: { tipo: 'arma', indice: 1 },
+      impeto: false,
+      alvoId: null,
+    });
+  });
+
+  it('com alvo nulo, o ataque abre sem a dica da mira', () => {
+    montar(combate(0), {
+      mira: {
+        atacanteId: 'p_davi',
+        arma: { tipo: 'arma', indice: 1 },
+        impeto: false,
+        alvoId: null,
+      },
+    });
+    expect(screen.queryByText(/Clique no alvo/)).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Davi ataca' })).toBeTruthy();
+  });
+});
