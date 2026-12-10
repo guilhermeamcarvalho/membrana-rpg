@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
   DESARMADO,
+  fichaDoDavi,
   type AtaqueNoCombate,
   type EstadoDoCombate,
   type ParticipanteDoCombate,
@@ -213,6 +214,139 @@ describe('reação e resolução', () => {
     fireEvent.click(descartar);
     await waitFor(() => {
       expect(enviar).toHaveBeenLastCalledWith({ type: 'combat.attackCancel', ataqueId: 'atq_1' });
+    });
+  });
+});
+
+describe('atacar pela HUD (issue 236)', () => {
+  const GARRAS = { nome: 'Garras', base: 'RA', bonus: 3, alcance: 'corpo', quadrados: 1 } as const;
+  const COM_GOLPES: EstadoDoCombate = {
+    ...COMBATE,
+    participantes: COMBATE.participantes.map((p) =>
+      p.id === 'p_zumbi'
+        ? {
+            ...p,
+            ficha: {
+              fisico: 'd8',
+              mente: 'd4',
+              emocao: 'd4',
+              acrobacia: 'd4',
+              luta: 'd8',
+              pontaria: 'd4',
+              pvMax: 8,
+              pdMax: 0,
+              golpes: [GARRAS],
+            },
+          }
+        : p,
+    ),
+  };
+
+  it('os golpes da ameaça entram como armas, e o escolhido vai descrito', async () => {
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    comToast(
+      <ModalAtaque
+        open
+        onClose={vi.fn()}
+        combate={COM_GOLPES}
+        atacanteId="p_zumbi"
+        mestre
+        tokens={[]}
+        celula={50}
+        enviar={enviar}
+        golpeInicial={0}
+      />,
+    );
+    expect(screen.getByRole('option', { name: /Garras · RA\+3/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Atacar' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalled();
+    });
+    expect(enviar.mock.calls[0]?.[0]).toEqual({
+      type: 'combat.attackDeclare',
+      atacanteId: 'p_zumbi',
+      alvoId: 'p_davi',
+      arma: { ...GARRAS, dispersa: false },
+    });
+  });
+
+  it('a mira já traz o alvo, e o Ímpeto e a habilidade da ficha vão na rolagem', async () => {
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    const ficha = { ...fichaDoDavi(), ocupacao: 'Soldado', impeto: 2 };
+    const combate: EstadoDoCombate = {
+      ...COMBATE,
+      participantes: [
+        ...COMBATE.participantes,
+        {
+          ...BASE,
+          id: 'p_cao',
+          tipo: 'npc',
+          nome: 'Cão',
+          tokenId: 'tok_c',
+          donoId: null,
+          personagemId: null,
+        },
+      ],
+    };
+    comToast(
+      <ModalAtaque
+        open
+        onClose={vi.fn()}
+        combate={combate}
+        atacanteId="p_davi"
+        mestre={false}
+        tokens={[]}
+        celula={50}
+        enviar={enviar}
+        alvoInicial="p_cao"
+        ficha={ficha}
+        armadosIniciais={{ impeto: true, habilidades: [] }}
+      />,
+    );
+    expect(screen.getByRole('button', { name: /Ímpeto|\+d4/, pressed: true })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Em posição/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Atacar' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalled();
+    });
+    expect(enviar.mock.calls[0]?.[0]).toMatchObject({
+      alvoId: 'p_cao',
+      impeto: true,
+      habilidades: ['em-posicao'],
+    });
+  });
+});
+
+describe('reagir gastando (issue 236)', () => {
+  it('o Ímpeto ligado vai na reação que rola; Não reagir não leva gasto', async () => {
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    comToast(
+      <JanelaDeReacao
+        open
+        onClose={vi.fn()}
+        combate={COMBATE}
+        ataque={ATAQUE}
+        enviar={enviar}
+        ficha={{ ...fichaDoDavi(), impeto: 2 }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /\+d4/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Esquivar/ }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'combat.attackReact',
+        ataqueId: 'atq_1',
+        reacao: 'esquivar',
+        impeto: true,
+      });
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Não reagir/ }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenLastCalledWith({
+        type: 'combat.attackReact',
+        ataqueId: 'atq_1',
+        reacao: 'nenhuma',
+      });
     });
   });
 });

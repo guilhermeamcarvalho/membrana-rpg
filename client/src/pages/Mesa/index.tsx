@@ -72,6 +72,8 @@ import { PainelLateral, type AbaLateral } from './PainelLateral.tsx';
 import { TrilhaNoTopo } from '../../mesa/trilha/TrilhaNoTopo.tsx';
 import { TrilhaDaCena } from '../../mesa/TrilhaDaCena.tsx';
 import { ehMinhaVez, turnoAtual } from '../../mesa/turno.ts';
+import { HudCombate, useFichaDoPersonagem, type Mira } from '../../mesa/HudCombate.tsx';
+import { participanteNoPonto } from '../../mesa/hud.ts';
 import { vidaPorToken } from '../../mesa/vidaNoToken.ts';
 import { useAmeacasDoEscudo } from '../../mesa/ameacas.ts';
 import { AvisoSoNoComputador } from '../../mesa/celular/Aviso.tsx';
@@ -178,6 +180,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   // O pop-up do resultado: só para quem rolou, e some depois de visto.
   const [seqRevelacaoFechada, setSeqRevelacaoFechada] = useState(0);
   const [escolhendoGrupo, setEscolhendoGrupo] = useState(false);
+  // A mira da HUD do turno (issue 236): o próximo clique no mapa escolhe o alvo do ataque.
+  const [mira, setMira] = useState<Mira | null>(null);
   const [prepararAberto, setPrepararAberto] = useState(true);
   const [escolhendoPoi, setEscolhendoPoi] = useState<((ponto: Ponto) => void) | null>(null);
   const [escolhendoPista, setEscolhendoPista] = useState<((ponto: Ponto) => void) | null>(null);
@@ -346,7 +350,9 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
       const alvo = e.target as HTMLElement | null;
       if (alvo && ['INPUT', 'TEXTAREA', 'SELECT'].includes(alvo.tagName)) return;
       if (e.key === 'Escape') {
-        if (
+        if (mira) {
+          setMira(null);
+        } else if (
           escolhendoGrupo ||
           escolhendoPoi ||
           escolhendoPista ||
@@ -422,6 +428,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     visao,
     mestre,
     temMapa,
+    mira,
     escolhendoGrupo,
     escolhendoPoi,
     escolhendoPista,
@@ -525,6 +532,14 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const turnoTokenId = participanteDaVez?.tokenId ?? null;
   const vidas = useMemo(() => vidaPorToken(combate), [combate]);
   const meuTurnoCombate = !mestre && ehMinhaVez(combate, meuId, detalhe?.meuPersonagem?.id ?? null);
+  // A ficha do jogador para a HUD e para gastar na rolagem do ataque e da reação (issue 236).
+  const meuPersonagemId = detalhe?.meuPersonagem?.id ?? null;
+  const minhaFicha = useFichaDoPersonagem(
+    mestre ? null : meuPersonagemId,
+    meuPersonagemId ? (mesa.versaoPersonagens[meuPersonagemId] ?? 0) : 0,
+  );
+  // A mira só vale enquanto é a vez de quem mira: o turno passou, ela some.
+  const miraAtiva = mira && participanteDaVez?.id === mira.atacanteId ? mira : null;
   const acaoDoTurnoUsada = combate !== null && turnoAtual(combate).acaoImportante;
 
   const alvosVerComo = useMemo(
@@ -868,6 +883,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               membros={detalhe?.membros ?? []}
               personagens={personagens}
               ameacas={ameacasDoEscudo}
+              ficha={minhaFicha}
               enviar={enviar}
             />
           )}
@@ -1087,7 +1103,18 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                             setEscolhendoPassagem(null);
                             aoClicar(ponto);
                           }
-                        : null
+                        : combate && miraAtiva && miraAtiva.alvoId === undefined
+                          ? (ponto) => {
+                              const alvo = participanteNoPonto(
+                                combate,
+                                comMapaPalco.tokens,
+                                ponto,
+                                comMapaPalco.mapa.grade.celula,
+                                miraAtiva.atacanteId,
+                              );
+                              if (alvo) setMira({ ...miraAtiva, alvoId: alvo.id });
+                            }
+                          : null
               }
               aoSoltarImagem={(arquivo, ponto) => void aoSoltarImagem(arquivo, ponto, comMapaPalco)}
               pincelDoBreu={mestre && aberta?.id === 'breu' ? pincel : null}
@@ -1207,19 +1234,20 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
             />
           )}
 
-          {meuTurnoCombate && (
-            <div className="mesa-dica mesa-turno-banner" role="status">
-              <span className="small">
-                <b>É o seu turno!</b>
-              </span>
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => void enviar({ type: 'combat.finishTurn' })}
-              >
-                Encerrar meu turno
-              </Button>
-            </div>
+          {combate && visao && !vendoComo && (
+            <HudCombate
+              combate={combate}
+              tokens={visao.tokens}
+              celula={visao.mapa?.grade.celula ?? 0}
+              mestre={mestre}
+              meuId={meuId}
+              meuPersonagemId={meuPersonagemId}
+              ficha={minhaFicha}
+              celular={celular}
+              mira={miraAtiva}
+              aoMirar={setMira}
+              enviar={enviar}
+            />
           )}
 
           {/* Flutua sobre o mapa: uma faixa no fluxo empurraria o mapa bem na hora do clique. */}

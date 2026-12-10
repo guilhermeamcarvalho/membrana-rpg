@@ -2115,11 +2115,6 @@
   background: var(--red-a10);
 }
 
-.mesa-turno-banner {
-  border-color: var(--gold-a50);
-  background: var(--gold-a14);
-}
-
 .combate-modal-linha {
   padding: 6px 8px;
   border-radius: var(--r-sm);
@@ -2521,4 +2516,75 @@
   background: var(--panel-glass);
   box-shadow: var(--shadow-md);
   white-space: nowrap;
+}
+
+/* A HUD do turno (issue 236): no pé do mapa, ao centro, fora da coluna de ferramentas e do zoom. Com
+   ela, a legenda e os pedidos de passagem sobem uma linha. */
+.hud-combate {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  z-index: 7;
+  max-width: calc(100% - 2 * (var(--barra-l) + 64px));
+  padding: 6px 8px 6px 12px;
+  transform: translateX(-50%);
+  border: 1px solid var(--gold-a50);
+  border-radius: var(--r-lg);
+  background: var(--panel-glass);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-md);
+}
+
+.hud-combate.compacta {
+  border-color: var(--line-2);
+}
+
+.hud-linha {
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.hud-nome {
+  margin-right: 4px;
+  white-space: nowrap;
+}
+
+.hud-pilula {
+  padding: 2px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.hud-pilula.gasta {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.hud-divisor {
+  width: 1px;
+  height: 20px;
+  background: var(--line-2);
+}
+
+.mesa-palco:has(.hud-combate) .mesa-legenda,
+.mesa-palco:has(.hud-combate) .mesa-pedidos-passagem {
+  bottom: 72px;
+}
+
+@media (width <= 860px) {
+  .hud-combate {
+    bottom: calc(var(--barra-a) + 8px);
+    left: 8px;
+    max-width: none;
+    width: calc(100% - 16px);
+    transform: none;
+  }
+
+  .mesa-palco:has(.hud-combate) .mesa-legenda,
+  .mesa-palco:has(.hud-combate) .mesa-pedidos-passagem {
+    bottom: calc(var(--barra-a) + 72px);
+  }
 }

@@ -4,13 +4,16 @@
 import { useState } from 'react';
 import {
   alcanceDoAtaque,
+  armaDoGolpe,
   DESARMADO,
   ehADistancia,
   NOMES_DAS_REACOES,
+  periciaDaReacao,
   type ArmaOp2,
   type AtaqueNoCombate,
   type ComandoDaMesa,
   type EstadoDoCombate,
+  type FichaOp2,
   type ModoDeAutomacao,
   type ParticipanteDoCombate,
   type ReacaoOp2,
@@ -18,6 +21,8 @@ import {
   type TokenNaMesa,
 } from '@membrana/shared';
 import { Button, Checkbox, Field, Input, Modal, Select, useToast } from '../ui/index.ts';
+import { NADA_ARMADO, type Armados } from '../pages/Ficha/extras.ts';
+import { ChipsDeGastos, gastosDaRolagem } from './GastosDaRolagem.tsx';
 import { textoDasRolagens, textoDoCalculo, textoDoDesfecho } from './textosDoAtaque.ts';
 
 type Enviar = (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
@@ -81,6 +86,10 @@ export function ModalAtaque({
   celula,
   enviar,
   armaInicial,
+  golpeInicial,
+  alvoInicial,
+  ficha = null,
+  armadosIniciais = NADA_ARMADO,
 }: {
   open: boolean;
   onClose: () => void;
@@ -92,22 +101,38 @@ export function ModalAtaque({
   enviar: Enviar;
   /** A arma já escolhida (o "Atacar" de um item na aba Itens): índice em `armas`. */
   armaInicial?: number;
+  /** O golpe da ameaça já escolhido (a HUD do mestre, issue 236): índice em `ficha.golpes`. */
+  golpeInicial?: number;
+  /** O alvo já escolhido pela mira no mapa (issue 236). */
+  alvoInicial?: string;
+  /** A ficha de quem ataca, para gastar Ímpeto e habilidades na rolagem (issue 236). */
+  ficha?: FichaOp2 | null;
+  /** O que já vem ligado (o Ímpeto ligado na HUD). */
+  armadosIniciais?: Armados;
 }) {
   const avisos = useToast();
   const atacante = combate.participantes.find((p) => p.id === atacanteId);
   const alvos = combate.participantes.filter((p) => p.id !== atacanteId);
   const armas = atacante?.armas ?? [];
-  // Sem armas da ficha (ameaça), o mestre descreve a do ataque.
+  // Os golpes da ameaça (issue 236) entram como armas; sem nenhum, o mestre descreve a do ataque.
+  const golpes = atacante?.ficha?.golpes ?? [];
   const [escolha, setEscolha] = useState<string>(
     armaInicial !== undefined && armas[armaInicial]
       ? String(armaInicial)
-      : armas.length > 1
-        ? '1'
-        : armas.length
-          ? '0'
-          : 'outra',
+      : golpeInicial !== undefined && golpes[golpeInicial]
+        ? `g${String(golpeInicial)}`
+        : armas.length > 1
+          ? '1'
+          : armas.length
+            ? '0'
+            : golpes.length
+              ? 'g0'
+              : 'outra',
   );
-  const [alvoId, setAlvoId] = useState(alvos[0]?.id ?? '');
+  const [alvoId, setAlvoId] = useState(
+    alvos.some((p) => p.id === alvoInicial) ? (alvoInicial ?? '') : (alvos[0]?.id ?? ''),
+  );
+  const [armados, setArmados] = useState<Armados>(armadosIniciais);
   const [outra, setOutra] = useState<ArmaOp2>(ARMA_DO_MESTRE);
   const [bonusDano, setBonusDano] = useState('0');
   const [fraco, setFraco] = useState(false);
@@ -115,7 +140,14 @@ export function ModalAtaque({
   const [enviando, setEnviando] = useState(false);
 
   if (!atacante) return null;
-  const arma = escolha === 'outra' ? outra : (armas[Number(escolha)] ?? DESARMADO);
+  const golpe = escolha.startsWith('g') ? golpes[Number(escolha.slice(1))] : undefined;
+  const arma =
+    escolha === 'outra'
+      ? outra
+      : golpe
+        ? armaDoGolpe(golpe)
+        : (armas[Number(escolha)] ?? DESARMADO);
+  const periciaDoAtaque = ehADistancia(arma) ? 'pontaria' : 'luta';
   const alvo = alvos.find((p) => p.id === alvoId);
   const distancia = alvo ? distanciaEntre(atacante, alvo, tokens, celula) : null;
   const alcance = distancia === null ? null : alcanceDoAtaque(arma, distancia);
@@ -129,10 +161,11 @@ export function ModalAtaque({
       type: 'combat.attackDeclare',
       atacanteId,
       alvoId: alvo.id,
-      arma: escolha === 'outra' ? outra : Number(escolha),
+      arma: escolha === 'outra' || golpe ? arma : Number(escolha),
       ...(bonus !== 0 && { bonusDano: bonus }),
       ...(fraco && { fracoAoElemento: true }),
       ...(cobertura && ehADistancia(arma) && { cobertura: true }),
+      ...gastosDaRolagem(ficha, periciaDoAtaque, armados),
     });
     setEnviando(false);
     if (!r.ok) {
@@ -202,6 +235,13 @@ export function ModalAtaque({
                 {a.nome} · {a.base}
                 {a.bonus ? `${a.bonus > 0 ? '+' : ''}${String(a.bonus)}` : ''} ·{' '}
                 {NOMES_DO_ALCANCE[a.alcance]}
+              </option>
+            ))}
+            {golpes.map((g, i) => (
+              <option key={`g-${g.nome}-${String(i)}`} value={`g${String(i)}`}>
+                {g.nome} · {g.base}
+                {g.bonus ? `${g.bonus > 0 ? '+' : ''}${String(g.bonus)}` : ''} ·{' '}
+                {NOMES_DO_ALCANCE[g.alcance]}
               </option>
             ))}
             {mestre && <option value="outra">Outra arma…</option>}
@@ -289,6 +329,14 @@ export function ModalAtaque({
             />
           )}
         </div>
+        {ficha && (
+          <ChipsDeGastos
+            ficha={ficha}
+            pericias={[periciaDoAtaque]}
+            armados={armados}
+            aoMudar={setArmados}
+          />
+        )}
       </div>
     </Modal>
   );
@@ -301,22 +349,35 @@ export function JanelaDeReacao({
   combate,
   ataque,
   enviar,
+  ficha = null,
 }: {
   open: boolean;
   onClose: () => void;
   combate: EstadoDoCombate;
   ataque: AtaqueNoCombate;
   enviar: Enviar;
+  /** A ficha de quem reage, para gastar Ímpeto e habilidades na rolagem (issue 236). */
+  ficha?: FichaOp2 | null;
 }) {
   const avisos = useToast();
   const [enviando, setEnviando] = useState<ReacaoOp2 | null>(null);
+  const [armados, setArmados] = useState<Armados>(NADA_ARMADO);
+  const pericias = ataque.reacoes.flatMap((r) => {
+    const p = periciaDaReacao(r);
+    return p ? [p] : [];
+  });
   const nome = (id: string) => combate.participantes.find((p) => p.id === id)?.nome;
   const atacante = nome(ataque.atacanteId) ?? 'Alguém';
   const alvo = nome(ataque.alvoId) ?? 'o alvo';
 
   async function reagir(reacao: ReacaoOp2) {
     setEnviando(reacao);
-    const r = await enviar({ type: 'combat.attackReact', ataqueId: ataque.id, reacao });
+    const r = await enviar({
+      type: 'combat.attackReact',
+      ataqueId: ataque.id,
+      reacao,
+      ...gastosDaRolagem(ficha, periciaDaReacao(reacao), armados),
+    });
     setEnviando(null);
     if (!r.ok) avisos.show({ type: 'err', title: 'Reação recusada', text: r.motivo });
   }
@@ -346,6 +407,9 @@ export function JanelaDeReacao({
             </Button>
           ))}
         </div>
+        {ficha && pericias.length > 0 && (
+          <ChipsDeGastos ficha={ficha} pericias={pericias} armados={armados} aoMudar={setArmados} />
+        )}
       </div>
     </Modal>
   );

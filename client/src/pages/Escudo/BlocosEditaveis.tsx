@@ -1,6 +1,12 @@
 // Lista de blocos editáveis com cadastro em modal para painéis do Escudo (#92).
 import { useState } from 'react';
-import { DADOS, type BlocoDoEscudo, type Dado, type FichaDeAmeaca } from '@membrana/shared';
+import {
+  DADOS,
+  type BlocoDoEscudo,
+  type Dado,
+  type FichaDeAmeaca,
+  type GolpeDaAmeaca,
+} from '@membrana/shared';
 import {
   Button,
   Checkbox,
@@ -70,6 +76,141 @@ const PRESETS_PATAMAR: Record<'capanga' | 'tenente' | 'chefe', FichaDeAmeaca> = 
   },
 };
 
+const GOLPE_NOVO: GolpeDaAmeaca = {
+  nome: '',
+  base: 'RA',
+  bonus: 1,
+  alcance: 'corpo',
+  quadrados: 1,
+};
+
+const NOMES_DO_ALCANCE: Record<GolpeDaAmeaca['alcance'], string> = {
+  corpo: 'Corpo a corpo',
+  curto: 'Curto',
+  medio: 'Médio',
+  longo: 'Longo',
+};
+
+/**
+ * Os golpes que a mesa rola (issue 236, Cap. 8 "Ataques"): nome, dano RA/RB + bônus e alcance. Corpo a
+ * corpo é Físico + Luta; à distância, Pontaria.
+ */
+function CamposDosGolpes({
+  golpes,
+  aoMudar,
+}: {
+  golpes: readonly GolpeDaAmeaca[];
+  aoMudar: (proximos: GolpeDaAmeaca[]) => void;
+}) {
+  const mudar = (i: number, parte: Partial<GolpeDaAmeaca>) => {
+    aoMudar(golpes.map((g, j) => (j === i ? { ...g, ...parte } : g)));
+  };
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      <span className="lab">Golpes</span>
+      {golpes.map((golpe, i) => {
+        const n = String(i + 1);
+        return (
+          <div key={n} className="row wrapx" style={{ gap: 6, alignItems: 'end' }}>
+            <Input
+              className="grow"
+              aria-label={`Nome do golpe ${n}`}
+              placeholder="Garras"
+              maxLength={60}
+              value={golpe.nome}
+              onChange={(e) => {
+                mudar(i, { nome: e.target.value });
+              }}
+            />
+            <Select
+              aria-label={`Dano do golpe ${n}`}
+              value={golpe.base}
+              onChange={(e) => {
+                mudar(i, { base: e.target.value === 'RB' ? 'RB' : 'RA' });
+              }}
+            >
+              <option value="RA">RA</option>
+              <option value="RB">RB</option>
+            </Select>
+            <Input
+              type="number"
+              aria-label={`Bônus do golpe ${n}`}
+              min={-20}
+              max={40}
+              style={{ width: 64 }}
+              value={String(golpe.bonus)}
+              onChange={(e) => {
+                const bonus = Math.trunc(Number(e.target.value)) || 0;
+                mudar(i, { bonus: Math.min(40, Math.max(-20, bonus)) });
+              }}
+            />
+            <Select
+              aria-label={`Alcance do golpe ${n}`}
+              value={golpe.alcance}
+              onChange={(e) => {
+                mudar(i, { alcance: e.target.value as GolpeDaAmeaca['alcance'] });
+              }}
+            >
+              {(Object.keys(NOMES_DO_ALCANCE) as GolpeDaAmeaca['alcance'][]).map((a) => (
+                <option key={a} value={a}>
+                  {NOMES_DO_ALCANCE[a]}
+                </option>
+              ))}
+            </Select>
+            {golpe.alcance === 'corpo' && (
+              <Input
+                type="number"
+                aria-label={`Quadrados do golpe ${n}`}
+                title="Até quantos quadrados o golpe alcança"
+                min={1}
+                max={5}
+                style={{ width: 56 }}
+                value={String(golpe.quadrados)}
+                onChange={(e) => {
+                  const q = Math.trunc(Number(e.target.value)) || 1;
+                  mudar(i, { quadrados: Math.min(5, Math.max(1, q)) });
+                }}
+              />
+            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={<Icon name="trash" size="sm" />}
+              aria-label={`Remover golpe ${golpe.nome.trim() || n}`}
+              onClick={() => {
+                aoMudar(golpes.filter((_, j) => j !== i));
+              }}
+            />
+          </div>
+        );
+      })}
+      {golpes.length < 6 && (
+        <div>
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<Icon name="plus" size="sm" />}
+            onClick={() => {
+              aoMudar([...golpes, GOLPE_NOVO]);
+            }}
+          >
+            Adicionar golpe
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Golpe sem nome fica de fora: o servidor recusaria a ficha inteira. */
+function fichaParaSalvar(ficha: FichaDeAmeaca): FichaDeAmeaca {
+  if (!ficha.golpes) return ficha;
+  const golpes = ficha.golpes
+    .map((g) => ({ ...g, nome: g.nome.trim() }))
+    .filter((g) => g.nome.length > 0);
+  return { ...ficha, golpes };
+}
+
 function CamposDeFicha({
   ficha,
   aoMudar,
@@ -86,7 +227,11 @@ function CamposDeFicha({
             size="sm"
             variant={ficha.patamar === pat ? 'primary' : 'secondary'}
             onClick={() => {
-              aoMudar({ ...PRESETS_PATAMAR[pat], ataques: ficha.ataques ?? '' });
+              aoMudar({
+                ...PRESETS_PATAMAR[pat],
+                ataques: ficha.ataques ?? '',
+                ...(ficha.golpes && { golpes: ficha.golpes }),
+              });
             }}
           >
             {pat === 'capanga' ? 'Capanga' : pat === 'tenente' ? 'Tenente' : 'Chefe'}
@@ -162,10 +307,20 @@ function CamposDeFicha({
         </Field>
       </div>
 
-      <Field label="Ataques e habilidades">
+      <CamposDosGolpes
+        golpes={ficha.golpes ?? []}
+        aoMudar={(golpes) => {
+          aoMudar({ ...ficha, golpes });
+        }}
+      />
+
+      <Field
+        label="Outros ataques e habilidades"
+        help="O que não cabe num golpe: dano mental, dois alvos, efeitos. O mestre resolve na mão."
+      >
         <Textarea
           rows={2}
-          placeholder="Ex.: Garras (Luta d8 · dano RA+2), Presença (Disciplina DT 7 · 2 mental)…"
+          placeholder="Ex.: Sussurro (Emoção + Enganação contra Disciplina · d4+1 mental)…"
           value={ficha.ataques ?? ''}
           onChange={(e) => {
             aoMudar({ ...ficha, ataques: e.target.value });
@@ -213,7 +368,11 @@ export function BlocosEditaveis({
 
   function salvarFicha() {
     if (!editandoFichaId) return;
-    aoMudar(blocos.map((b) => (b.id === editandoFichaId ? { ...b, ficha: fichaDraft } : b)));
+    aoMudar(
+      blocos.map((b) =>
+        b.id === editandoFichaId ? { ...b, ficha: fichaParaSalvar(fichaDraft) } : b,
+      ),
+    );
     setEditandoFichaId(null);
   }
 
@@ -241,7 +400,7 @@ export function BlocosEditaveis({
         id: `blk_${Date.now().toString(36)}`,
         titulo,
         texto: textoNovo.trim(),
-        ...(comFicha && incluirFichaNova && { ficha: fichaNova }),
+        ...(comFicha && incluirFichaNova && { ficha: fichaParaSalvar(fichaNova) }),
       },
     ]);
     setTituloNovo('');

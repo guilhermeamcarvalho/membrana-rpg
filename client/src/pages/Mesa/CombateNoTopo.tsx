@@ -8,6 +8,7 @@ import {
   type BlocoDoEscudo,
   type ComandoDaMesa,
   type EstadoDoCombate,
+  type FichaOp2,
   type Membro,
   type ModoDeAutomacao,
   type PersonagemNaMesa,
@@ -41,6 +42,8 @@ export interface CombateNoTopoProps {
   personagens: readonly PersonagemNaMesa[];
   /** As ameaças do Escudo, para o modal de iniciar combate. */
   ameacas: readonly BlocoDoEscudo[];
+  /** A ficha do jogador: gasta Ímpeto e habilidades no ataque e na reação (issue 236). */
+  ficha?: FichaOp2 | null;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
 }
 
@@ -53,6 +56,7 @@ export function CombateNoTopo({
   membros,
   personagens,
   ameacas,
+  ficha = null,
   enviar,
 }: CombateNoTopoProps) {
   const avisos = useToast();
@@ -327,6 +331,7 @@ export function CombateNoTopo({
           tokens={visao.tokens}
           celula={visao.mapa?.grade.celula ?? 0}
           enviar={enviar}
+          ficha={ehMeu(participanteDaVez, meuId, meuPersonagemId) ? ficha : null}
         />
       )}
 
@@ -340,6 +345,7 @@ export function CombateNoTopo({
           combate={combate}
           ataque={ataque}
           enviar={enviar}
+          ficha={souOAlvo ? ficha : null}
         />
       )}
 

@@ -8,12 +8,7 @@
 // Os avulsos são sempre rolados pelo app; no modo físico, o painel diz isso.
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import {
-  ehHabilidadePassiva,
-  habilidadesDaFicha,
-  maximoDaBarraDePerfil,
   PERICIAS_OP2,
-  recursoDoPerfil,
-  temImpeto,
   type ComandoDaMesa,
   type Papel,
   type PedidoDeTeste,
@@ -26,7 +21,6 @@ import {
 import { pedir } from '../../auth/api.ts';
 import {
   depoisDoTeste,
-  habilidadeDisponivel,
   NADA_ARMADO,
   previaDoTeste,
   type Armados,
@@ -50,6 +44,7 @@ import {
   type ModoDeDados,
 } from '../../ui/index.ts';
 import { useDadosDoMestre } from '../dadosDoMestre.ts';
+import { ChipsDeGastos } from '../GastosDaRolagem.tsx';
 
 const DADOS_RAPIDOS = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'] as const;
 
@@ -218,7 +213,6 @@ function TestesDoPersonagem({
         const { ficha } = personagem;
         const previaFisica =
           fisico === null ? null : previaDoTeste(ficha, fisico, { dt, ajuda, armados });
-        const habilidades = habilidadesDaFicha(ficha);
         const termo = semAcento(busca);
         const pericias = termo
           ? PERICIAS_OP2.filter((p) => semAcento(p.nome).includes(termo))
@@ -267,55 +261,7 @@ function TestesDoPersonagem({
                 />
               </div>
 
-              {(temImpeto(ficha) || habilidades.length > 0) && (
-                <div className="row wrapx prontos-categorias">
-                  {temImpeto(ficha) && (
-                    <button
-                      key="impeto"
-                      type="button"
-                      className={cx('chip', armados.impeto && 'on')}
-                      aria-pressed={armados.impeto}
-                      disabled={ficha.impeto < 1}
-                      onClick={() => {
-                        setArmados((a) => ({ ...a, impeto: !a.impeto }));
-                      }}
-                    >
-                      {recursoDoPerfil(ficha.perfil).nome} +d4 ({ficha.impeto}/
-                      {maximoDaBarraDePerfil(ficha)})
-                    </button>
-                  )}
-                  {habilidades.map((hab) => {
-                    if (ehHabilidadePassiva(hab)) {
-                      return (
-                        <span key={hab.id} className="chip on">
-                          {hab.nome} +{hab.dado} · sempre ativa
-                        </span>
-                      );
-                    }
-                    const ligada = armados.habilidades.includes(hab.id);
-                    const disponivel = habilidadeDisponivel(ficha, hab);
-                    return (
-                      <button
-                        key={hab.id}
-                        type="button"
-                        className={cx('chip', ligada && 'on')}
-                        aria-pressed={ligada}
-                        disabled={!disponivel}
-                        onClick={() => {
-                          setArmados((a) => ({
-                            ...a,
-                            habilidades: ligada
-                              ? a.habilidades.filter((h) => h !== hab.id)
-                              : [...a.habilidades, hab.id],
-                          }));
-                        }}
-                      >
-                        {hab.nome} +{hab.dado}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+              <ChipsDeGastos ficha={ficha} armados={armados} aoMudar={setArmados} />
 
               {compacto ? (
                 <div className="col dados-compacto">
