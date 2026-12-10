@@ -57,6 +57,12 @@ export {
   type ModalDadosFisicosProps,
 } from './ModalDadosFisicos.tsx';
 export {
+  dadosDaRolagem,
+  ModalDaRolagem,
+  type DadoDaRolagem,
+  type ModalDaRolagemProps,
+} from './ModalDaRolagem.tsx';
+export {
   EnviarImagem,
   problemaDoArquivo,
   recorteDe,

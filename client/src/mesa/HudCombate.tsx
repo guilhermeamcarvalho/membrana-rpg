@@ -13,12 +13,10 @@ import {
   type ComandoDaMesa,
   type EstadoDoCombate,
   type FichaOp2,
-  type Personagem,
   type RespostaDoComando,
   type TokenNaMesa,
 } from '@membrana/shared';
-import { pedir } from '../auth/api.ts';
-import { Button, cx, Icon, useCarga, useToast } from '../ui/index.ts';
+import { Button, cx, Icon, useToast } from '../ui/index.ts';
 import { ModalAtaque } from './Ataque.tsx';
 import { movimentoRestante, quemAHudConduz } from './hud.ts';
 import { JanelaDeRituais } from './Rituais.tsx';
@@ -43,15 +41,6 @@ export interface Mira {
    * abre com ele. `null`: sem mapa para mirar, o ataque abre com a lista de alvos.
    */
   alvoId?: string | null;
-}
-
-/** A ficha do personagem, recarregada quando a mesa avisa que ela mudou (`versao`). */
-export function useFichaDoPersonagem(personagemId: string | null, versao: number): FichaOp2 | null {
-  const url = personagemId ? `/api/personagens/${encodeURIComponent(personagemId)}` : null;
-  const uso = useCarga(url && `${url}#${String(versao)}`, (signal) =>
-    pedir<{ personagem: Personagem }>(url ?? '', { signal }).then((r) => r.personagem.ficha),
-  );
-  return uso.carga.estado === 'pronto' ? uso.carga.dados : null;
 }
 
 export function HudCombate({

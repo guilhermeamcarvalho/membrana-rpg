@@ -49,6 +49,7 @@ import { CamadaDoBreu } from './camadas/Breu.tsx';
 import { CamadaDePistas, CamadaDePois, CamadaDeSalas } from './camadas/Elementos.tsx';
 import { CamadaDePassagens } from './camadas/Passagens.tsx';
 import { CamadaDeMedicao, CamadaDePulsos } from './camadas/Ferramentas.tsx';
+import { CamadaDoAtaque } from './camadas/Ataque.tsx';
 import { CamadaDeDesenhoDaSala, type TracoDaSala } from './Salas.tsx';
 import {
   arrastar,
@@ -871,6 +872,12 @@ export function Palco({
           )}
           <CamadaDeMedicao medicao={medicaoVisivel} celula={celula} escala={camera.escala} />
           <CamadaDePulsos pulsos={pulsos} escala={camera.escala} nomes={nomes} />
+          <CamadaDoAtaque
+            combate={visao.combate?.ativo ? visao.combate : null}
+            tokens={visao.tokens}
+            celula={celula}
+            escala={camera.escala}
+          />
         </Stage>
       )}
       {/* Névoa por área: o mesmo desenho da névoa da cena, por cima do mapa, no lugar de cada área. */}

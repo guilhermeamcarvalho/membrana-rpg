@@ -325,6 +325,17 @@ describe('registro, testes e deduplicação por seq', () => {
     expect(mesa.eventos.map((e) => e.type)).toEqual(['test.resolved']);
   });
 
+  it('o teste do ataque fica no registro, mas não vira o último teste (o cartão do ataque conta)', () => {
+    const mesa = aplicar(comEstado(2), {
+      type: 'test.resolved',
+      registro: registroTeste,
+      doAtaque: true,
+      seq: 3,
+    });
+    expect(mesa.ultimoTeste).toBeNull();
+    expect(mesa.eventos.map((e) => e.type)).toEqual(['test.resolved']);
+  });
+
   it('guarda a última rolagem livre, para o pop-up de quem rolou', () => {
     const mesa = aplicar(comEstado(2), {
       type: 'dice.rolled',

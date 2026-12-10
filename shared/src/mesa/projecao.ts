@@ -28,6 +28,7 @@ import {
   type PoiParaJogador,
   type PropNaMesa,
   type TokenNaMesa,
+  type UltimoAtaque,
   type VisaoDaMesa,
 } from '../schemas/mesa.ts';
 
@@ -261,6 +262,24 @@ function participanteParaJogador(
   };
 }
 
+/**
+ * O desfecho de um ataque para o jogador (o evento `combat.attackResolved` e o `ultimoAtaque` do
+ * combate): vai se ele é dono de um dos dois ou vê os dois; a proteção da ameaça, não (só a do
+ * próprio personagem, quando é ele quem sofre).
+ */
+function desfechoParaJogador<
+  T extends Pick<UltimoAtaque, 'atacanteId' | 'alvoId' | 'sofreId' | 'calculo'>,
+>(quem: Espectador, desfecho: T, visiveis: readonly ParticipanteDoCombate[]): T | null {
+  const ver = (id: string) => visiveis.find((p) => p.id === id);
+  const atacante = ver(desfecho.atacanteId);
+  const alvo = ver(desfecho.alvoId);
+  const dono = [atacante, alvo].some((p) => p && ehDoEspectador(quem, p));
+  if (!dono && !(atacante && alvo)) return null;
+  const sofre = desfecho.sofreId ? ver(desfecho.sofreId) : undefined;
+  if (!desfecho.calculo || (sofre && ehDoEspectador(quem, sofre))) return desfecho;
+  return { ...desfecho, calculo: { ...desfecho.calculo, protecao: null } };
+}
+
 function combatParaJogador(
   quem: Espectador,
   combate: EstadoDoCombate | null | undefined,
@@ -282,6 +301,7 @@ function combatParaJogador(
   // sem nome do lado do jogador.
   const ataque = combate.ataque;
   const alvoVisivel = ataque && visiveis.some((p) => p.id === ataque.alvoId);
+  const ultimo = combate.ultimoAtaque && desfechoParaJogador(quem, combate.ultimoAtaque, visiveis);
   return {
     ativo: combate.ativo,
     rodada: combate.rodada,
@@ -303,6 +323,7 @@ function combatParaJogador(
           fase: ataque.fase,
         },
       }),
+    ...(ultimo && { ultimoAtaque: ultimo }),
     participantes: visiveis.map((p) => participanteParaJogador(quem, p)),
     turnoIndex,
   };
@@ -542,14 +563,8 @@ function projetarParaJogador(
     // O jogador vê o ataque se é dono de um dos dois ou vê os dois; a proteção da ameaça, não.
     case 'combat.attackResolved': {
       const combate = combatParaJogador(quem, depois.combate ?? antes.combate, depois);
-      const ver = (id: string) => combate?.participantes.find((p) => p.id === id);
-      const atacante = ver(evento.atacanteId);
-      const alvo = ver(evento.alvoId);
-      const dono = [atacante, alvo].some((p) => p && ehDoEspectador(quem, p));
-      if (!dono && !(atacante && alvo)) return [];
-      const sofre = evento.sofreId ? ver(evento.sofreId) : undefined;
-      if (!evento.calculo || (sofre && ehDoEspectador(quem, sofre))) return [evento];
-      return [{ ...evento, calculo: { ...evento.calculo, protecao: null } }];
+      const visto = desfechoParaJogador(quem, evento, combate?.participantes ?? []);
+      return visto ? [visto] : [];
     }
 
     // Do participante que o jogador não vê, nada; de quem não é dele, sem os números.

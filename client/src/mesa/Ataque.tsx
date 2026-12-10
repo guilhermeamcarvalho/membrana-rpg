@@ -1,15 +1,21 @@
 // O ataque na mesa (issue 235): a janela de atacar (alvo, arma, modificadores), a de reagir (para quem
-// foi atacado) e a de resolução do mestre no modo assistido ("Aplicar −X PV"). O servidor rola e
-// calcula tudo; aqui só se escolhe e se mostra. Com dados físicos, quem rola na mão informa os
-// valores antes de mandar: o jogador segue o modo da ficha; o mestre escolhe a cada rolagem.
-import { useState } from 'react';
+// foi atacado) e a de resolução do mestre no modo assistido ("Aplicar −X PV"). Nada rola sozinho:
+// quem ataca rola no modal de rolagem ao clicar em "Atacar", quem reage ao escolher a reação (no
+// app ou na mão). O servidor confere os dados e calcula; aqui só se escolhe e se mostra.
+import { useState, type ReactNode } from 'react';
 import {
   alcanceDoAtaque,
   armaDoGolpe,
   DESARMADO,
+  DT_ATAQUE_BLOQUEADO,
+  DT_COBERTURA_PARCIAL,
   ehADistancia,
+  ErroDeRegra,
+  nomeDaPericia,
   NOMES_DAS_REACOES,
   periciaDaReacao,
+  prepararTeste,
+  testeDeAmeaca,
   type ArmaOp2,
   type AtaqueNoCombate,
   type ComandoDaMesa,
@@ -21,6 +27,7 @@ import {
   type PericiaOp2,
   type ReacaoOp2,
   type RespostaDoComando,
+  type TesteOp2,
   type TokenNaMesa,
 } from '@membrana/shared';
 import {
@@ -29,14 +36,14 @@ import {
   Field,
   Input,
   Modal,
-  ModalDadosFisicos,
+  ModalDaRolagem,
   Select,
   useToast,
 } from '../ui/index.ts';
 import { NADA_ARMADO, type Armados } from '../pages/Ficha/extras.ts';
-import { ModalDadosDaAmeaca } from './DadosDaAmeaca.tsx';
 import { ChipsDeGastos, gastosDaRolagem } from './GastosDaRolagem.tsx';
 import { textoDasRolagens, textoDoCalculo, textoDoDesfecho } from './textosDoAtaque.ts';
+import { useFichaDoPersonagem } from './useFichaDoPersonagem.ts';
 
 type Enviar = (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
 
@@ -61,74 +68,97 @@ const NOMES_DO_ALCANCE = {
 } as const;
 
 /**
- * Pede os dados físicos de uma rolagem: pela ficha do personagem (com o Ímpeto, as habilidades e a
- * falha crítica) ou pelos dados do Escudo da ameaça. Sem DT: o teste oposto se decide no servidor.
+ * Com que o participante rola: a ficha do personagem (a do jogador, ou carregada para o mestre) ou
+ * os dados do Escudo da ameaça. `carregando`: personagem cuja ficha ainda não chegou.
  */
+type FonteDosDados =
+  | { tipo: 'ficha'; ficha: FichaOp2 }
+  | { tipo: 'escudo' }
+  | { tipo: 'carregando' }
+  | { tipo: 'nenhuma' };
+
+function useFonteDosDados(
+  participante: ParticipanteDoCombate | undefined,
+  ficha: FichaOp2 | null,
+): FonteDosDados {
+  const personagemId = participante?.personagemId ?? null;
+  const carregada = useFichaDoPersonagem(ficha ? null : personagemId, 0);
+  if (ficha) return { tipo: 'ficha', ficha };
+  if (personagemId) return carregada ? { tipo: 'ficha', ficha: carregada } : { tipo: 'carregando' };
+  return participante?.ficha ? { tipo: 'escudo' } : { tipo: 'nenhuma' };
+}
+
+/** O teste que o modal mostra, montado como o servidor vai montar. Nulo se a regra recusar. */
+function testeDaRolagem(
+  participante: ParticipanteDoCombate,
+  fonte: FonteDosDados,
+  periciaId: PericiaOp2,
+  gastos: ReturnType<typeof gastosDaRolagem>,
+): TesteOp2 | null {
+  if (fonte.tipo === 'escudo' && participante.ficha) {
+    return testeDeAmeaca(participante.ficha, periciaId, null);
+  }
+  if (fonte.tipo !== 'ficha') return null;
+  try {
+    return prepararTeste(fonte.ficha, { periciaId, dt: null, ...gastos }).teste;
+  } catch (erro) {
+    if (erro instanceof ErroDeRegra) return null;
+    throw erro;
+  }
+}
+
+/** O modal de rolagem de quem ataca ou reage: pela ficha (com a falha crítica) ou pelo Escudo. */
 function PedirDados({
   participante,
-  ficha,
+  fonte,
   periciaId,
   gastos,
+  explicacao,
   enviando,
   aoEnviar,
   aoCancelar,
 }: {
   participante: ParticipanteDoCombate;
-  ficha: FichaOp2 | null;
+  fonte: FonteDosDados;
   periciaId: PericiaOp2;
   gastos: ReturnType<typeof gastosDaRolagem>;
+  explicacao: ReactNode;
   enviando: boolean;
   aoEnviar: (dados: DadosInformados) => void;
   aoCancelar: () => void;
 }) {
-  if (ficha) {
-    return (
-      <ModalDadosFisicos
-        ficha={ficha}
-        pedido={{ periciaId, dt: null, ...gastos }}
-        enviando={enviando}
-        ocultarVeredito
-        aoEnviar={(relato) => {
-          if (relato.resultado.modo !== 'dados') return;
-          aoEnviar({
-            valores: relato.resultado.valores,
-            ...(relato.falhaCritica && { falhaCritica: relato.falhaCritica }),
-          });
-        }}
-        aoCancelar={aoCancelar}
-      />
-    );
-  }
-  if (!participante.ficha) return null;
+  const teste = testeDaRolagem(participante, fonte, periciaId, gastos);
+  if (!teste) return null;
   return (
-    <ModalDadosDaAmeaca
-      nome={participante.nome}
-      ficha={participante.ficha}
-      periciaId={periciaId}
+    <ModalDaRolagem
+      titulo={`${participante.nome} · ${nomeDaPericia(periciaId)}`}
+      explicacao={explicacao}
+      teste={teste}
+      pedeFalhaCritica={fonte.tipo === 'ficha'}
       enviando={enviando}
-      aoEnviar={(valores) => {
-        aoEnviar({ valores });
-      }}
+      aoEnviar={aoEnviar}
       aoCancelar={aoCancelar}
     />
   );
 }
 
-/** O mestre pode rolar na mão por quem tem com que rolar aqui: a ficha aberta ou a do Escudo. */
-const mestreRolaNaMao = (ficha: FichaOp2 | null, p: ParticipanteDoCombate | undefined) =>
-  !!ficha || !!p?.ficha;
+/** "o dano é a RA + 1". */
+const textoDoDano = (arma: ArmaOp2) =>
+  `o dano é a ${arma.base}${arma.bonus ? ` ${arma.bonus > 0 ? '+' : '−'} ${String(Math.abs(arma.bonus))}` : ''}`;
 
-/** A escolha do mestre de rolar na mão. */
-function ChaveDaMao({ ligada, aoMudar }: { ligada: boolean; aoMudar: (v: boolean) => void }) {
-  return (
-    <Checkbox
-      label="Rolar na mão (dados físicos)"
-      checked={ligada}
-      onChange={(e) => {
-        aoMudar(e.target.checked);
-      }}
-    />
-  );
+/**
+ * O alvo que o ataque sugere: o da mira, se houver; senão o primeiro do outro lado (o jogador ataca
+ * o primeiro que não é jogador; a ameaça, o primeiro jogador). Sem ninguém do outro lado, nenhum:
+ * a pessoa escolhe, em vez de atacar um aliado sem perceber.
+ */
+function alvoSugerido(
+  atacante: ParticipanteDoCombate | undefined,
+  alvos: readonly ParticipanteDoCombate[],
+  alvoInicial: string | undefined,
+): string {
+  if (alvoInicial && alvos.some((p) => p.id === alvoInicial)) return alvoInicial;
+  const doJogador = atacante?.tipo === 'jogador';
+  return alvos.find((p) => (p.tipo === 'jogador') !== doJogador)?.id ?? '';
 }
 
 /** "3,2 quadrados" com uma casa. */
@@ -213,21 +243,17 @@ export function ModalAtaque({
               ? 'g0'
               : 'outra',
   );
-  const [alvoId, setAlvoId] = useState(
-    alvos.some((p) => p.id === alvoInicial) ? (alvoInicial ?? '') : (alvos[0]?.id ?? ''),
-  );
+  const [alvoId, setAlvoId] = useState(() => alvoSugerido(atacante, alvos, alvoInicial));
   const [armados, setArmados] = useState<Armados>(armadosIniciais);
   const [outra, setOutra] = useState<ArmaOp2>(ARMA_DO_MESTRE);
   const [bonusDano, setBonusDano] = useState('0');
   const [fraco, setFraco] = useState(false);
   const [cobertura, setCobertura] = useState(false);
   const [enviando, setEnviando] = useState(false);
-  const [escolheuAMao, setEscolheuAMao] = useState(false);
   const [pedindoDados, setPedindoDados] = useState(false);
+  const fonte = useFonteDosDados(atacante, ficha);
 
   if (!atacante) return null;
-  const chaveDaMao = mestre && mestreRolaNaMao(ficha, atacante);
-  const naMao = mestre ? chaveDaMao && escolheuAMao : ficha?.modoDados === 'fisico';
   const golpe = escolha.startsWith('g') ? golpes[Number(escolha.slice(1))] : undefined;
   const arma =
     escolha === 'outra'
@@ -242,7 +268,7 @@ export function ModalAtaque({
   const bonus = Number(bonusDano);
   const bonusValido = Number.isInteger(bonus) && bonus >= -20 && bonus <= 40;
 
-  async function atacar(dadosFisicos?: DadosInformados) {
+  async function atacar(dados?: DadosInformados) {
     if (!alvo || !bonusValido) return;
     setEnviando(true);
     const r = await enviar({
@@ -254,7 +280,7 @@ export function ModalAtaque({
       ...(fraco && { fracoAoElemento: true }),
       ...(cobertura && ehADistancia(arma) && { cobertura: true }),
       ...gastosDaRolagem(ficha, periciaDoAtaque, armados),
-      ...(dadosFisicos && { dadosFisicos }),
+      ...(dados && { dados }),
     });
     setEnviando(false);
     if (!r.ok) {
@@ -268,9 +294,14 @@ export function ModalAtaque({
     return (
       <PedirDados
         participante={atacante}
-        ficha={ficha}
+        fonte={fonte}
         periciaId={periciaDoAtaque}
         gastos={gastosDaRolagem(ficha, periciaDoAtaque, armados)}
+        explicacao={
+          alvo
+            ? `Ataque com ${arma.nome} contra ${alvo.nome}: ${nomeDaPericia(periciaDoAtaque)} contra a reação de ${alvo.nome} ou, sem reação, contra DT ${String(ehADistancia(arma) && cobertura ? DT_COBERTURA_PARCIAL : DT_ATAQUE_BLOQUEADO)}. Acertando, ${textoDoDano(arma)}.`
+            : ''
+        }
         enviando={enviando}
         aoEnviar={(dados) => void atacar(dados)}
         aoCancelar={() => {
@@ -293,13 +324,16 @@ export function ModalAtaque({
           <Button
             variant="primary"
             loading={enviando}
-            disabled={!alvo || !bonusValido || alcance?.dentro === false}
+            disabled={
+              !alvo || !bonusValido || alcance?.dentro === false || fonte.tipo === 'carregando'
+            }
             onClick={() => {
-              if (naMao) setPedindoDados(true);
-              else void atacar();
+              // Sem com que rolar (ameaça sem ficha), o servidor explica que é à mão.
+              if (fonte.tipo === 'nenhuma') void atacar();
+              else setPedindoDados(true);
             }}
           >
-            Atacar
+            {fonte.tipo === 'carregando' ? 'Carregando a ficha…' : 'Atacar'}
           </Button>
         </div>
       }
@@ -319,6 +353,11 @@ export function ModalAtaque({
               setAlvoId(e.target.value);
             }}
           >
+            {alvoId === '' && (
+              <option value="" disabled>
+                Escolha o alvo
+              </option>
+            )}
             {alvos.map((p) => {
               const d = distanciaEntre(atacante, p, tokens, celula);
               return (
@@ -445,7 +484,6 @@ export function ModalAtaque({
             aoMudar={setArmados}
           />
         )}
-        {chaveDaMao && <ChaveDaMao ligada={escolheuAMao} aoMudar={setEscolheuAMao} />}
       </div>
     </Modal>
   );
@@ -459,7 +497,6 @@ export function JanelaDeReacao({
   ataque,
   enviar,
   ficha = null,
-  mestre = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -468,17 +505,13 @@ export function JanelaDeReacao({
   enviar: Enviar;
   /** A ficha de quem reage, para gastar Ímpeto e habilidades na rolagem (issue 236). */
   ficha?: FichaOp2 | null;
-  /** O mestre escolhe se rola na mão; o jogador segue o modo da ficha. */
-  mestre?: boolean;
 }) {
   const avisos = useToast();
   const [enviando, setEnviando] = useState<ReacaoOp2 | null>(null);
   const [armados, setArmados] = useState<Armados>(NADA_ARMADO);
-  const [escolheuAMao, setEscolheuAMao] = useState(false);
   const [pedindoDados, setPedindoDados] = useState<ReacaoOp2 | null>(null);
   const quemReage = combate.participantes.find((p) => p.id === ataque.alvoId);
-  const chaveDaMao = mestre && mestreRolaNaMao(ficha, quemReage);
-  const naMao = mestre ? chaveDaMao && escolheuAMao : ficha?.modoDados === 'fisico';
+  const fonte = useFonteDosDados(quemReage, ficha);
   const pericias = ataque.reacoes.flatMap((r) => {
     const p = periciaDaReacao(r);
     return p ? [p] : [];
@@ -487,14 +520,14 @@ export function JanelaDeReacao({
   const atacante = nome(ataque.atacanteId) ?? 'Alguém';
   const alvo = nome(ataque.alvoId) ?? 'o alvo';
 
-  async function reagir(reacao: ReacaoOp2, dadosFisicos?: DadosInformados) {
+  async function reagir(reacao: ReacaoOp2, dados?: DadosInformados) {
     setEnviando(reacao);
     const r = await enviar({
       type: 'combat.attackReact',
       ataqueId: ataque.id,
       reacao,
       ...gastosDaRolagem(ficha, periciaDaReacao(reacao), armados),
-      ...(dadosFisicos && { dadosFisicos }),
+      ...(dados && { dados }),
     });
     setEnviando(null);
     if (!r.ok) {
@@ -509,9 +542,14 @@ export function JanelaDeReacao({
     return (
       <PedirDados
         participante={quemReage}
-        ficha={ficha}
+        fonte={fonte}
         periciaId={periciaPedida}
         gastos={gastosDaRolagem(ficha, periciaPedida, armados)}
+        explicacao={
+          pedindoDados === 'revidar'
+            ? `Revide contra o ataque de ${atacante} (${ataque.arma.nome}): Luta contra Luta. Quem tiver o maior total fere o outro; o empate é seu.`
+            : `Esquiva contra o ataque de ${atacante} (${ataque.arma.nome}): o ataque precisa passar o seu total de Acrobacia; o empate é seu.`
+        }
         enviando={enviando !== null}
         aoEnviar={(dados) => void reagir(pedindoDados, dados)}
         aoCancelar={() => {
@@ -536,9 +574,10 @@ export function JanelaDeReacao({
               variant={r === 'nenhuma' ? 'ghost' : 'secondary'}
               className="ataque-reacao"
               loading={enviando === r}
-              disabled={enviando !== null}
+              disabled={enviando !== null || (fonte.tipo === 'carregando' && !!periciaDaReacao(r))}
               onClick={() => {
-                if (naMao && periciaDaReacao(r)) setPedindoDados(r);
+                // A reação que rola abre o modal de rolagem; Bloquear e Não reagir vão direto.
+                if (periciaDaReacao(r) && fonte.tipo !== 'nenhuma') setPedindoDados(r);
                 else void reagir(r);
               }}
             >
@@ -551,9 +590,6 @@ export function JanelaDeReacao({
         </div>
         {ficha && pericias.length > 0 && (
           <ChipsDeGastos ficha={ficha} pericias={pericias} armados={armados} aoMudar={setArmados} />
-        )}
-        {chaveDaMao && pericias.length > 0 && (
-          <ChaveDaMao ligada={escolheuAMao} aoMudar={setEscolheuAMao} />
         )}
       </div>
     </Modal>

@@ -24,6 +24,7 @@ import {
 } from '../../mesa/Ataque.tsx';
 import { JanelaDeIniciativa, vagasQueRolo } from '../../mesa/Iniciativa.tsx';
 import { ModalCombate } from '../../mesa/painel/ModalCombate.tsx';
+import type { ReacaoAoAtaque } from '../../mesa/useReacaoAoAtaque.ts';
 import { Button, Icon, Modal, Select, useToast } from '../../ui/index.ts';
 import {
   RevelacaoDoDado,
@@ -45,6 +46,8 @@ export interface CombateNoTopoProps {
   /** A ficha do jogador: gasta Ímpeto e habilidades no ataque e na reação (issue 236). */
   ficha?: FichaOp2 | null;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
+  /** Quando a janela de reação abre: dividido com o cartão do ataque. */
+  reacao: ReacaoAoAtaque;
 }
 
 export function CombateNoTopo({
@@ -58,14 +61,12 @@ export function CombateNoTopo({
   ameacas,
   ficha = null,
   enviar,
+  reacao,
 }: CombateNoTopoProps) {
   const avisos = useToast();
   const [modalCombate, setModalCombate] = useState(false);
   const [confirmarFim, setConfirmarFim] = useState(false);
   const [atacando, setAtacando] = useState(false);
-  // A janela de reação fechada com "Depois" fica fechada até o próximo ataque.
-  const [reacaoAdiada, setReacaoAdiada] = useState<string | null>(null);
-  const [reagirPeloJogador, setReagirPeloJogador] = useState<string | null>(null);
   // A iniciativa sendo rolada: a janela abre sozinha a cada fase nova; "Depois" fecha até a próxima.
   const iniciativa = visao.iniciativa ?? null;
   const [iniciativaVista, setIniciativaVista] = useState(iniciativa);
@@ -107,14 +108,12 @@ export function CombateNoTopo({
     ? (combate?.participantes.find((p) => p.id === ataque.alvoId) ?? null)
     : null;
   const souOAlvo = alvoDoAtaque !== null && ehMeu(alvoDoAtaque, meuId, meuPersonagemId);
-  // O alvo é de um jogador: ele reage; o mestre só reage por ele quando pede.
+  // O alvo é de um jogador: ele reage; o mestre só reage no lugar dele quando pede (no cartão).
   const alvoDeJogador = alvoDoAtaque !== null && alvoDoAtaque.tipo === 'jogador';
   const reacaoAberta =
     ataque?.fase === 'reacao' &&
-    ((!mestre && souOAlvo && reacaoAdiada !== ataque.id) ||
-      (mestre &&
-        (!alvoDeJogador || reagirPeloJogador === ataque.id) &&
-        reacaoAdiada !== ataque.id));
+    reacao.adiada !== ataque.id &&
+    ((!mestre && souOAlvo) || (mestre && (!alvoDeJogador || reacao.noLugar === ataque.id)));
   const podeAtacar =
     combate !== null &&
     modo !== 'manual' &&
@@ -162,24 +161,6 @@ export function CombateNoTopo({
               >
                 <Icon name="sword" size="sm" />
                 Atacar
-              </button>
-            </>
-          )}
-          {ataque?.fase === 'reacao' && (souOAlvo || mestre) && !reacaoAberta && (
-            <>
-              <span className="mesa-rodada-divisor" aria-hidden="true" />
-              <button
-                type="button"
-                className="mesa-rodada-btn"
-                onClick={() => {
-                  setReacaoAdiada(null);
-                  setReagirPeloJogador(ataque.id);
-                }}
-              >
-                <Icon name="shield" size="sm" />
-                {souOAlvo || !alvoDeJogador
-                  ? 'Reagir'
-                  : `Esperando ${alvoDoAtaque.nome} · reagir por ele`}
               </button>
             </>
           )}
@@ -340,13 +321,12 @@ export function CombateNoTopo({
           key={ataque.id}
           open
           onClose={() => {
-            setReacaoAdiada(ataque.id);
+            reacao.adiar(ataque.id);
           }}
           combate={combate}
           ataque={ataque}
           enviar={enviar}
           ficha={souOAlvo ? ficha : null}
-          mestre={mestre}
         />
       )}
 
