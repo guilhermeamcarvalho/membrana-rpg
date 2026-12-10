@@ -36,15 +36,22 @@ const esquemaFalhaCriticaInformada = z
   .object({ d8: numeroDeDado, d4: numeroDeDado.optional() })
   .strict();
 
+/** De onde vieram os valores: o botão Rolar do modal (`app`) ou os dados na mão (`mao`). */
+export const ORIGENS_DOS_DADOS = ['app', 'mao'] as const;
+export type OrigemDosDados = (typeof ORIGENS_DOS_DADOS)[number];
+
 /**
- * Os dados físicos de uma rolagem do ataque (issue de dados físicos no combate): um valor por dado,
- * na ordem atributo, perícia e extras, e o d8 da falha crítica. Sem "só o resultado": o teste
+ * Os dados de uma rolagem do ataque, sempre vindos do modal de rolagem: um valor por dado, na ordem
+ * atributo, perícia e extras, o d8 da falha crítica e a origem. Sem "só o resultado": o teste
  * oposto precisa do total, da RA e da RB.
  */
 export const esquemaDadosInformados = z
   .object({
     valores: z.array(numeroDeDado).min(1).max(4, { error: 'No máximo 4 dados.' }),
     falhaCritica: esquemaFalhaCriticaInformada.optional(),
+    origem: z.enum(ORIGENS_DOS_DADOS, {
+      error: 'Diga se os dados foram rolados no app ou na mão.',
+    }),
   })
   .strict();
 export type DadosInformados = z.infer<typeof esquemaDadosInformados>;

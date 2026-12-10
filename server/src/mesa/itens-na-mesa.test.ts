@@ -395,6 +395,8 @@ describe('efeitos, rolagens e cargas', () => {
         atacanteId: 'p_davi',
         alvoId: 'p_zumbi',
         arma: rajada,
+        // Pontaria: Físico d8 e Pontaria d6, rolados no modal.
+        dados: { valores: [5, 4], origem: 'app' },
       }),
     );
     expect(item('fuzil')?.cargas?.atual).toBe(0);
@@ -409,6 +411,7 @@ describe('efeitos, rolagens e cargas', () => {
           atacanteId: 'p_davi',
           alvoId: 'p_zumbi',
           arma: rajada,
+          dados: { valores: [5, 4], origem: 'app' },
         }),
       ),
     ).toMatch(/sem carga/);

@@ -72,7 +72,10 @@ import { PainelLateral, type AbaLateral } from './PainelLateral.tsx';
 import { TrilhaNoTopo } from '../../mesa/trilha/TrilhaNoTopo.tsx';
 import { TrilhaDaCena } from '../../mesa/TrilhaDaCena.tsx';
 import { ehMinhaVez, turnoAtual } from '../../mesa/turno.ts';
-import { HudCombate, useFichaDoPersonagem, type Mira } from '../../mesa/HudCombate.tsx';
+import { HudCombate, type Mira } from '../../mesa/HudCombate.tsx';
+import { useFichaDoPersonagem } from '../../mesa/useFichaDoPersonagem.ts';
+import { useReacaoAoAtaque } from '../../mesa/useReacaoAoAtaque.ts';
+import { CartaoDoAtaque } from '../../mesa/CartaoDoAtaque.tsx';
 import { ataquePeloToken, participanteNoPonto } from '../../mesa/hud.ts';
 import { useDesfazer } from '../../mesa/useDesfazer.ts';
 import { vidaPorToken } from '../../mesa/vidaNoToken.ts';
@@ -542,6 +545,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   }
 
   const combate = visao?.combate?.ativo ? visao.combate : null;
+  // A janela de reação: a barra do combate a mostra, o cartão do ataque a reabre.
+  const reacaoAoAtaque = useReacaoAoAtaque();
   const participanteDaVez = combate ? (combate.participantes[combate.turnoIndex] ?? null) : null;
   const turnoTokenId = participanteDaVez?.tokenId ?? null;
   const vidas = useMemo(() => vidaPorToken(combate), [combate]);
@@ -899,6 +904,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               ameacas={ameacasDoEscudo}
               ficha={minhaFicha}
               enviar={enviar}
+              reacao={reacaoAoAtaque}
             />
           )}
 
@@ -1398,6 +1404,17 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               aoFechar={() => {
                 setSeqRevelacaoFechada(minhaRevelacao.seq);
               }}
+            />
+          )}
+
+          {combate && (
+            <CartaoDoAtaque
+              combate={combate}
+              mestre={mestre}
+              meuId={meuId}
+              meuPersonagemId={detalhe?.meuPersonagem?.id ?? null}
+              reacao={reacaoAoAtaque}
+              enviar={enviar}
             />
           )}
 

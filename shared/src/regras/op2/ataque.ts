@@ -9,6 +9,7 @@ import {
   REDUCAO_ESCUDO_BLOQUEAR,
   REDUCAO_ESCUDO_PASSIVA,
 } from './combate.ts';
+import type { Dado } from '../dados.ts';
 import type { Veredito } from './teste.ts';
 import {
   textoDosDadosDoItem,
@@ -232,6 +233,8 @@ export interface RolagemDoAtaque {
   ra: number;
   rb: number;
   veredito: Veredito;
+  /** Os dados de cada lado, para o cartão do resultado mostrar "4 + 2" (o descartado riscado). */
+  dados?: { tipo: Dado; valor: number; descartado: boolean }[];
 }
 
 /** O cálculo do dano, passo a passo, para mostrar na mesa. */

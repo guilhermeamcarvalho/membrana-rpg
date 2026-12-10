@@ -144,6 +144,8 @@ export function aplicarEvento(mesa: MesaNoCliente, evento: EventoDaMesa): MesaNo
   }
 
   if (evento.type === 'test.resolved') {
+    // O do ataque já aparece no modal de rolagem e no cartão do ataque: fica só no registro.
+    if (evento.doAtaque) return { ...mesa, seq: Math.max(mesa.seq, evento.seq), eventos };
     return {
       ...mesa,
       seq: Math.max(mesa.seq, evento.seq),

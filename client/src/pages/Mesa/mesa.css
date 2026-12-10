@@ -769,6 +769,62 @@
   width: min(340px, calc(100% - var(--barra-l) - 90px));
 }
 
+/* O ataque na tela: o cartão de "durante" e o de resultado, no alto do mapa, à direita. */
+.cartao-ataque {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  z-index: 7;
+  width: min(340px, calc(100% - var(--barra-l) - 90px));
+}
+.cartao-ataque-titulo {
+  gap: 6px;
+  align-items: center;
+  color: var(--text);
+}
+.cartao-ataque-corpo {
+  gap: 6px;
+  padding: 12px 14px;
+}
+.cartao-ataque-lado {
+  gap: 10px;
+  align-items: baseline;
+}
+.cartao-ataque-total {
+  min-width: 2ch;
+  font-size: var(--t-md);
+  text-align: right;
+}
+.cartao-ataque-destaque {
+  font-weight: 600;
+  color: var(--gold);
+}
+.cartao-ataque-desfecho {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--r);
+  background: var(--bg-2);
+}
+.cartao-ataque-desfecho .verdict {
+  margin-top: 0;
+}
+.cartao-ataque-desfecho.acerto .verdict {
+  color: var(--green);
+}
+.cartao-ataque-desfecho.erro .verdict {
+  color: var(--red);
+}
+.cartao-ataque-desfecho.revide .verdict {
+  color: var(--gold);
+}
+.cartao-ataque-acoes {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
 .mesa-resultado-quem {
   display: inline-flex;
   gap: 6px;
@@ -1017,6 +1073,12 @@
     bottom: calc(var(--barra-a) + 8px);
     left: 8px;
     width: calc(100% - 16px);
+  }
+  .cartao-ataque {
+    top: 8px;
+    right: 8px;
+    left: 8px;
+    width: auto;
   }
 }
 

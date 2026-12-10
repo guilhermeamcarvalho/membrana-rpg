@@ -1,17 +1,19 @@
 // Fluxo de ataque no combate (#235): declarar → reagir → resolver → aplicar.
 //   - `combat.attackDeclare`: quem ataca escolhe o alvo e a arma (da ficha, pelo índice; o mestre
 //     também descreve uma na hora). Confere a vez, o alcance no mapa e gasta a ação importante.
-//   - `combat.attackReact`: o dono do alvo (ou o mestre) escolhe a reação. O servidor rola tudo:
-//     personagens pela ficha (Ímpeto, falha crítica e registro, como `test.resolve`), ameaças pelos
-//     dados do Escudo. Resolve com `resolverAtaque` (ordem oficial do dano).
+//   - `combat.attackReact`: o dono do alvo (ou o mestre) escolhe a reação. Resolve com
+//     `resolverAtaque` (ordem oficial do dano): personagens pela ficha (Ímpeto, falha crítica e
+//     registro, como `test.report`), ameaças pelos dados do Escudo.
 //   - Modo assistido: o resultado espera o "Aplicar" do mestre (`combat.attackApply`), que pode
 //     ajustar o valor. Automático: o dano entra na hora. Manual: o fluxo fica desligado.
+//   - O último ataque fica no combate (`ultimoAtaque`) para o cartão do resultado: os dados de
+//     cada lado, o desfecho e o que houve com o dano (esperando, aplicado, descartado). Sai quando
+//     outro ataque é declarado.
 //   - Ímpeto e habilidades (#236): quem ataca escolhe ao declarar, quem reage ao reagir; são
 //     conferidos na hora e gastos na rolagem. Cada reação conta para o alvo (sem limite).
-//   - Dados físicos: quem rola na mão informa os valores no próprio comando (quem ataca ao declarar,
-//     quem reage ao reagir). O jogador segue o modo da ficha e a opção do caso, como no
-//     `test.report`; o mestre informa quando quiser, também pelas ameaças. Os dados do ataque
-//     esperam a reação no estado (só o mestre os vê) e entram na resolução no lugar do sorteio.
+//   - Nada rola sozinho: os dados vêm do modal de rolagem de quem rola (no app ou na mão), no
+//     próprio comando: quem ataca ao declarar, quem reage ao reagir. O servidor confere e aplica a
+//     regra; não sorteia. Os dados do ataque esperam a reação no estado (só o mestre os vê).
 import {
   type ArmaOp2,
   type DadosInformados,
@@ -29,16 +31,16 @@ import {
   registrarTesteInformado,
   type RelatoDeTesteOp2,
   resolverAtaque,
-  resolverTeste,
   resolverTesteInformado,
-  testarPericia,
   testeDeAmeaca,
   type AtaqueNoCombate,
   type EstadoDoCombate,
   type EventoDaMesaSemSeq,
   type ParticipanteDoCombate,
   type PericiaOp2,
+  type ResultadoDeTeste,
   type RolagemDoAtaque,
+  type UltimoAtaque,
 } from '@membrana/shared';
 import { novoId } from '../../db/ids.ts';
 import { aplicarNaVida, comVidaDaFicha, exigirCombateAtivo, exigirMestre } from './combate.ts';
@@ -110,7 +112,16 @@ function distanciaEntre(
   return Math.hypot(tb.x - ta.x, tb.y - ta.y) / celula;
 }
 
-/** Os dados informados no formato do teste com dados físicos (`test.report`). */
+/** A rolagem como o combate guarda: o total, a RA, a RB, o veredito e cada dado. */
+const rolagemDo = (r: ResultadoDeTeste): RolagemDoAtaque => ({
+  total: r.total,
+  ra: r.ra,
+  rb: r.rb,
+  veredito: r.veredito,
+  dados: r.dados.map(({ tipo, valor, descartado }) => ({ tipo, valor, descartado })),
+});
+
+/** Os dados no formato do teste informado (`test.report`). */
 const relatoDos = (dados: DadosInformados): RelatoDeTesteOp2 => ({
   resultado: { modo: 'dados', valores: dados.valores },
   ...(dados.falhaCritica && { falhaCritica: dados.falhaCritica }),
@@ -126,9 +137,8 @@ function pelaRegra<T>(regra: () => T): T {
 }
 
 /**
- * Confere, antes de gravar qualquer coisa, se a rolagem pode (ou precisa) vir de dados físicos e se
- * os valores servem para os dados do teste. O jogador segue o modo da ficha e a opção do caso; o
- * mestre rola na mão quando quiser.
+ * Confere, antes de gravar qualquer coisa, se vieram os dados e se os valores servem para os dados
+ * do teste (a faixa de cada dado, o d8 da falha crítica). Devolve os dados conferidos.
  */
 function conferirDados(
   ctx: Contexto,
@@ -136,40 +146,26 @@ function conferirDados(
   periciaId: PericiaOp2,
   gastos: GastosDaRolagem,
   dados: DadosInformados | undefined,
-) {
+): DadosInformados {
+  exigirQuePossaRolar(ctx, p);
+  if (!dados) throw new Recusa(`Role os dados de ${p.nome} antes de mandar.`);
   const noCaso = p.personagemId ? ctx.fichaNoCaso(p.personagemId) : null;
   if (noCaso) {
-    const ficha = migrarFicha(noCaso.ficha);
-    if (!ehMestre(ctx)) {
-      if (!dados && ficha.modoDados === 'fisico') {
-        throw new Recusa(
-          'Esta ficha está no modo de dados físicos: role na mão e informe os dados.',
-        );
-      }
-      if (dados && ficha.modoDados !== 'fisico') {
-        throw new Recusa('Esta ficha está no modo de dados virtuais: quem rola é o app.');
-      }
-      if (dados && !noCaso.dadosFisicos) {
-        throw new Recusa(
-          'O mestre deste caso não permite dados físicos. Troque a ficha para dados virtuais.',
-        );
-      }
-    }
-    if (dados) {
-      pelaRegra(() =>
-        registrarTesteInformado(
-          ficha,
-          { periciaId, dt: null, ...soOsGastos(gastos) },
-          relatoDos(dados),
-        ),
-      );
-    }
-    return;
+    pelaRegra(() =>
+      registrarTesteInformado(
+        migrarFicha(noCaso.ficha),
+        { periciaId, dt: null, ...soOsGastos(gastos) },
+        relatoDos(dados),
+      ),
+    );
+    return dados;
   }
-  if (!dados || !p.ficha) return;
   if (dados.falhaCritica) throw new Recusa('A ameaça não rola a tabela de falha crítica.');
   const ficha = p.ficha;
-  pelaRegra(() => resolverTesteInformado(testeDeAmeaca(ficha, periciaId, null), dados.valores));
+  if (ficha) {
+    pelaRegra(() => resolverTesteInformado(testeDeAmeaca(ficha, periciaId, null), dados.valores));
+  }
+  return dados;
 }
 
 /** Tem com que rolar: personagem com ficha no caso ou ameaça com os dados do Escudo. */
@@ -184,41 +180,36 @@ function exigirQuePossaRolar(ctx: Contexto, p: ParticipanteDoCombate) {
 }
 
 /**
- * Rola uma perícia do participante. Personagem: pela ficha, com tudo o que `test.resolve` faz
- * (gasta e ganha Ímpeto, falha crítica, registro). Ameaça: os dados do Escudo, sem gravar nada. Com
- * os dados físicos, valem os valores informados (como no `test.report`), e nada é sorteado.
+ * O teste de uma perícia do participante com os dados do modal. Personagem: pela ficha, com tudo o
+ * que `test.report` faz (gasta e ganha Ímpeto, falha crítica, registro). Ameaça: os dados do Escudo,
+ * sem gravar nada.
  */
 function rolar(
   ctx: Contexto,
   p: ParticipanteDoCombate,
   periciaId: PericiaOp2,
   dt: number | null,
-  gastos: GastosDaRolagem = {},
-  dados?: DadosInformados,
+  gastos: GastosDaRolagem,
+  dados: DadosInformados,
 ): { rolagem: RolagemDoAtaque; eventos: EventoDaMesaSemSeq[]; testeId: string | null } {
   const noCaso = p.personagemId ? ctx.fichaNoCaso(p.personagemId) : null;
   if (p.personagemId && noCaso) {
     const personagemId = p.personagemId;
     const ficha = migrarFicha(noCaso.ficha);
     const pedido = { periciaId, dt, ...soOsGastos(gastos) };
-    const teste = pelaRegra(() =>
-      dados
-        ? registrarTesteInformado(ficha, pedido, relatoDos(dados))
-        : testarPericia(ficha, pedido, ctx.sorteio),
-    );
+    const teste = pelaRegra(() => registrarTesteInformado(ficha, pedido, relatoDos(dados)));
     const registro = ctx.gravarTeste({
       personagemId,
       autorId: ctx.quem.id,
-      origem: dados ? 'fisico' : 'virtual',
+      origem: dados.origem === 'mao' ? 'fisico' : 'virtual',
       periciaId,
       teste,
     });
-    const { total, ra, rb, veredito } = teste.resultado;
     return {
-      rolagem: { total, ra, rb, veredito },
+      rolagem: rolagemDo(teste.resultado),
       testeId: registro.id,
       eventos: [
-        { type: 'test.resolved', registro },
+        { type: 'test.resolved', registro, doAtaque: true },
         { type: 'character.changed', campanhaId: ctx.campanha.id, personagemId, removido: false },
       ],
     };
@@ -227,10 +218,8 @@ function rolar(
   const ficha = p.ficha;
   if (!ficha) throw new Recusa(`${p.nome} não tem ficha para rolar.`);
   const teste = testeDeAmeaca(ficha, periciaId, dt);
-  const { total, ra, rb, veredito } = pelaRegra(() =>
-    dados ? resolverTesteInformado(teste, dados.valores) : resolverTeste(teste, ctx.sorteio),
-  );
-  return { rolagem: { total, ra, rb, veredito }, eventos: [], testeId: null };
+  const resultado = pelaRegra(() => resolverTesteInformado(teste, dados.valores));
+  return { rolagem: rolagemDo(resultado), eventos: [], testeId: null };
 }
 
 /** A arma com que o alvo revida: a primeira de corpo a corpo da ficha, ou desarmado. */
@@ -258,8 +247,7 @@ function resolver(
   combate: EstadoDoCombate,
   ataque: AtaqueNoCombate,
   reacao: AtaqueNoCombate['reacoes'][number],
-  gastosDaDefesa: GastosDaRolagem = {},
-  dadosDaDefesa?: DadosInformados,
+  defesaPedida: { gastos: GastosDaRolagem; dados: DadosInformados } | null = null,
 ): EventoDaMesaSemSeq[] {
   const atacante = comVidaDaFicha(ctx, participante(combate, ataque.atacanteId));
   const alvo = comVidaDaFicha(ctx, participante(combate, ataque.alvoId));
@@ -268,14 +256,22 @@ function resolver(
   // Confere tudo antes de rolar: um teste de personagem já fica gravado.
   exigirQuePossaRolar(ctx, atacante);
   if (periciaDaDefesa) exigirQuePossaRolar(ctx, alvo);
+  const dadosDoAtaque = ataque.dados;
+  // Um ataque guardado antes do modal de rolagem não tem os dados: o mestre descarta e refaz.
+  if (!dadosDoAtaque) {
+    throw new Recusa('Esse ataque foi declarado sem os dados: descarte e declare de novo.');
+  }
+  if (periciaDaDefesa && !defesaPedida) {
+    throw new Recusa(`Role os dados de ${alvo.nome} antes de mandar.`);
+  }
 
   const eventos: EventoDaMesaSemSeq[] = [];
   // Teste oposto: a defesa rola primeiro, sem DT; o ataque precisa superá-la (o empate é da
   // defesa); depois a DT da defesa vira o total do ataque, e o teste dela ganha o veredito.
   let defesa: RolagemDoAtaque | null = null;
   let testeDaDefesa: string | null = null;
-  if (periciaDaDefesa) {
-    const d = rolar(ctx, alvo, periciaDaDefesa, null, gastosDaDefesa, dadosDaDefesa);
+  if (periciaDaDefesa && defesaPedida) {
+    const d = rolar(ctx, alvo, periciaDaDefesa, null, defesaPedida.gastos, defesaPedida.dados);
     defesa = d.rolagem;
     testeDaDefesa = d.testeId;
     eventos.push(...d.eventos);
@@ -285,7 +281,7 @@ function resolver(
     : ehADistancia(ataque.arma) && ataque.cobertura
       ? DT_COBERTURA_PARCIAL
       : DT_ATAQUE_BLOQUEADO;
-  const a = rolar(ctx, atacante, periciaDoAtaque, dtDoAtaque, ataque, ataque.dadosFisicos);
+  const a = rolar(ctx, atacante, periciaDoAtaque, dtDoAtaque, ataque, dadosDoAtaque);
   eventos.push(...a.eventos);
   if (testeDaDefesa) {
     const julgado = ctx.julgarTeste(testeDaDefesa, a.rolagem.total);
@@ -333,9 +329,25 @@ function resolver(
   const temDano = sofreId !== null && r.dano > 0;
   // Sem dano, nada a esperar; no assistido, o resultado fica até o mestre aplicar.
   const esperando = temDano && !automatico;
+  const base = {
+    ataqueId: ataque.id,
+    atacanteId: atacante.id,
+    atacanteNome: atacante.nome,
+    alvoId: alvo.id,
+    alvoNome: alvo.nome,
+    arma: ataque.arma.nome,
+    periciaDoAtaque: periciaDoAtaque === 'pontaria' ? 'pontaria' : 'luta',
+    ...resolucao,
+    sofreNome,
+  } satisfies Omit<UltimoAtaque, 'estado' | 'valorAplicado'>;
+  const ultimo: UltimoAtaque =
+    temDano && automatico
+      ? { ...base, estado: 'aplicado', valorAplicado: r.dano }
+      : { ...base, estado: temDano ? 'esperando' : 'sem-dano' };
   ctx.estado.combate = {
     ...combate,
     ataque: esperando ? { ...ataque, fase: 'resolvido', resolucao } : null,
+    ultimoAtaque: ultimo,
   };
 
   let aplicado = false;
@@ -344,6 +356,13 @@ function resolver(
     const feito = aplicarDano(ctx, sofreId, r.dano, `${atacante.nome} · ${ataque.arma.nome}`);
     aplicado = feito.aplicado;
     depois.push(...feito.eventos);
+    // Sem PV no combate (ou já em 0), o automático não aplica: o cartão diz.
+    if (!aplicado) {
+      ctx.estado.combate = {
+        ...ctx.estado.combate,
+        ultimoAtaque: { ...base, estado: 'nao-aplicado' },
+      };
+    }
   }
   if (!aplicado) depois.unshift({ type: 'combat.updated', combate: ctx.estado.combate });
 
@@ -431,11 +450,10 @@ export const tratadoresDeAtaque: Tratadores = {
         `${alvo.nome} está fora do alcance de ${arma.nome} (${quadrados} quadrados).`,
       );
     }
-    exigirQuePossaRolar(ctx, atacante);
     const gastos = soOsGastos(cmd);
     const periciaDoAtaque = ehADistancia(arma) ? 'pontaria' : 'luta';
     conferirGastos(ctx, atacante, periciaDoAtaque, gastos);
-    conferirDados(ctx, atacante, periciaDoAtaque, gastos, cmd.dadosFisicos);
+    const dados = conferirDados(ctx, atacante, periciaDoAtaque, gastos, cmd.dados);
     // A arma que gasta carga (Rajada) precisa de carga; ela sai no fim, quando nada mais recusa.
     const cargaDe =
       arma.consomeCarga && arma.itemId && atacante.personagemId
@@ -465,16 +483,20 @@ export const tratadoresDeAtaque: Tratadores = {
         condicoes: alvo.condicoes,
       }),
       ...gastos,
-      ...(cmd.dadosFisicos && { dadosFisicos: cmd.dadosFisicos }),
+      dados,
       fase: 'reacao',
     };
     const carga = () =>
       cargaDe ? gastarCargaDaArma(ctx, cargaDe.personagemId, cargaDe.itemId) : [];
     // Sem reação possível (caído, tiro sem escudo), resolve na hora.
     if (ataque.reacoes.length === 1) {
-      return [...doTurno, ...resolver(ctx, combate, ataque, 'nenhuma'), ...carga()];
+      return [
+        ...doTurno,
+        ...resolver(ctx, { ...combate, ultimoAtaque: null }, ataque, 'nenhuma'),
+        ...carga(),
+      ];
     }
-    const comAtaque: EstadoDoCombate = { ...combate, ataque };
+    const comAtaque: EstadoDoCombate = { ...combate, ataque, ultimoAtaque: null };
     ctx.estado.combate = comAtaque;
     return [...doTurno, { type: 'combat.updated', combate: comAtaque }, ...carga()];
   },
@@ -489,9 +511,10 @@ export const tratadoresDeAtaque: Tratadores = {
     const gastos = soOsGastos(cmd);
     const periciaDaDefesa = periciaDaReacao(cmd.reacao);
     conferirGastos(ctx, alvo, periciaDaDefesa, gastos);
-    if (periciaDaDefesa) {
-      conferirDados(ctx, alvo, periciaDaDefesa, gastos, cmd.dadosFisicos);
-    } else if (cmd.dadosFisicos) {
+    const defesa = periciaDaDefesa
+      ? { gastos, dados: conferirDados(ctx, alvo, periciaDaDefesa, gastos, cmd.dados) }
+      : null;
+    if (!periciaDaDefesa && cmd.dados) {
       throw new Recusa(
         `${cmd.reacao === 'nenhuma' ? 'Sem reação' : 'Bloquear não rola'}: não há dados a informar.`,
       );
@@ -506,7 +529,7 @@ export const tratadoresDeAtaque: Tratadores = {
               p.id === alvo.id ? { ...p, reacoes: (p.reacoes ?? 0) + 1 } : p,
             ),
           };
-    return resolver(ctx, comReacao, ataque, cmd.reacao, gastos, cmd.dadosFisicos);
+    return resolver(ctx, comReacao, ataque, cmd.reacao, defesa);
   },
 
   'combat.attackApply'(ctx, cmd) {
@@ -515,7 +538,14 @@ export const tratadoresDeAtaque: Tratadores = {
     const ataque = exigirAtaque(combate, cmd.ataqueId, 'resolvido');
     const resolucao = ataque.resolucao;
     const valor = cmd.valor ?? resolucao?.dano ?? 0;
-    ctx.estado.combate = { ...combate, ataque: null };
+    const ultimo = combate.ultimoAtaque;
+    ctx.estado.combate = {
+      ...combate,
+      ataque: null,
+      ...(ultimo?.ataqueId === ataque.id && {
+        ultimoAtaque: { ...ultimo, estado: 'aplicado', valorAplicado: Math.max(0, valor) },
+      }),
+    };
     const sofreId = resolucao?.sofreId;
     if (!sofreId || valor <= 0) {
       return [{ type: 'combat.updated', combate: ctx.estado.combate }];
@@ -531,7 +561,14 @@ export const tratadoresDeAtaque: Tratadores = {
     if (!combate.ataque || combate.ataque.id !== cmd.ataqueId) {
       throw new Recusa('Esse ataque não está mais em andamento.');
     }
-    const semAtaque: EstadoDoCombate = { ...combate, ataque: null };
+    const ultimo = combate.ultimoAtaque;
+    const semAtaque: EstadoDoCombate = {
+      ...combate,
+      ataque: null,
+      ...(ultimo?.ataqueId === cmd.ataqueId && {
+        ultimoAtaque: { ...ultimo, estado: 'descartado' },
+      }),
+    };
     ctx.estado.combate = semAtaque;
     return [{ type: 'combat.updated', combate: semAtaque }];
   },

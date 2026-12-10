@@ -1,18 +1,36 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
   DESARMADO,
   fichaDoDavi,
+  PREFERENCIAS_PADRAO,
   type AtaqueNoCombate,
   type EstadoDoCombate,
   type FichaDeAmeaca,
   type ParticipanteDoCombate,
   type TokenNaMesa,
 } from '@membrana/shared';
+import { aplicarPreferencias } from '../preferencias.ts';
 import { ToastProvider } from '../ui/index.ts';
 import { JanelaDeReacao, JanelaDeResolucao, ModalAtaque } from './Ataque.tsx';
 
-afterEach(cleanup);
+// Sem o giro do modal de rolagem: o Rolar mostra o resultado na hora.
+beforeEach(() => {
+  aplicarPreferencias({ ...PREFERENCIAS_PADRAO, animacaoDosDados: false });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  aplicarPreferencias(PREFERENCIAS_PADRAO);
+});
+
+/** Digita o valor de um dado no modal de rolagem. */
+const informar = (rotulo: string, valor: string) => {
+  fireEvent.change(screen.getByLabelText(rotulo), { target: { value: valor } });
+};
+
+const DAVI = fichaDoDavi();
 
 const BASE: ParticipanteDoCombate = {
   id: 'p_davi',
@@ -77,13 +95,20 @@ describe('janela de atacar', () => {
         tokens={[token('tok_davi', 25), token('tok_z', 75)]}
         celula={50}
         enviar={enviar}
+        ficha={DAVI}
       />,
     );
     expect(screen.getByRole('option', { name: /Zumbi · 1 quadrado/ })).toBeTruthy();
     // O jogador não descreve arma: só as da ficha.
     expect(screen.queryByRole('option', { name: 'Outra arma…' })).toBeNull();
     fireEvent.click(screen.getByLabelText('Alvo fraco ao elemento (dobra)'));
+    // Atacar abre o modal de rolagem: nada vai antes dos dados.
     fireEvent.click(screen.getByRole('button', { name: 'Atacar' }));
+    expect(enviar).not.toHaveBeenCalled();
+    expect(screen.getByText(/Ataque com Faca contra Zumbi: Luta.*o dano é a RA \+ 1/)).toBeTruthy();
+    informar('Valor do d8 de Físico', '8');
+    informar('Valor do d8 de Luta', '7');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
     await waitFor(() => {
       expect(enviar).toHaveBeenCalledWith({
         type: 'combat.attackDeclare',
@@ -91,6 +116,7 @@ describe('janela de atacar', () => {
         alvoId: 'p_zumbi',
         arma: 1,
         fracoAoElemento: true,
+        dados: { valores: [8, 7], origem: 'mao' },
       });
     });
     expect(fechar).toHaveBeenCalled();
@@ -107,13 +133,14 @@ describe('janela de atacar', () => {
         tokens={[token('tok_davi', 25), token('tok_z', 525)]}
         celula={50}
         enviar={vi.fn()}
+        ficha={DAVI}
       />,
     );
     expect(screen.getByText('Fora do alcance de Faca.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Atacar' })).toHaveProperty('disabled', true);
   });
 
-  it('o mestre descreve a arma da ameaça', async () => {
+  it('o mestre descreve a arma da ameaça (sem a ficha do Escudo, vai sem dados)', async () => {
     const enviar = vi.fn().mockResolvedValue({ ok: true });
     comToast(
       <ModalAtaque
@@ -159,16 +186,38 @@ describe('reação e resolução', () => {
   it('o alvo escolhe a reação', async () => {
     const enviar = vi.fn().mockResolvedValue({ ok: true });
     comToast(
-      <JanelaDeReacao open onClose={vi.fn()} combate={COMBATE} ataque={ATAQUE} enviar={enviar} />,
+      <JanelaDeReacao
+        open
+        onClose={vi.fn()}
+        combate={COMBATE}
+        ataque={ATAQUE}
+        enviar={enviar}
+        ficha={DAVI}
+      />,
     );
     expect(screen.getByText(/ataca com/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Bloquear/ })).toBeNull();
+    // A esquiva rola: abre o modal (Físico d8, Acrobacia d6).
     fireEvent.click(screen.getByRole('button', { name: /Esquivar/ }));
+    expect(enviar).not.toHaveBeenCalled();
+    informar('Valor do d8 de Físico', '5');
+    informar('Valor do d6 de Acrobacia', '4');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
     await waitFor(() => {
       expect(enviar).toHaveBeenCalledWith({
         type: 'combat.attackReact',
         ataqueId: 'atq_1',
         reacao: 'esquivar',
+        dados: { valores: [5, 4], origem: 'mao' },
+      });
+    });
+    // Não reagir não rola: vai direto.
+    fireEvent.click(screen.getByRole('button', { name: /Não reagir/ }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenLastCalledWith({
+        type: 'combat.attackReact',
+        ataqueId: 'atq_1',
+        reacao: 'nenhuma',
       });
     });
   });
@@ -259,7 +308,12 @@ describe('atacar pela HUD (issue 236)', () => {
       />,
     );
     expect(screen.getByRole('option', { name: /Garras · RA\+3/ })).toBeTruthy();
+    // O mestre rola pelo Escudo: Rolar sorteia (Físico d8, Luta d8: 8 e 8) e ele envia.
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
     fireEvent.click(screen.getByRole('button', { name: 'Atacar' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rolar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rolar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar resultado' }));
     await waitFor(() => {
       expect(enviar).toHaveBeenCalled();
     });
@@ -268,6 +322,7 @@ describe('atacar pela HUD (issue 236)', () => {
       atacanteId: 'p_zumbi',
       alvoId: 'p_davi',
       arma: { ...GARRAS, dispersa: false },
+      dados: { valores: [8, 8], origem: 'app' },
     });
   });
 
@@ -307,6 +362,11 @@ describe('atacar pela HUD (issue 236)', () => {
     expect(screen.getByRole('button', { name: /Ímpeto|\+d4/, pressed: true })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Em posição/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Atacar' }));
+    // Os d4 do Ímpeto e de Em posição entram no modal.
+    expect(screen.getAllByLabelText(/Valor do d4/)).toHaveLength(2);
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    fireEvent.click(screen.getByRole('button', { name: 'Rolar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar resultado' }));
     await waitFor(() => {
       expect(enviar).toHaveBeenCalled();
     });
@@ -314,6 +374,7 @@ describe('atacar pela HUD (issue 236)', () => {
       alvoId: 'p_cao',
       impeto: true,
       habilidades: ['em-posicao'],
+      dados: { origem: 'app' },
     });
   });
 });
@@ -333,12 +394,17 @@ describe('reagir gastando (issue 236)', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /\+d4/ }));
     fireEvent.click(screen.getByRole('button', { name: /Esquivar/ }));
+    // Físico d8, Acrobacia d6 e o d4 do Ímpeto: 5, 3 e 3.
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    fireEvent.click(screen.getByRole('button', { name: 'Rolar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar resultado' }));
     await waitFor(() => {
       expect(enviar).toHaveBeenCalledWith({
         type: 'combat.attackReact',
         ataqueId: 'atq_1',
         reacao: 'esquivar',
         impeto: true,
+        dados: { valores: [5, 4, 3], origem: 'app' },
       });
     });
     fireEvent.click(screen.getByRole('button', { name: /Não reagir/ }));
@@ -352,7 +418,7 @@ describe('reagir gastando (issue 236)', () => {
   });
 });
 
-describe('dados físicos no ataque', () => {
+describe('o modal de rolagem no ataque', () => {
   const ZUMBI: FichaDeAmeaca = {
     fisico: 'd8',
     mente: 'd4',
@@ -370,45 +436,8 @@ describe('dados físicos no ataque', () => {
       p.id === 'p_zumbi' ? { ...p, ficha: ZUMBI } : p,
     ),
   };
-  const fisica = { ...fichaDoDavi(), modoDados: 'fisico' as const };
-  const informar = (rotulo: string, valor: string) => {
-    fireEvent.change(screen.getByLabelText(rotulo), { target: { value: valor } });
-  };
 
-  it('a ficha em dados físicos pede os dados do ataque e os manda no comando', async () => {
-    const enviar = vi.fn().mockResolvedValue({ ok: true });
-    comToast(
-      <ModalAtaque
-        open
-        onClose={vi.fn()}
-        combate={COMBATE}
-        atacanteId="p_davi"
-        mestre={false}
-        tokens={[]}
-        celula={50}
-        enviar={enviar}
-        ficha={fisica}
-      />,
-    );
-    // O jogador segue o modo da ficha: não há a escolha do mestre.
-    expect(screen.queryByLabelText(/Rolar na mão/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Atacar' }));
-    expect(enviar).not.toHaveBeenCalled();
-    informar('Valor do d8 de Físico', '8');
-    informar('Valor do d8 de Luta', '7');
-    fireEvent.click(screen.getByRole('button', { name: 'Enviar resultado' }));
-    await waitFor(() => {
-      expect(enviar).toHaveBeenCalledWith({
-        type: 'combat.attackDeclare',
-        atacanteId: 'p_davi',
-        alvoId: 'p_zumbi',
-        arma: 1,
-        dadosFisicos: { valores: [8, 7] },
-      });
-    });
-  });
-
-  it('cancelar os dados volta ao ataque sem enviar nada', () => {
+  it('cancelar a rolagem volta ao ataque sem enviar nada', () => {
     const enviar = vi.fn();
     comToast(
       <ModalAtaque
@@ -420,7 +449,7 @@ describe('dados físicos no ataque', () => {
         tokens={[]}
         celula={50}
         enviar={enviar}
-        ficha={fisica}
+        ficha={DAVI}
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Atacar' }));
@@ -429,96 +458,7 @@ describe('dados físicos no ataque', () => {
     expect(enviar).not.toHaveBeenCalled();
   });
 
-  it('o mestre escolhe rolar na mão pela ameaça e informa os dados do Escudo', async () => {
-    const enviar = vi.fn().mockResolvedValue({ ok: true });
-    comToast(
-      <ModalAtaque
-        open
-        onClose={vi.fn()}
-        combate={COM_FICHA_DO_ZUMBI}
-        atacanteId="p_zumbi"
-        mestre
-        tokens={[]}
-        celula={50}
-        enviar={enviar}
-      />,
-    );
-    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Garras' } });
-    fireEvent.click(screen.getByLabelText(/Rolar na mão/));
-    fireEvent.click(screen.getByRole('button', { name: 'Atacar' }));
-    informar('Valor do d8 de Físico', '6');
-    informar('Valor do d10 de Luta', '9');
-    expect(screen.getByText(/Total 15/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Enviar resultado' }));
-    await waitFor(() => {
-      expect(enviar).toHaveBeenCalled();
-    });
-    expect(enviar.mock.calls[0]?.[0]).toMatchObject({
-      atacanteId: 'p_zumbi',
-      dadosFisicos: { valores: [6, 9] },
-    });
-  });
-
-  it('o valor fora do dado da ameaça trava o envio', () => {
-    comToast(
-      <ModalAtaque
-        open
-        onClose={vi.fn()}
-        combate={COM_FICHA_DO_ZUMBI}
-        atacanteId="p_zumbi"
-        mestre
-        tokens={[]}
-        celula={50}
-        enviar={vi.fn()}
-      />,
-    );
-    fireEvent.click(screen.getByLabelText(/Rolar na mão/));
-    fireEvent.click(screen.getByRole('button', { name: 'Atacar' }));
-    informar('Valor do d8 de Físico', '9');
-    informar('Valor do d10 de Luta', '9');
-    expect(screen.getByRole('alert').textContent).toMatch(/d8 vai de 1 a 8/);
-    expect(screen.getByRole('button', { name: 'Enviar resultado' })).toHaveProperty(
-      'disabled',
-      true,
-    );
-  });
-
-  it('o jogador em dados físicos informa os dados da reação; Não reagir vai direto', async () => {
-    const enviar = vi.fn().mockResolvedValue({ ok: true });
-    comToast(
-      <JanelaDeReacao
-        open
-        onClose={vi.fn()}
-        combate={COMBATE}
-        ataque={ATAQUE}
-        enviar={enviar}
-        ficha={fisica}
-      />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: /Esquivar/ }));
-    expect(enviar).not.toHaveBeenCalled();
-    informar('Valor do d8 de Físico', '5');
-    informar('Valor do d6 de Acrobacia', '4');
-    fireEvent.click(screen.getByRole('button', { name: 'Enviar resultado' }));
-    await waitFor(() => {
-      expect(enviar).toHaveBeenCalledWith({
-        type: 'combat.attackReact',
-        ataqueId: 'atq_1',
-        reacao: 'esquivar',
-        dadosFisicos: { valores: [5, 4] },
-      });
-    });
-    fireEvent.click(screen.getByRole('button', { name: /Não reagir/ }));
-    await waitFor(() => {
-      expect(enviar).toHaveBeenLastCalledWith({
-        type: 'combat.attackReact',
-        ataqueId: 'atq_1',
-        reacao: 'nenhuma',
-      });
-    });
-  });
-
-  it('o mestre reage pela ameaça rolando na mão', async () => {
+  it('o mestre reage pela ameaça no modal, com os dados do Escudo', async () => {
     const enviar = vi.fn().mockResolvedValue({ ok: true });
     comToast(
       <JanelaDeReacao
@@ -527,21 +467,96 @@ describe('dados físicos no ataque', () => {
         combate={COM_FICHA_DO_ZUMBI}
         ataque={{ ...ATAQUE, atacanteId: 'p_davi', alvoId: 'p_zumbi' }}
         enviar={enviar}
-        mestre
       />,
     );
-    fireEvent.click(screen.getByLabelText(/Rolar na mão/));
     fireEvent.click(screen.getByRole('button', { name: /Revidar/ }));
+    expect(screen.getByText(/Revide contra o ataque de Davi/)).toBeTruthy();
     informar('Valor do d8 de Físico', '3');
     informar('Valor do d10 de Luta', '10');
-    fireEvent.click(screen.getByRole('button', { name: 'Enviar resultado' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
     await waitFor(() => {
       expect(enviar).toHaveBeenCalledWith({
         type: 'combat.attackReact',
         ataqueId: 'atq_1',
         reacao: 'revidar',
-        dadosFisicos: { valores: [3, 10] },
+        dados: { valores: [3, 10], origem: 'mao' },
       });
     });
+  });
+
+  it('a recusa do servidor deixa o modal aberto para tentar de novo', async () => {
+    const enviar = vi
+      .fn()
+      .mockResolvedValue({ ok: false, motivo: 'Só dá para atacar na sua vez.' });
+    comToast(
+      <ModalAtaque
+        open
+        onClose={vi.fn()}
+        combate={COMBATE}
+        atacanteId="p_davi"
+        mestre={false}
+        tokens={[]}
+        celula={50}
+        enviar={enviar}
+        ficha={DAVI}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Atacar' }));
+    informar('Valor do d8 de Físico', '4');
+    informar('Valor do d8 de Luta', '4');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+    await waitFor(() => {
+      expect(screen.getByText('Só dá para atacar na sua vez.')).toBeTruthy();
+    });
+    expect(screen.getByRole('button', { name: 'Enviar valores' })).toHaveProperty(
+      'disabled',
+      false,
+    );
+  });
+});
+
+describe('o alvo que o ataque sugere', () => {
+  const COM_ALIADA: EstadoDoCombate = {
+    ...COMBATE,
+    participantes: [
+      COMBATE.participantes[0] ?? BASE,
+      { ...BASE, id: 'p_bia', nome: 'Bia', donoId: 'usr_x', personagemId: 'chr_bia' },
+      ...COMBATE.participantes.slice(1),
+    ],
+  };
+
+  const abrir = (combate: EstadoDoCombate, atacanteId: string) => {
+    comToast(
+      <ModalAtaque
+        open
+        onClose={vi.fn()}
+        combate={combate}
+        atacanteId={atacanteId}
+        mestre
+        tokens={[]}
+        celula={50}
+        enviar={vi.fn()}
+        ficha={DAVI}
+      />,
+    );
+  };
+
+  it('o jogador ataca o primeiro inimigo, não a aliada que vem antes na lista', () => {
+    abrir(COM_ALIADA, 'p_davi');
+    expect(screen.getByLabelText<HTMLSelectElement>('Alvo').value).toBe('p_zumbi');
+  });
+
+  it('a ameaça ataca o primeiro jogador', () => {
+    abrir(COM_ALIADA, 'p_zumbi');
+    expect(screen.getByLabelText<HTMLSelectElement>('Alvo').value).toBe('p_davi');
+  });
+
+  it('sem ninguém do outro lado, o alvo fica por escolher', () => {
+    abrir(
+      { ...COMBATE, participantes: COM_ALIADA.participantes.filter((p) => p.tipo === 'jogador') },
+      'p_davi',
+    );
+    expect(screen.getByLabelText<HTMLSelectElement>('Alvo').value).toBe('');
+    expect(screen.getByRole('button', { name: 'Atacar' })).toHaveProperty('disabled', true);
   });
 });

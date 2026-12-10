@@ -141,6 +141,9 @@ const resolvido = (eventos: EventoDaMesa[]) => {
   return e;
 };
 
+/** Os dados que o modal de rolagem manda: rolados no app, nesta ordem (atributo, perícia, extras). */
+const app = (...valores: number[]) => ({ valores, origem: 'app' as const });
+
 const ataqueId = (r: ReturnType<typeof ok>) => {
   const id = r.depois.combate?.ataque?.id;
   if (!id) throw new Error('sem ataque');
@@ -157,13 +160,15 @@ describe('fluxo de ataque', () => {
   });
 
   it('assistido: Davi ataca, o mestre esquiva pelo zumbi e aplica o dano em 1 clique', () => {
-    const { mesa, ana, bia, sorteio } = montar();
+    const { mesa, ana, bia } = montar();
+    // Luta da Davi: 8 e 8 (crítico), rolada ao declarar e guardada até a reação.
     const declarado = ok(
       mesa.aplicar(bia, {
         type: 'combat.attackDeclare',
         atacanteId: 'p_davi',
         alvoId: 'p_zumbi',
         arma: 1,
+        dados: app(8, 8),
       }),
     );
     expect(declarado.depois.combate?.ataque).toMatchObject({
@@ -184,13 +189,13 @@ describe('fluxo de ataque', () => {
       ),
     ).toMatch(/Quem reage/);
 
-    // Esquiva do zumbi: 1 e 1 (falha crítica); Luta da Davi: 8 e 8 (crítico).
-    sorteio.trocar(0, 0, 0.999, 0.999);
+    // Esquiva do zumbi: 1 e 1 (falha crítica).
     const reagiu = ok(
       mesa.aplicar(ana, {
         type: 'combat.attackReact',
         ataqueId: ataqueId(declarado),
         reacao: 'esquivar',
+        dados: app(1, 1),
       }),
     );
     const r = resolvido(reagiu.eventos);
@@ -220,13 +225,15 @@ describe('fluxo de ataque', () => {
   });
 
   it('automático: o zumbi ataca, a Bia bloqueia com o escudo e o dano entra na ficha', () => {
-    const { mesa, ana, bia, caio, davi, sorteio, fichaDaDavi } = montar('automatico');
+    const { mesa, ana, bia, caio, davi, fichaDaDavi } = montar('automatico');
+    // Luta do zumbi: 8 e 10 = 18 contra DT 7.
     const declarado = ok(
       mesa.aplicar(ana, {
         type: 'combat.attackDeclare',
         atacanteId: 'p_zumbi',
         alvoId: 'p_davi',
         arma: { nome: 'Garras', base: 'RA', bonus: 2, alcance: 'corpo' },
+        dados: app(8, 10),
       }),
     );
     expect(declarado.depois.combate?.ataque?.reacoes).toEqual([
@@ -255,8 +262,6 @@ describe('fluxo de ataque', () => {
       ),
     ).toMatch(/Quem reage/);
 
-    // Luta do zumbi: 8 e 10 = 18 contra DT 7.
-    sorteio.trocar(0.999);
     const reagiu = ok(
       mesa.aplicar(bia, {
         type: 'combat.attackReact',
@@ -273,22 +278,24 @@ describe('fluxo de ataque', () => {
   });
 
   it('revidar: o zumbi vence e fere a Davi com a RB, menos a proteção dela', () => {
-    const { mesa, ana, bia, sorteio } = montar();
+    const { mesa, ana, bia } = montar();
+    // Luta da Davi: 1 e 1 (falha crítica, d8 = 1).
     const declarado = ok(
       mesa.aplicar(bia, {
         type: 'combat.attackDeclare',
         atacanteId: 'p_davi',
         alvoId: 'p_zumbi',
         arma: 1,
+        dados: { ...app(1, 1), falhaCritica: { d8: 1 } },
       }),
     );
-    // Revide do zumbi: 8 e 10 = 18; Luta da Davi: 1 e 1 (falha crítica, d8 = 1).
-    sorteio.trocar(0.999, 0.999, 0, 0, 0, 0);
+    // Revide do zumbi: 8 e 10 = 18.
     const reagiu = ok(
       mesa.aplicar(ana, {
         type: 'combat.attackReact',
         ataqueId: ataqueId(declarado),
         reacao: 'revidar',
+        dados: app(8, 10),
       }),
     );
     const r = resolvido(reagiu.eventos);
@@ -298,22 +305,23 @@ describe('fluxo de ataque', () => {
   });
 
   it('a defesa que empata vence a esquiva: ninguém sofre e nada fica esperando', () => {
-    const { mesa, ana, bia, sorteio } = montar();
+    const { mesa, ana, bia } = montar();
+    // Luta da Davi: 8 e 4 = 12; esquiva do zumbi: 8 e 4 = 12.
     const declarado = ok(
       mesa.aplicar(bia, {
         type: 'combat.attackDeclare',
         atacanteId: 'p_davi',
         alvoId: 'p_zumbi',
         arma: 0,
+        dados: app(8, 4),
       }),
     );
-    // Esquiva do zumbi: 8 e 4 = 12; Luta da Davi: 8 e 4... com d8+d8: 0,999 e 0,45 → 8 e 4.
-    sorteio.trocar(0.999, 0.999, 0.999, 0.45);
     const reagiu = ok(
       mesa.aplicar(ana, {
         type: 'combat.attackReact',
         ataqueId: ataqueId(declarado),
         reacao: 'esquivar',
+        dados: app(8, 4),
       }),
     );
     const r = resolvido(reagiu.eventos);
@@ -374,6 +382,7 @@ describe('fluxo de ataque', () => {
         atacanteId: 'p_zumbi',
         alvoId: 'p_davi',
         arma: 0,
+        dados: app(5, 5),
       }),
     );
     expect(
@@ -383,6 +392,7 @@ describe('fluxo de ataque', () => {
           atacanteId: 'p_zumbi',
           alvoId: 'p_davi',
           arma: 0,
+          dados: app(5, 5),
         }),
       ),
     ).toMatch(/esperando/);
@@ -411,15 +421,15 @@ describe('fluxo de ataque', () => {
   });
 
   it('sem reação possível (alvo caído), resolve na hora; fora do alcance, recusa', () => {
-    const { mesa, ana, bia, davi, sorteio } = montar();
+    const { mesa, ana, bia, davi } = montar();
     ok(mesa.aplicar(ana, { type: 'combat.updateParticipant', id: 'p_zumbi', incapacitado: true }));
-    sorteio.trocar(0.999);
     const direto = ok(
       mesa.aplicar(bia, {
         type: 'combat.attackDeclare',
         atacanteId: 'p_davi',
         alvoId: 'p_zumbi',
         arma: 1,
+        dados: app(8, 8),
       }),
     );
     expect(resolvido(direto.eventos)).toMatchObject({ reacao: 'nenhuma', dt: 7, acertou: true });
@@ -480,21 +490,22 @@ describe('fluxo de ataque', () => {
   });
 
   it('o jogador recebe o resultado sem a proteção da ameaça', () => {
-    const { mesa, ana, bia, davi, sorteio } = montar();
+    const { mesa, ana, bia, davi } = montar();
     const declarado = ok(
       mesa.aplicar(bia, {
         type: 'combat.attackDeclare',
         atacanteId: 'p_davi',
         alvoId: 'p_zumbi',
         arma: 1,
+        dados: app(8, 8),
       }),
     );
-    sorteio.trocar(0, 0, 0.999, 0.999);
     const reagiu = ok(
       mesa.aplicar(ana, {
         type: 'combat.attackReact',
         ataqueId: ataqueId(declarado),
         reacao: 'esquivar',
+        dados: app(1, 1),
       }),
     );
     const paraBia = projetarEventos(
@@ -523,6 +534,8 @@ describe('Ímpeto, habilidades e reações no ataque (#236)', () => {
         alvoId: 'p_zumbi',
         arma: 1,
         impeto: true,
+        // Físico d8, Luta d8 e o d4 do Ímpeto.
+        dados: app(5, 5, 3),
       }),
     );
     expect(declarado.depois.combate?.ataque).toMatchObject({ impeto: true });
@@ -560,6 +573,7 @@ describe('Ímpeto, habilidades e reações no ataque (#236)', () => {
         atacanteId: 'p_zumbi',
         alvoId: 'p_davi',
         arma: { nome: 'Garras', base: 'RA', bonus: 2, alcance: 'corpo' },
+        dados: app(5, 5),
       }),
     );
     expect(
@@ -589,6 +603,8 @@ describe('Ímpeto, habilidades e reações no ataque (#236)', () => {
         ataqueId: ataqueId(declarado),
         reacao: 'esquivar',
         impeto: true,
+        // Físico d8, Acrobacia d6 e o d4 do Ímpeto.
+        dados: app(3, 3, 2),
       }),
     );
     expect(m.fichaDaDavi().impeto).toBeLessThanOrEqual(1);
@@ -603,6 +619,7 @@ describe('Ímpeto, habilidades e reações no ataque (#236)', () => {
           atacanteId: 'p_zumbi',
           alvoId: 'p_davi',
           arma: { nome: 'Garras', base: 'RA', bonus: 0, alcance: 'corpo' },
+          dados: app(5, 5),
         }),
       );
     const reacoes = () =>
@@ -614,6 +631,7 @@ describe('Ímpeto, habilidades e reações no ataque (#236)', () => {
           type: 'combat.attackReact',
           ataqueId: ataqueId(declarado),
           reacao,
+          ...(reacao === 'esquivar' && { dados: app(3, 3) }),
         }),
       );
       const pendente = r.depois.combate?.ataque;
@@ -631,28 +649,33 @@ describe('Ímpeto, habilidades e reações no ataque (#236)', () => {
   });
 });
 
-describe('dados físicos no ataque', () => {
-  const daviAtacaComAFaca = (dadosFisicos?: { valores: number[]; falhaCritica?: { d8: number } }) =>
+describe('os dados vêm do modal de rolagem', () => {
+  const daviAtacaComAFaca = (dados?: {
+    valores: number[];
+    origem: 'app' | 'mao';
+    falhaCritica?: { d8: number };
+  }) =>
     ({
       type: 'combat.attackDeclare',
       atacanteId: 'p_davi',
       alvoId: 'p_zumbi',
       arma: 1,
-      ...(dadosFisicos && { dadosFisicos }),
+      ...(dados && { dados }),
     }) as const;
+  const naMao = (...valores: number[]) => ({ valores, origem: 'mao' as const });
 
-  it('o jogador informa os dados do ataque e o mestre os da esquiva do zumbi: nada é sorteado', () => {
-    const { mesa, ana, bia, davi, sorteio } = montar('assistido', { modoDados: 'fisico' });
+  it('valem os valores mandados, nunca o sorteio do servidor; a origem vai para o registro', () => {
+    const { mesa, ana, bia, davi, sorteio } = montar();
     // Se o servidor rolasse, sairia 1 em todos os dados (falha crítica dos dois lados).
     sorteio.trocar(0);
-    const declarado = ok(mesa.aplicar(bia, daviAtacaComAFaca({ valores: [8, 7] })));
+    const declarado = ok(mesa.aplicar(bia, daviAtacaComAFaca(naMao(8, 7))));
     // Os dados esperam a reação: o mestre vê, o jogador (nem o dono) não.
-    expect(declarado.depois.combate?.ataque?.dadosFisicos).toEqual({ valores: [8, 7] });
+    expect(declarado.depois.combate?.ataque?.dados).toEqual(naMao(8, 7));
     const visaoBia = projetarEstado(
       { id: bia.id, papel: 'jogador', personagemId: davi },
       declarado.depois,
     );
-    expect(visaoBia.combate?.ataque).not.toHaveProperty('dadosFisicos');
+    expect(visaoBia.combate?.ataque).not.toHaveProperty('dados');
 
     // Esquiva do zumbi (Físico d8, Acrobacia d4): 3 e 2 = 5. Luta da Davi: 8 e 7 = 15.
     const reagiu = ok(
@@ -660,62 +683,111 @@ describe('dados físicos no ataque', () => {
         type: 'combat.attackReact',
         ataqueId: ataqueId(declarado),
         reacao: 'esquivar',
-        dadosFisicos: { valores: [3, 2] },
+        dados: app(3, 2),
       }),
     );
-    const r = resolvido(reagiu.eventos);
-    expect(r).toMatchObject({
+    expect(resolvido(reagiu.eventos)).toMatchObject({
       acertou: true,
       sofreId: 'p_zumbi',
       ataque: { total: 15, ra: 8, rb: 7, veredito: 'sucesso' },
       defesa: { total: 5, ra: 3, rb: 2 },
-      // O dano vem dos dados informados: RA 8 + Faca 1 − proteção 1.
+      // O dano vem dos dados: RA 8 + Faca 1 − proteção 1.
       dano: 8,
     });
-    const registro = reagiu.eventos.find((e) => e.type === 'test.resolved');
-    expect(registro).toMatchObject({ registro: { origem: 'fisico', periciaId: 'luta' } });
+    expect(reagiu.eventos.find((e) => e.type === 'test.resolved')).toMatchObject({
+      registro: { origem: 'fisico', periciaId: 'luta' },
+    });
   });
 
-  it('o jogador em dados físicos reage informando os dados da esquiva', () => {
-    const { mesa, ana, bia, sorteio } = montar('assistido', { modoDados: 'fisico' });
-    // Luta do zumbi: 1 e 1 no sorteio (falha crítica): a esquiva informada vence.
-    sorteio.trocar(0);
+  it('rolado no app, o teste fica com a origem virtual', () => {
+    const { mesa, ana, bia } = montar('automatico');
+    ok(mesa.aplicar(ana, { type: 'combat.updateParticipant', id: 'p_zumbi', incapacitado: true }));
+    const direto = ok(mesa.aplicar(bia, daviAtacaComAFaca(app(6, 2))));
+    expect(direto.eventos.find((e) => e.type === 'test.resolved')).toMatchObject({
+      registro: { origem: 'virtual', periciaId: 'luta' },
+    });
+  });
+
+  it('o teste do ataque vem marcado: o cartão do ataque já conta o resultado', () => {
+    const { mesa, ana, bia } = montar('automatico');
+    ok(mesa.aplicar(ana, { type: 'combat.updateParticipant', id: 'p_zumbi', incapacitado: true }));
+    const direto = ok(mesa.aplicar(bia, daviAtacaComAFaca(app(6, 2))));
+    expect(direto.eventos.find((e) => e.type === 'test.resolved')).toMatchObject({
+      doAtaque: true,
+    });
+  });
+
+  it('sem os dados, recusa: no ataque e na reação que rola', () => {
+    const { mesa, ana, bia } = montar();
+    expect(motivo(mesa.aplicar(bia, daviAtacaComAFaca()))).toBe(
+      'Role os dados de Davi antes de mandar.',
+    );
     const declarado = ok(
       mesa.aplicar(ana, {
         type: 'combat.attackDeclare',
         atacanteId: 'p_zumbi',
         alvoId: 'p_davi',
         arma: { nome: 'Garras', base: 'RA', bonus: 2, alcance: 'corpo' },
+        dados: app(5, 5),
       }),
     );
-    const reagiu = ok(
+    expect(
+      motivo(
+        mesa.aplicar(bia, {
+          type: 'combat.attackReact',
+          ataqueId: ataqueId(declarado),
+          reacao: 'esquivar',
+        }),
+      ),
+    ).toBe('Role os dados de Davi antes de mandar.');
+    // Bloquear não rola: vai sem dados.
+    ok(
       mesa.aplicar(bia, {
         type: 'combat.attackReact',
         ataqueId: ataqueId(declarado),
-        reacao: 'esquivar',
-        dadosFisicos: { valores: [6, 4] },
+        reacao: 'bloquear',
       }),
     );
-    const r = resolvido(reagiu.eventos);
-    expect(r).toMatchObject({ acertou: false, defesa: { total: 10, ra: 6, rb: 4 } });
-    expect(reagiu.eventos.find((e) => e.type === 'test.resolved')).toMatchObject({
-      registro: { origem: 'fisico', periciaId: 'acrobacia' },
-    });
   });
 
-  it('o mestre informa os dados do ataque da ameaça', () => {
-    const { mesa, ana, sorteio } = montar('assistido');
-    sorteio.trocar(0);
+  it('o modo da ficha e a opção do caso não barram mais: qualquer um rola no app ou na mão', () => {
+    const fisico = montar('assistido', { modoDados: 'fisico' });
+    fisico.db
+      .update(campaigns)
+      .set({ dadosFisicos: false })
+      .where(eq(campaigns.id, fisico.caso))
+      .run();
+    ok(fisico.mesa.aplicar(fisico.bia, daviAtacaComAFaca(app(8, 7))));
+
+    const virtual = montar('assistido');
+    ok(virtual.mesa.aplicar(virtual.bia, daviAtacaComAFaca(naMao(8, 7))));
+  });
+
+  it('confere os dados ao declarar: valor fora do dado ou falha crítica sem o d8', () => {
+    const { mesa, bia } = montar();
+    expect(motivo(mesa.aplicar(bia, daviAtacaComAFaca(naMao(9, 7))))).toMatch(/d8/);
+    expect(motivo(mesa.aplicar(bia, daviAtacaComAFaca(app(1, 1))))).toMatch(/Falha crítica/);
+    // Nada mudou: a ação importante não foi gasta.
+    expect(mesa.estado.combate?.ataque ?? null).toBeNull();
+    expect(mesa.estado.combate?.turno?.acaoImportante ?? false).toBe(false);
+    // Com o d8 da tabela, vale.
+    ok(mesa.aplicar(bia, daviAtacaComAFaca({ ...app(1, 1), falhaCritica: { d8: 2 } })));
+  });
+
+  it('a ameaça rola os dados do Escudo, sem a tabela de falha crítica', () => {
+    const { mesa, ana } = montar();
+    const garras = {
+      type: 'combat.attackDeclare',
+      atacanteId: 'p_zumbi',
+      alvoId: 'p_davi',
+      arma: { nome: 'Garras', base: 'RA', bonus: 2, alcance: 'corpo' },
+    } as const;
+    expect(
+      motivo(mesa.aplicar(ana, { ...garras, dados: { ...app(1, 1), falhaCritica: { d8: 2 } } })),
+    ).toMatch(/ameaça/i);
+    expect(motivo(mesa.aplicar(ana, { ...garras, dados: app(6, 11) }))).toMatch(/d10/);
     // Luta do zumbi (Físico d8, Luta d10): 6 e 9 = 15 contra a DT 7 (a Davi não reage).
-    const declarado = ok(
-      mesa.aplicar(ana, {
-        type: 'combat.attackDeclare',
-        atacanteId: 'p_zumbi',
-        alvoId: 'p_davi',
-        arma: { nome: 'Garras', base: 'RA', bonus: 2, alcance: 'corpo' },
-        dadosFisicos: { valores: [6, 9] },
-      }),
-    );
+    const declarado = ok(mesa.aplicar(ana, { ...garras, dados: app(6, 9) }));
     const reagiu = ok(
       mesa.aplicar(ana, {
         type: 'combat.attackReact',
@@ -729,77 +801,180 @@ describe('dados físicos no ataque', () => {
     });
   });
 
-  it('o mestre rola na mão pela ficha do jogador, mesmo em dados virtuais', () => {
-    const { mesa, ana } = montar('assistido');
-    const declarado = ok(mesa.aplicar(ana, daviAtacaComAFaca({ valores: [5, 5] })));
-    expect(declarado.depois.combate?.ataque?.dadosFisicos).toEqual({ valores: [5, 5] });
-  });
-
-  it('confere os dados ao declarar: valor fora do dado ou falha crítica sem o d8', () => {
-    const { mesa, bia } = montar('assistido', { modoDados: 'fisico' });
-    expect(motivo(mesa.aplicar(bia, daviAtacaComAFaca({ valores: [9, 7] })))).toMatch(/d8/);
-    expect(motivo(mesa.aplicar(bia, daviAtacaComAFaca({ valores: [1, 1] })))).toMatch(
-      /Falha crítica/,
-    );
-    // Nada mudou: a ação importante não foi gasta.
-    expect(mesa.estado.combate?.ataque ?? null).toBeNull();
-    expect(mesa.estado.combate?.turno?.acaoImportante ?? false).toBe(false);
-    // Com o d8 da tabela, vale.
-    ok(mesa.aplicar(bia, daviAtacaComAFaca({ valores: [1, 1], falhaCritica: { d8: 2 } })));
-  });
-
-  it('a ameaça não rola a tabela de falha crítica', () => {
-    const { mesa, ana } = montar('assistido');
-    expect(
-      motivo(
-        mesa.aplicar(ana, {
-          type: 'combat.attackDeclare',
-          atacanteId: 'p_zumbi',
-          alvoId: 'p_davi',
-          arma: { nome: 'Garras', base: 'RA', bonus: 2, alcance: 'corpo' },
-          dadosFisicos: { valores: [1, 1], falhaCritica: { d8: 2 } },
-        }),
-      ),
-    ).toMatch(/ameaça/i);
-  });
-
-  it('segue o modo da ficha e a opção do caso', () => {
-    const virtual = montar('assistido');
-    expect(
-      motivo(virtual.mesa.aplicar(virtual.bia, daviAtacaComAFaca({ valores: [8, 7] }))),
-    ).toMatch(/dados virtuais/);
-
-    const fisico = montar('assistido', { modoDados: 'fisico' });
-    expect(motivo(fisico.mesa.aplicar(fisico.bia, daviAtacaComAFaca()))).toMatch(/dados físicos/);
-    fisico.db
-      .update(campaigns)
-      .set({ dadosFisicos: false })
-      .where(eq(campaigns.id, fisico.caso))
-      .run();
-    expect(motivo(fisico.mesa.aplicar(fisico.bia, daviAtacaComAFaca({ valores: [8, 7] })))).toMatch(
-      /não permite dados físicos/,
-    );
-  });
-
-  it('sem reação, não há o que informar', () => {
-    const { mesa, ana, bia } = montar('assistido');
+  it('sem reação ou bloqueando, não há dados a mandar', () => {
+    const { mesa, ana, bia } = montar();
     const declarado = ok(
       mesa.aplicar(ana, {
         type: 'combat.attackDeclare',
         atacanteId: 'p_zumbi',
         alvoId: 'p_davi',
         arma: { nome: 'Garras', base: 'RA', bonus: 2, alcance: 'corpo' },
+        dados: app(5, 5),
       }),
     );
-    expect(
+    const reagir = (reacao: 'nenhuma' | 'bloquear') =>
       motivo(
         mesa.aplicar(bia, {
           type: 'combat.attackReact',
           ataqueId: ataqueId(declarado),
-          reacao: 'nenhuma',
-          dadosFisicos: { valores: [3, 3] },
+          reacao,
+          dados: app(3, 3),
         }),
-      ),
-    ).toMatch(/Sem reação/);
+      );
+    expect(reagir('nenhuma')).toMatch(/Sem reação/);
+    expect(reagir('bloquear')).toMatch(/Bloquear não rola/);
+  });
+});
+
+describe('o último ataque fica no combate, para o cartão do resultado', () => {
+  const daviAtacaOZumbi = {
+    type: 'combat.attackDeclare',
+    atacanteId: 'p_davi',
+    alvoId: 'p_zumbi',
+    arma: 1,
+  } as const;
+
+  it('assistido: guarda o desfecho com os dados, espera o mestre e marca o valor aplicado', () => {
+    const { mesa, ana, bia, davi } = montar();
+    const declarado = ok(mesa.aplicar(bia, { ...daviAtacaOZumbi, dados: app(6, 5) }));
+    const reagiu = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackReact',
+        ataqueId: ataqueId(declarado),
+        reacao: 'esquivar',
+        dados: app(3, 2),
+      }),
+    );
+    expect(reagiu.depois.combate?.ultimoAtaque).toMatchObject({
+      ataqueId: ataqueId(declarado),
+      atacanteId: 'p_davi',
+      atacanteNome: 'Davi',
+      alvoId: 'p_zumbi',
+      alvoNome: 'Zumbi',
+      arma: 'Faca',
+      reacao: 'esquivar',
+      acertou: true,
+      sofreId: 'p_zumbi',
+      sofreNome: 'Zumbi',
+      // RA 6 + Faca 1 − proteção 1.
+      dano: 6,
+      estado: 'esperando',
+      ataque: {
+        total: 11,
+        dados: [
+          { tipo: 'd8', valor: 6, descartado: false },
+          { tipo: 'd8', valor: 5, descartado: false },
+        ],
+      },
+      defesa: { total: 5, dados: [{ valor: 3 }, { valor: 2 }] },
+    });
+    // O jogador recebe o cartão, sem a proteção da ameaça.
+    const visaoBia = projetarEstado(
+      { id: bia.id, papel: 'jogador', personagemId: davi },
+      reagiu.depois,
+    );
+    expect(visaoBia.combate?.ultimoAtaque).toMatchObject({ estado: 'esperando', dano: 6 });
+    expect(visaoBia.combate?.ultimoAtaque?.calculo?.protecao).toBeNull();
+
+    const aplicado = ok(
+      mesa.aplicar(ana, { type: 'combat.attackApply', ataqueId: ataqueId(declarado), valor: 4 }),
+    );
+    expect(aplicado.depois.combate?.ultimoAtaque).toMatchObject({
+      estado: 'aplicado',
+      valorAplicado: 4,
+    });
+
+    // O próximo ataque tira o cartão.
+    const outro = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'p_zumbi',
+        alvoId: 'p_davi',
+        arma: { nome: 'Garras', base: 'RA', bonus: 2, alcance: 'corpo' },
+        dados: app(5, 5),
+      }),
+    );
+    expect(outro.depois.combate?.ultimoAtaque ?? null).toBeNull();
+  });
+
+  it('automático: o dano entra e o cartão já diz "aplicado"', () => {
+    const { mesa, ana, bia } = montar('automatico');
+    const declarado = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'p_zumbi',
+        alvoId: 'p_davi',
+        arma: { nome: 'Garras', base: 'RA', bonus: 2, alcance: 'corpo' },
+        dados: app(8, 10),
+      }),
+    );
+    const reagiu = ok(
+      mesa.aplicar(bia, {
+        type: 'combat.attackReact',
+        ataqueId: ataqueId(declarado),
+        reacao: 'bloquear',
+      }),
+    );
+    expect(reagiu.depois.combate?.ultimoAtaque).toMatchObject({
+      reacao: 'bloquear',
+      defesa: null,
+      dt: 7,
+      dano: 7,
+      estado: 'aplicado',
+      valorAplicado: 7,
+    });
+  });
+
+  it('errou: o cartão fica "sem dano"; descartado pelo mestre: "descartado"', () => {
+    const { mesa, ana, bia } = montar();
+    const errou = ok(mesa.aplicar(bia, { ...daviAtacaOZumbi, dados: app(2, 2) }));
+    const reagiu = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackReact',
+        ataqueId: ataqueId(errou),
+        reacao: 'esquivar',
+        dados: app(7, 4),
+      }),
+    );
+    expect(reagiu.depois.combate?.ultimoAtaque).toMatchObject({
+      acertou: false,
+      dano: 0,
+      estado: 'sem-dano',
+    });
+
+    const outro = ok(mesa.aplicar(ana, { ...daviAtacaOZumbi, dados: app(8, 8) }));
+    ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackReact',
+        ataqueId: ataqueId(outro),
+        reacao: 'nenhuma',
+      }),
+    );
+    const descartado = ok(
+      mesa.aplicar(ana, { type: 'combat.attackCancel', ataqueId: ataqueId(outro) }),
+    );
+    expect(descartado.depois.combate?.ultimoAtaque).toMatchObject({
+      acertou: true,
+      estado: 'descartado',
+    });
+  });
+
+  it('o jogador que não vê os dois (nem é dono de um deles) não recebe o cartão', () => {
+    const { mesa, ana, bia, caio } = montar();
+    ok(mesa.aplicar(ana, { type: 'combat.updateParticipant', id: 'p_zumbi', oculto: true }));
+    const declarado = ok(mesa.aplicar(bia, { ...daviAtacaOZumbi, dados: app(6, 5) }));
+    const reagiu = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackReact',
+        ataqueId: ataqueId(declarado),
+        reacao: 'nenhuma',
+      }),
+    );
+    expect(reagiu.depois.combate?.ultimoAtaque).toBeTruthy();
+    const visaoCaio = projetarEstado(
+      { id: caio.id, papel: 'jogador', personagemId: null },
+      reagiu.depois,
+    );
+    expect(visaoCaio.combate?.ultimoAtaque).toBeUndefined();
   });
 });

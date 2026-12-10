@@ -662,8 +662,8 @@ const gastosDaRolagem = {
   impeto: z.boolean().optional(),
   /** Habilidades usadas na rolagem, como ["em-posicao"]. */
   habilidades: z.array(z.string().trim().min(1).max(40)).max(2).optional(),
-  /** Rolou na mão: os valores dos dados (sem eles, o servidor rola). */
-  dadosFisicos: esquemaDadosInformados.optional(),
+  /** Os dados da rolagem, do modal (rolados no app ou na mão); o servidor só aplica a regra. */
+  dados: esquemaDadosInformados.optional(),
 };
 const combatAttackDeclare = comando('combat.attackDeclare', {
   atacanteId: id,
@@ -1193,8 +1193,8 @@ export interface AtaqueNoCombate {
   /** O que quem ataca gasta na rolagem (#236): o Ímpeto e as habilidades, rolados na resolução. */
   impeto?: boolean;
   habilidades?: string[];
-  /** Quem ataca rolou na mão: os dados esperam a reação. Só o servidor e o mestre veem. */
-  dadosFisicos?: DadosInformados;
+  /** Os dados de quem ataca esperam a reação. Só o servidor e o mestre veem. */
+  dados?: DadosInformados;
   fase: 'reacao' | 'resolvido';
   /** Na fase `resolvido`: o que saiu, esperando "Aplicar". */
   resolucao?: ResolucaoNoCombate;
@@ -1245,6 +1245,28 @@ export interface EstadoDoCombate {
   modoAutomacao?: ModoDeAutomacao;
   /** O ataque em andamento: um por vez. */
   ataque?: AtaqueNoCombate | null;
+  /** O desfecho do último ataque, para o cartão do resultado; sai quando outro é declarado. */
+  ultimoAtaque?: UltimoAtaque | null;
+}
+
+/**
+ * O último ataque resolvido, como a mesa conta: quem, com o quê, os dados de cada lado, o desfecho
+ * e o que houve com o dano. `sem-dano`: errou (ou acertou sem dano); `esperando`: o mestre ainda
+ * não aplicou; `aplicado`: entrou no PV (`valorAplicado`, que o mestre pode ter ajustado);
+ * `nao-aplicado`: o automático não conseguiu (sem PV no combate); `descartado`: o mestre descartou.
+ */
+export interface UltimoAtaque extends ResolucaoNoCombate {
+  ataqueId: string;
+  atacanteId: string;
+  atacanteNome: string;
+  alvoId: string;
+  alvoNome: string;
+  arma: string;
+  /** Luta (corpo a corpo) ou Pontaria (à distância). */
+  periciaDoAtaque: 'luta' | 'pontaria';
+  sofreNome: string | null;
+  estado: 'sem-dano' | 'esperando' | 'aplicado' | 'nao-aplicado' | 'descartado';
+  valorAplicado?: number;
 }
 
 /** Uma iniciativa rolada: online (o servidor rolou os dois dados) ou informada (dados físicos). */
@@ -1606,7 +1628,12 @@ export type EventoDaMesaSemSeq =
       total: number;
       secreta: boolean;
     }
-  | { type: 'test.resolved'; registro: RegistroDeTeste }
+  | {
+      type: 'test.resolved';
+      registro: RegistroDeTeste;
+      /** Rolado num ataque: o cartão do ataque conta o resultado, sem o pop-up nem o cartão do teste. */
+      doAtaque?: true;
+    }
   /** O mestre definiu a DT de um teste rolado sem ela: o registro com o veredito. Só o mestre recebe. */
   | { type: 'test.judged'; registro: RegistroDeTeste }
   | {

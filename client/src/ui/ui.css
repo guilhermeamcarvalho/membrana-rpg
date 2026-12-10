@@ -1147,6 +1147,38 @@ input.fld.paper:-webkit-autofill:focus {
   align-items: center;
   gap: 6px;
 }
+/* O Rolar do modal de rolagem: os dados chacoalham enquanto os números giram e assentam ao parar. */
+.fisico-dado.girando .dz {
+  animation: dado-girando 0.22s linear infinite;
+}
+@keyframes dado-girando {
+  0% {
+    transform: rotate(0deg) scale(0.9);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.05);
+  }
+  100% {
+    transform: rotate(360deg) scale(0.9);
+  }
+}
+.fisico-dado.rolado .dz {
+  animation: dado-rolado 0.4s ease-out;
+}
+@keyframes dado-rolado {
+  from {
+    transform: rotate(-120deg) scale(0.6);
+  }
+  to {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fisico-dado.girando .dz,
+  .fisico-dado.rolado .dz {
+    animation: none;
+  }
+}
 .fisico-valor {
   width: 64px;
   text-align: center;
