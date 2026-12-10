@@ -19,6 +19,8 @@ export interface PulsoNoMapa {
   autorId: string;
   x: number;
   y: number;
+  /** O mestre puxou a câmera de todos para cá (issue 244): o pulso sai destacado. */
+  puxarCamera?: true;
 }
 
 function formatarNumero(valor: number): string {

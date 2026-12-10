@@ -57,14 +57,18 @@ export const tratadoresDoMapa: Tratadores = {
     return [{ type: 'map.changed', mapa }];
   },
 
-  'board.ping'(ctx, { x, y }) {
+  'board.ping'(ctx, { x, y, puxarCamera }) {
     const mapa = exigirMapa(ctx);
+    if (puxarCamera && !podeConduzirMesa(ctx.quem, ctx.campanha)) {
+      throw new Recusa('Só o mestre puxa a câmera de todos.');
+    }
     return [
       {
         type: 'board.pinged',
         autorId: ctx.quem.id,
         x: Math.min(mapa.largura, Math.max(0, x)),
         y: Math.min(mapa.altura, Math.max(0, y)),
+        ...(puxarCamera && { puxarCamera }),
       },
     ];
   },

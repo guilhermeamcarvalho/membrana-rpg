@@ -97,6 +97,21 @@ describe('aplicarEvento', () => {
     expect(mesa.visao?.passagens).toEqual([]);
   });
 
+  it('o pulso do mestre que puxa a câmera chega marcado (issue 244)', () => {
+    let mesa = comEstado();
+    mesa = aplicar(mesa, {
+      type: 'board.pinged',
+      autorId: 'usr_m',
+      x: 5,
+      y: 6,
+      puxarCamera: true,
+      seq: 6,
+    });
+    expect(mesa.ultimoPulso).toEqual({ seq: 6, autorId: 'usr_m', x: 5, y: 6, puxarCamera: true });
+    mesa = aplicar(mesa, { type: 'board.pinged', autorId: 'usr_b', x: 1, y: 2, seq: 7 });
+    expect(mesa.ultimoPulso).toEqual({ seq: 7, autorId: 'usr_b', x: 1, y: 2 });
+  });
+
   it('movimento: arrasto provisório e posição final', () => {
     let mesa = comEstado();
     mesa = aplicar(mesa, { type: 'token.dragging', tokenId: 'tok_1', x: 50, y: 60, seq: 6 });

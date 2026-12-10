@@ -2588,3 +2588,52 @@
     bottom: calc(var(--barra-a) + 72px);
   }
 }
+
+/* Menu de contexto do palco (issue 244): abre no ponto do clique direito ou do toque longo. */
+.menu-contexto {
+  position: absolute;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 4px;
+  border: 1px solid var(--line-3);
+  border-radius: var(--r);
+  background: var(--panel);
+  box-shadow: var(--shadow-lg);
+}
+
+.menu-contexto-titulo {
+  padding: 4px 8px 6px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.menu-contexto-item {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-contexto-item:hover,
+.menu-contexto-item:focus-visible {
+  outline: none;
+  background: var(--white-a06);
+}
+
+@media (pointer: coarse) {
+  .menu-contexto-item {
+    min-height: 44px;
+  }
+}

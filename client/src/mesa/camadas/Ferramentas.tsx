@@ -16,7 +16,8 @@ function PulsoAnimado({
 }) {
   const anelExterno = useRef<Konva.Circle>(null);
   const c = cores();
-  const inv = 1 / Math.max(0.1, escala);
+  // O mestre puxou a câmera de todos para cá (issue 244): o pulso sai maior, para ser achado.
+  const inv = (pulso.puxarCamera ? 1.8 : 1) / Math.max(0.1, escala);
 
   useEffect(() => {
     const no = anelExterno.current;

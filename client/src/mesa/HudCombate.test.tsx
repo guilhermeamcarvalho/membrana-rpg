@@ -273,3 +273,17 @@ describe('sem mapa para mirar', () => {
     expect(screen.getByRole('dialog', { name: 'Davi ataca' })).toBeTruthy();
   });
 });
+
+describe('mira vinda do menu do token (issue 244)', () => {
+  it('com a arma a escolher, o ataque abre com o alvo e a arma padrão da ficha', () => {
+    montar(combate(0), {
+      mira: { atacanteId: 'p_davi', arma: { tipo: 'escolher' }, impeto: false, alvoId: 'p_zumbi' },
+    });
+    const janela = screen.getByRole('dialog', { name: 'Davi ataca' });
+    expect(within(janela).getByRole('combobox', { name: 'Alvo' })).toHaveProperty(
+      'value',
+      'p_zumbi',
+    );
+    expect(within(janela).getByRole('combobox', { name: 'Arma' })).toHaveProperty('value', '1');
+  });
+});

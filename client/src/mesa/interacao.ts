@@ -73,6 +73,11 @@ export function proximaOrdem(props: readonly PropNaMesa[]): number {
   return Math.min(10_000, Math.max(-1, ...props.map((p) => p.ordem)) + 1);
 }
 
+/** "Enviar para trás" (issue 244): uma camada abaixo de todos (pode ficar negativa). */
+export function ordemDeTras(props: readonly PropNaMesa[]): number {
+  return props.length === 0 ? 0 : Math.max(-10_000, Math.min(...props.map((p) => p.ordem)) - 1);
+}
+
 /**
  * O que aparece ao passar sobre um token: o nome e de quem é (RF-16: o de outro jogador mostra o
  * dono). Para o mestre, o NPC aparece como NPC.
