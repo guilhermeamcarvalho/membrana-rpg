@@ -16,8 +16,8 @@ import {
   type RespostaDoQuadro,
   type SituacaoDoCaso,
 } from '@membrana/shared';
-import { ErroDaApi, pedir } from '../auth/api.ts';
-import { useMe } from '../auth/sessao.tsx';
+import { ErroDaApi, pedir } from '../../auth/api.ts';
+import { useMe } from '../../auth/sessao.tsx';
 import {
   PAPEL,
   agendaEmTexto,
@@ -29,8 +29,8 @@ import {
   paraBusca,
   quandoCurto,
   sessaoFutura,
-} from '../casos/formatos.ts';
-import { FaixaDaCapa, urlDaCapa } from '../casos/Capa.tsx';
+} from '../../casos/formatos.ts';
+import { FaixaDaCapa, urlDaCapa } from '../../casos/Capa.tsx';
 import {
   Async,
   Button,
@@ -50,13 +50,13 @@ import {
   useEnvio,
   useToast,
   type UsoDaCarga,
-} from '../ui/index.ts';
-import { Diario } from './Casos/Diario.tsx';
-import { LinhaDoTempo } from './Casos/LinhaDoTempo.tsx';
-import { Objetivos } from './Casos/Objetivos.tsx';
-import { Quadro } from './Casos/Quadro.tsx';
-import { EditarCaso } from './EditarCaso.tsx';
-import './Casos/dossie.css';
+} from '../../ui/index.ts';
+import { Diario } from './Diario.tsx';
+import { LinhaDoTempo } from './LinhaDoTempo.tsx';
+import { Objetivos } from './Objetivos.tsx';
+import { Quadro } from './Quadro.tsx';
+import { EditarCaso } from '../EditarCaso.tsx';
+import './dossie.css';
 import './casos.css';
 
 /* ---------- Filtros ---------- */

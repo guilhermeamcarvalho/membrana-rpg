@@ -26,7 +26,7 @@ import {
   Tag,
   useToast,
 } from '../ui/index.ts';
-import { opcoesDoFuso, partesNoFuso } from '../preferencias.ts';
+import { opcoesDoFuso, partesNoFuso } from '../app/preferencias.ts';
 import {
   AvisoDeFalha,
   BotaoDiscord,
@@ -38,7 +38,7 @@ import {
   useDiscordLigado,
   useEntrarPorEmail,
   type Falha,
-} from './acesso/comum.tsx';
+} from './Acesso/comum.tsx';
 
 /** "sexta, 21/11, às 21h" (ou "às 21h30"). */
 export function quandoFoiMarcada(iso: string): string {

@@ -10,10 +10,10 @@ import {
   type EstiloDeDados,
   type Preferencias,
 } from '@membrana/shared';
-import { ErroDaApi, pedir } from '../auth/api.ts';
-import { usePreferencias } from '../auth/preferencias.ts';
-import { useMe, type Usuario } from '../auth/sessao.tsx';
-import { iniciais } from '../casos/formatos.ts';
+import { ErroDaApi, pedir } from '../../auth/api.ts';
+import { usePreferencias } from '../../auth/preferencias.ts';
+import { useMe, type Usuario } from '../../auth/sessao.tsx';
+import { iniciais } from '../../casos/formatos.ts';
 import {
   Avatar,
   Banner,
@@ -32,8 +32,8 @@ import {
   useEnvio,
   useToast,
   type NomeDoIcone,
-} from '../ui/index.ts';
-import { linkParaLigarDiscord, useOpcoesDeAcesso } from './acesso/comum.tsx';
+} from '../../ui/index.ts';
+import { linkParaLigarDiscord, useOpcoesDeAcesso } from '../Acesso/comum.tsx';
 import './perfil.css';
 
 /** O que o servidor manda de volta em ?discord= depois de ligar a conta. */

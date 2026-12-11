@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { lerPreferencias, type Preferencias } from '@membrana/shared';
-import { aplicarPreferencias } from '../preferencias.ts';
+import { aplicarPreferencias } from '../app/preferencias.ts';
 import { ErroDaApi, pedir } from './api.ts';
 
 export interface Usuario {
@@ -78,7 +78,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     setSessao({ estado: 'logado', usuario });
   }, []);
 
-  // As preferências valem no app inteiro: fuso, animação e som dos dados (preferencias.ts).
+  // As preferências valem no app inteiro: fuso, animação e som dos dados (app/preferencias.ts).
   // Enquanto a sessão carrega, fica o que main.tsx aplicou (o tema da última visita).
   const carregando = sessao.estado === 'carregando';
   const preferencias = sessao.estado === 'logado' ? sessao.usuario.preferencias : undefined;

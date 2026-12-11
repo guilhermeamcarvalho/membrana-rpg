@@ -25,7 +25,7 @@ import {
   type OrigemDosDados,
   type TesteOp2,
 } from '@membrana/shared';
-import { dadosAnimados, tocarSom } from '../preferencias.ts';
+import { dadosAnimados, tocarSom } from '../app/preferencias.ts';
 import { Button } from './Button.tsx';
 import { cx } from './cx.ts';
 import { Banner, Tag } from './Display.tsx';

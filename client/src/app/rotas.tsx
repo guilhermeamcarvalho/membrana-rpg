@@ -50,20 +50,20 @@ function pagina<M>(carregar: () => Promise<M>, nome: keyof M) {
   return lazy(async () => ({ default: (await carregarModulo(carregar))[nome] as ComponentType }));
 }
 
-const Entrar = pagina(() => import('../pages/Entrar.tsx'), 'Entrar');
+const Entrar = pagina(() => import('../pages/Acesso/Entrar.tsx'), 'Entrar');
 const Demo = pagina(() => import('../pages/Demo.tsx'), 'Demo');
-const CriarConta = pagina(() => import('../pages/CriarConta.tsx'), 'CriarConta');
-const RedefinirSenha = pagina(() => import('../pages/RedefinirSenha.tsx'), 'RedefinirSenha');
+const CriarConta = pagina(() => import('../pages/Acesso/CriarConta.tsx'), 'CriarConta');
+const RedefinirSenha = pagina(() => import('../pages/Acesso/RedefinirSenha.tsx'), 'RedefinirSenha');
 const Convite = pagina(() => import('../pages/Convite.tsx'), 'Convite');
-const Central = pagina(() => import('../pages/Central.tsx'), 'Central');
-const Casos = pagina(() => import('../pages/Casos.tsx'), 'Casos');
+const Central = pagina(() => import('../pages/Central/index.tsx'), 'Central');
+const Casos = pagina(() => import('../pages/Casos/index.tsx'), 'Casos');
 const NovoCaso = pagina(() => import('../pages/NovoCaso/index.tsx'), 'NovoCaso');
-const Personagens = pagina(() => import('../pages/Personagens.tsx'), 'Personagens');
+const Personagens = pagina(() => import('../pages/Personagens/index.tsx'), 'Personagens');
 const Criar = pagina(() => import('../pages/Criar/index.tsx'), 'Criar');
 const FichaEmBranco = pagina(() => import('../pages/Ficha/index.tsx'), 'FichaEmBranco');
 const FichaDoPersonagem = pagina(() => import('../pages/Ficha/index.tsx'), 'FichaDoPersonagem');
 const Arquivo = pagina(() => import('../pages/Arquivo/index.tsx'), 'Arquivo');
-const Perfil = pagina(() => import('../pages/Perfil.tsx'), 'Perfil');
+const Perfil = pagina(() => import('../pages/Perfil/index.tsx'), 'Perfil');
 const Mesa = pagina(() => import('../pages/Mesa/index.tsx'), 'Mesa');
 const Escudo = pagina(() => import('../pages/Escudo/index.tsx'), 'Escudo');
 const Ficha = lazy(async () => {

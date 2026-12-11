@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from './Button.tsx';
-import { tocarSom } from '../preferencias.ts';
+import { tocarSom } from '../app/preferencias.ts';
 import { cx } from './cx.ts';
 import { Icon, type NomeDoIcone } from './Icon.tsx';
 

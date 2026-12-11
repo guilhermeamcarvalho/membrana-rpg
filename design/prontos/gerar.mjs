@@ -1,7 +1,7 @@
 // Gera a arte pronta da mesa e os catálogos que o app usa:
-//   client/src/mesa/props-prontos/*.webp   props (fundo transparente, o dobro da resolução)
-//   client/src/mesa/npcs-prontos/*.webp    retratos dos modelos de NPC
-//   client/src/mesa/mapas-prontos/*.webp   mapas
+//   client/src/assets/prontos/props/*.webp   props (fundo transparente, o dobro da resolução)
+//   client/src/assets/prontos/npcs/*.webp    retratos dos modelos de NPC
+//   client/src/assets/prontos/mapas/*.webp   mapas
 //   shared/src/mesa/prontos.ts             catálogo (ids, nomes, categorias, medidas)
 //   client/src/mesa/imagens-prontas.ts     o endereço de cada imagem (imports do Vite)
 //   design/prontos/prompts.md              prompts para gerar a arte numa IA de imagem
@@ -30,10 +30,10 @@ const RAIZ = join(import.meta.dirname, '../..');
 const sharp = createRequire(join(RAIZ, 'server/package.json'))('sharp');
 
 const PASTA = {
-  props: join(RAIZ, 'client/src/mesa/props-prontos'),
-  npcs: join(RAIZ, 'client/src/mesa/npcs-prontos'),
-  pistas: join(RAIZ, 'client/src/mesa/pistas-prontas'),
-  mapas: join(RAIZ, 'client/src/mesa/mapas-prontos'),
+  props: join(RAIZ, 'client/src/assets/prontos/props'),
+  npcs: join(RAIZ, 'client/src/assets/prontos/npcs'),
+  pistas: join(RAIZ, 'client/src/assets/prontos/pistas'),
+  mapas: join(RAIZ, 'client/src/assets/prontos/mapas'),
 };
 const EXTERNOS = join(import.meta.dirname, 'externos');
 const lerJson = (nome, reserva) => {
@@ -284,10 +284,10 @@ writeFileSync(join(RAIZ, 'shared/src/mesa/prontos.ts'), catalogo);
 
 const variavel = (prefixo, id) => `${prefixo}_${id.replaceAll('-', '_')}`;
 const entradas = [
-  ...catalogoDeProps.map((p) => ({ id: `pronto:${p.id}`, v: variavel('prop', p.id), arquivo: `./props-prontos/${p.id}.webp` })),
-  ...catalogoDeNpcs.map((n) => ({ id: `npc:${n.id}`, v: variavel('npc', n.id), arquivo: `./npcs-prontos/${n.id}.webp` })),
-  ...catalogoDePistas.map((p) => ({ id: `pista:${p.id}`, v: variavel('pista', p.id), arquivo: `./pistas-prontas/${p.id}.webp` })),
-  ...catalogoDeMapas.map((m) => ({ id: `mapa:${m.id}`, v: variavel('mapa', m.id), arquivo: `./mapas-prontos/${m.id}.webp` })),
+  ...catalogoDeProps.map((p) => ({ id: `pronto:${p.id}`, v: variavel('prop', p.id), arquivo: `../assets/prontos/props/${p.id}.webp` })),
+  ...catalogoDeNpcs.map((n) => ({ id: `npc:${n.id}`, v: variavel('npc', n.id), arquivo: `../assets/prontos/npcs/${n.id}.webp` })),
+  ...catalogoDePistas.map((p) => ({ id: `pista:${p.id}`, v: variavel('pista', p.id), arquivo: `../assets/prontos/pistas/${p.id}.webp` })),
+  ...catalogoDeMapas.map((m) => ({ id: `mapa:${m.id}`, v: variavel('mapa', m.id), arquivo: `../assets/prontos/mapas/${m.id}.webp` })),
 ];
 writeFileSync(
   join(RAIZ, 'client/src/mesa/imagens-prontas.ts'),
@@ -312,10 +312,10 @@ writeFileSync(
   join(import.meta.dirname, 'previa.html'),
   `<!doctype html><meta charset="utf-8"><title>Prontos</title>
 <style>body{background:#1a1614;color:#ddd;font:14px sans-serif;margin:16px}section{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:24px}figure{margin:0;background:#2a2420;padding:8px;text-align:center}img{display:block;max-height:440px;object-fit:contain}h2{margin:8px 0}</style>
-<h2>Props (${catalogoDeProps.length})</h2><section>${catalogoDeProps.map((p) => cartao(p.nome, `../../client/src/mesa/props-prontos/${p.id}.webp`, 110)).join('')}</section>
-<h2>NPCs (${catalogoDeNpcs.length})</h2><section>${catalogoDeNpcs.map((n) => cartao(n.nome, `../../client/src/mesa/npcs-prontos/${n.id}.webp`, 110)).join('')}</section>
-<h2>Pistas (${catalogoDePistas.length})</h2><section>${catalogoDePistas.map((p) => cartao(p.nome, `../../client/src/mesa/pistas-prontas/${p.id}.webp`, 160)).join('')}</section>
-<h2>Mapas (${catalogoDeMapas.length})</h2><section>${catalogoDeMapas.map((m) => cartao(m.nome, `../../client/src/mesa/mapas-prontos/${m.id}.webp`, 640)).join('')}</section>`,
+<h2>Props (${catalogoDeProps.length})</h2><section>${catalogoDeProps.map((p) => cartao(p.nome, `../../client/src/assets/prontos/props/${p.id}.webp`, 110)).join('')}</section>
+<h2>NPCs (${catalogoDeNpcs.length})</h2><section>${catalogoDeNpcs.map((n) => cartao(n.nome, `../../client/src/assets/prontos/npcs/${n.id}.webp`, 110)).join('')}</section>
+<h2>Pistas (${catalogoDePistas.length})</h2><section>${catalogoDePistas.map((p) => cartao(p.nome, `../../client/src/assets/prontos/pistas/${p.id}.webp`, 160)).join('')}</section>
+<h2>Mapas (${catalogoDeMapas.length})</h2><section>${catalogoDeMapas.map((m) => cartao(m.nome, `../../client/src/assets/prontos/mapas/${m.id}.webp`, 640)).join('')}</section>`,
 );
 
 console.log(`props: ${catalogoDeProps.length} · npcs: ${catalogoDeNpcs.length} · pistas: ${catalogoDePistas.length} · mapas: ${catalogoDeMapas.length}`);

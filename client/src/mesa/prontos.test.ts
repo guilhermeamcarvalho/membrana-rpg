@@ -12,7 +12,7 @@ import { IMAGENS_PRONTAS } from './imagens-prontas.ts';
 import { filtrarProntos } from './painel/SeletorDePronto.tsx';
 import { urlDaImagem } from './prontos.ts';
 
-const PASTA = import.meta.dirname;
+const PASTA = join(import.meta.dirname, '../assets/prontos');
 const imagens = (pasta: string) =>
   readdirSync(join(PASTA, pasta))
     .filter((f) => f.endsWith('.webp'))
@@ -41,15 +41,15 @@ describe('arte pronta: catálogo e arquivos', () => {
       .map((i) => i.id)
       .sort();
     expect(Object.keys(IMAGENS_PRONTAS).sort()).toEqual(ids);
-    expect(imagens('props-prontos')).toEqual(PROPS_PRONTOS.map((p) => p.id.slice(7)).sort());
-    expect(imagens('npcs-prontos')).toEqual(NPCS_PRONTOS.map((n) => n.id.slice(4)).sort());
-    expect(imagens('pistas-prontas')).toEqual(PISTAS_PRONTAS.map((p) => p.id.slice(6)).sort());
-    expect(imagens('mapas-prontos')).toEqual(MAPAS_PRONTOS.map((m) => m.id.slice(5)).sort());
+    expect(imagens('props')).toEqual(PROPS_PRONTOS.map((p) => p.id.slice(7)).sort());
+    expect(imagens('npcs')).toEqual(NPCS_PRONTOS.map((n) => n.id.slice(4)).sort());
+    expect(imagens('pistas')).toEqual(PISTAS_PRONTAS.map((p) => p.id.slice(6)).sort());
+    expect(imagens('mapas')).toEqual(MAPAS_PRONTOS.map((m) => m.id.slice(5)).sort());
   });
 
   it('a imagem de cada mapa tem o tamanho do catálogo (a grade bate com as salas)', () => {
     for (const m of MAPAS_PRONTOS) {
-      const arquivo = readFileSync(join(PASTA, 'mapas-prontos', `${m.id.slice(5)}.webp`));
+      const arquivo = readFileSync(join(PASTA, 'mapas', `${m.id.slice(5)}.webp`));
       expect(medidasDoWebp(arquivo), m.id).toEqual({ largura: m.largura, altura: m.altura });
     }
   });
@@ -57,13 +57,13 @@ describe('arte pronta: catálogo e arquivos', () => {
   it('os retratos de NPC são quadrados e os props não passam de 1024 px', () => {
     for (const n of NPCS_PRONTOS) {
       const { largura, altura } = medidasDoWebp(
-        readFileSync(join(PASTA, 'npcs-prontos', `${n.id.slice(4)}.webp`)),
+        readFileSync(join(PASTA, 'npcs', `${n.id.slice(4)}.webp`)),
       );
       expect(largura, n.id).toBe(altura);
     }
     for (const p of PROPS_PRONTOS) {
       const { largura, altura } = medidasDoWebp(
-        readFileSync(join(PASTA, 'props-prontos', `${p.id.slice(7)}.webp`)),
+        readFileSync(join(PASTA, 'props', `${p.id.slice(7)}.webp`)),
       );
       expect(Math.max(largura, altura), p.id).toBeLessThanOrEqual(1024);
     }

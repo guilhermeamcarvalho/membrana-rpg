@@ -1,8 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { CampanhaNaLista } from '@membrana/shared';
-import { abrir, caso, detalhe, endereco, json, servidor, type Respostas } from '../teste/apoio.tsx';
-import { filtrarCasos, type Filtros } from './Casos.tsx';
+import {
+  abrir,
+  caso,
+  detalhe,
+  endereco,
+  json,
+  servidor,
+  type Respostas,
+} from '../../teste/apoio.tsx';
+import { filtrarCasos, type Filtros } from './index.tsx';
 
 afterEach(() => {
   cleanup();

@@ -6,7 +6,7 @@ import { tituloDaPagina } from '@membrana/shared';
 import { ErroDaApi, pedir } from '../auth/api.ts';
 import { useMe } from '../auth/sessao.tsx';
 import { Banner, Button, Card, Icon, Marca, Note, Skeleton, Tag, useToast } from '../ui/index.ts';
-import { TelaDeAcesso } from './acesso/comum.tsx';
+import { TelaDeAcesso } from './Acesso/comum.tsx';
 
 interface ContaDemoCliente {
   chave: string;

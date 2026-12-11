@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { tituloDaPagina } from '@membrana/shared';
-import { useMe } from '../auth/sessao.tsx';
-import { ErroDaApi, pedir } from '../auth/api.ts';
+import { useMe } from '../../auth/sessao.tsx';
+import { ErroDaApi, pedir } from '../../auth/api.ts';
 import {
   Banner,
   Button,
@@ -14,7 +14,7 @@ import {
   Marca,
   Note,
   useEnvio,
-} from '../ui/index.ts';
+} from '../../ui/index.ts';
 import {
   AvisoDeFalha,
   BotaoDiscord,
@@ -27,7 +27,7 @@ import {
   type Falha,
   useOpcoesDeAcesso,
   useEntrarPorEmail,
-} from './acesso/comum.tsx';
+} from './comum.tsx';
 
 /** Credencial errada: lembra o limite de tentativas, como no canvas. */
 const extraDaRecusa = (mensagem: string) =>

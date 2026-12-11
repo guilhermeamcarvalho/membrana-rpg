@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { caso } from './teste/apoio.tsx';
+import { caso } from '../teste/apoio.tsx';
 import { PREFERENCIAS_PADRAO } from '@membrana/shared';
-import { hora, quandoCurto } from './casos/formatos.ts';
-import { mesaAbertaAgora } from './pages/Central.tsx';
+import { hora, quandoCurto } from '../casos/formatos.ts';
+import { mesaAbertaAgora } from '../pages/Central/index.tsx';
 import {
   aplicarEstiloDados,
   aplicarPreferencias,
