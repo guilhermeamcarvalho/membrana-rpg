@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
-import { Rotas } from '../App.tsx';
-import { SessaoProvider } from '../auth/sessao.tsx';
-import { ToastProvider } from '../ui/index.ts';
+import { Rotas } from '../../App.tsx';
+import { SessaoProvider } from '../../auth/sessao.tsx';
+import { ToastProvider } from '../../ui/index.ts';
 
 type Resposta = { status: number; corpo?: unknown } | 'sem-rede';
 

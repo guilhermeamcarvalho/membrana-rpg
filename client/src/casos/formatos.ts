@@ -6,7 +6,7 @@ import {
   type Papel,
   type TipoDeSistema,
 } from '@membrana/shared';
-import { partesNoFuso } from '../preferencias.ts';
+import { partesNoFuso } from '../app/preferencias.ts';
 
 /** 17 → "017". Sem número (caso antigo), "—". */
 export function numeroDoCaso(numero: number | null): string {

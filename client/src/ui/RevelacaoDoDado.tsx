@@ -11,7 +11,7 @@ import {
   type RegistroDeTeste,
   type Veredito,
 } from '@membrana/shared';
-import { dadosAnimados, tocarSom } from '../preferencias.ts';
+import { dadosAnimados, tocarSom } from '../app/preferencias.ts';
 import { cx } from './cx.ts';
 import { Die, type TipoDeDado } from './Display.tsx';
 import { textoDaDt, textoDoTotal, textoDoVeredito } from './ResultadoTeste.tsx';

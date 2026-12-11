@@ -1,13 +1,13 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
-import { BarreiraDeErro, iniciarObservabilidade } from './observabilidade.ts';
+import { BarreiraDeErro, iniciarObservabilidade } from './app/observabilidade.ts';
 import {
   aplicarEstiloDados,
   aplicarTema,
   estiloDadosGuardado,
   temaGuardado,
-} from './preferencias.ts';
+} from './app/preferencias.ts';
 import { registrarServiceWorker } from './pwa/registrar.ts';
 import './styles/fonts.css';
 import './styles/tokens.css';

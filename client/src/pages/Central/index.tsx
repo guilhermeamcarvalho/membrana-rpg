@@ -10,10 +10,10 @@ import {
   type ConvitePublico,
   type PersonagemNaLista,
 } from '@membrana/shared';
-import { ErroDaApi, pedir } from '../auth/api.ts';
-import { usePreferencias } from '../auth/preferencias.ts';
-import { useMe } from '../auth/sessao.tsx';
-import { useCelular } from '../mesa/celular/useCelular.ts';
+import { ErroDaApi, pedir } from '../../auth/api.ts';
+import { usePreferencias } from '../../auth/preferencias.ts';
+import { useMe } from '../../auth/sessao.tsx';
+import { useCelular } from '../../mesa/celular/useCelular.ts';
 import {
   PAPEL,
   agendaEmTexto,
@@ -27,17 +27,17 @@ import {
   numeroDoCaso,
   quandoCurto,
   sessaoFutura,
-} from '../casos/formatos.ts';
-import { FaixaDaCapa, urlDaCapa } from '../casos/Capa.tsx';
-import { esquecerConvitePendente, useConvitesPendentes } from '../convites/pendentes.ts';
-import { DesdeAUltimaSessao } from './DesdeAUltimaSessao.tsx';
+} from '../../casos/formatos.ts';
+import { FaixaDaCapa, urlDaCapa } from '../../casos/Capa.tsx';
+import { esquecerConvitePendente, useConvitesPendentes } from '../../convites/pendentes.ts';
+import { DesdeAUltimaSessao } from '../DesdeAUltimaSessao.tsx';
 import {
   NOME_DO_PERFIL,
   TOM_DO_PERFIL,
   linkDaFicha,
   linkDeCriar,
   primeiroNome,
-} from '../personagens/formatos.ts';
+} from '../../personagens/formatos.ts';
 import {
   Async,
   Avatar,
@@ -53,8 +53,8 @@ import {
   useEnvio,
   useToast,
   type UsoDaCarga,
-} from '../ui/index.ts';
-import { opcoesDoFuso, partesNoFuso } from '../preferencias.ts';
+} from '../../ui/index.ts';
+import { opcoesDoFuso, partesNoFuso } from '../../app/preferencias.ts';
 import './central.css';
 
 type Casos = UsoDaCarga<CampanhaNaLista[]>;

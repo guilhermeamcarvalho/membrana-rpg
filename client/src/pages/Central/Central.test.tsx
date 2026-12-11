@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ConvitePublico } from '@membrana/shared';
-import { reiniciarConvitesPendentes } from '../convites/pendentes.ts';
+import { reiniciarConvitesPendentes } from '../../convites/pendentes.ts';
 import {
   abrir,
   caso,
@@ -11,7 +11,7 @@ import {
   personagem,
   semRede,
   servidor,
-} from '../teste/apoio.tsx';
+} from '../../teste/apoio.tsx';
 
 const CHAVE = 'membrana.convites-pendentes.v1';
 const AMANHA = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();

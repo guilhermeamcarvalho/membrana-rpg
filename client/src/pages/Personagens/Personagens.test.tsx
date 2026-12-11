@@ -8,8 +8,8 @@ import {
   personagem,
   servidor,
   type Respostas,
-} from '../teste/apoio.tsx';
-import { PRAZO_PARA_DESFAZER_MS } from './Personagens.tsx';
+} from '../../teste/apoio.tsx';
+import { PRAZO_PARA_DESFAZER_MS } from './index.tsx';
 
 afterEach(() => {
   cleanup();

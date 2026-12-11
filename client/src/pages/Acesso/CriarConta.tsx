@@ -2,9 +2,9 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { senhaValida, tituloDaPagina } from '@membrana/shared';
-import { pedir, ErroDaApi } from '../auth/api.ts';
-import { useMe } from '../auth/sessao.tsx';
-import { Banner, Button, Checkbox, Field, Icon, Input, Note } from '../ui/index.ts';
+import { pedir, ErroDaApi } from '../../auth/api.ts';
+import { useMe } from '../../auth/sessao.tsx';
+import { Banner, Button, Checkbox, Field, Icon, Input, Note } from '../../ui/index.ts';
 import {
   BotaoDiscord,
   CampoSenha,
@@ -16,7 +16,7 @@ import {
   TelaDeAcesso,
   useDiscordLigado,
   type Falha,
-} from './acesso/comum.tsx';
+} from './comum.tsx';
 
 export function CriarConta() {
   const { sessao, recarregar } = useMe();

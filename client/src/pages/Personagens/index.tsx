@@ -10,9 +10,9 @@ import {
   type CampanhaNaLista,
   type PersonagemNaLista,
 } from '@membrana/shared';
-import { TopoDoCelular, useCelularProprio } from '../app/celular.tsx';
-import { ErroDaApi, pedir } from '../auth/api.ts';
-import { iniciais, linkDaCampanha } from '../casos/formatos.ts';
+import { TopoDoCelular, useCelularProprio } from '../../app/celular.tsx';
+import { ErroDaApi, pedir } from '../../auth/api.ts';
+import { iniciais, linkDaCampanha } from '../../casos/formatos.ts';
 import {
   NOME_DO_PERFIL,
   TOM_DO_PERFIL,
@@ -21,7 +21,7 @@ import {
   linkDaFichaEmBranco,
   linkDeCriar,
   primeiroNome,
-} from '../personagens/formatos.ts';
+} from '../../personagens/formatos.ts';
 import {
   Async,
   Avatar,
@@ -41,7 +41,7 @@ import {
   useToast,
   type NomeDoIcone,
   type UsoDaCarga,
-} from '../ui/index.ts';
+} from '../../ui/index.ts';
 import './personagens.css';
 
 /** Quanto tempo o "Desfazer" vale: o mesmo do aviso de sucesso. */

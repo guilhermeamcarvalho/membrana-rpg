@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { PREFERENCIAS_PADRAO } from '@membrana/shared';
-import { abrir, endereco, json, MARTA, servidor } from '../teste/apoio.tsx';
+import { abrir, endereco, json, MARTA, servidor } from '../../teste/apoio.tsx';
 
 afterEach(() => {
   cleanup();

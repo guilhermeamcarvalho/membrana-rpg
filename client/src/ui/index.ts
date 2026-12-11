@@ -1,4 +1,4 @@
-// Componentes base. As telas importam daqui: import { Button, Field } from '../ui/index.ts'.
+// Componentes base. As telas importam daqui: import { Button, Field } from './index.ts'.
 import './ui.css';
 
 export { Button, DURACAO_SUCESSO_MS, type ButtonProps } from './Button.tsx';

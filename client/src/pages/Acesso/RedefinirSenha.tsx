@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { senhaValida, tituloDaPagina } from '@membrana/shared';
-import { pedir } from '../auth/api.ts';
-import { useMe } from '../auth/sessao.tsx';
-import { Banner, Button, Field, Icon, Marca } from '../ui/index.ts';
+import { pedir } from '../../auth/api.ts';
+import { useMe } from '../../auth/sessao.tsx';
+import { Banner, Button, Field, Icon, Marca } from '../../ui/index.ts';
 import {
   AvisoDeFalha,
   CampoSenha,
@@ -13,7 +13,7 @@ import {
   interpretarFalha,
   TelaDeAcesso,
   type Falha,
-} from './acesso/comum.tsx';
+} from './comum.tsx';
 
 export function RedefinirSenha() {
   const { sessao, recarregar } = useMe();

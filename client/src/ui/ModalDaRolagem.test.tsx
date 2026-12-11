@@ -8,7 +8,7 @@ import {
   testeDeAmeaca,
   type FichaDeAmeaca,
 } from '@membrana/shared';
-import { aplicarPreferencias } from '../preferencias.ts';
+import { aplicarPreferencias } from '../app/preferencias.ts';
 import { ModalDaRolagem } from './ModalDaRolagem.tsx';
 
 // Sem o giro ("Animação dos dados" desligada no Perfil), o Rolar mostra o resultado na hora.

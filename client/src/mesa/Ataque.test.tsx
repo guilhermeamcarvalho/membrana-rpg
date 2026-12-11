@@ -10,7 +10,7 @@ import {
   type ParticipanteDoCombate,
   type TokenNaMesa,
 } from '@membrana/shared';
-import { aplicarPreferencias } from '../preferencias.ts';
+import { aplicarPreferencias } from '../app/preferencias.ts';
 import { ToastProvider } from '../ui/index.ts';
 import { JanelaDeReacao, JanelaDeResolucao, ModalAtaque } from './Ataque.tsx';
 

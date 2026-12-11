@@ -1,6 +1,6 @@
 // Como os personagens aparecem nas telas: cores do perfil, textos e links.
 import type { FichaOp2, PerfilOp2 } from '@membrana/shared';
-import { opcoesDoFuso } from '../preferencias.ts';
+import { opcoesDoFuso } from '../app/preferencias.ts';
 
 /** A cor de cada perfil: no anel do avatar e na etiqueta. */
 export const TOM_DO_PERFIL = {

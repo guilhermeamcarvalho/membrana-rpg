@@ -28,7 +28,7 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 | Código | Status | Onde está no código | Evidência / Observação |
 | --- | --- | --- | --- |
 | RF-01 | **Feito** | `client/src/pages/NovoCaso/`, `server/src/http/campanhas/` | `NovoCaso.test.tsx`, `mestre.spec.ts` |
-| RF-03 | **Feito** | `client/src/pages/Casos.tsx` | `Casos.test.tsx` (situação, papel, busca) |
+| RF-03 | **Feito** | `client/src/pages/Casos/` | `Casos.test.tsx` (situação, papel, busca) |
 | RF-04 | **Feito** | `client/src/pages/NovoCaso/`, `client/src/casos/Capa.tsx`, `server/src/http/uploads/capa.ts`, `campaigns` (`0032`) | `NovoCaso.test.tsx`, `Casos.test.tsx`, `Convite.test.tsx`, `capa.test.ts` (capa no assistente e na edição, limite de 5 MB, capa no cartão, no dossiê e no convite, tipo de personagens) |
 | RF-05 | **Feito** | `client/src/pages/Convite.tsx`, `server/src/http/convites/` | `Convite.test.tsx`, `jogador.spec.ts`, `mestre.spec.ts` |
 | RF-06 | **Feito** | `client/src/pages/Casos/`, `server/src/http/campanhas/dossie.ts` | `Dossie.test.tsx` (diário, quadro com barbantes, objetivos, linha do tempo) |
@@ -88,13 +88,13 @@ Relatório final de validação pós-Fase 4 (`#127`) · 02/12/2026 · números e
 | RF-74 | **Feito** | `server/src/mesa/`, `Registro.tsx` | Troca de trilha registrada em `session_log` |
 | RF-80 | **Feito** | `client/src/pages/Arquivo/`, `client/src/pages/Escudo/Itens.tsx` | `Arquivo.test.tsx`, `Itens.test.tsx` |
 | RF-81 | **Feito** | `client/src/mesa/Inventario.tsx`, `shared/src/regras/op2/ficha.ts` | Carga `5 + faces(Físico)` com aviso de sobrecarga |
-| RF-82 | **Feito** | `client/src/pages/Perfil.tsx`, `server/src/http/perfil.ts` | Conta, Aparência (tema papel e estilo dos dados, `tokens.test.ts`, `preferencias.test.ts`), Dados e mesa, Som e Privacidade (`Perfil.test.tsx`, `perfil.test.ts`); avisos de conteúdo e conquistas mantidos fora do escopo por decisão em `#217` |
+| RF-82 | **Feito** | `client/src/pages/Perfil/`, `server/src/http/perfil.ts` | Conta, Aparência (tema papel e estilo dos dados, `tokens.test.ts`, `preferencias.test.ts`), Dados e mesa, Som e Privacidade (`Perfil.test.tsx`, `perfil.test.ts`); avisos de conteúdo e conquistas mantidos fora do escopo por decisão em `#217` |
 | RF-83..87 | **Feito** | `client/src/ui/ModoDados.tsx`, `ModalDadosFisicos.tsx`, `test.report` | `ModoDados.test.tsx`, `testes.test.ts` |
 | RF-88 | **Feito** | `client/src/mesa/NevoaDaMembrana.tsx`, `painel/Nevoa.tsx` | `NevoaDaMembrana.test.tsx`, `mestre.spec.ts` |
 | RF-89 | **Feito** | `client/src/mestre/EditorPoi.tsx`, `pois.destino_map_id` | Troca de mapa oculta do jogador (`projecao.test.ts`) |
-| RF-90 | **Feito** | `client/src/pages/Personagens.tsx`, `memberships.character_id` | `Personagens.test.tsx` |
+| RF-90 | **Feito** | `client/src/pages/Personagens/`, `memberships.character_id` | `Personagens.test.tsx` |
 | RF-91 | **Feito** | `client/src/app/AppLayout.tsx` | `AppLayout.test.tsx` (barra comum e notificações) |
-| RF-92 | **Feito** | `server/src/http/auth/`, `client/src/pages/acesso/` | `acesso.test.tsx`, `jogador.spec.ts`, `mestre.spec.ts` |
+| RF-92 | **Feito** | `server/src/http/auth/`, `client/src/pages/Acesso/` | `Acesso.test.tsx`, `jogador.spec.ts`, `mestre.spec.ts` |
 | RF-93 | **Feito** | `server/src/http/campanhas/sessoes.ts`, `resumo.ts`, `perfil.ts` | Sessões, diário/resumo, exportação JSON e exclusão de conta |
 
 ## Diferenças encontradas (itens `Parcial`)
