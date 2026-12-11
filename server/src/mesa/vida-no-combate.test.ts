@@ -129,22 +129,31 @@ describe('PV e PD no combate', () => {
     const caiu = ok(
       mesa.aplicar(ana, { type: 'combat.applyDamage', participanteId: 'p_zumbi', valor: 99 }),
     );
-    expect(participante(caiu, 'p_zumbi')).toMatchObject({ pv: 0, incapacitado: true });
-    expect(participante(caiu, 'p_zumbi')?.condicoes).toContain('inconsciente');
+    // A ameaça a 0 PV morre na hora (v1.2, "0 PV de NPCs").
+    expect(participante(caiu, 'p_zumbi')).toMatchObject({ pv: 0, incapacitado: true, morto: true });
     expect(caiu.eventos.find((e) => e.type === 'combat.vitalsChanged')).toMatchObject({
-      efeitos: ['caiu'],
+      efeitos: ['morreu'],
     });
 
-    // Já em 0: recusa em vez de um ajuste vazio. E NPC não acorda com cura.
+    // Morta: nem dano nem cura mudam mais.
     expect(
       motivo(
         mesa.aplicar(ana, { type: 'combat.applyDamage', participanteId: 'p_zumbi', valor: 1 }),
       ),
-    ).toMatch(/0 PV/);
+    ).toMatch(/morreu/);
+    expect(
+      motivo(mesa.aplicar(ana, { type: 'combat.applyHeal', participanteId: 'p_zumbi', valor: 2 })),
+    ).toMatch(/morreu/);
+
+    // O mestre reativa à mão (o capturado vivo): a morte sai e a cura volta a valer.
+    const reativado = ok(
+      mesa.aplicar(ana, { type: 'combat.updateParticipant', id: 'p_zumbi', incapacitado: false }),
+    );
+    expect(participante(reativado, 'p_zumbi')?.morto).toBeUndefined();
     const curado = ok(
       mesa.aplicar(ana, { type: 'combat.applyHeal', participanteId: 'p_zumbi', valor: 2 }),
     );
-    expect(participante(curado, 'p_zumbi')).toMatchObject({ pv: 2, incapacitado: true });
+    expect(participante(curado, 'p_zumbi')).toMatchObject({ pv: 2 });
   });
 
   it('dano e cura no personagem gravam na ficha; 0 PV derruba e 1 PV acorda', () => {

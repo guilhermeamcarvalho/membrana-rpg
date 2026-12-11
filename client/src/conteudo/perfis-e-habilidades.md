@@ -189,15 +189,15 @@ _Exemplos:_ oficial, treinador, chefe de equipe.
 ## Ocultista
 
 categoria: Ocupação
-resumo: Iniciado · NEX 1, 1 ritual de 1º círculo e −2 PD
+resumo: Iniciado · NEX 1, −2 PD e 1 ritual, poder ou item amaldiçoado
 selo: Oficial
 etiquetas: Ocultismo; Disciplina
 
 _Exemplos:_ estudioso do oculto, médium, sobrevivente de um ritual.
 
-**Iniciado.** Comece com **NEX 1** e um **ritual de 1º círculo**, mas com **2 PD a menos**.
+**Iniciado.** Comece com **NEX 1** e **2 PD a menos**, e escolha **um**: um **ritual de 1º círculo**, um **poder paranormal I** ou um **item amaldiçoado**.
 
-**Especialização — Estudo dirigido:** aprenda um segundo ritual de 1º círculo, do mesmo elemento do primeiro.
+**Especialização — Estudo dirigido:** escolha mais uma opção do Iniciado: outro ritual de 1º círculo, um poder paranormal I ou um item amaldiçoado.
 
 ## Policial
 

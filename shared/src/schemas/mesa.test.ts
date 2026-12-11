@@ -198,6 +198,8 @@ describe('validarComando', () => {
         'combat.applyDamage',
         'combat.applyHeal',
         'combat.undoDamage',
+        'combat.deathSave',
+        'combat.stabilize',
         'combat.setMode',
         'combat.attackDeclare',
         'combat.attackReact',

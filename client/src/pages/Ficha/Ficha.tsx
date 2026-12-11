@@ -375,6 +375,27 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
           }}
         />
 
+        {ficha.morto && (
+          <Banner
+            tone="err"
+            action={
+              caso?.papel === 'mestre' && (
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    vivo.mudar((f) => ({ ...f, morto: false }));
+                  }}
+                >
+                  Desfazer a morte
+                </Button>
+              )
+            }
+          >
+            {primeiroNome(ficha.nome) || ficha.nome} morreu em combate e não entra mais em combates.{' '}
+            {caso?.papel === 'mestre' ? 'Se foi engano, desfaça.' : 'Só o mestre desfaz.'}
+          </Banner>
+        )}
+
         <div className="ficha-tres">
           <div className="col ficha-coluna">
             <Atributos ficha={ficha} />

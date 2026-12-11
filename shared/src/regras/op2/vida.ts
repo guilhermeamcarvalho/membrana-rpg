@@ -1,6 +1,12 @@
-// PV e PD no combate · Livro de Regras da Mesa v1.2 (Cap. 4, pp. 29–31): dano e cura, cair a 0 PV
-// (Inconsciente; personagens acordam com 1 PV de cura, NPCs não) e ficar Perturbado com os PD abaixo
-// da metade (na 1ª vez na cena, rola o Esgotamento mental no d12).
+// PV e PD no combate · Livro de Regras da Mesa v1.2 (Cap. 4, "Ferimentos, traumas e insanidade"):
+// dano e cura, cair a 0 PV (o NPC morre; o personagem fica Inconsciente e acorda com 1 PV de cura) e ficar
+// Perturbado com os PD abaixo da metade (na 1ª vez na cena, rola o Esgotamento mental no d12).
+//
+// 0 PV dos personagens: cai Inconsciente e morrendo. No turno dele, em vez de agir, faz Vigor DT 7:
+// 3 sucessos, estabiliza sozinho (Inconsciente até o fim da cena); 3 falhas, morre. Cada dano
+// sofrido enquanto morre conta 1 falha; um golpe corpo a corpo ou um tiro à queima-roupa dado de
+// propósito mata na hora (execução). Um aliado estabiliza com Medicina DT 10, ou cura e ele acorda.
+// Ao estabilizar ou acordar, as marcas se apagam.
 import { rolarFaces, type Rng } from '../dados.ts';
 import { TABELA_ESGOTAMENTO_MENTAL_OP2 } from './condicoes.ts';
 
@@ -15,10 +21,37 @@ export interface VidaNoCombate {
   condicoes: string[];
   /** Já rolou o Esgotamento mental nesta cena (o combate é a cena). */
   esgotamentoNaCena?: boolean;
+  /** Personagem a 0 PV lutando pela vida: as marcas do Vigor DT 7. */
+  morrendo?: MarcasDeMorte;
+  /** Morreu: 3 falhas ou uma execução. Nada mais muda a vida dele. */
+  morto?: boolean;
 }
 
+/** Os sucessos e as falhas anotados enquanto o personagem morre. */
+export interface MarcasDeMorte {
+  sucessos: number;
+  falhas: number;
+}
+
+/** A DT do teste de Vigor de quem está morrendo. */
+export const DT_TESTE_DE_MORTE = 7;
+/** Quantas marcas iguais decidem: 3 sucessos estabilizam, 3 falhas matam. */
+export const MARCAS_PARA_DECIDIR = 3;
+
 /** O que mudou sozinho por causa do ajuste, para o registro da mesa. */
-export type EfeitoDaVida = 'caiu' | 'acordou' | 'perturbado' | 'recomposto';
+export type EfeitoDaVida =
+  | 'caiu'
+  | 'acordou'
+  | 'perturbado'
+  | 'recomposto'
+  /** Dano em quem já estava morrendo: 1 falha anotada. */
+  | 'falhaDeMorte'
+  /** Vigor DT 7 passou: 1 sucesso anotado. */
+  | 'sucessoDeMorte'
+  /** 3 sucessos, ou Medicina DT 10 de um aliado. */
+  | 'estabilizou'
+  /** 3 falhas, ou um golpe de propósito em quem morria. */
+  | 'morreu';
 
 export interface AjusteDaVida<T extends VidaNoCombate> {
   vida: T;
@@ -35,12 +68,69 @@ export const estaPerturbado = (pd: number, pdMax: number): boolean => pd < pdMax
 const com = (lista: string[], id: string) => (lista.includes(id) ? lista : [...lista, id]);
 const sem = (lista: string[], id: string) => lista.filter((c) => c !== id);
 
+/** Tira as marcas, em vez de deixá-las `undefined` (o estado vai como JSON). */
+function semMarcas<T extends VidaNoCombate>(vida: T): T {
+  const copia = { ...vida };
+  delete copia.morrendo;
+  return copia;
+}
+
+/** Morre: fica incapacitado para sempre e as marcas saem. */
+function morrer<T extends VidaNoCombate>(vida: T): T {
+  return { ...semMarcas(vida), morto: true, incapacitado: true };
+}
+
+/** Anota uma marca em quem está morrendo e decide, se chegar a 3. */
+export function anotarMarcaDeMorte<T extends VidaNoCombate>(
+  alvo: T,
+  sucesso: boolean,
+): { vida: T; efeitos: EfeitoDaVida[] } {
+  const atual = alvo.morrendo ?? { sucessos: 0, falhas: 0 };
+  const marcas = sucesso
+    ? { ...atual, sucessos: atual.sucessos + 1 }
+    : { ...atual, falhas: atual.falhas + 1 };
+  const efeito: EfeitoDaVida = sucesso ? 'sucessoDeMorte' : 'falhaDeMorte';
+  if (marcas.falhas >= MARCAS_PARA_DECIDIR)
+    return { vida: morrer(alvo), efeitos: [efeito, 'morreu'] };
+  if (marcas.sucessos >= MARCAS_PARA_DECIDIR) {
+    return { vida: semMarcas(alvo), efeitos: [efeito, 'estabilizou'] };
+  }
+  return { vida: { ...alvo, morrendo: marcas }, efeitos: [efeito] };
+}
+
+/** Medicina DT 10 de um aliado: para de morrer na hora, Inconsciente até o fim da cena. */
+export function estabilizar<T extends VidaNoCombate>(
+  alvo: T,
+): { vida: T; efeitos: EfeitoDaVida[] } {
+  if (!alvo.morrendo) return { vida: alvo, efeitos: [] };
+  return { vida: semMarcas(alvo), efeitos: ['estabilizou'] };
+}
+
+/** Um personagem de jogador a 0 PV que ainda não morreu (morrendo ou estabilizado). */
+const caidoVivo = (alvo: VidaNoCombate) => alvo.tipo === 'jogador' && alvo.pv === 0 && !alvo.morto;
+
+export interface OpcoesDoAjuste {
+  /** Golpe corpo a corpo ou tiro à queima-roupa dado de propósito: em quem morre, mata na hora. */
+  execucao?: boolean;
+}
+
 /** Soma `delta` ao PV ou PD (entre 0 e o máximo) e aplica as condições automáticas. */
 export function ajustarVida<T extends VidaNoCombate>(
   alvo: T,
   campo: 'pv' | 'pd',
   delta: number,
+  opcoes: OpcoesDoAjuste = {},
 ): AjusteDaVida<T> {
+  // Quem morreu não muda mais.
+  if (alvo.morto) return { vida: alvo, aplicado: 0, efeitos: [], pedeEsgotamento: false };
+  // Dano em quem já está a 0 PV: 1 falha (estabilizado volta a morrer), ou a execução.
+  if (campo === 'pv' && delta < 0 && caidoVivo(alvo)) {
+    if (opcoes.execucao) {
+      return { vida: morrer(alvo), aplicado: 0, efeitos: ['morreu'], pedeEsgotamento: false };
+    }
+    const r = anotarMarcaDeMorte(alvo, false);
+    return { vida: r.vida, aplicado: 0, efeitos: r.efeitos, pedeEsgotamento: false };
+  }
   const maximo = campo === 'pv' ? alvo.pvMax : alvo.pdMax;
   const antes = alvo[campo];
   const depois = Math.min(maximo, Math.max(0, antes + delta));
@@ -49,13 +139,21 @@ export function ajustarVida<T extends VidaNoCombate>(
   let pedeEsgotamento = false;
 
   if (campo === 'pv') {
-    if (antes > 0 && depois === 0) {
+    if (antes > 0 && depois === 0 && alvo.tipo === 'npc') {
+      // NPC e ameaça não ficam morrendo: com dano letal, morrem na hora (Cap. 4, "0 PV de NPCs").
+      vida.incapacitado = true;
+      vida.morto = true;
+      efeitos.push('morreu');
+    } else if (antes > 0 && depois === 0) {
+      // Personagem cai Inconsciente e morrendo.
       vida.incapacitado = true;
       vida.condicoes = com(vida.condicoes, 'inconsciente');
+      vida.morrendo = { sucessos: 0, falhas: 0 };
       efeitos.push('caiu');
     } else if (antes === 0 && depois > 0 && alvo.tipo === 'jogador') {
       vida.incapacitado = false;
       vida.condicoes = sem(vida.condicoes, 'inconsciente');
+      delete vida.morrendo;
       efeitos.push('acordou');
     }
   } else {

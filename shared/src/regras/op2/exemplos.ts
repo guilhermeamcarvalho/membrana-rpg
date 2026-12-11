@@ -49,6 +49,7 @@ export function fichaDoDavi(): FichaOp2 {
     aptidoes: [],
     especializado: false,
     marcas: [],
+    morto: false,
     rituais: [],
     itens: [
       {

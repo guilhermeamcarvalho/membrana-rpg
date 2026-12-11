@@ -21,6 +21,7 @@ import {
   campanhasDo,
   carregar,
   casoPermiteFisico,
+  ehMestreDoPersonagem,
   listarDoDono,
   paraApi,
   PERSONAGEM_NAO_ENCONTRADO,
@@ -125,6 +126,15 @@ export const rotas: FastifyPluginAsync = (app) => {
       (linha.personagem.ficha as { modoDados?: unknown }).modoDados !== 'fisico';
     if (virouFisica && !casoPermiteFisico(app.db, linha.personagem.campaignId)) {
       throw FISICO_DESLIGADO;
+    }
+    // A morte (gravada pelo combate) só o mestre desfaz.
+    const estavaMorto = (linha.personagem.ficha as { morto?: unknown }).morto === true;
+    if (
+      estavaMorto &&
+      !ficha.morto &&
+      !ehMestreDoPersonagem(app.db, usuarioLogado(request), linha)
+    ) {
+      throw new ErroDaApi(403, 'SO_O_MESTRE', 'Só o mestre do caso desfaz a morte do personagem.');
     }
 
     app.db

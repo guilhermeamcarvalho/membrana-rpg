@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   ajustarVida,
+  anotarMarcaDeMorte,
+  estabilizar,
   estadoDeSaude,
   estaPerturbado,
   NOMES_DO_ESTADO_DE_SAUDE,
@@ -37,18 +39,27 @@ describe('vida no combate (OP2 v1.2, Cap. 4)', () => {
     expect(curado.aplicado).toBe(2);
   });
 
-  it('chegar a 0 PV deixa incapacitado e inconsciente (sem duplicar a condição)', () => {
+  it('o NPC a 0 PV morre na hora (0 PV de NPCs, dano letal)', () => {
     const r = ajustarVida(npc({ pv: 3, condicoes: ['sangrando'] }), 'pv', -3);
+    expect(r.vida).toMatchObject({ pv: 0, incapacitado: true, morto: true });
+    expect(r.vida.morrendo).toBeUndefined();
+    expect(r.efeitos).toEqual(['morreu']);
+    // Morto, nada mais muda.
+    expect(ajustarVida(r.vida, 'pv', 4)).toMatchObject({ aplicado: 0, efeitos: [] });
+  });
+
+  it('o personagem a 0 PV fica incapacitado e inconsciente (sem duplicar a condição)', () => {
+    const r = ajustarVida(jogador({ pv: 3, condicoes: ['sangrando'] }), 'pv', -3);
     expect(r.vida).toMatchObject({ pv: 0, incapacitado: true });
     expect(r.vida.condicoes).toEqual(['sangrando', 'inconsciente']);
     expect(r.efeitos).toEqual(['caiu']);
 
-    const deNovo = ajustarVida(npc({ pv: 1, condicoes: ['inconsciente'] }), 'pv', -1);
+    const deNovo = ajustarVida(jogador({ pv: 1, condicoes: ['inconsciente'] }), 'pv', -1);
     expect(deNovo.vida.condicoes).toEqual(['inconsciente']);
 
-    // Já caído: mais dano não repete o efeito.
+    // Já caído: mais dano não derruba de novo, anota 1 falha (morrendo).
     const caido = ajustarVida(r.vida, 'pv', -2);
-    expect(caido.efeitos).toEqual([]);
+    expect(caido.efeitos).toEqual(['falhaDeMorte']);
   });
 
   it('cura de 1 PV acorda o personagem de jogador, mas não o NPC', () => {
@@ -113,5 +124,60 @@ describe('vida no combate (OP2 v1.2, Cap. 4)', () => {
   it('rola o Esgotamento mental no d12 da tabela', () => {
     expect(rolarEsgotamentoMental(() => 0)).toMatchObject({ d12: 1, nome: 'Mãos trêmulas' });
     expect(rolarEsgotamentoMental(() => 0.999)).toMatchObject({ d12: 12 });
+  });
+});
+
+describe('0 PV dos personagens: lutando pela vida (v1.2, Cap. 4)', () => {
+  const caindo = () => ajustarVida(jogador({ pv: 3 }), 'pv', -5).vida;
+
+  it('o personagem cai morrendo, sem marcas; o NPC só cai', () => {
+    expect(caindo()).toMatchObject({
+      pv: 0,
+      incapacitado: true,
+      morrendo: { sucessos: 0, falhas: 0 },
+    });
+    expect(ajustarVida(npc({ pv: 3 }), 'pv', -5).vida.morrendo).toBeUndefined();
+  });
+
+  it('3 sucessos estabilizam; 3 falhas matam', () => {
+    let vida = caindo();
+    vida = anotarMarcaDeMorte(vida, true).vida;
+    vida = anotarMarcaDeMorte(vida, true).vida;
+    const estavel = anotarMarcaDeMorte(vida, true);
+    expect(estavel.efeitos).toEqual(['sucessoDeMorte', 'estabilizou']);
+    expect(estavel.vida.morrendo).toBeUndefined();
+    expect(estavel.vida.incapacitado).toBe(true);
+
+    vida = caindo();
+    vida = anotarMarcaDeMorte(vida, false).vida;
+    vida = anotarMarcaDeMorte(vida, true).vida;
+    vida = anotarMarcaDeMorte(vida, false).vida;
+    const morto = anotarMarcaDeMorte(vida, false);
+    expect(morto.efeitos).toEqual(['falhaDeMorte', 'morreu']);
+    expect(morto.vida).toMatchObject({ morto: true, incapacitado: true });
+  });
+
+  it('dano em quem morre é 1 falha; a execução mata; o estabilizado volta a morrer', () => {
+    const ferido = ajustarVida(caindo(), 'pv', -4);
+    expect(ferido).toMatchObject({ aplicado: 0, efeitos: ['falhaDeMorte'] });
+    expect(ferido.vida.morrendo).toEqual({ sucessos: 0, falhas: 1 });
+
+    const executado = ajustarVida(caindo(), 'pv', -1, { execucao: true });
+    expect(executado.efeitos).toEqual(['morreu']);
+    expect(executado.vida.morto).toBe(true);
+
+    const estavel = estabilizar(caindo()).vida;
+    expect(estavel.morrendo).toBeUndefined();
+    expect(ajustarVida(estavel, 'pv', -2).vida.morrendo).toEqual({ sucessos: 0, falhas: 1 });
+  });
+
+  it('a cura acorda e apaga as marcas; o morto não muda mais', () => {
+    const comMarca = anotarMarcaDeMorte(caindo(), false).vida;
+    const acordou = ajustarVida(comMarca, 'pv', 2);
+    expect(acordou.efeitos).toEqual(['acordou']);
+    expect(acordou.vida.morrendo).toBeUndefined();
+
+    const morto = ajustarVida(caindo(), 'pv', -1, { execucao: true }).vida;
+    expect(ajustarVida(morto, 'pv', 5)).toMatchObject({ aplicado: 0, efeitos: [] });
   });
 });

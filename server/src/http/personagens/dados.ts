@@ -6,6 +6,7 @@ import {
   lerPreferencias,
   esquemaFichaOp2,
   migrarFicha,
+  podeConduzirMesa,
   podeEditarFicha,
   podeVerFicha,
   type CampanhaComMembros,
@@ -154,6 +155,17 @@ export function acessoAo(db: Banco, quem: Quem, { personagem }: LinhaDePersonage
     podeEditar,
     ehDono,
   };
+}
+
+/**
+ * Se quem pediu conduz o caso do personagem (o mestre). Sem caso, não há mestre: o dono decide.
+ */
+export function ehMestreDoPersonagem(db: Banco, quem: Quem, { personagem }: LinhaDePersonagem) {
+  if (!personagem.campaignId) return quem?.id === personagem.ownerId;
+  return podeConduzirMesa(quem, {
+    id: personagem.campaignId,
+    membros: membrosDe(db, personagem.campaignId),
+  });
 }
 
 /** Se o caso do personagem permite dados físicos. Sem caso, permite. */

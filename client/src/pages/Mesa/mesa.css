@@ -3223,7 +3223,9 @@ select.fld.ordem-modo:focus-visible {
 /* Todos os cards iguais: cantos de 12px, fundo escuro sutil, borda fina; o da vez ganha a faixa. */
 .combate-item {
   position: relative;
+  box-sizing: border-box;
   display: flex;
+  min-width: 0;
   flex-direction: column;
   gap: 8px;
   padding: 8px 10px;
@@ -3248,6 +3250,12 @@ select.fld.ordem-modo:focus-visible {
 
 .combate-item.ausente {
   opacity: 0.55;
+}
+
+/* A 0 PV, lutando pela vida: borda tracejada, ainda com vez. */
+.combate-item.morrendo {
+  border-style: dashed;
+  border-color: var(--red-a40);
 }
 
 .combate-item.recolhido {
@@ -3312,10 +3320,50 @@ select.fld.ordem-modo:focus-visible {
   line-height: 16px;
 }
 
-/* O ⋯ sempre à vista no canto direito, discreto até o hover. */
+/* O ⋯ sempre à vista no canto direito, discreto até o hover, sem encostar na borda. */
 .combate-card-topo .menu-suspenso {
   flex: none;
+  margin-right: 2px;
   margin-left: auto;
+}
+
+/* "Turno" ao lado do nome, no card da vez. */
+.combate-vez {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--red-a40);
+  border-radius: var(--r-full);
+  background: var(--red-a10);
+  color: var(--red-soft);
+  font-size: var(--t-2xs);
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* As condições numa linha só delas, embaixo do cabeçalho: o nome nunca some. */
+.combate-condicoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Morrendo: alerta vermelho sutil; os ✓ em verde e os ✗ em vermelho. */
+.combate-tag.morrendo {
+  border-color: var(--red-a40);
+  background: var(--red-a12);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.combate-tag.morrendo .sucessos {
+  color: var(--green-hi);
+}
+
+.combate-tag.morrendo .falhas {
+  color: var(--red-soft);
 }
 
 /* Com a especificidade do .btn.sm, que senão devolve o padding de 12px e esmaga o ícone. */
@@ -3354,8 +3402,18 @@ select.fld.ordem-modo:focus-visible {
   cursor: pointer;
 }
 
+/* Quem morre: um botão só, na largura do card. */
+.btn.sm.combate-lutar {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+}
+
 /* O turno: o resumo à esquerda e Atacar à direita, na mesma linha. */
 .combate-turno {
+  box-sizing: border-box;
+  min-width: 0;
   display: flex;
   gap: 8px;
   align-items: center;

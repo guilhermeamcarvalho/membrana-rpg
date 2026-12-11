@@ -120,6 +120,11 @@ export const esquemaFichaOp2 = z
     /** Marcas permanentes (casa, Cap. 7), pelo nome: "Mão trêmula", "Insônia"... */
     marcas: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
     /**
+     * Morreu (v1.2, Cap. 4, "0 PV"): 3 falhas no Vigor ou uma execução, gravado pelo combate. O
+     * personagem não entra mais em combate; só o mestre do caso desfaz.
+     */
+    morto: z.boolean().default(false),
+    /**
      * Os rituais que o personagem conhece (#236), pelo id dos 28 do livro (Cap. 6). O limite (a face
      * do dado de Mente) e o NEX de cada círculo ficam com a tela da ficha e com o conjurar.
      */

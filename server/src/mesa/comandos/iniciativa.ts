@@ -18,7 +18,7 @@ import {
   type RolagemDeIniciativa,
   type VagaDeIniciativa,
 } from '@membrana/shared';
-import { comecarCombate, exigirMestre } from './combate.ts';
+import { comecarCombate, exigirMestre, semOsMortos } from './combate.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
 
 const mestre = (ctx: Contexto) => podeConduzirMesa(ctx.quem, ctx.campanha);
@@ -84,7 +84,8 @@ export const tratadoresDeIniciativa: Tratadores = {
     }
     const iniciativa: IniciativaEmAndamento = {
       modo: cmd.modo ?? 'assistido',
-      vagas: cmd.participantes.map((participante) => ({
+      // Quem morreu (pela ficha) fica de fora: não rola iniciativa.
+      vagas: semOsMortos(ctx, cmd.participantes).map((participante) => ({
         participante,
         dados: dadosDaIniciativa(ctx, participante),
         pronto: false,

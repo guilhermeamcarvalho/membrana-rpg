@@ -14,10 +14,19 @@
 //   - Nada rola sozinho: os dados vêm do modal de rolagem de quem rola (no app ou na mão), no
 //     próprio comando: quem ataca ao declarar, quem reage ao reagir. O servidor confere e aplica a
 //     regra; não sorteia. Os dados do ataque esperam a reação no estado (só o mestre os vê).
+//   - Alvo indefeso (v1.2): corpo a corpo ou tiro à queima-roupa acerta sem DT, com o dano da soma
+//     dos dois dados; em personagem que está morrendo, o acerto é a execução e mata na hora.
+//   - 0 PV (v1.2): `combat.deathSave` é o Vigor DT 7 de quem morre, no turno dele e no lugar de
+//     agir; `combat.stabilize` é o mestre marcando a Medicina DT 10 de um aliado.
 import {
   type ArmaOp2,
   type DadosInformados,
+  acertoAutomatico,
   alcanceDoAtaque,
+  alvoIndefeso,
+  anotarMarcaDeMorte,
+  DT_TESTE_DE_MORTE,
+  estabilizar,
   DESARMADO,
   DT_ATAQUE_BLOQUEADO,
   DT_COBERTURA_PARCIAL,
@@ -43,7 +52,15 @@ import {
   type UltimoAtaque,
 } from '@membrana/shared';
 import { novoId } from '../../db/ids.ts';
-import { aplicarNaVida, comVidaDaFicha, exigirCombateAtivo, exigirMestre } from './combate.ts';
+import {
+  aplicarNaVida,
+  avancarTurno,
+  comVidaDaFicha,
+  exigirCombateAtivo,
+  exigirMestre,
+  gravarNaVida,
+  vidaDoParticipante,
+} from './combate.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
 import { exigirCargaDaArma, gastarCargaDaArma } from './itens.ts';
 import { gastarAcaoDoTeste } from './turno.ts';
@@ -232,9 +249,13 @@ function aplicarDano(
   sofreId: string,
   valor: number,
   origem: string,
+  execucao: boolean,
 ): { aplicado: boolean; eventos: EventoDaMesaSemSeq[] } {
   try {
-    return { aplicado: true, eventos: aplicarNaVida(ctx, sofreId, 'pv', -valor, origem) };
+    return {
+      aplicado: true,
+      eventos: aplicarNaVida(ctx, sofreId, 'pv', -Math.max(1, valor), origem, { execucao }),
+    };
   } catch (erro) {
     if (erro instanceof Recusa) return { aplicado: false, eventos: [] };
     throw erro;
@@ -311,7 +332,10 @@ function resolver(
     protecaoDoDefensor: alvo.protecao ?? 0,
     escudoDoDefensor: alvo.escudo ?? false,
     protecaoDoAtacante: atacante.protecao ?? 0,
+    automatico: ataque.automatico ?? false,
   });
+  // A execução: acertar quem morria, com golpe corpo a corpo ou à queima-roupa, mata na hora.
+  const execucao = (ataque.execucao ?? false) && r.acertou && r.sofre === 'alvo';
   const sofreId = r.sofre === 'alvo' ? alvo.id : r.sofre === 'atacante' ? atacante.id : null;
   const sofreNome = r.sofre === 'alvo' ? alvo.nome : r.sofre === 'atacante' ? atacante.nome : null;
   const resolucao = {
@@ -323,10 +347,12 @@ function resolver(
     dt: defesa ? null : r.dt,
     calculo: r.calculo,
     dano: r.dano,
+    ...(ataque.automatico && { automatico: true }),
+    ...(execucao && { execucao: true }),
   };
 
   const automatico = (combate.modoAutomacao ?? 'assistido') === 'automatico';
-  const temDano = sofreId !== null && r.dano > 0;
+  const temDano = sofreId !== null && (r.dano > 0 || execucao);
   // Sem dano, nada a esperar; no assistido, o resultado fica até o mestre aplicar.
   const esperando = temDano && !automatico;
   const base = {
@@ -353,7 +379,13 @@ function resolver(
   let aplicado = false;
   const depois: EventoDaMesaSemSeq[] = [];
   if (temDano && automatico) {
-    const feito = aplicarDano(ctx, sofreId, r.dano, `${atacante.nome} · ${ataque.arma.nome}`);
+    const feito = aplicarDano(
+      ctx,
+      sofreId,
+      r.dano,
+      `${atacante.nome} · ${ataque.arma.nome}`,
+      execucao,
+    );
     aplicado = feito.aplicado;
     depois.push(...feito.eventos);
     // Sem PV no combate (ou já em 0), o automático não aplica: o cartão diz.
@@ -423,6 +455,7 @@ export const tratadoresDeAtaque: Tratadores = {
     const atacante = comVidaDaFicha(ctx, participante(inicio, cmd.atacanteId));
     const alvo = comVidaDaFicha(ctx, participante(inicio, cmd.alvoId));
     if (atacante.id === alvo.id) throw new Recusa('Escolha outro alvo.');
+    if (alvo.morto) throw new Recusa(`${alvo.nome} já morreu.`);
     if (atacante.incapacitado) throw new Recusa(`${atacante.nome} está incapacitado.`);
 
     const mestre = ehMestre(ctx);
@@ -466,6 +499,9 @@ export const tratadoresDeAtaque: Tratadores = {
       !mestre && atacante.personagemId ? gastarAcaoDoTeste(ctx, atacante.personagemId) : [];
     const combate = ctx.estado.combate ?? inicio;
 
+    // Alvo indefeso no corpo a corpo ou à queima-roupa: sem DT; em quem morre, é a execução.
+    const automatico = acertoAutomatico(arma, distancia, alvoIndefeso(alvo));
+    const execucao = automatico && alvo.tipo === 'jogador' && alvo.morrendo !== undefined;
     const ataque: AtaqueNoCombate = {
       id: novoId('atq'),
       atacanteId: atacante.id,
@@ -484,6 +520,8 @@ export const tratadoresDeAtaque: Tratadores = {
       }),
       ...gastos,
       dados,
+      ...(automatico && { automatico: true }),
+      ...(execucao && { execucao: true }),
       fase: 'reacao',
     };
     const carga = () =>
@@ -547,12 +585,80 @@ export const tratadoresDeAtaque: Tratadores = {
       }),
     };
     const sofreId = resolucao?.sofreId;
-    if (!sofreId || valor <= 0) {
+    const execucao = resolucao?.execucao ?? false;
+    if (!sofreId || (valor <= 0 && !execucao)) {
       return [{ type: 'combat.updated', combate: ctx.estado.combate }];
     }
     const atacante = participante(combate, ataque.atacanteId);
     // Aqui a recusa vai para o mestre (sem PV no combate, já em 0): melhor do que sumir.
-    return aplicarNaVida(ctx, sofreId, 'pv', -valor, `${atacante.nome} · ${ataque.arma.nome}`);
+    return aplicarNaVida(
+      ctx,
+      sofreId,
+      'pv',
+      -Math.max(1, valor),
+      `${atacante.nome} · ${ataque.arma.nome}`,
+      { execucao },
+    );
+  },
+
+  'combat.deathSave'(ctx, cmd) {
+    const combate = exigirCombateAtivo(ctx);
+    const p = comVidaDaFicha(ctx, participante(combate, cmd.participanteId));
+    if (!p.morrendo) throw new Recusa(`${p.nome} não está morrendo.`);
+    if (!controla(ctx, p)) throw new Recusa(`Quem rola é quem joga com ${p.nome}.`);
+    if (combate.participantes[combate.turnoIndex]?.id !== p.id) {
+      throw new Recusa(`O Vigor de ${p.nome} é no turno dele.`);
+    }
+
+    const eventos: EventoDaMesaSemSeq[] = [];
+    let passou: boolean;
+    if (cmd.dados) {
+      const dados = conferirDados(ctx, p, 'vigor', {}, cmd.dados);
+      const teste = rolar(ctx, p, 'vigor', DT_TESTE_DE_MORTE, {}, dados);
+      eventos.push(...teste.eventos);
+      passou = teste.rolagem.veredito === 'sucesso' || teste.rolagem.veredito === 'critico';
+    } else {
+      // Sem os dados, só o mestre diz como foi (rolado fora do app).
+      if (cmd.passou === undefined || !ehMestre(ctx)) {
+        throw new Recusa(`Role o Vigor de ${p.nome} antes de mandar.`);
+      }
+      passou = cmd.passou;
+    }
+
+    const marca = anotarMarcaDeMorte(vidaDoParticipante(p), passou);
+    const origem = `Vigor DT ${String(DT_TESTE_DE_MORTE)} · ${passou ? 'passou' : 'falhou'}`;
+    eventos.push(
+      ...gravarNaVida(
+        ctx,
+        p.id,
+        'pv',
+        { vida: marca.vida, aplicado: 0, efeitos: marca.efeitos, pedeEsgotamento: false },
+        origem,
+      ),
+    );
+
+    // O teste é no lugar de agir: a vez passa.
+    const depois = ctx.estado.combate ?? combate;
+    const { combate: seguinte, mudouRodada } = avancarTurno(depois);
+    ctx.estado.combate = seguinte;
+    eventos.push({ type: 'combat.updated', combate: seguinte });
+    if (mudouRodada) eventos.push({ type: 'combat.roundChanged', rodada: seguinte.rodada });
+    return eventos;
+  },
+
+  'combat.stabilize'(ctx, cmd) {
+    exigirMestre(ctx);
+    const combate = exigirCombateAtivo(ctx);
+    const p = comVidaDaFicha(ctx, participante(combate, cmd.participanteId));
+    if (!p.morrendo) throw new Recusa(`${p.nome} não está morrendo.`);
+    const r = estabilizar(vidaDoParticipante(p));
+    return gravarNaVida(
+      ctx,
+      p.id,
+      'pv',
+      { vida: r.vida, aplicado: 0, efeitos: r.efeitos, pedeEsgotamento: false },
+      'Medicina DT 10',
+    );
   },
 
   'combat.attackCancel'(ctx, cmd) {

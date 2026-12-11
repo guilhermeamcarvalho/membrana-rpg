@@ -56,7 +56,7 @@ export const CONDICOES_OP2: readonly CondicaoOp2[] = [
     id: 'inconsciente',
     nome: 'Inconsciente',
     resumo:
-      'Não age, não reage; ataques corpo a corpo contra você acertam automaticamente (tiros continuam contra DT 7).',
+      'Não age, não reage; corpo a corpo e tiro à queima-roupa contra você acertam automaticamente (tiro de mais longe continua contra DT 7).',
     comoSai: 'Em personagens, cura de 1 PV ou mais acorda (NPCs a 0 PV não acordam).',
   },
   {

@@ -217,10 +217,12 @@ export const OCUPACOES_OP2: readonly Ocupacao[] = [
     nome: 'Ocultista',
     exemplos: 'estudioso do oculto, médium, sobrevivente de um ritual',
     habilidade: 'Iniciado',
-    regra: 'Comece com NEX 1 e um ritual de 1º círculo (Cap. 6), mas com 2 PD a menos.',
+    regra:
+      'Comece com NEX 1 e 2 PD a menos, e escolha um: um ritual de 1º círculo, um poder paranormal I ou um item amaldiçoado (Cap. 6).',
     especializacao: {
       nome: 'Estudo dirigido',
-      regra: 'Aprenda um segundo ritual de 1º círculo, do mesmo elemento do primeiro.',
+      regra:
+        'Escolha mais uma opção do Iniciado: outro ritual de 1º círculo, um poder paranormal I ou um item amaldiçoado.',
     },
     pericias: ['ocultismo', 'disciplina'],
   },
@@ -466,6 +468,7 @@ export function fichaNova({
     aptidoes: [],
     especializado: false,
     marcas: [],
+    morto: false,
     rituais: [],
     itens: [],
     anotacoes: '',
