@@ -32,11 +32,14 @@ etiquetas: 13 condições
 ## 0 PV e morrendo
 
 categoria: Limites
-resumo: PCs têm 3 rodadas (Medicina DT 10 ou cura); NPCs caem na hora
-etiquetas: 3 rodadas; Medicina DT 10
+resumo: PCs lutam pela vida com Vigor DT 7 (3 sucessos ou 3 falhas); NPCs caem na hora
+etiquetas: Vigor DT 7; Medicina DT 10
 
-- **Personagem jogador a 0 PV:** cai **Inconsciente e morrendo**. Morre se sofrer qualquer dano adicional ou se não for estabilizado em **3 rodadas** (por **Medicina DT 10** ou qualquer cura de PV). Não há teste de Vigor.
-- **NPCs e criaturas a 0 PV:** morrem imediatamente com dano letal; com dano não letal, ficam Inconscientes até o fim da cena (cura não os acorda).
+- **Personagem jogador a 0 PV:** cai **Inconsciente e morrendo**. No turno dele, em vez de agir, faz **Vigor DT 7** e anota sucessos e falhas: **3 sucessos** estabiliza sozinho e fica Inconsciente até o fim da cena; **3 falhas** morre.
+- **Dano enquanto morre:** cada dano sofrido conta **1 falha**. Um golpe corpo a corpo ou um tiro à queima-roupa dado de propósito mata na hora; tiro de longe, área ou ambiente contam só 1 falha.
+- **Ajuda de um aliado:** ao lado, gasta a ação importante e passa em **Medicina DT 10** para estabilizar na hora (Inconsciente até o fim da cena), ou usa qualquer cura (acorda com os PV recuperados). Ao estabilizar ou acordar, as marcas se apagam.
+- **No app:** quem morre não perde a vez; no card dele, na aba Ordem, "Lutar pela vida" rola o Vigor e passa a vez. O card conta os sucessos e as falhas, o dano recebido anota a falha, e o golpe corpo a corpo ou à queima-roupa feito pelo fluxo de ataque mata na hora. O mestre estabiliza (Medicina DT 10) ou anota o Vigor rolado na mão pelo "⋯" do card. A morte fica gravada na ficha (selo **Morto**): o personagem não entra mais em combate, e só o mestre desfaz.
+- **NPCs e criaturas a 0 PV:** morrem imediatamente com dano letal; com dano não letal, ficam Inconscientes até o fim da cena (cura não os acorda). No app, todo dano é letal e o card marca **morto**; para capturar alguém vivo, o mestre usa **Reativar** no "⋯" do card.
 
 ## 0 PD, Perturbado (Esgotamento mental — d12) e Colapso
 

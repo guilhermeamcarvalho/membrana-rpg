@@ -260,3 +260,55 @@ describe('aba Ordem: cabeçalho, cards e rodapé', () => {
     expect(screen.queryByRole('button', { name: 'Encerrar combate' })).toBeNull();
   });
 });
+
+describe('0 PV: lutando pela vida (v1.2)', () => {
+  const MORRENDO: ParticipanteDoCombate = {
+    ...BASE,
+    id: 'p_davi',
+    tipo: 'jogador',
+    nome: 'Davi',
+    donoId: 'usr_bia',
+    pv: 0,
+    pvMax: 17,
+    pd: 11,
+    pdMax: 13,
+    incapacitado: true,
+    condicoes: ['inconsciente'],
+    morrendo: { sucessos: 1, falhas: 2 },
+  };
+
+  it('o card conta as marcas e, na vez, o dono luta pela vida', () => {
+    montar('jogador', [MORRENDO, BASE]);
+    expect(screen.getByTitle(/Lutando pela vida/).textContent).toBe('Morrendo · 1✓ 2✗');
+    // O nome continua à vista, e as condições ficam na linha de baixo.
+    expect(screen.getByRole('button', { name: 'Davi' })).toBeTruthy();
+    expect(screen.getByText('Inconsciente')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Lutar pela vida · Vigor DT 7' }));
+    // Sem ficha para rolar, o modal explica o caminho na mão.
+    expect(screen.getByText(/não tem ficha para rolar/)).toBeTruthy();
+  });
+
+  it('o mestre estabiliza e anota o Vigor rolado na mão pelo ⋯', () => {
+    const enviar = montar('mestre', [MORRENDO, BASE]);
+    const menu = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Ações de Davi' }));
+      return screen.getByRole('menu', { name: 'Ações de Davi' });
+    };
+    fireEvent.click(within(menu()).getByRole('menuitem', { name: 'Estabilizar (Medicina DT 10)' }));
+    expect(enviar).toHaveBeenLastCalledWith({ type: 'combat.stabilize', participanteId: 'p_davi' });
+    fireEvent.click(within(menu()).getByRole('menuitem', { name: 'Vigor rolado na mão: falhou' }));
+    expect(enviar).toHaveBeenLastCalledWith({
+      type: 'combat.deathSave',
+      participanteId: 'p_davi',
+      passou: false,
+    });
+  });
+
+  it('morto: a etiqueta diz, e ninguém luta mais', () => {
+    const morto = { ...MORRENDO, morto: true };
+    delete morto.morrendo;
+    montar('jogador', [morto, BASE]);
+    expect(screen.getByText('Morto')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Lutar pela vida/ })).toBeNull();
+  });
+});

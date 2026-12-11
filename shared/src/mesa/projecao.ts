@@ -244,6 +244,9 @@ function participanteParaJogador(
     oculto: p.oculto,
     incapacitado: p.incapacitado,
     condicoes: p.condicoes,
+    // Morrer é à vista de todos: a mesa acompanha a luta pela vida.
+    ...(p.morrendo && { morrendo: p.morrendo }),
+    ...(p.morto && { morto: true }),
   };
   if (ehDoEspectador(quem, p)) {
     return {

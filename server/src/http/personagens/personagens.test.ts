@@ -384,6 +384,22 @@ describe('PUT /api/personagens/:id', () => {
     expect(eventos).toEqual([]);
   });
 
+  it('a morte do personagem só o mestre desfaz (403 para o dono)', async () => {
+    const { a, ana, bia, davi } = await mesaPronta();
+    const morta = { ...fichaDoDavi(), pv: 0, morto: true };
+    expect((await editar(a, bia, davi.id, morta)).statusCode).toBe(200);
+
+    const r = await editar(a, bia, davi.id, { ...morta, morto: false });
+    expect(r.statusCode).toBe(403);
+    expect(r.json()).toMatchObject({ erro: { codigo: 'SO_O_MESTRE' } });
+    // O dono ainda mexe no resto da ficha do morto.
+    expect((await editar(a, bia, davi.id, { ...morta, anotacoes: 'RIP' })).statusCode).toBe(200);
+
+    const doMestre = await editar(a, ana, davi.id, { ...morta, morto: false });
+    expect(doMestre.statusCode).toBe(200);
+    expect(doMestre.json<{ personagem: Personagem }>().personagem.ficha.morto).toBe(false);
+  });
+
   it('ficha inválida volta 422 com o campo errado e nada muda', async () => {
     const { a, bia, davi } = await mesaPronta();
     const r = await editar(a, bia, davi.id, { ...fichaDoDavi(), nome: '' });

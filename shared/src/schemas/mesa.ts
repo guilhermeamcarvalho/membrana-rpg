@@ -14,7 +14,7 @@ import type {
   FacesDaTranca,
 } from '../regras/op2/desafios.ts';
 import { IDS_DAS_PERICIAS_OP2, type PericiaOp2 } from '../regras/op2/pericias.ts';
-import type { EfeitoDaVida, EstadoDeSaude } from '../regras/op2/vida.ts';
+import type { EfeitoDaVida, EstadoDeSaude, MarcasDeMorte } from '../regras/op2/vida.ts';
 import type { TipoDeAcaoDoItem } from './itens.ts';
 import type { Dado } from '../regras/dados.ts';
 import type { ArmaOp2, CalculoMostrado, ReacaoOp2, RolagemDoAtaque } from '../regras/op2/ataque.ts';
@@ -643,6 +643,17 @@ const combatApplyHeal = comando('combat.applyHeal', {
   tipo: recursoDoAjuste,
 });
 const combatUndoDamage = comando('combat.undoDamage', { registroId: id });
+/**
+ * Personagem a 0 PV, no turno dele: o Vigor DT 7 em vez de agir (Cap. 4, "0 PV"). Com os dados do
+ * modal; sem eles, só o mestre, dizendo se passou (rolado fora do app, sem ficha).
+ */
+const combatDeathSave = comando('combat.deathSave', {
+  participanteId: id,
+  dados: esquemaDadosInformados.optional(),
+  passou: z.boolean().optional(),
+});
+/** Um aliado passou em Medicina DT 10 ao lado de quem morre: o mestre estabiliza. */
+const combatStabilize = comando('combat.stabilize', { participanteId: id });
 
 /** Arma descrita na hora pelo mestre (ameaça, NPC): a do jogador vem da ficha, pelo índice. */
 const esquemaArmaDoMestre = z
@@ -834,6 +845,8 @@ export const esquemaComando = z.discriminatedUnion(
     combatApplyDamage,
     combatApplyHeal,
     combatUndoDamage,
+    combatDeathSave,
+    combatStabilize,
     combatSetMode,
     combatAttackDeclare,
     combatAttackReact,
@@ -1160,6 +1173,10 @@ export interface ParticipanteDoCombate {
   protecao?: number | undefined;
   /** Já rolou o Esgotamento mental neste combate (1ª vez Perturbado na cena). */
   esgotamentoNaCena?: boolean;
+  /** Personagem a 0 PV lutando pela vida: os sucessos e as falhas do Vigor DT 7. Todos veem. */
+  morrendo?: MarcasDeMorte;
+  /** Morreu (3 falhas ou execução). Todos veem. */
+  morto?: boolean;
   /** Só na visão do jogador, no lugar dos números: como o participante parece estar. */
   saude?: EstadoDeSaude;
   /** Ameaça: os dados da ficha do Escudo, para rolar ataques e reações (#235). Só o mestre. */
@@ -1195,6 +1212,10 @@ export interface AtaqueNoCombate {
   habilidades?: string[];
   /** Os dados de quem ataca esperam a reação. Só o servidor e o mestre veem. */
   dados?: DadosInformados;
+  /** Alvo indefeso no corpo a corpo ou à queima-roupa: acerta sem DT. */
+  automatico?: boolean;
+  /** Golpe em personagem que morre (corpo a corpo ou queima-roupa): acertando, mata na hora. */
+  execucao?: boolean;
   fase: 'reacao' | 'resolvido';
   /** Na fase `resolvido`: o que saiu, esperando "Aplicar". */
   resolucao?: ResolucaoNoCombate;
@@ -1210,6 +1231,10 @@ export interface ResolucaoNoCombate {
   dt: number | null;
   calculo: CalculoMostrado | null;
   dano: number;
+  /** Acertou sem DT: alvo indefeso no corpo a corpo ou à queima-roupa. */
+  automatico?: boolean;
+  /** Acertou quem morria com um golpe de propósito: morre na hora. */
+  execucao?: boolean;
 }
 
 /** Um ajuste de PV/PD que ainda pode ser desfeito: guarda como o participante estava. */
@@ -1221,7 +1246,7 @@ export interface AjusteDaVidaNoCombate {
   aplicado: number;
   antes: Pick<
     ParticipanteDoCombate,
-    'pv' | 'pd' | 'incapacitado' | 'condicoes' | 'esgotamentoNaCena'
+    'pv' | 'pd' | 'incapacitado' | 'condicoes' | 'esgotamentoNaCena' | 'morrendo' | 'morto'
   >;
 }
 
@@ -1727,6 +1752,8 @@ export type EventoDaMesaSemSeq =
       dt: number | null;
       calculo: CalculoMostrado | null;
       dano: number;
+      automatico?: boolean;
+      execucao?: boolean;
       aplicado: boolean;
     }
   | {

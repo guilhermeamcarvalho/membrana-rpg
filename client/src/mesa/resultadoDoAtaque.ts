@@ -73,6 +73,23 @@ export function desfechoDoAtaque(u: UltimoAtaque): DesfechoDoAtaque {
           : `${u.alvoNome} revidou, mas a proteção de ${u.atacanteNome} segurou o dano.`,
     };
   }
+  if (u.execucao) {
+    return {
+      tom: 'acerto',
+      titulo: 'Acertou · execução',
+      texto: `${u.alvoNome} estava morrendo: o golpe mata na hora.`,
+    };
+  }
+  if (u.acertou && u.automatico) {
+    return {
+      tom: 'acerto',
+      titulo: 'Acertou · alvo indefeso',
+      texto:
+        u.dano > 0
+          ? `Acerto automático: ${String(u.dano)} de dano em ${u.sofreNome ?? u.alvoNome}.`
+          : `Acerto automático, mas a proteção de ${u.alvoNome} segurou o dano.`,
+    };
+  }
   if (u.acertou) {
     return {
       tom: 'acerto',

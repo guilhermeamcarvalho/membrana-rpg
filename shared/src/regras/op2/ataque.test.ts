@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { ITENS_PRONTOS } from '../itens-prontos.ts';
 import { textoDosDadosDoItem } from '../../schemas/itens.ts';
 import {
+  acertoAutomatico,
   alcanceDoAtaque,
+  alvoIndefeso,
   armaDaAcao,
   armaDoItem,
   armasDosItens,
@@ -361,5 +363,37 @@ describe('resolver o ataque', () => {
       defesa: rolagem(11, 7, 4),
     });
     expect(semProtecao.dano).toBe(4);
+  });
+});
+
+describe('alvo indefeso (v1.2, Cap. 4, "Situações comuns")', () => {
+  it('indefeso é quem não age: incapacitado ou Inconsciente', () => {
+    expect(alvoIndefeso({ incapacitado: true, condicoes: [] })).toBe(true);
+    expect(alvoIndefeso({ incapacitado: false, condicoes: ['inconsciente'] })).toBe(true);
+    expect(alvoIndefeso({ incapacitado: false, condicoes: ['caido'] })).toBe(false);
+  });
+
+  it('acerta sozinho no corpo a corpo e à queima-roupa; de longe ou sem mapa, não', () => {
+    const tiro = { alcance: 'curto' as const };
+    expect(acertoAutomatico(DESARMADO, null, true)).toBe(true);
+    expect(acertoAutomatico(tiro, 1, true)).toBe(true);
+    expect(acertoAutomatico(tiro, Math.SQRT2, true)).toBe(true);
+    expect(acertoAutomatico(tiro, 3, true)).toBe(false);
+    expect(acertoAutomatico(tiro, null, true)).toBe(false);
+    expect(acertoAutomatico(DESARMADO, null, false)).toBe(false);
+  });
+
+  it('o dano parte da soma dos dois dados, mesmo que o teste não passasse', () => {
+    const faca = { ...DESARMADO, nome: 'Faca', base: 'RA' as const, bonus: 1 };
+    const r = resolverAtaque({
+      reacao: 'nenhuma',
+      arma: faca,
+      ataque: rolagem(3, 2, 1, 'falha'),
+      defesa: null,
+      protecaoDoDefensor: 1,
+      automatico: true,
+    });
+    expect(r).toMatchObject({ acertou: true, sofre: 'alvo', dt: null, dano: 3 });
+    expect(r.calculo).toMatchObject({ baseDe: 'dados', base: 3 });
   });
 });

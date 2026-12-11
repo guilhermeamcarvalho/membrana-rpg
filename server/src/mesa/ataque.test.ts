@@ -420,7 +420,7 @@ describe('fluxo de ataque', () => {
     ).toMatch(/manual/);
   });
 
-  it('sem reação possível (alvo caído), resolve na hora; fora do alcance, recusa', () => {
+  it('sem reação possível (alvo caído), resolve na hora e acerta sem DT; fora do alcance, recusa', () => {
     const { mesa, ana, bia, davi } = montar();
     ok(mesa.aplicar(ana, { type: 'combat.updateParticipant', id: 'p_zumbi', incapacitado: true }));
     const direto = ok(
@@ -432,7 +432,14 @@ describe('fluxo de ataque', () => {
         dados: app(8, 8),
       }),
     );
-    expect(resolvido(direto.eventos)).toMatchObject({ reacao: 'nenhuma', dt: 7, acertou: true });
+    // Indefeso no corpo a corpo (v1.2): acerto automático, dano da soma dos dois dados.
+    expect(resolvido(direto.eventos)).toMatchObject({
+      reacao: 'nenhuma',
+      dt: null,
+      acertou: true,
+      automatico: true,
+      calculo: { baseDe: 'dados', base: 16 },
+    });
 
     // Tokens a 10 quadrados: a faca não alcança.
     const t1 = ok(
@@ -976,5 +983,291 @@ describe('o último ataque fica no combate, para o cartão do resultado', () => 
       reagiu.depois,
     );
     expect(visaoCaio.combate?.ultimoAtaque).toBeUndefined();
+  });
+});
+
+describe('0 PV e alvo indefeso (v1.2)', () => {
+  /** Davi (17 PV) cai a 0 na vez dela: morrendo, sem perder a vez. */
+  function davaACair(modo?: 'assistido' | 'automatico') {
+    const m = montar(modo);
+    ok(
+      m.mesa.aplicar(m.ana, {
+        type: 'combat.applyDamage',
+        participanteId: 'p_davi',
+        valor: 17,
+        tipo: 'pv',
+      }),
+    );
+    return m;
+  }
+  const daDavi = (r: ReturnType<typeof ok>) =>
+    r.depois.combate?.participantes.find((p) => p.id === 'p_davi');
+  const vez = (r: ReturnType<typeof ok>) =>
+    r.depois.combate?.participantes[r.depois.combate.turnoIndex]?.id;
+
+  it('o personagem a 0 PV fica morrendo e não perde a vez', () => {
+    const { mesa, ana } = davaACair();
+    const davi = mesa.estado.combate?.participantes.find((p) => p.id === 'p_davi');
+    expect(davi).toMatchObject({ pv: 0, incapacitado: true, morrendo: { sucessos: 0, falhas: 0 } });
+    const zumbi = ok(mesa.aplicar(ana, { type: 'combat.nextTurn' }));
+    expect(vez(zumbi)).toBe('p_zumbi');
+    // A volta chega na Davi de novo: quem morre usa o turno para o Vigor.
+    expect(vez(ok(mesa.aplicar(ana, { type: 'combat.nextTurn' })))).toBe('p_davi');
+  });
+
+  it('o Vigor DT 7 anota sucesso e falha, passa a vez, e 3 falhas matam', () => {
+    const { mesa, ana, bia } = davaACair();
+    // Físico d8 + Vigor d6: 5 + 4 = 9, passou.
+    const passou = ok(
+      mesa.aplicar(bia, { type: 'combat.deathSave', participanteId: 'p_davi', dados: app(5, 4) }),
+    );
+    expect(daDavi(passou)?.morrendo).toEqual({ sucessos: 1, falhas: 0 });
+    expect(vez(passou)).toBe('p_zumbi');
+    expect(passou.eventos.some((e) => e.type === 'test.resolved')).toBe(true);
+    expect(passou.eventos).toContainEqual(
+      expect.objectContaining({ type: 'combat.vitalsChanged', efeitos: ['sucessoDeMorte'] }),
+    );
+    // Fora da vez dela, recusa.
+    expect(
+      motivo(
+        mesa.aplicar(bia, { type: 'combat.deathSave', participanteId: 'p_davi', dados: app(5, 4) }),
+      ),
+    ).toMatch(/turno dele/);
+
+    ok(mesa.aplicar(ana, { type: 'combat.nextTurn' }));
+    ok(mesa.aplicar(bia, { type: 'combat.deathSave', participanteId: 'p_davi', dados: app(1, 2) }));
+    ok(mesa.aplicar(ana, { type: 'combat.nextTurn' }));
+    // O jogador não anota sem rolar; o mestre pode (rolado na mão).
+    expect(
+      motivo(
+        mesa.aplicar(bia, { type: 'combat.deathSave', participanteId: 'p_davi', passou: false }),
+      ),
+    ).toMatch(/Role o Vigor/);
+    ok(mesa.aplicar(ana, { type: 'combat.deathSave', participanteId: 'p_davi', passou: false }));
+    ok(mesa.aplicar(ana, { type: 'combat.nextTurn' }));
+    const morreu = ok(
+      mesa.aplicar(ana, { type: 'combat.deathSave', participanteId: 'p_davi', passou: false }),
+    );
+    expect(daDavi(morreu)).toMatchObject({ morto: true, incapacitado: true });
+    expect(daDavi(morreu)?.morrendo).toBeUndefined();
+    expect(morreu.eventos).toContainEqual(
+      expect.objectContaining({ efeitos: ['falhaDeMorte', 'morreu'] }),
+    );
+    // Morto não sofre mais nada nem volta com cura.
+    expect(
+      motivo(
+        mesa.aplicar(ana, {
+          type: 'combat.applyHeal',
+          participanteId: 'p_davi',
+          valor: 5,
+          tipo: 'pv',
+        }),
+      ),
+    ).toMatch(/morreu/);
+  });
+
+  it('dano em quem morre anota 1 falha, sem mexer na ficha, e o desfazer apaga a falha', () => {
+    const { mesa, ana, fichaDaDavi } = davaACair();
+    const ferida = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.applyDamage',
+        participanteId: 'p_davi',
+        valor: 3,
+        tipo: 'pv',
+      }),
+    );
+    expect(daDavi(ferida)).toMatchObject({ pv: 0, morrendo: { sucessos: 0, falhas: 1 } });
+    expect(fichaDaDavi().pv).toBe(0);
+    const registroId = ferida.depois.combate?.ajustes?.at(-1)?.id ?? '';
+    const desfeito = ok(mesa.aplicar(ana, { type: 'combat.undoDamage', registroId }));
+    expect(daDavi(desfeito)?.morrendo).toEqual({ sucessos: 0, falhas: 0 });
+  });
+
+  it('o mestre estabiliza (Medicina DT 10): sem marcas, e a vez volta a ser pulada; a cura acorda', () => {
+    const { mesa, ana } = davaACair();
+    const estavel = ok(mesa.aplicar(ana, { type: 'combat.stabilize', participanteId: 'p_davi' }));
+    expect(daDavi(estavel)?.morrendo).toBeUndefined();
+    expect(daDavi(estavel)?.incapacitado).toBe(true);
+    ok(mesa.aplicar(ana, { type: 'combat.nextTurn' }));
+    expect(vez(ok(mesa.aplicar(ana, { type: 'combat.nextTurn' })))).toBe('p_zumbi');
+    const acordou = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.applyHeal',
+        participanteId: 'p_davi',
+        valor: 2,
+        tipo: 'pv',
+      }),
+    );
+    expect(daDavi(acordou)).toMatchObject({ pv: 2, incapacitado: false });
+  });
+
+  it('golpe corpo a corpo em quem morre acerta sozinho e mata na hora (execução)', () => {
+    const { mesa, ana } = davaACair('automatico');
+    ok(mesa.aplicar(ana, { type: 'combat.nextTurn' }));
+    const golpe = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'p_zumbi',
+        alvoId: 'p_davi',
+        arma: {
+          nome: 'Garras',
+          base: 'RA',
+          bonus: 1,
+          alcance: 'corpo',
+          quadrados: 1,
+          dispersa: false,
+        },
+        dados: app(3, 2),
+      }),
+    );
+    expect(resolvido(golpe.eventos)).toMatchObject({
+      acertou: true,
+      automatico: true,
+      execucao: true,
+      aplicado: true,
+    });
+    expect(daDavi(golpe)).toMatchObject({ morto: true });
+  });
+
+  it('tiro à queima-roupa em alvo indefeso acerta sozinho; de longe, continua contra DT 7', () => {
+    const { mesa, ana } = montar();
+    const token = (x: number) => {
+      const r = ok(mesa.aplicar(ana, { type: 'token.create', nome: 'T', x, y: 25 }));
+      return r.depois.tokens.at(-1)?.id ?? '';
+    };
+    const npc = (id: string, tokenId: string, incapacitado: boolean) =>
+      ok(
+        mesa.aplicar(ana, {
+          type: 'combat.addParticipant',
+          participante: {
+            id,
+            tipo: 'npc',
+            nome: id,
+            tokenId,
+            donoId: null,
+            personagemId: null,
+            iniciativa: 1,
+            oculto: false,
+            incapacitado,
+            condicoes: [],
+            pv: 12,
+            pvMax: 12,
+            pd: 0,
+            pdMax: 0,
+            ficha: ZUMBI,
+          },
+        }),
+      );
+    npc('atirador', token(25), false);
+    npc('perto', token(75), true);
+    npc('longe', token(225), true);
+    const pistola = {
+      nome: 'Pistola',
+      base: 'RA' as const,
+      bonus: 2,
+      alcance: 'curto' as const,
+      quadrados: 1,
+      dispersa: false,
+    };
+    const perto = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'atirador',
+        alvoId: 'perto',
+        arma: pistola,
+        dados: app(2, 1),
+      }),
+    );
+    // 2 + 1 = 3 não passaria da DT 7, mas à queima-roupa acerta: dano 2 + 1 + 2.
+    expect(resolvido(perto.eventos)).toMatchObject({
+      acertou: true,
+      automatico: true,
+      dt: null,
+      dano: 5,
+    });
+    ok(mesa.aplicar(ana, { type: 'combat.attackApply', ataqueId: ataqueId(perto) }));
+    const longe = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'atirador',
+        alvoId: 'longe',
+        arma: pistola,
+        dados: app(2, 1),
+      }),
+    );
+    expect(resolvido(longe.eventos)).toMatchObject({ acertou: false, dt: 7 });
+    expect(resolvido(longe.eventos).automatico).toBeUndefined();
+  });
+});
+
+describe('a morte fica na ficha (v1.2)', () => {
+  function morta() {
+    const m = montar();
+    ok(
+      m.mesa.aplicar(m.ana, {
+        type: 'combat.applyDamage',
+        participanteId: 'p_davi',
+        valor: 17,
+        tipo: 'pv',
+      }),
+    );
+    for (let i = 0; i < 3; i++) {
+      ok(
+        m.mesa.aplicar(m.ana, {
+          type: 'combat.deathSave',
+          participanteId: 'p_davi',
+          passou: false,
+        }),
+      );
+      if (i < 2) ok(m.mesa.aplicar(m.ana, { type: 'combat.nextTurn' }));
+    }
+    return m;
+  }
+
+  it('3 falhas gravam morto na ficha, e o desfazer tira', () => {
+    const { mesa, ana, fichaDaDavi } = morta();
+    expect(fichaDaDavi().morto).toBe(true);
+    const registroId = mesa.estado.combate?.ajustes?.at(-1)?.id ?? '';
+    ok(mesa.aplicar(ana, { type: 'combat.undoDamage', registroId }));
+    expect(fichaDaDavi().morto).toBe(false);
+  });
+
+  it('o morto continua morto depois do combate e não entra no próximo', () => {
+    const { mesa, ana, davi, fichaDaDavi } = morta();
+    ok(mesa.aplicar(ana, { type: 'combat.end' }));
+    expect(fichaDaDavi()).toMatchObject({ morto: true, pv: 0 });
+    const pc: ParticipanteDoCombate = {
+      id: 'p_davi',
+      tipo: 'jogador',
+      nome: 'Davi',
+      tokenId: null,
+      donoId: null,
+      personagemId: davi,
+      iniciativa: 12,
+      oculto: false,
+      incapacitado: false,
+      condicoes: [],
+    };
+    const npc: ParticipanteDoCombate = {
+      ...pc,
+      id: 'p_vulto',
+      tipo: 'npc',
+      nome: 'Vulto',
+      personagemId: null,
+    };
+    expect(motivo(mesa.aplicar(ana, { type: 'combat.start', participantes: [pc] }))).toMatch(
+      /mortos/,
+    );
+    const novo = ok(mesa.aplicar(ana, { type: 'combat.start', participantes: [pc, npc] }));
+    expect(novo.depois.combate?.participantes.map((p) => p.id)).toEqual(['p_vulto']);
+    expect(motivo(mesa.aplicar(ana, { type: 'combat.addParticipant', participante: pc }))).toMatch(
+      /morreu/,
+    );
+  });
+
+  it('reativar pelo ⋯ desfaz a morte também na ficha', () => {
+    const { mesa, ana, fichaDaDavi } = morta();
+    ok(mesa.aplicar(ana, { type: 'combat.updateParticipant', id: 'p_davi', incapacitado: false }));
+    expect(fichaDaDavi().morto).toBe(false);
   });
 });

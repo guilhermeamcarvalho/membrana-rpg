@@ -2,7 +2,9 @@
 // docs/regras-do-jogo.md). Corpo a corpo: Luta contra a reação do alvo (Esquivar com Acrobacia ou
 // Revidar com Luta) ou contra DT 7 (sem reação, ou Bloqueando com escudo). À distância: Pontaria
 // contra DT 7 (10 com cobertura parcial), sem esquiva nem revide; Bloquear ainda vale. O dano segue
-// a ordem oficial de `calcularDano`.
+// a ordem oficial de `calcularDano`. Alvo indefeso (dormindo, amarrado, desmaiado): corpo a corpo ou
+// tiro à queima-roupa (alvo ao seu lado) acerta sem DT, com dano igual à soma dos dois dados do
+// teste + bônus da arma; um tiro de mais longe continua contra DT 7.
 import {
   calcularDano,
   DT_ATAQUE_BLOQUEADO,
@@ -237,10 +239,35 @@ export interface RolagemDoAtaque {
   dados?: { tipo: Dado; valor: number; descartado: boolean }[];
 }
 
+/**
+ * O alvo está indefeso (Cap. 4, "Situações comuns")? Quem não age: incapacitado ou Inconsciente.
+ * Amarrado ou dormindo fora do combate, o mestre marca como incapacitado.
+ */
+export const alvoIndefeso = (alvo: { incapacitado: boolean; condicoes: readonly string[] }) =>
+  alvo.incapacitado || alvo.condicoes.includes('inconsciente');
+
+/** Tiro à queima-roupa: o alvo está ao seu lado (vizinho, inclusive na diagonal). */
+export const aQueimaRoupa = (distancia: number | null) =>
+  distancia !== null && distancia <= 1 + FOLGA_DO_CORPO_A_CORPO;
+
+/**
+ * O ataque acerta sem teste? Só contra alvo indefeso, no corpo a corpo ou à queima-roupa. Sem o
+ * mapa (distância nula), o tiro não conta como queima-roupa: vai contra DT 7.
+ */
+export function acertoAutomatico(
+  arma: Pick<ArmaOp2, 'alcance'>,
+  distancia: number | null,
+  indefeso: boolean,
+): boolean {
+  if (!indefeso) return false;
+  return !ehADistancia(arma) || aQueimaRoupa(distancia);
+}
+
 /** O cálculo do dano, passo a passo, para mostrar na mesa. */
 export interface CalculoMostrado {
   base: number;
-  baseDe: 'RA' | 'RB';
+  /** De onde veio a base: a RA, a RB ou a soma dos dois dados (acerto automático). */
+  baseDe: 'RA' | 'RB' | 'dados';
   bonusArma: number;
   bonusDano: number;
   metade: boolean;
@@ -266,6 +293,8 @@ export interface EntradaDoAtaque {
   protecaoDoDefensor?: number;
   escudoDoDefensor?: boolean;
   protecaoDoAtacante?: number;
+  /** Alvo indefeso no corpo a corpo ou à queima-roupa: acerta sem DT (`acertoAutomatico`). */
+  automatico?: boolean;
 }
 
 export interface ResolucaoDoAtaque {
@@ -293,8 +322,15 @@ function calcular(
   rolagem: RolagemDoAtaque,
   arma: ArmaOp2,
   extras: { metade: boolean; bonusDano: number; protecao: number; fracoAoElemento: boolean },
+  somaDosDados = false,
 ): CalculoMostrado {
-  const base = arma.base === 'RA' ? rolagem.ra : rolagem.rb;
+  // No acerto automático, o dano parte da soma dos dois dados do teste (a RA e a RB).
+  const baseDe = somaDosDados ? 'dados' : arma.base;
+  const base = somaDosDados
+    ? rolagem.ra + rolagem.rb
+    : arma.base === 'RA'
+      ? rolagem.ra
+      : rolagem.rb;
   const total = calcularDano({
     base,
     bonusArma: arma.bonus,
@@ -303,7 +339,7 @@ function calcular(
     protecao: extras.protecao,
     fracoAoElemento: extras.fracoAoElemento,
   });
-  return { base, baseDe: arma.base, bonusArma: arma.bonus, ...extras, total };
+  return { base, baseDe, bonusArma: arma.bonus, ...extras, total };
 }
 
 /** Resolve o ataque já rolado: quem acerta, quem sofre e quanto. */
@@ -317,6 +353,11 @@ export function resolverAtaque(e: EntradaDoAtaque): ResolucaoDoAtaque {
     protecao: (e.protecaoDoDefensor ?? 0) + reducaoDoEscudo,
     fracoAoElemento: e.fracoAoElemento ?? false,
   };
+
+  if (e.automatico) {
+    const calculo = calcular(e.ataque, e.arma, noAlvo, true);
+    return { acertou: true, sofre: 'alvo', dt: null, calculo, dano: calculo.total };
+  }
 
   const oposta = e.reacao === 'esquivar' || e.reacao === 'revidar';
   if (oposta && e.defesa) {

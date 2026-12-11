@@ -93,6 +93,7 @@ export function Topo({
         </div>
         <h1 className="h1 ficha-titulo">{ficha.nome}</h1>
         <div className="row wrapx" style={{ gap: 10 }}>
+          {ficha.morto && <Tag tone="ink">Morto</Tag>}
           <Tag tone={TOM_DO_PERFIL[ficha.perfil]}>{NOME_DO_PERFIL[ficha.perfil]}</Tag>
           <span className="lab ficha-linha">{linhaDaFicha(ficha)}</span>
         </div>

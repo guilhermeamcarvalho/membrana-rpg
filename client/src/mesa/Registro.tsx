@@ -226,6 +226,10 @@ const EFEITO_DO_AJUSTE: Record<EfeitoDaVida, string> = {
   acordou: 'acordou',
   perturbado: 'ficou Perturbado',
   recomposto: 'deixou de estar Perturbado',
+  falhaDeMorte: 'anotou 1 falha (morrendo)',
+  sucessoDeMorte: 'anotou 1 sucesso (morrendo)',
+  estabilizou: 'se estabilizou',
+  morreu: 'morreu',
 };
 
 /** "Davi: 14 (8 + 6)" online; "Eva: 9 (dados físicos)" quando informada. */
@@ -241,6 +245,12 @@ export function textoDaIniciativa(r: ResultadoDeIniciativa): string {
 /** "Zumbi sofreu 5 de dano (Machado) · caiu inconsciente"; sem o valor quando é segredo. */
 export function textoDoAjuste(item: Extract<EventoDaMesa, { type: 'combat.vitalsChanged' }>) {
   const recurso = item.campo === 'pv' ? 'PV' : 'PD';
+  const origem = item.origem ? ` (${item.origem})` : '';
+  const efeitos = item.efeitos.map((e) => ` · ${EFEITO_DO_AJUSTE[e]}`).join('');
+  // Sem mudar os números (a luta pela vida a 0 PV): só o que aconteceu.
+  if (item.aplicado === 0 && item.efeitos.length > 0) {
+    return `${item.nome}${origem}${efeitos.replace(/^ ·/, ':')}`;
+  }
   const dano = item.aplicado === undefined ? null : item.aplicado < 0;
   const quanto = item.aplicado === undefined ? '' : ` ${String(Math.abs(item.aplicado))}`;
   const acao =
@@ -249,8 +259,6 @@ export function textoDoAjuste(item: Extract<EventoDaMesa, { type: 'combat.vitals
       : dano
         ? `perdeu${quanto} ${recurso}`
         : `recuperou${quanto} ${recurso}`;
-  const origem = item.origem ? ` (${item.origem})` : '';
-  const efeitos = item.efeitos.map((e) => ` · ${EFEITO_DO_AJUSTE[e]}`).join('');
   return `${item.nome} ${acao}${origem}${efeitos}`;
 }
 

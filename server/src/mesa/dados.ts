@@ -976,6 +976,8 @@ export function ajustarRecursoDaFicha(
     .get();
   if (!linha) return;
   const ficha = migrarFicha(linha.ficha);
+  // Quem morreu não perde nem recupera mais nada (descanso, examinar, rituais).
+  if (ficha.morto) return;
   const atual = ficha[campo];
   const maximo = campo === 'pv' ? ficha.pvMax : ficha.pdMax;
   const proximo = Math.min(maximo, Math.max(0, atual + delta));

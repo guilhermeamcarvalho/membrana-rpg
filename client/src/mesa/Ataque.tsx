@@ -9,6 +9,7 @@ import {
   DESARMADO,
   DT_ATAQUE_BLOQUEADO,
   DT_COBERTURA_PARCIAL,
+  DT_TESTE_DE_MORTE,
   ehADistancia,
   ErroDeRegra,
   nomeDaPericia,
@@ -676,7 +677,7 @@ export function JanelaDeResolucao({
               )
             }
           >
-            Aplicar −{valido ? String(quanto) : '?'} PV
+            {r.execucao ? 'Aplicar: morre na hora' : `Aplicar −${valido ? String(quanto) : '?'} PV`}
           </Button>
         </div>
       }
@@ -712,5 +713,72 @@ export function JanelaDeResolucao({
         </Field>
       </div>
     </Modal>
+  );
+}
+
+/**
+ * A luta pela vida (v1.2, Cap. 4, "0 PV"): no turno de quem está morrendo, o Vigor DT 7 no lugar de
+ * agir. Os dados vêm do modal de rolagem, como no ataque; o servidor anota a marca e passa a vez.
+ */
+export function ModalLutaPelaVida({
+  participante,
+  enviar,
+  aoFechar,
+}: {
+  participante: ParticipanteDoCombate;
+  enviar: Enviar;
+  aoFechar: () => void;
+}) {
+  const avisos = useToast();
+  const [enviando, setEnviando] = useState(false);
+  const fonte = useFonteDosDados(participante, null);
+  const marcas = participante.morrendo ?? { sucessos: 0, falhas: 0 };
+
+  async function mandar(dados: DadosInformados) {
+    setEnviando(true);
+    const r = await enviar({ type: 'combat.deathSave', participanteId: participante.id, dados });
+    setEnviando(false);
+    if (!r.ok) {
+      avisos.show({ type: 'err', title: 'Não deu para rolar o Vigor', text: r.motivo });
+      return;
+    }
+    aoFechar();
+  }
+
+  if (fonte.tipo === 'carregando') return null;
+  if (fonte.tipo === 'nenhuma') {
+    return (
+      <Modal
+        open
+        title={`${participante.nome} · Vigor DT ${String(DT_TESTE_DE_MORTE)}`}
+        onClose={aoFechar}
+        footer={
+          <Button variant="primary" onClick={aoFechar}>
+            Fechar
+          </Button>
+        }
+      >
+        <p className="small">
+          {participante.nome} não tem ficha para rolar: role o Vigor na mão e anote no menu ⋯.
+        </p>
+      </Modal>
+    );
+  }
+  return (
+    <PedirDados
+      participante={participante}
+      fonte={fonte}
+      periciaId="vigor"
+      gastos={{}}
+      explicacao={
+        <>
+          Lutando pela vida: Vigor contra DT {DT_TESTE_DE_MORTE}, no lugar de agir. 3 sucessos
+          estabilizam; 3 falhas, morre. Até agora: {marcas.sucessos} ✓ · {marcas.falhas} ✗.
+        </>
+      }
+      enviando={enviando}
+      aoEnviar={(dados) => void mandar(dados)}
+      aoCancelar={aoFechar}
+    />
   );
 }

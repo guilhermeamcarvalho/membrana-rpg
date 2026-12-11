@@ -1,6 +1,6 @@
 # Regras e sistemas de jogo
 
-Esta documentação descreve as regras que o motor do Membrana implementa, alinhadas ao **Ordem Paranormal 2 · Livro de Regras da Mesa — Versão 1.2 (Dezembro de 2026)**.
+Esta documentação descreve as regras que o motor do Membrana implementa, alinhadas ao **Ordem 2 · Livro de Regras da Mesa — Versão 1.2 (Dezembro de 2026)**.
 
 ## Como funciona um teste
 
@@ -70,13 +70,25 @@ Todos os exemplos abaixo usam a ficha de exemplo do **Davi Rocha** (nível 2, **
 ## Criação de personagem, atributos e perícias
 
 - **Nível 1 (campanha):** 5 passos de atributo (partindo de `d4`, máx. `d10`), 7 passos de perícia (partindo de `d4`, máx. `d8`), `PV + PD = 28`.
-- **Nível 2 (one-shot / playtest):** 5 passos de atributo, 8 passos de perícia, `PV + PD = 30`.
+- **Nível 2 (one-shot):** 5 passos de atributo, 8 passos de perícia, `PV + PD = 30`.
 - **Troca 1-por-1 opcional:** pode trocar 1 passo de atributo por 1 passo de perícia (ou vice-versa) uma vez na criação.
 - **Vida (PV) e Sanidade (PD):**
   - `PV = 8 + faces(Físico)` (±2 ajuste opcional)
   - `PD = 28 − PV` no nível 1 (`+2` pontos entre PV/PD a cada nível acima do 1; no motor padrão `+1 PV / +1 PD` por nível extra)
-  - **Ocultista** começa com NEX 1, um ritual de 1º círculo e **−2 PD máximos**.
+  - **Ocultista** começa com NEX 1, **−2 PD máximos** e escolhe um: ritual de 1º círculo, poder paranormal I ou item amaldiçoado.
 - **Carga:** `5 + faces(Físico)` espaços. Passar do limite sobrecarrega; passar do dobro imobiliza.
+
+### Equipamento inicial
+
+Não depende da missão: cada jogador escolhe da lista do Cap. 1 conforme o nível (roupas e objetos pessoais não contam). Uma escolha de categoria maior pode virar uma menor; arma de fogo vem com um pacote de munição; respeite a carga; item que não existe na época vira o equivalente. O Herdeiro leva 2 itens comuns a mais, e os Recursos da organização (Cap. 3) somam itens a cada missão.
+
+| Nível | Comuns (cat. 0) | Restritos (cat. I) | Militares (cat. II) |
+| --- | --- | --- | --- |
+| 1 e 2 | 4 | — | — |
+| 3 e 4 | 4 | 1 | — |
+| 5 e 6 | 5 | 2 | — |
+| 7 e 8 | 5 | 2 | 1 |
+| 9 e 10 | 6 | 3 | 1 |
 
 ### As 20 perícias
 
@@ -113,7 +125,7 @@ Cada ocupação traz uma habilidade inicial, uma especialização (a partir do n
 | Herdeiro | Patrocínio | +2 itens comuns + 1×/sessão resolve com dinheiro | Portas abertas (2×/sessão, +d4 Persuasão) |
 | Investigador | Faro | 1×/cena examinar não custa PD | Fonte segura (2×/cena) |
 | Líder | Comando | Ajuda à distância com Aptidão (Tática) | Leitura de batalha (Mente+Tática DT 7) |
-| Ocultista | Iniciado | NEX 1 + ritual 1º círculo (−2 PD) | Estudo dirigido (+1 ritual mesmo elemento) |
+| Ocultista | Iniciado | NEX 1 e −2 PD + escolhe 1: ritual de 1º círculo, poder paranormal I ou item amaldiçoado | Estudo dirigido (+1 opção do Iniciado) |
 | Policial | Patrulha | +d4 Percepção (emboscada); tiros contra você DT 8 | Treinamento tático (+d4 esquiva) |
 | Religioso | Palavra de conforto | 1×/cena ação → aliado recupera d4 PD | Fé que sustenta (d6 PD, inclusive em si) |
 | Soldado | Em posição | 1ª rodada move/saca grátis + d4 no 1º ataque | Veterano (+d4 todos ataques 1ª rd, sem Abalado) |
@@ -126,9 +138,9 @@ Cada ocupação traz uma habilidade inicial, uma especialização (a partir do n
 - **Turno:** 1 ação importante + 1 ação menor (ou 2 menores) + livres; 1 reação/rodada (Esquivar, Revidar ou **Bloquear** com escudo); movimento 6 quadrados (9 m), correr 12 quadrados.
 - **Corpo a corpo:** Luta vs reação do alvo (Esquivar com Acrobacia ou Revidar com Luta), ou vs **DT 7** (sem reação, ou com reação **Bloquear** usando escudo, que reduz **3** em vez de 1 somado à outra proteção; não vale contra rituais, fogo e explosões).
 - **À distância:** Pontaria vs DT 7 (DT 10 cobertura parcial); sem esquiva/revide (pode **Bloquear** com escudo, reduzindo **3** se acertar); −1 passo em corpo a corpo.
-- **Alvo indefeso:** acerto automático só no corpo a corpo (dano = soma dos dados de Luta + bônus da arma); tiro continua contra DT 7.
+- **Alvo indefeso:** corpo a corpo ou **tiro à queima-roupa** (alvo ao seu lado) acerta automaticamente (dano = soma dos dois dados do teste + bônus da arma); tiro de mais longe continua contra DT 7. No app, indefeso é quem está incapacitado ou Inconsciente; a queima-roupa pede os dois tokens lado a lado no mapa (sem mapa, o tiro vai contra DT 7).
 - **Ordem do cálculo de dano:** `(RA + arma + bônus) → metade, se houver → − proteção (mín. 0) → dobro se fraco ao elemento` (desarmado usa `RB`; arredonde sempre para baixo).
-- **0 PV (PCs):** Inconsciente e morrendo; morre se levar dano ou não estabilizar em **3 rodadas** (Medicina DT 10 ou qualquer cura). NPCs morrem a 0 PV (letal).
+- **0 PV (PCs):** Inconsciente e morrendo. No turno dele, em vez de agir, faz **Vigor DT 7**: **3 sucessos** estabiliza sozinho (Inconsciente até o fim da cena), **3 falhas** morre. Cada dano sofrido conta 1 falha; golpe corpo a corpo ou tiro à queima-roupa dado de propósito mata na hora. Um aliado ao lado estabiliza com Medicina DT 10 (ação importante) ou acorda com qualquer cura; ao estabilizar ou acordar, as marcas se apagam. NPCs morrem a 0 PV (letal) ou ficam Inconscientes até o fim da cena (não letal). No app, todo dano é letal: o NPC a 0 PV fica `morto`; para capturar vivo, o mestre usa "Reativar" no ⋯ do card, que tira a morte. No app, quem morre mantém a vez para o Vigor ("Lutar pela vida", `combat.deathSave`), o card conta as marcas, o dano anota falha (`ajustarVida`) e o ataque em quem morre, corpo a corpo ou à queima-roupa, é a execução; o mestre estabiliza com `combat.stabilize`. A morte vai para a ficha (`morto`): o personagem fica de fora dos combates novos, e só o mestre desfaz (na ficha, no Desfazer do ajuste ou em "Reativar").
 - **Perturbado / 0 PD:** abaixo da metade dos PD (na 1ª vez na cena, até os PD voltarem acima da metade) rola 1d12 na tabela de **Esgotamento mental** (efeito mecânico na mesa); a 0 PD rola **Disciplina DT 7** (+3 por teste) ou entra em colapso mental (volta com trauma; na 2ª vez não volta).
 - **Descanso:** **Pausa** (1 ação: Curativo d4+1/d6+2 PV, Respirar fundo d4+1 PD, Conversar +1 PD cada) ou **Interlúdio** (2 ações diferentes: Dormir d4..2d6, Relaxar d6 PD, Cuidar Medicina DT 7 → 2d6 PV, Comer bem, Revisar o caso como se investigasse, Manutenção, Preparar-se).
 

@@ -4,9 +4,12 @@
 // Próximo; no rodapé fixo, Adicionar e Encerrar combate. Só o card da vez fica aberto (PV e PD com
 // ajuste, o que o turno já gastou e "Atacar"); os outros ficam recolhidos em uma linha, com as barras
 // finas, e abrem com um clique. O mestre reordena arrastando a alça ⋮⋮ e tem o resto no "⋯" do card.
+// Quem está a 0 PV morrendo (v1.2) não perde a vez: no card dele, "Lutar pela vida" rola o Vigor
+// DT 7, e a etiqueta conta os sucessos e as falhas; o mestre estabiliza pelo "⋯".
 // Fora do combate, a mesa é livre e o painel só mostra quem está nela e, sem jogadores, o convite.
 import { useState, type DragEvent } from 'react';
 import {
+  CONDICOES_OP2,
   MODOS_DE_AUTOMACAO,
   MOVIMENTO_POR_TURNO,
   type ComandoDaMesa,
@@ -32,10 +35,13 @@ import {
   useConfirmacao,
   useToast,
 } from '../../ui/index.ts';
-import { NOMES_DOS_MODOS, podeAtacarNaVez } from '../Ataque.tsx';
+import { ehMeu, ModalLutaPelaVida, NOMES_DOS_MODOS, podeAtacarNaVez } from '../Ataque.tsx';
 import { MenuSuspenso, type ItemDoMenuSuspenso } from '../MenuSuspenso.tsx';
 import { ehMinhaVez, resumoDoTurno, turnoAtual } from '../turno.ts';
 import { VidaNoCombate } from './VidaNoCombate.tsx';
+
+/** "inconsciente" → "Inconsciente": o nome do livro, ou o texto como veio (condição da mesa). */
+const nomeDaCondicao = (id: string) => CONDICOES_OP2.find((c) => c.id === id)?.nome ?? id;
 
 export interface OrdemDaRodadaProps {
   membros: readonly Membro[];
@@ -82,6 +88,8 @@ export function OrdemDaRodada({
   // O arrasto da alça ⋮⋮: quem está sendo arrastado e sobre quem está.
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [sobre, setSobre] = useState<string | null>(null);
+  // Quem está rolando o Vigor da luta pela vida.
+  const [lutando, setLutando] = useState<string | null>(null);
 
   async function cmdCombate(comando: ComandoDaMesa) {
     if (!enviar) return;
@@ -136,7 +144,44 @@ export function OrdemDaRodada({
       setAdicionando(false);
     }
 
+    // A luta pela vida, no menu do mestre: Medicina DT 10 de um aliado a qualquer hora; o Vigor
+    // rolado fora do app, só na vez de quem morre.
+    const acoesDaMorte = (p: ParticipanteDoCombate, ativo: boolean): ItemDoMenuSuspenso[] =>
+      p.morrendo
+        ? [
+            {
+              rotulo: 'Estabilizar (Medicina DT 10)',
+              icone: 'check',
+              aoEscolher: () => void cmdCombate({ type: 'combat.stabilize', participanteId: p.id }),
+            },
+            ...(ativo
+              ? ([
+                  {
+                    rotulo: 'Vigor rolado na mão: passou',
+                    aoEscolher: () =>
+                      void cmdCombate({
+                        type: 'combat.deathSave',
+                        participanteId: p.id,
+                        passou: true,
+                      }),
+                  },
+                  {
+                    rotulo: 'Vigor rolado na mão: falhou',
+                    aoEscolher: () =>
+                      void cmdCombate({
+                        type: 'combat.deathSave',
+                        participanteId: p.id,
+                        passou: false,
+                      }),
+                  },
+                ] satisfies ItemDoMenuSuspenso[])
+              : []),
+            { tipo: 'separador' },
+          ]
+        : [];
+
     const acoesDoCard = (p: ParticipanteDoCombate, idx: number): ItemDoMenuSuspenso[] => [
+      ...acoesDaMorte(p, idx === combate.turnoIndex),
       {
         rotulo: p.oculto ? 'Mostrar aos jogadores' : 'Ocultar dos jogadores',
         icone: p.oculto ? 'eye' : 'eyeoff',
@@ -252,15 +297,34 @@ export function OrdemDaRodada({
         )}
 
         {janela}
+        {lutando !== null &&
+          enviar &&
+          (() => {
+            const quem = combate.participantes.find((p) => p.id === lutando);
+            return quem?.morrendo ? (
+              <ModalLutaPelaVida
+                participante={quem}
+                enviar={enviar}
+                aoFechar={() => {
+                  setLutando(null);
+                }}
+              />
+            ) : null;
+          })()}
         <div className="ordem-lista" role="list" aria-label="Ordem de iniciativa">
           {combate.participantes.map((p, idx) => {
             const ativo = idx === combate.turnoIndex;
             const aberto = abertos[p.id] ?? ativo;
+            // As etiquetas vão numa linha só delas: o nome nunca some atrás delas.
             const estado = [
-              p.oculto ? 'oculto' : '',
-              p.incapacitado ? 'incapacitado' : '',
-              ...p.condicoes,
+              p.oculto ? 'Oculto' : '',
+              p.morto ? 'Morto' : p.incapacitado && !p.morrendo ? 'Incapacitado' : '',
+              ...p.condicoes.map(nomeDaCondicao),
             ].filter(Boolean);
+            const temEtiquetas = p.morrendo !== undefined || estado.length > 0;
+            // Na vez de quem morre: o dono ou o mestre rola o Vigor.
+            const podeLutar =
+              ativo && p.morrendo !== undefined && (mestre || ehMeu(p, meuId, meuPersonagemId));
             const abrir = () => {
               setAbertos((agora) => ({ ...agora, [p.id]: !aberto }));
             };
@@ -272,7 +336,8 @@ export function OrdemDaRodada({
                 className={cx(
                   'combate-item',
                   ativo && 'on',
-                  p.incapacitado && 'ausente',
+                  p.incapacitado && !p.morrendo && 'ausente',
+                  p.morrendo && 'morrendo',
                   !aberto && 'recolhido',
                   arrastando === p.id && 'arrastando',
                   arrastando !== null && sobre === p.id && arrastando !== p.id && 'alvo',
@@ -320,11 +385,7 @@ export function OrdemDaRodada({
                   >
                     <b>{p.nome}</b>
                   </button>
-                  {estado.map((e) => (
-                    <span key={e} className="combate-tag">
-                      {e}
-                    </span>
-                  ))}
+                  {ativo && <span className="combate-vez">Turno</span>}
                   {mestre && (
                     <MenuSuspenso
                       rotulo={`Ações de ${p.nome}`}
@@ -336,6 +397,24 @@ export function OrdemDaRodada({
                     />
                   )}
                 </div>
+                {temEtiquetas && (
+                  <div className="combate-condicoes">
+                    {p.morrendo && (
+                      <span
+                        className="combate-tag morrendo"
+                        title="Lutando pela vida: 3 sucessos estabilizam, 3 falhas matam"
+                      >
+                        Morrendo · <span className="sucessos">{p.morrendo.sucessos}✓</span>{' '}
+                        <span className="falhas">{p.morrendo.falhas}✗</span>
+                      </span>
+                    )}
+                    {estado.map((e) => (
+                      <span key={e} className="combate-tag">
+                        {e}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 {aberto ? (
                   <div className="combate-vida">
                     <VidaNoCombate
@@ -343,7 +422,20 @@ export function OrdemDaRodada({
                       mestre={mestre}
                       enviar={(comando) => void cmdCombate(comando)}
                     />
-                    {ativo && (p.tipo === 'jogador' || podeAtacar) && (
+                    {podeLutar && (
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        className="combate-lutar"
+                        icon={<Icon name="shield" size="sm" />}
+                        onClick={() => {
+                          setLutando(p.id);
+                        }}
+                      >
+                        Lutar pela vida · Vigor DT 7
+                      </Button>
+                    )}
+                    {!podeLutar && ativo && (p.tipo === 'jogador' || podeAtacar) && (
                       <div className="combate-turno">
                         {/* O limite do turno só vale para jogadores: o mestre move os NPCs à vontade. */}
                         {p.tipo === 'jogador' ? (

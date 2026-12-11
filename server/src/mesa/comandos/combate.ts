@@ -4,11 +4,15 @@ import {
   AJUSTES_DESFAZIVEIS,
   ajustarVida,
   armasDosItens,
+  type AjusteDaVida,
+  type OpcoesDoAjuste,
+  type VidaNoCombate,
   protecaoDosItens,
   migrarFicha,
   podeConduzirMesa,
   rolarEsgotamentoMental,
   TURNO_NOVO,
+  type AjusteDaVidaNoCombate,
   type EstadoDoCombate,
   type EventoDaMesaSemSeq,
   type ModoDeAutomacao,
@@ -31,6 +35,12 @@ export function exigirCombateAtivo(ctx: Contexto): EstadoDoCombate {
   return c;
 }
 
+/**
+ * Quem não tem vez: o incapacitado, menos o personagem que está morrendo, que usa o turno para o
+ * Vigor DT 7 (Cap. 4, "0 PV").
+ */
+export const perdeAVez = (p: ParticipanteDoCombate) => p.incapacitado && !p.morrendo;
+
 function ordenarPorIniciativa(lista: ParticipanteDoCombate[]): ParticipanteDoCombate[] {
   return [...lista].sort((a, b) => {
     if (b.iniciativa !== a.iniciativa) return b.iniciativa - a.iniciativa;
@@ -51,8 +61,11 @@ export function comVidaDaFicha(ctx: Contexto, p: ParticipanteDoCombate): Partici
   if (!alvo) return p;
   const ficha = migrarFicha(alvo.ficha);
   const { protecao, escudo } = protecaoDosItens(ficha.itens);
+  // A morte gravada na ficha vale em qualquer combate.
+  const daMorte = ficha.morto ? { morto: true, incapacitado: true } : {};
   return {
     ...p,
+    ...daMorte,
     pv: ficha.pv,
     pvMax: ficha.pvMax,
     pd: ficha.pd,
@@ -75,70 +88,71 @@ function ajustarParticipante(
   return aplicarNaVida(ctx, participanteId, campo, delta, origem);
 }
 
+/** A vida do participante como as regras de `vida.ts` leem. Sem PV e PD no combate, recusa. */
+export function vidaDoParticipante(p: ParticipanteDoCombate): VidaNoCombate {
+  const { pv, pvMax, pd, pdMax } = p;
+  if (pv === undefined || pvMax === undefined || pd === undefined || pdMax === undefined) {
+    throw new Recusa(`${p.nome} não tem PV e PD no combate.`);
+  }
+  return {
+    tipo: p.tipo,
+    pv,
+    pvMax,
+    pd,
+    pdMax,
+    incapacitado: p.incapacitado,
+    condicoes: p.condicoes,
+    ...(p.esgotamentoNaCena !== undefined && { esgotamentoNaCena: p.esgotamentoNaCena }),
+    ...(p.morrendo && { morrendo: p.morrendo }),
+    ...(p.morto && { morto: true }),
+  };
+}
+
+/** Os campos da vida que um ajuste guarda e o desfazer devolve. */
+type CamposDaVida = AjusteDaVidaNoCombate['antes'];
+
+function camposDaVida(v: VidaNoCombate | ParticipanteDoCombate): CamposDaVida {
+  return {
+    pv: v.pv,
+    pd: v.pd,
+    incapacitado: v.incapacitado,
+    condicoes: v.condicoes,
+    ...(v.esgotamentoNaCena !== undefined && { esgotamentoNaCena: v.esgotamentoNaCena }),
+    ...(v.morrendo && { morrendo: v.morrendo }),
+    ...(v.morto && { morto: true }),
+  };
+}
+
+/** O participante com a vida nova: os campos opcionais que sumiram saem também. */
+function comCampos(p: ParticipanteDoCombate, campos: CamposDaVida): ParticipanteDoCombate {
+  const novo: ParticipanteDoCombate = { ...p, ...campos };
+  if (campos.esgotamentoNaCena === undefined) delete novo.esgotamentoNaCena;
+  if (campos.morrendo === undefined) delete novo.morrendo;
+  if (campos.morto === undefined) delete novo.morto;
+  return novo;
+}
+
 /**
- * O ajuste em si, sem conferir quem manda: o fluxo de ataque (#235) chama daqui quando o modo
- * automático aplica o dano depois da reação do jogador.
+ * Grava no combate o que as regras decidiram: o participante novo, o ajuste que pode ser desfeito
+ * e o evento do registro. Na ficha, só o que mudou em PV ou PD.
  */
-export function aplicarNaVida(
+export function gravarNaVida(
   ctx: Contexto,
   participanteId: string,
   campo: 'pv' | 'pd',
-  delta: number,
+  r: AjusteDaVida<VidaNoCombate>,
   origem: string | null,
 ): EventoDaMesaSemSeq[] {
   const atual = exigirCombateAtivo(ctx);
   const achado = atual.participantes.find((p) => p.id === participanteId);
   if (!achado) throw new Recusa('Participante não encontrado no combate.');
   const p = comVidaDaFicha(ctx, achado);
-  const { pv, pvMax, pd, pdMax } = p;
-  if (pv === undefined || pvMax === undefined || pd === undefined || pdMax === undefined) {
-    throw new Recusa(`${p.nome} não tem PV e PD no combate.`);
-  }
-  const r = ajustarVida(
-    {
-      tipo: p.tipo,
-      pv,
-      pvMax,
-      pd,
-      pdMax,
-      incapacitado: p.incapacitado,
-      condicoes: p.condicoes,
-      ...(p.esgotamentoNaCena !== undefined && { esgotamentoNaCena: p.esgotamentoNaCena }),
-    },
-    campo,
-    delta,
-  );
-  if (r.aplicado === 0) {
-    const nome = campo === 'pv' ? 'PV' : 'PD';
-    throw new Recusa(
-      delta < 0 ? `${p.nome} já está com 0 ${nome}.` : `${p.nome} já está com o ${nome} máximo.`,
-    );
-  }
 
   const registroId = novoId('aju');
-  const depois: ParticipanteDoCombate = {
-    ...p,
-    pv: r.vida.pv,
-    pd: r.vida.pd,
-    incapacitado: r.vida.incapacitado,
-    condicoes: r.vida.condicoes,
-    ...(r.vida.esgotamentoNaCena !== undefined && { esgotamentoNaCena: r.vida.esgotamentoNaCena }),
-  };
+  const depois = comCampos(p, camposDaVida(r.vida));
   const ajustes = [
     ...(atual.ajustes ?? []),
-    {
-      id: registroId,
-      participanteId,
-      campo,
-      aplicado: r.aplicado,
-      antes: {
-        pv,
-        pd,
-        incapacitado: p.incapacitado,
-        condicoes: p.condicoes,
-        ...(p.esgotamentoNaCena !== undefined && { esgotamentoNaCena: p.esgotamentoNaCena }),
-      },
-    },
+    { id: registroId, participanteId, campo, aplicado: r.aplicado, antes: camposDaVida(p) },
   ].slice(-AJUSTES_DESFAZIVEIS);
   const combate: EstadoDoCombate = {
     ...atual,
@@ -165,8 +179,10 @@ export function aplicarNaVida(
     },
   ];
   // Por último: só grava na ficha quando nada mais pode recusar.
-  if (p.personagemId && ctx.fichaNoCaso(p.personagemId)) {
-    ctx.ajustarRecurso?.(p.personagemId, campo, r.aplicado);
+  const mudouAMorte = (r.vida.morto ?? false) !== (p.morto ?? false);
+  if (p.personagemId && ctx.fichaNoCaso(p.personagemId) && (r.aplicado !== 0 || mudouAMorte)) {
+    if (r.aplicado !== 0) ctx.ajustarRecurso?.(p.personagemId, campo, r.aplicado);
+    if (mudouAMorte) gravarMorteNaFicha(ctx, p.personagemId, r.vida.morto ?? false);
     eventos.push({
       type: 'character.changed',
       campanhaId: ctx.campanha.id,
@@ -175,6 +191,57 @@ export function aplicarNaVida(
     });
   }
   return eventos;
+}
+
+/** A morte vai para a ficha: fica depois do combate e barra os próximos (só o mestre desfaz). */
+function gravarMorteNaFicha(ctx: Contexto, personagemId: string, morto: boolean) {
+  ctx.mudarFicha?.(personagemId, (ficha) => ({ ...ficha, morto }));
+}
+
+/** A ficha do personagem diz que ele morreu. */
+const fichaMorta = (ctx: Contexto, personagemId: string | null) => {
+  const noCaso = personagemId ? ctx.fichaNoCaso(personagemId) : null;
+  return noCaso ? migrarFicha(noCaso.ficha).morto : false;
+};
+
+/** Quem morreu (pela ficha) não entra em combate novo. */
+export function semOsMortos<T extends Pick<ParticipanteDoCombate, 'personagemId'>>(
+  ctx: Contexto,
+  participantes: readonly T[],
+): T[] {
+  const vivos = participantes.filter((p) => !fichaMorta(ctx, p.personagemId));
+  if (participantes.length > 0 && vivos.length === 0) {
+    throw new Recusa('Todos esses participantes estão mortos.');
+  }
+  return vivos;
+}
+
+/**
+ * O ajuste em si, sem conferir quem manda: o fluxo de ataque (#235) chama daqui quando o modo
+ * automático aplica o dano depois da reação do jogador. Em personagem a 0 PV, o dano anota uma
+ * falha (ou mata, na execução) em vez de descontar.
+ */
+export function aplicarNaVida(
+  ctx: Contexto,
+  participanteId: string,
+  campo: 'pv' | 'pd',
+  delta: number,
+  origem: string | null,
+  opcoes: OpcoesDoAjuste = {},
+): EventoDaMesaSemSeq[] {
+  const atual = exigirCombateAtivo(ctx);
+  const achado = atual.participantes.find((p) => p.id === participanteId);
+  if (!achado) throw new Recusa('Participante não encontrado no combate.');
+  const p = comVidaDaFicha(ctx, achado);
+  if (p.morto) throw new Recusa(`${p.nome} morreu.`);
+  const r = ajustarVida(vidaDoParticipante(p), campo, delta, opcoes);
+  if (r.aplicado === 0 && r.efeitos.length === 0) {
+    const nome = campo === 'pv' ? 'PV' : 'PD';
+    throw new Recusa(
+      delta < 0 ? `${p.nome} já está com 0 ${nome}.` : `${p.nome} já está com o ${nome} máximo.`,
+    );
+  }
+  return gravarNaVida(ctx, participanteId, campo, r, origem);
 }
 
 /**
@@ -194,8 +261,8 @@ export function desfazerAjuste(ctx: Contexto, registroId: string): EventoDaMesaS
   const p = atual.participantes.find((x) => x.id === ajuste.participanteId);
   if (!p) throw new Recusa('Participante não encontrado no combate.');
 
-  const restaurado: ParticipanteDoCombate = { ...p, ...ajuste.antes };
-  if (ajuste.antes.esgotamentoNaCena === undefined) delete restaurado.esgotamentoNaCena;
+  const restaurado = comCampos(p, ajuste.antes);
+  const mudouAMorte = (ajuste.antes.morto ?? false) !== (p.morto ?? false);
   const combate: EstadoDoCombate = {
     ...atual,
     participantes: atual.participantes.map((x) => (x.id === p.id ? restaurado : x)),
@@ -211,8 +278,9 @@ export function desfazerAjuste(ctx: Contexto, registroId: string): EventoDaMesaS
       nome: p.nome,
     },
   ];
-  if (p.personagemId && ctx.fichaNoCaso(p.personagemId)) {
-    ctx.ajustarRecurso?.(p.personagemId, ajuste.campo, -ajuste.aplicado);
+  if ((ajuste.aplicado !== 0 || mudouAMorte) && p.personagemId && ctx.fichaNoCaso(p.personagemId)) {
+    if (ajuste.aplicado !== 0) ctx.ajustarRecurso?.(p.personagemId, ajuste.campo, -ajuste.aplicado);
+    if (mudouAMorte) gravarMorteNaFicha(ctx, p.personagemId, ajuste.antes.morto ?? false);
     eventos.push({
       type: 'character.changed',
       campanhaId: ctx.campanha.id,
@@ -232,8 +300,10 @@ export function comecarCombate(
   participantes: readonly ParticipanteDoCombate[],
   modo: ModoDeAutomacao,
 ): EventoDaMesaSemSeq[] {
-  const ordenados = ordenarPorIniciativa(participantes.map((p) => comVidaDaFicha(ctx, p)));
-  const primeiroAtivo = ordenados.findIndex((p) => !p.incapacitado);
+  const ordenados = ordenarPorIniciativa(
+    semOsMortos(ctx, participantes).map((p) => comVidaDaFicha(ctx, p)),
+  );
+  const primeiroAtivo = ordenados.findIndex((p) => !perdeAVez(p));
   const novo: EstadoDoCombate = {
     ativo: true,
     modoAutomacao: modo,
@@ -276,12 +346,12 @@ function comecarVez(combate: EstadoDoCombate): EstadoDoCombate {
  * orçamento novo: a ação importante e o movimento voltam (turno.ts), e as reações de quem
  * começa a vez também.
  */
-function avancarTurno(combate: EstadoDoCombate): {
+export function avancarTurno(combate: EstadoDoCombate): {
   combate: EstadoDoCombate;
   mudouRodada: boolean;
 } {
   const n = combate.participantes.length;
-  const algumAtivo = combate.participantes.some((p) => !p.incapacitado);
+  const algumAtivo = combate.participantes.some((p) => !perdeAVez(p));
   let idx = combate.turnoIndex;
   let rodada = combate.rodada;
   let mudouRodada = false;
@@ -293,7 +363,8 @@ function avancarTurno(combate: EstadoDoCombate): {
       rodada += 1;
       mudouRodada = true;
     }
-    if (!algumAtivo || !combate.participantes[idx]?.incapacitado) break;
+    const daVez = combate.participantes[idx];
+    if (!algumAtivo || !daVez || !perdeAVez(daVez)) break;
   }
 
   return {
@@ -305,7 +376,7 @@ function avancarTurno(combate: EstadoDoCombate): {
 /** Volta para o turno anterior (decrementando rodada se passar do índice 0, mínimo 1). */
 function voltarTurno(combate: EstadoDoCombate): { combate: EstadoDoCombate; mudouRodada: boolean } {
   const n = combate.participantes.length;
-  const algumAtivo = combate.participantes.some((p) => !p.incapacitado);
+  const algumAtivo = combate.participantes.some((p) => !perdeAVez(p));
   let idx = combate.turnoIndex;
   let rodada = combate.rodada;
   let mudouRodada = false;
@@ -321,7 +392,8 @@ function voltarTurno(combate: EstadoDoCombate): { combate: EstadoDoCombate; mudo
       rodada -= 1;
       mudouRodada = true;
     }
-    if (!algumAtivo || !combate.participantes[idx]?.incapacitado) break;
+    const daVez = combate.participantes[idx];
+    if (!algumAtivo || !daVez || !perdeAVez(daVez)) break;
   }
 
   return {
@@ -391,6 +463,9 @@ export const tratadoresDeCombate: Tratadores = {
     if (atual.participantes.some((p) => p.id === cmd.participante.id)) {
       throw new Recusa('Este participante já está no combate.');
     }
+    if (fichaMorta(ctx, cmd.participante.personagemId)) {
+      throw new Recusa(`${cmd.participante.nome} morreu: não entra em combate.`);
+    }
     const ativoId = atual.participantes[atual.turnoIndex]?.id;
     const novaLista = ordenarPorIniciativa([
       ...atual.participantes,
@@ -440,17 +515,22 @@ export const tratadoresDeCombate: Tratadores = {
     const alvo = atual.participantes.find((p) => p.id === cmd.id);
     if (!alvo) throw new Recusa('Participante não encontrado no combate.');
     const ativoId = atual.participantes[atual.turnoIndex]?.id;
-    const atualizados = atual.participantes.map((p) =>
-      p.id === cmd.id
-        ? {
-            ...p,
-            ...(cmd.iniciativa !== undefined && { iniciativa: cmd.iniciativa }),
-            ...(cmd.oculto !== undefined && { oculto: cmd.oculto }),
-            ...(cmd.incapacitado !== undefined && { incapacitado: cmd.incapacitado }),
-            ...(cmd.condicoes !== undefined && { condicoes: cmd.condicoes }),
-          }
-        : p,
-    );
+    const atualizados = atual.participantes.map((p) => {
+      if (p.id !== cmd.id) return p;
+      const novo: ParticipanteDoCombate = {
+        ...p,
+        ...(cmd.iniciativa !== undefined && { iniciativa: cmd.iniciativa }),
+        ...(cmd.oculto !== undefined && { oculto: cmd.oculto }),
+        ...(cmd.incapacitado !== undefined && { incapacitado: cmd.incapacitado }),
+        ...(cmd.condicoes !== undefined && { condicoes: cmd.condicoes }),
+      };
+      // Reativar à mão é a palavra final do mestre: tira também a morte (o capturado vivo).
+      if (cmd.incapacitado === false) {
+        delete novo.morto;
+        delete novo.morrendo;
+      }
+      return novo;
+    });
     const listaFinal =
       cmd.iniciativa !== undefined ? ordenarPorIniciativa(atualizados) : atualizados;
     const novoIdx = ativoId ? listaFinal.findIndex((p) => p.id === ativoId) : 0;
@@ -460,7 +540,19 @@ export const tratadoresDeCombate: Tratadores = {
       turnoIndex: novoIdx >= 0 ? novoIdx : 0,
     };
     ctx.estado.combate = combate;
-    return [{ type: 'combat.updated', combate }];
+    const eventos: EventoDaMesaSemSeq[] = [{ type: 'combat.updated', combate }];
+    // Reativou um personagem morto: a ficha também deixa de estar morta.
+    const personagemId = alvo.personagemId;
+    if (cmd.incapacitado === false && fichaMorta(ctx, personagemId) && personagemId) {
+      gravarMorteNaFicha(ctx, personagemId, false);
+      eventos.push({
+        type: 'character.changed',
+        campanhaId: ctx.campanha.id,
+        personagemId,
+        removido: false,
+      });
+    }
+    return eventos;
   },
 
   'combat.reorder'(ctx, cmd) {
