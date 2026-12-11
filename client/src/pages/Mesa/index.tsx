@@ -87,6 +87,11 @@ import { Gaveta } from '../../mesa/celular/Gaveta.tsx';
 import { PistasNoCelular } from '../../mesa/celular/PistasNoCelular.tsx';
 import { useAlturaVisivel, useCelular } from '../../mesa/celular/useCelular.ts';
 import { Guia } from '../../mesa/painel/Guia.tsx';
+import { GuiaDeAtalhos } from '../../mesa/GuiaDeAtalhos.tsx';
+import { PaletaDeComandos } from '../../mesa/PaletaDeComandos.tsx';
+import { atalhosDaMesa } from './atalhos.ts';
+import { comandosDaPaleta } from './comandosDaPaleta.ts';
+import { modoAtivo as descreverModoAtivo } from './modoAtivo.ts';
 
 interface PaineisSalvos {
   esquerdo: boolean;
@@ -189,7 +194,14 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const [escolhendoGrupo, setEscolhendoGrupo] = useState(false);
   // A mira da HUD do turno (issue 236): o próximo clique no mapa escolhe o alvo do ataque.
   const [mira, setMira] = useState<Mira | null>(null);
-  const [prepararAberto, setPrepararAberto] = useState(true);
+  // A paleta de comandos (Ctrl+K) e o guia de atalhos (?), da issue 245.
+  const [paletaAberta, setPaletaAberta] = useState(false);
+  const [atalhosAbertos, setAtalhosAbertos] = useState(false);
+  const [enquadrarSeq, setEnquadrarSeq] = useState(0);
+  const [pedidoDeCombate, setPedidoDeCombate] = useState<{
+    acao: 'iniciar' | 'encerrar';
+    seq: number;
+  } | null>(null);
   const [escolhendoPoi, setEscolhendoPoi] = useState<((ponto: Ponto) => void) | null>(null);
   const [escolhendoPista, setEscolhendoPista] = useState<((ponto: Ponto) => void) | null>(null);
   const [escolhendoPassagem, setEscolhendoPassagem] = useState<((ponto: Ponto) => void) | null>(
@@ -216,30 +228,31 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const [searchParams] = useSearchParams();
   const salaDaUrl = searchParams.get('sala');
   const [salaFocada, setSalaFocada] = useState<{ salaId: string; seq: number } | null>(null);
-  const focoSalaSeq = useRef(0);
   const salaInicialFocada = useRef<string | null>(null);
   const [pontoFocado, setPontoFocado] = useState<{ x: number; y: number; seq: number } | null>(
     null,
   );
-  const focoPontoSeq = useRef(0);
   const [pistaEmEdicao, setPistaEmEdicao] = useState<{ pistaId: string; seq: number } | null>(null);
   const edicaoPistaSeq = useRef(0);
   const centroRef = useRef<Ponto | null>(null);
 
   function mostrarSalaNoMapa(salaId: string) {
-    focoSalaSeq.current += 1;
-    setSalaFocada({ salaId, seq: focoSalaSeq.current });
+    // O seq sobe a cada pedido: o palco centraliza de novo mesmo na mesma sala.
+    setSalaFocada((prev) => ({ salaId, seq: (prev?.seq ?? 0) + 1 }));
   }
 
   function abrirPistaDaGuia(pistaId: string) {
     const pista = visao?.pistas.find((p) => p.id === pistaId);
     if (pista) {
-      focoPontoSeq.current += 1;
-      setPontoFocado({ x: pista.x, y: pista.y, seq: focoPontoSeq.current });
+      focarPonto(pista);
     }
     setPoiAbertoId(null);
     setPistaAbertaId(pistaId);
     setAbaCelular('mapa');
+  }
+
+  function focarPonto(ponto: Ponto) {
+    setPontoFocado((prev) => ({ x: ponto.x, y: ponto.y, seq: (prev?.seq ?? 0) + 1 }));
   }
 
   function editarPistaDaGuia(pistaId: string) {
@@ -296,8 +309,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     if (!salaDaUrl || !visao?.mapa || !visao.salas?.some((s) => s.id === salaDaUrl)) return;
     if (salaInicialFocada.current === salaDaUrl) return;
     salaInicialFocada.current = salaDaUrl;
-    focoSalaSeq.current += 1;
-    setSalaFocada({ salaId: salaDaUrl, seq: focoSalaSeq.current });
+    setSalaFocada((prev) => ({ salaId: salaDaUrl, seq: (prev?.seq ?? 0) + 1 }));
   }, [salaDaUrl, visao?.mapa, visao?.salas]);
 
   const mestre = visao?.papel === 'mestre';
@@ -355,6 +367,13 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     if (!visao) return;
     const aoTeclar = (e: KeyboardEvent) => {
       const alvo = e.target as HTMLElement | null;
+      // Ctrl+K (Cmd+K no Mac): a paleta de comandos, até de dentro de um campo (issue 245).
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setAtalhosAbertos(false);
+        setPaletaAberta(true);
+        return;
+      }
       if (alvo && ['INPUT', 'TEXTAREA', 'SELECT'].includes(alvo.tagName)) return;
       // Ctrl+Z (Cmd+Z no Mac): desfaz a última ação sua no mapa (issue 244).
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
@@ -386,6 +405,9 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           setPoiAbertoId(null);
           setPistaAbertaId(null);
           setPassagemAbertaId(null);
+        } else if (painel === 'salas' && (adicionandoSala || salaEmReajusteId !== null)) {
+          setAdicionandoSala(false);
+          setSalaEmReajusteId(null);
         } else if (modo !== 'mover') {
           setModo('mover');
         } else {
@@ -395,6 +417,12 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // "?": o guia de atalhos.
+      if (e.key === '?') {
+        e.preventDefault();
+        setAtalhosAbertos(true);
+        return;
+      }
       // "/": escrever no chat. No celular o chat é uma gaveta: abre e foca quando aparecer.
       if (e.key === '/') {
         e.preventDefault();
@@ -454,6 +482,9 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     poiAbertoId,
     pistaAbertaId,
     passagemAbertaId,
+    painel,
+    adicionandoSala,
+    salaEmReajusteId,
     modo,
     enviar,
     avisos,
@@ -626,6 +657,107 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
       ? null
       : modo;
   const mostrarBarra = Boolean(visao && (mestre || comMapa));
+  const modoAtual = descreverModoAtivo({
+    painel: mestre ? (aberta?.id ?? null) : null,
+    modo: comMapa ? modo : 'mover',
+    escolhendoGrupo,
+    escolhendoPoi: escolhendoPoi !== null,
+    escolhendoPista: escolhendoPista !== null,
+    escolhendoPassagem: escolhendoPassagem !== null,
+    desenhandoPassagem: desenhandoPassagem?.traco ?? null,
+    breuRevela: pincel.modo === 'revelar',
+    desenhandoSala: adicionandoSala ? 'nova' : salaEmReajusteId !== null ? 'reajuste' : null,
+  });
+  /** "Sair" da pílula: o mesmo que Esc faz com o modo que ela mostra. */
+  function sairDoModo() {
+    if (!modoAtual) return;
+    if (modoAtual.origem === 'escolha') {
+      setEscolhendoGrupo(false);
+      setEscolhendoPoi(null);
+      setEscolhendoPista(null);
+      setEscolhendoPassagem(null);
+      setDesenhandoPassagem(null);
+    } else if (modoAtual.origem === 'painel') {
+      setPainel(null);
+    } else if (modoAtual.origem === 'sala') {
+      setAdicionandoSala(false);
+      setSalaEmReajusteId(null);
+    } else {
+      setModo('mover');
+    }
+  }
+  /** Os itens da paleta (Ctrl+K), montados quando ela abre. */
+  const montarComandos = () =>
+    visaoNoPalco
+      ? comandosDaPaleta({
+          visao: visaoNoPalco,
+          mestre: mestre && !vendoComo,
+          celular,
+          combateAtivo: combate !== null,
+          iniciativaEmCurso: Boolean(visao?.iniciativa),
+          mapasDoCaso,
+          acoes: {
+            trocarModo: (m) => {
+              setPainel((agora) => (agora === 'breu' || agora === 'salas' ? null : agora));
+              setModo(m);
+            },
+            abrirFerramenta: (f) => {
+              setPainel(f);
+            },
+            iniciarCombate: () => {
+              setPedidoDeCombate((p) => ({ acao: 'iniciar', seq: (p?.seq ?? 0) + 1 }));
+            },
+            encerrarCombate: () => {
+              setPedidoDeCombate((p) => ({ acao: 'encerrar', seq: (p?.seq ?? 0) + 1 }));
+            },
+            proximoTurno: () => {
+              void enviar({ type: 'combat.nextTurn' }).then((r) => {
+                if (!r.ok) {
+                  avisos.show({
+                    type: 'err',
+                    title: 'Não deu para avançar o turno',
+                    text: r.motivo,
+                  });
+                }
+              });
+            },
+            trazerGrupo: () => {
+              setEscolhendoGrupo(true);
+            },
+            enquadrarMapa: () => {
+              setEnquadrarSeq((s) => s + 1);
+            },
+            abrirAtalhos: () => {
+              setAtalhosAbertos(true);
+            },
+            trocarCena: (mapaId) => {
+              void enviar({ type: 'map.activate', mapaId }).then((r) => {
+                if (!r.ok) {
+                  avisos.show({
+                    type: 'err',
+                    title: 'Não deu para trocar de cena',
+                    text: r.motivo,
+                  });
+                }
+              });
+            },
+            focarToken: focarPonto,
+            focarSala: (salaId) => {
+              mostrarSalaNoMapa(salaId);
+              setAbaCelular('mapa');
+            },
+            abrirPoi: (poiId) => {
+              const poi = visaoNoPalco.pois.find((p) => p.id === poiId);
+              if (poi) focarPonto(poi);
+              setPistaAbertaId(null);
+              setPassagemAbertaId(null);
+              setPoiAbertoId(poiId);
+              setAbaCelular('mapa');
+            },
+            abrirPista: abrirPistaDaGuia,
+          },
+        })
+      : [];
   const minhaRevelacao = (() => {
     const teste = mesa.ultimoTeste?.registro.autor?.id === meuId ? mesa.ultimoTeste : null;
     const rolagem = mesa.ultimaRolagem?.autorId === meuId ? mesa.ultimaRolagem : null;
@@ -905,6 +1037,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               ficha={minhaFicha}
               enviar={enviar}
               reacao={reacaoAoAtaque}
+              pedido={pedidoDeCombate}
             />
           )}
 
@@ -1207,6 +1340,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               vidas={vidas}
               salaFocada={salaFocada}
               pontoFocado={pontoFocado}
+              enquadrarSeq={enquadrarSeq}
               podeAtacarToken={(token) =>
                 combate !== null &&
                 ataquePeloToken(combate, token, { mestre, meuId, meuPersonagemId }) !== null
@@ -1281,37 +1415,15 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           )}
 
           {/* Flutua sobre o mapa: uma faixa no fluxo empurraria o mapa bem na hora do clique. */}
-          {(escolhendoGrupo ||
-            escolhendoPoi ||
-            escolhendoPista ||
-            escolhendoPassagem ||
-            desenhandoPassagem) && (
-            <div className="mesa-dica" role="status">
+          {/* O modo que toma o clique no mapa (issue 245): sempre à vista, com saída em um clique. */}
+          {modoAtual && !vendoComo && (
+            <div className="mesa-dica mesa-modo" role="status">
               <span className="small">
-                {escolhendoGrupo
-                  ? 'Clique no mapa onde o grupo deve ficar.'
-                  : escolhendoPoi
-                    ? 'Clique no mapa onde o ponto de interesse deve ficar.'
-                    : escolhendoPassagem
-                      ? 'Clique no mapa onde a passagem deve ficar.'
-                      : desenhandoPassagem?.traco === 'retangulo'
-                        ? 'Arraste no mapa para desenhar a área da passagem.'
-                        : desenhandoPassagem
-                          ? 'Clique os cantos da área da passagem; feche no primeiro ponto ou com Enter.'
-                          : 'Clique no mapa onde a pista deve ficar.'}
+                <span>{modoAtual.texto}</span>
+                <span className="muted"> · Esc para sair</span>
               </span>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  setEscolhendoGrupo(false);
-                  setEscolhendoPoi(null);
-                  setEscolhendoPista(null);
-                  setEscolhendoPassagem(null);
-                  setDesenhandoPassagem(null);
-                }}
-              >
-                Cancelar
+              <Button size="sm" variant="ghost" onClick={sairDoModo}>
+                Sair
               </Button>
             </div>
           )}
@@ -1468,11 +1580,29 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               painel={painel}
               setPainel={setPainel}
               setModo={setModo}
-              prepararAberto={prepararAberto}
-              aoAlternarPreparar={() => {
-                setPrepararAberto((v) => !v);
+              aoAbrirAtalhos={() => {
+                setAtalhosAbertos(true);
               }}
             />
+          )}
+
+          {visao && (
+            <>
+              <PaletaDeComandos
+                open={paletaAberta}
+                onClose={() => {
+                  setPaletaAberta(false);
+                }}
+                montarItens={montarComandos}
+              />
+              <GuiaDeAtalhos
+                open={atalhosAbertos}
+                onClose={() => {
+                  setAtalhosAbertos(false);
+                }}
+                secoes={atalhosDaMesa(mestre && !celular)}
+              />
+            </>
           )}
 
           {visao && aberta && (

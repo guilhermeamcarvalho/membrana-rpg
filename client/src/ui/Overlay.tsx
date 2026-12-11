@@ -51,7 +51,12 @@ function useJanela(aberta: boolean, aoFechar: () => void) {
     const gatilho = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const rolagem = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    (focaveis(janela)[0] ?? janela).focus();
+    // Um campo marcado com data-autofocus (como a busca da paleta) recebe o foco antes do Fechar.
+    (
+      janela.querySelector<HTMLElement>('[data-autofocus]') ??
+      focaveis(janela)[0] ??
+      janela
+    ).focus();
 
     return () => {
       document.body.style.overflow = rolagem;

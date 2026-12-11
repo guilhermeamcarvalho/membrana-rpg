@@ -131,6 +131,8 @@ export interface PalcoProps {
   salaFocada?: { salaId: string; seq: number } | null;
   /** Ponto (como uma pista vinda da Guia) que o mestre pediu para centralizar no mapa. */
   pontoFocado?: { x: number; y: number; seq: number } | null;
+  /** Sobe a cada pedido de ver o mapa inteiro ("Enquadrar mapa" na paleta, issue 245). */
+  enquadrarSeq?: number;
   /** Sala sob o cursor do mouse na lista, para destaque suave no mapa. */
   salaHoverId?: string | null;
   /** A HUD do turno pode atacar este token agora: o menu oferece "Atacar este alvo" (issue 244). */
@@ -202,6 +204,7 @@ export function Palco({
   vidas,
   salaFocada = null,
   pontoFocado = null,
+  enquadrarSeq = 0,
   salaHoverId = null,
   podeAtacarToken,
   aoAtacarToken,
@@ -215,6 +218,7 @@ export function Palco({
   const [salaDestacadaId, setSalaDestacadaId] = useState<string | null>(null);
   const [ultimoFocoSalaSeq, setUltimoFocoSalaSeq] = useState(0);
   const [ultimoFocoPontoSeq, setUltimoFocoPontoSeq] = useState(0);
+  const [ultimoEnquadrarSeq, setUltimoEnquadrarSeq] = useState(enquadrarSeq);
   const [espaco, setEspaco] = useState(false);
   const [arrastandoMapa, setArrastandoMapa] = useState(false);
   const [selecao, setSelecao] = useState<Selecao>(null);
@@ -311,6 +315,11 @@ export function Palco({
   if (pontoFocado && tamanho && camera && pontoFocado.seq !== ultimoFocoPontoSeq) {
     setUltimoFocoPontoSeq(pontoFocado.seq);
     setCamera((c) => (c ? centralizarEm(c, pontoFocado, tamanho) : c));
+  }
+
+  if (tamanho && enquadrarSeq !== ultimoEnquadrarSeq) {
+    setUltimoEnquadrarSeq(enquadrarSeq);
+    setCamera(enquadrar(mapa, tamanho));
   }
 
   useEffect(() => {

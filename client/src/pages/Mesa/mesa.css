@@ -2699,3 +2699,277 @@
     min-height: 44px;
   }
 }
+
+/* ---------- Barra agrupada, modo ativo, paleta e atalhos (issue 245) ---------- */
+
+/* O botão de um grupo do mestre: a quina marca que ele abre um submenu. */
+.tbtn-grupo .tbtn-seta {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 0;
+  height: 0;
+  border-top: 5px solid transparent;
+  border-right: 5px solid currentcolor;
+  opacity: 0.7;
+}
+
+.tbtn-atalhos {
+  margin-top: 4px;
+  border-top: 1px solid var(--line-2);
+  font-size: var(--t-md);
+}
+
+/* O submenu de um grupo: ao lado da barra, na altura do botão que o abriu. */
+.tool-submenu {
+  position: absolute;
+  left: calc(var(--barra-l) + 18px);
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 230px;
+  padding: 6px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  background: var(--panel-glass);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-md);
+}
+
+.tool-submenu-titulo {
+  padding: 2px 8px 4px;
+  color: var(--muted);
+  font: 700 var(--t-2xs) var(--f-ui);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.tool-submenu-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r);
+  background: none;
+  color: var(--text);
+  font: 500 var(--t-sm) var(--f-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tool-submenu-item:hover:not(:disabled),
+.tool-submenu-item:focus-visible {
+  background: var(--panel-3);
+  color: var(--text-forte);
+  outline: none;
+}
+
+.tool-submenu-item:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.tool-submenu-item.on {
+  background: var(--red);
+  color: var(--white);
+}
+
+/* As teclas, no submenu, na paleta e no guia (estes dois abrem fora da .mesa, num portal). */
+.tool-submenu kbd,
+.paleta kbd,
+.guia-atalhos kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 1px 6px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--panel-2);
+  color: var(--muted);
+  font: 700 var(--t-2xs) / 1.5 var(--f-ui);
+  text-align: center;
+}
+
+.tool-submenu-item.on kbd {
+  border-color: transparent;
+  background: transparent;
+  color: var(--white);
+}
+
+/* A pílula do modo ativo: a dica de sempre, em forma de pílula. */
+.mesa-modo {
+  border-radius: var(--r-full);
+}
+
+/* Paleta de comandos (Ctrl+K). */
+.paleta {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: min(520px, 80vw);
+}
+
+.paleta-lista {
+  max-height: min(52vh, 440px);
+  overflow-y: auto;
+}
+
+.paleta-secao {
+  padding: 8px 8px 4px;
+  color: var(--muted);
+  font: 700 var(--t-2xs) var(--f-ui);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.paleta-item {
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: var(--r);
+  color: var(--text);
+  font-size: var(--t-sm);
+  cursor: pointer;
+}
+
+.paleta-item.ativo {
+  background: var(--panel-3);
+  color: var(--text-forte);
+}
+
+.paleta-titulo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.paleta-vazia {
+  padding: 8px;
+}
+
+/* Guia de atalhos (?): até três colunas de alturas parecidas, sem rolar no computador. */
+.guia-atalhos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s5) var(--s6);
+  align-items: start;
+}
+
+.guia-atalhos[data-colunas='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.guia-coluna {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+}
+
+.guia-secao-titulo {
+  margin: 0 0 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line-2);
+  color: var(--muted);
+  font: 700 var(--t-2xs) var(--f-ui);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.guia-secao dl {
+  margin: 0;
+}
+
+/* Descrição à esquerda, teclas à direita; uma linha discreta separa os itens. */
+.guia-atalho {
+  display: flex;
+  gap: var(--s3);
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  font-size: var(--t-sm);
+}
+
+.guia-atalho:last-child {
+  border-bottom: 0;
+}
+
+.guia-atalho:hover {
+  background: var(--panel-2);
+}
+
+.guia-atalho dt {
+  min-width: 0;
+  color: var(--text);
+}
+
+.guia-atalho dd {
+  flex: none;
+  margin: 0;
+}
+
+.guia-teclas,
+.guia-combinacao {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.guia-teclas {
+  gap: 6px;
+}
+
+.guia-mais,
+.guia-ou {
+  color: var(--muted);
+  font-size: var(--t-2xs);
+}
+
+.guia-ou {
+  font-style: italic;
+}
+
+/* No guia, a tecla parece tecla: borda mais nítida e uma sombra embaixo. */
+.guia-atalhos kbd {
+  border-color: var(--line-3);
+  box-shadow: 0 2px 0 var(--line-2);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+/* Telas menores: duas colunas e, no celular, uma. */
+@media (width <= 900px) {
+  .guia-atalhos,
+  .guia-atalhos[data-colunas='2'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width <= 600px) {
+  .guia-atalhos,
+  .guia-atalhos[data-colunas='2'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Tela estreita: a barra vai para o pé do mapa, e o submenu abre logo acima dela. */
+@media (width <= 860px) {
+  .tool-submenu {
+    top: auto !important;
+    bottom: calc(var(--barra-a) + 8px);
+    left: 8px;
+  }
+  .tbtn-atalhos {
+    margin-top: 0;
+    border-top: 0;
+  }
+}

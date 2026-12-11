@@ -86,6 +86,16 @@ async function conexaoAberta() {
 }
 const palco = () => falso.palco as PalcoProps;
 
+/**
+ * As ferramentas do mestre ficam em grupos na barra (issue 245): abre o submenu do grupo e devolve
+ * o botão da ferramenta.
+ */
+async function ferramentaDoGrupo(grupo: string, rotulo: string) {
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${grupo}`) }));
+  const submenu = await screen.findByRole('group', { name: grupo });
+  return within(submenu).getByRole('button', { name: rotulo });
+}
+
 const MAPA = {
   id: 'map_1',
   nome: 'Rádio, 2º andar',
@@ -353,9 +363,7 @@ describe('mapa e grade (mestre)', () => {
     });
 
   async function abrirPainel() {
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Mapa e grade, ferramenta do mestre' }),
-    );
+    fireEvent.click(await ferramentaDoGrupo('Mapa e clima', 'Mapa e grade, ferramenta do mestre'));
     return screen.findByRole('complementary', { name: 'Mapa e grade' });
   }
 
@@ -580,9 +588,16 @@ describe('ferramentas de tokens e props (mestre)', () => {
     await naMesa(visao({ papel: 'mestre', mapa: null }));
     const barra = await screen.findByRole('toolbar', { name: 'Ferramentas' });
     const botao = (nome: string) => within(barra).getByRole('button', { name: nome });
-    expect(botao('Tokens e NPCs, ferramenta do mestre')).toHaveProperty('disabled', true);
-    expect(botao('Props, ferramenta do mestre')).toHaveProperty('disabled', true);
-    expect(botao('Mapa e grade, ferramenta do mestre')).toHaveProperty('disabled', false);
+    // Peças (tokens, props e salas) só servem com mapa: o grupo inteiro fica desligado.
+    expect(botao('Peças')).toHaveProperty('disabled', true);
+    expect(botao('Investigação')).toHaveProperty('disabled', true);
+    expect(
+      await ferramentaDoGrupo('Mapa e clima', 'Mapa e grade, ferramenta do mestre'),
+    ).toHaveProperty('disabled', false);
+    const submenu = screen.getByRole('group', { name: 'Mapa e clima' });
+    expect(
+      within(submenu).getByRole('button', { name: 'Breu, ferramenta do mestre' }),
+    ).toHaveProperty('disabled', true);
   });
 
   it('T abre os tokens; O troca para os props (um painel por vez)', async () => {
@@ -992,7 +1007,7 @@ describe('névoa da Membrana', () => {
     await naMesa(visao({ papel: 'mestre', mapa: null }), {
       'GET /api/campanhas/cmp_1/mapas': json(200, { mapas: [] }),
     });
-    const botao = await screen.findByRole('button', { name: 'Névoa, ferramenta do mestre' });
+    const botao = await ferramentaDoGrupo('Mapa e clima', 'Névoa, ferramenta do mestre');
     expect(botao).toHaveProperty('disabled', false);
   });
 });
@@ -1501,7 +1516,7 @@ describe('layout recolhível, painel do jogador e quem está na mesa', () => {
       }),
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Salas, ferramenta do mestre' }));
+    fireEvent.click(await ferramentaDoGrupo('Peças', 'Salas, ferramenta do mestre'));
     expect(await screen.findByRole('heading', { name: 'Salas (1)' })).toBeDefined();
     expect(await screen.findByText('Recepção')).toBeDefined();
     const btnAdicionar = screen.getByRole('button', { name: 'Adicionar sala' });
@@ -1528,7 +1543,7 @@ describe('layout recolhível, painel do jogador e quem está na mesa', () => {
     expect(await screen.findByText(/Editando o tamanho de/i)).toBeDefined();
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Pontos de interesse, ferramenta do mestre' }),
+      await ferramentaDoGrupo('Investigação', 'Pontos de interesse, ferramenta do mestre'),
     );
     expect(await screen.findByText('Balcão')).toBeDefined();
 
@@ -1652,7 +1667,7 @@ describe('pistas na mesa (#87, #88, #89)', () => {
       },
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pistas, ferramenta do mestre' }));
+    fireEvent.click(await ferramentaDoGrupo('Investigação', 'Pistas, ferramenta do mestre'));
     const painel = await screen.findByRole('complementary', { name: 'Pistas' });
     expect(within(painel).getByText('Fita 33')).toBeDefined();
 
@@ -2068,9 +2083,7 @@ describe('trilha sonora (RF-70 a RF-73)', () => {
       'GET /api/campanhas/cmp_1/faixas': json(200, { faixas: [] }),
     });
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Trilha sonora, ferramenta do mestre' }),
-    );
+    fireEvent.click(await ferramentaDoGrupo('Mapa e clima', 'Trilha sonora, ferramenta do mestre'));
     const painel = await screen.findByRole('complementary', { name: 'Trilha sonora' });
     fireEvent.click(within(painel).getByRole('button', { name: 'Tocar Chuva na janela' }));
 
@@ -2373,5 +2386,161 @@ describe('painel esquerdo em abas', () => {
     const ordem = await within(esquerda).findByRole('tab', { name: 'Ordem' });
     expect(ordem.getAttribute('aria-selected')).toBe('true');
     expect(within(esquerda).getByText('Iniciativa · Rodada 1')).toBeDefined();
+  });
+});
+
+describe('barra agrupada, modo ativo, paleta e atalhos (issue 245)', () => {
+  it('o grupo abre o submenu; escolher uma ferramenta fecha o submenu e o grupo diz qual está aberta', async () => {
+    await naMesa(visao({ papel: 'mestre', tokens: [token()] }));
+    await screen.findByTestId('palco');
+    const pecas = screen.getByRole('button', { name: 'Peças' });
+    fireEvent.click(pecas);
+    expect(pecas.getAttribute('aria-expanded')).toBe('true');
+    const submenu = screen.getByRole('group', { name: 'Peças' });
+    fireEvent.click(within(submenu).getByRole('button', { name: 'Props, ferramenta do mestre' }));
+    expect(await screen.findByRole('complementary', { name: 'Props' })).toBeDefined();
+    expect(screen.queryByRole('group', { name: 'Peças' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Peças: Props aberta' })).toBeDefined();
+
+    // A tecla continua abrindo direto, sem o submenu.
+    fireEvent.keyDown(window, { key: 'i' });
+    expect(
+      await screen.findByRole('complementary', { name: /^Pontos de interesse/ }),
+    ).toBeDefined();
+    expect(
+      screen.getByRole('button', { name: 'Investigação: Pontos de interesse aberta' }),
+    ).toBeDefined();
+  });
+
+  it('Esc no submenu fecha só o submenu e devolve o foco ao grupo', async () => {
+    await naMesa(visao({ papel: 'mestre' }));
+    await screen.findByTestId('palco');
+    fireEvent.keyDown(window, { key: 't' });
+    await screen.findByRole('complementary', { name: /^Tokens e NPCs/ });
+    const grupo = screen.getByRole('button', { name: /^Mapa e clima/ });
+    fireEvent.click(grupo);
+    const submenu = screen.getByRole('group', { name: 'Mapa e clima' });
+    expect(document.activeElement).toBe(
+      within(submenu).getByRole('button', { name: 'Mapa e grade, ferramenta do mestre' }),
+    );
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(
+      within(submenu).getByRole('button', { name: 'Breu, ferramenta do mestre' }),
+    );
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'Escape' });
+    expect(screen.queryByRole('group', { name: 'Mapa e clima' })).toBeNull();
+    expect(document.activeElement).toBe(grupo);
+    // O painel aberto continua: o Esc foi só do submenu.
+    expect(screen.getByRole('complementary', { name: /^Tokens e NPCs/ })).toBeDefined();
+  });
+
+  it('Medir mostra a pílula do modo; Sair volta para Mover', async () => {
+    await naMesa(visao({ papel: 'jogador' }));
+    await screen.findByTestId('palco');
+    expect(screen.queryByText('Medindo distância')).toBeNull();
+    fireEvent.keyDown(window, { key: 'm' });
+    expect(await screen.findByText('Medindo distância')).toBeDefined();
+    expect(palco().modo).toBe('medir');
+    fireEvent.click(screen.getByRole('button', { name: 'Sair' }));
+    await waitFor(() => {
+      expect(palco().modo).toBe('mover');
+    });
+    expect(screen.queryByText('Medindo distância')).toBeNull();
+  });
+
+  it('o Breu aberto toma o clique: a pílula avisa, e Sair fecha a ferramenta', async () => {
+    await naMesa(visao({ papel: 'mestre' }));
+    await screen.findByTestId('palco');
+    fireEvent.keyDown(window, { key: 'b' });
+    expect(await screen.findByText('Desenhando Breu')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Sair' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('complementary', { name: 'Breu' })).toBeNull();
+    });
+    expect(screen.queryByText('Desenhando Breu')).toBeNull();
+  });
+
+  it('Ctrl+K: busca sem acento, ↑/↓ escolhem e Enter executa', async () => {
+    await naMesa(visao({ papel: 'mestre' }));
+    await screen.findByTestId('palco');
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    const paleta = await screen.findByRole('dialog', { name: 'Comandos' });
+    const busca = within(paleta).getByRole('combobox', { name: 'Buscar comando' });
+    expect(document.activeElement).toBe(busca);
+
+    fireEvent.change(busca, { target: { value: 'nevoa' } });
+    const opcoes = within(paleta).getAllByRole('option');
+    expect(opcoes.map((o) => o.textContent)).toEqual(['NévoaN']);
+    fireEvent.keyDown(busca, { key: 'Enter' });
+    expect(screen.queryByRole('dialog', { name: 'Comandos' })).toBeNull();
+    expect(await screen.findByRole('complementary', { name: 'Névoa' })).toBeDefined();
+
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    const outra = within(await screen.findByRole('dialog', { name: 'Comandos' }));
+    const campo = outra.getByRole('combobox');
+    expect(outra.getAllByRole('option')[0]?.getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(campo, { key: 'ArrowDown' });
+    expect(outra.getAllByRole('option')[1]?.getAttribute('aria-selected')).toBe('true');
+    expect(campo.getAttribute('aria-activedescendant')).toBe(outra.getAllByRole('option')[1]?.id);
+    fireEvent.keyDown(campo, { key: 'ArrowUp' });
+    fireEvent.keyDown(campo, { key: 'ArrowUp' });
+    // Sobe do primeiro e dá a volta para o último.
+    expect(outra.getAllByRole('option').at(-1)?.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('pela paleta: centralizar num token, enquadrar o mapa e iniciar o combate', async () => {
+    await naMesa(visao({ papel: 'mestre', tokens: [token({ x: 300, y: 250 })] }));
+    await screen.findByTestId('palco');
+    const executar = async (texto: string, opcao: string) => {
+      fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+      const paleta = within(await screen.findByRole('dialog', { name: 'Comandos' }));
+      fireEvent.change(paleta.getByRole('combobox'), { target: { value: texto } });
+      fireEvent.click(paleta.getByRole('option', { name: opcao }));
+    };
+
+    await executar('davi', 'Davi');
+    await waitFor(() => {
+      expect(palco().pontoFocado).toMatchObject({ x: 300, y: 250 });
+    });
+
+    const antes = palco().enquadrarSeq ?? 0;
+    await executar('enquadrar', 'Enquadrar mapa');
+    await waitFor(() => {
+      expect(palco().enquadrarSeq).toBe(antes + 1);
+    });
+
+    await executar('combate', 'Iniciar combate');
+    expect(await screen.findByRole('dialog', { name: 'Iniciar combate' })).toBeDefined();
+  });
+
+  it('?: o guia de atalhos, com as teclas do papel de quem abriu', async () => {
+    await naMesa(visao({ papel: 'jogador' }));
+    await screen.findByTestId('palco');
+    fireEvent.keyDown(window, { key: '?' });
+    const guia = await screen.findByRole('dialog', { name: 'Atalhos do teclado' });
+    expect(within(guia).getByRole('region', { name: 'Navegação' })).toBeDefined();
+    expect(within(guia).getByRole('region', { name: 'Ferramentas' })).toBeDefined();
+    expect(within(guia).getByRole('region', { name: 'Geral' })).toBeDefined();
+    expect(within(guia).queryByRole('region', { name: 'Mestre' })).toBeNull();
+    // Mover o mapa: uma linha só, com as duas formas separadas por "ou".
+    const navegacao = within(guia).getByRole('region', { name: 'Navegação' });
+    const mover = within(navegacao).getByText('Mover o mapa').closest('.guia-atalho');
+    expect(mover?.textContent).toBe('Mover o mapaEspaço+arrastarouBotão direito+arrastar');
+    fireEvent.click(within(guia).getByRole('button', { name: 'Fechar' }));
+    expect(screen.queryByRole('dialog', { name: 'Atalhos do teclado' })).toBeNull();
+
+    // O botão de teclado da barra abre o mesmo guia.
+    fireEvent.click(screen.getByRole('button', { name: 'Atalhos do teclado' }));
+    expect(await screen.findByRole('dialog', { name: 'Atalhos do teclado' })).toBeDefined();
+  });
+
+  it('? dentro de um campo de texto não abre o guia', async () => {
+    await naMesa(visao({ papel: 'jogador' }));
+    await screen.findByTestId('palco');
+    const campo = document.createElement('input');
+    document.body.append(campo);
+    fireEvent.keyDown(campo, { key: '?' });
+    expect(screen.queryByRole('dialog', { name: 'Atalhos do teclado' })).toBeNull();
+    campo.remove();
   });
 });

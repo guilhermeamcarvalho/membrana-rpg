@@ -278,3 +278,12 @@ export async function criarPoiComTrancaPelaTela(
   await senha.waitFor();
   return (await senha.innerText()).split('·').map((n) => Number(n.trim()));
 }
+
+/**
+ * As ferramentas do mestre ficam em grupos na barra da mesa (issue 245): abre o submenu do grupo e
+ * clica na ferramenta.
+ */
+export async function abrirFerramentaDoMestre(page: Page, grupo: string, rotulo: string) {
+  await page.getByRole('button', { name: new RegExp(`^${grupo}`) }).click();
+  await page.getByRole('group', { name: grupo }).getByRole('button', { name: rotulo }).click();
+}
