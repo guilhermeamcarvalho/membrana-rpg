@@ -154,3 +154,34 @@ export const FERRAMENTAS: DefinicaoDeFerramenta[] = [
     comMapa: false,
   },
 ];
+
+export type GrupoDoMestre = 'mapa-e-clima' | 'pecas' | 'investigacao';
+
+export interface DefinicaoDeGrupo {
+  id: GrupoDoMestre;
+  titulo: string;
+  icone: NomeDoIcone;
+  ferramentas: readonly Ferramenta[];
+}
+
+// As ferramentas de preparar a cena, em três botões com submenu (issue 245): a barra cabe num
+// notebook de 1366×768 sem rolar. As teclas de cada ferramenta continuam valendo direto.
+export const GRUPOS_DO_MESTRE: readonly DefinicaoDeGrupo[] = [
+  {
+    id: 'mapa-e-clima',
+    titulo: 'Mapa e clima',
+    icone: 'map',
+    ferramentas: ['mapa', 'breu', 'nevoa', 'trilha', 'passagens'],
+  },
+  { id: 'pecas', titulo: 'Peças', icone: 'token', ferramentas: ['tokens', 'props', 'salas'] },
+  { id: 'investigacao', titulo: 'Investigação', icone: 'clue', ferramentas: ['guia', 'pistas'] },
+];
+
+export function ferramentasDoGrupo(grupo: DefinicaoDeGrupo): DefinicaoDeFerramenta[] {
+  return grupo.ferramentas.flatMap((id) => FERRAMENTAS.filter((f) => f.id === id));
+}
+
+/** O grupo de uma ferramenta do mestre (nulo nas comuns, como Dados). */
+export function grupoDaFerramenta(id: Ferramenta): DefinicaoDeGrupo | null {
+  return GRUPOS_DO_MESTRE.find((g) => g.ferramentas.includes(id)) ?? null;
+}

@@ -108,7 +108,7 @@ São 12 rotas principais autenticadas (além das telas de acesso `/entrar`, `/cr
 | Código | Ator | Requisito | Critério de aceite | Status |
 | --- | --- | --- | --- | --- |
 | RF-14 | Mestre | Enviar mapas (ou usar prontos), trocar entre mapas e ajustar a grade de cada um | Upload PNG/JPG/WebP/AVIF até 20 MB, troca via `map.activate` e ajuste via `map.grid` sincronizam para todos | **Feito** |
-| RF-15 | Mestre / Jogador | Barra de ferramentas (mover, medir 1 quad = 1,5 m, marcar ponto, breu, névoa, sala, pista, grade e encaixe) | Ferramentas funcionam no palco Konva respeitando permissões por papel | **Feito** |
+| RF-15 | Mestre / Jogador | Barra de ferramentas (mover, medir 1 quad = 1,5 m, marcar ponto, breu, névoa, sala, pista, grade e encaixe), as do mestre em três grupos com submenu, pílula do modo ativo, paleta `Ctrl+K` e guia de atalhos `?` | Ferramentas funcionam no palco Konva respeitando permissões por papel; o modo que toma o clique fica à vista e sai com Esc | **Feito** |
 | RF-16 | Jogador | Arrastar apenas o próprio token; token alheio não se move e mostra o dono | Servidor recusa `token.move` de outro jogador e desfaz no cliente | **Feito** |
 | RF-17 | Jogador | Não soltar o token dentro do breu | Servidor valida `sobBreu` em `token.move` e recusa destino coberto | **Feito** |
 | RF-18 | Jogador / Mestre | Tokens com imagem, tamanho `1×`/`2×`/`3×`, movimento pelas setas e ocultação pelo mestre | Setas movem token selecionado; token oculto não entra na projeção do jogador | **Feito** |

@@ -3,6 +3,7 @@
 // encerrar o combate — confirmando que o jogador conectado não recebe nada do Escudo.
 import { expect, test } from '@playwright/test';
 import {
+  abrirFerramentaDoMestre,
   cadastrarPelaTela,
   capturarTrafegoMesa,
   criarPersonagemGuiado,
@@ -79,7 +80,7 @@ test('jornada completa do mestre e isolamento dos segredos do escudo', async ({
     // 3. Mestre abre a mesa e sobe um mapa PNG real.
     await page.goto(`/campanhas/${campanhaId}/mesa`);
     await expect(page.getByText('Ao vivo')).toBeVisible();
-    await page.getByRole('button', { name: 'Mapa e grade, ferramenta do mestre' }).click();
+    await abrirFerramentaDoMestre(page, 'Mapa e clima', 'Mapa e grade, ferramenta do mestre');
     await page
       .getByRole('complementary', { name: 'Mapa e grade' })
       .getByRole('button', { name: 'Nova cena' })
@@ -99,13 +100,13 @@ test('jornada completa do mestre e isolamento dos segredos do escudo', async ({
     await expect(pageJogador.locator('.mesa-palco canvas').first()).toBeVisible();
 
     // 4. Mestre cobre a cena com névoa (Densa) e cobre o mapa com breu.
-    await page.getByRole('button', { name: 'Névoa, ferramenta do mestre' }).click();
+    await abrirFerramentaDoMestre(page, 'Mapa e clima', 'Névoa, ferramenta do mestre');
     await page
       .getByRole('group', { name: 'Atalhos da névoa da cena' })
       .getByRole('button', { name: 'Densa' })
       .click();
 
-    await page.getByRole('button', { name: 'Breu, ferramenta do mestre' }).click();
+    await abrirFerramentaDoMestre(page, 'Mapa e clima', 'Breu, ferramenta do mestre');
     await page.getByRole('button', { name: 'Cobrir tudo' }).click();
 
     // 5. No Escudo do mestre: cria sala secreta, ponto de interesse com contexto secreto, pista
@@ -152,7 +153,7 @@ test('jornada completa do mestre e isolamento dos segredos do escudo', async ({
     await expect(page.locator('.mesa-palco canvas').first()).toBeVisible();
 
     // Revelar a sala criada no Escudo pela ferramenta Breu
-    await page.getByRole('button', { name: 'Breu, ferramenta do mestre' }).click();
+    await abrirFerramentaDoMestre(page, 'Mapa e clima', 'Breu, ferramenta do mestre');
     await page.getByRole('button', { name: 'Revelar Porão Secreto' }).click();
     await expect(page.getByRole('button', { name: 'Cobrir Porão Secreto' })).toBeVisible();
 

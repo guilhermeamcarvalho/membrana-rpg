@@ -48,6 +48,11 @@ export interface CombateNoTopoProps {
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   /** Quando a janela de reação abre: dividido com o cartão do ataque. */
   reacao: ReacaoAoAtaque;
+  /**
+   * Um pedido de fora (a paleta Ctrl+K, issue 245): abre o modal de iniciar ou a confirmação de
+   * encerrar, como os botões daqui. O `seq` sobe a cada pedido.
+   */
+  pedido?: { acao: 'iniciar' | 'encerrar'; seq: number } | null;
 }
 
 export function CombateNoTopo({
@@ -62,10 +67,17 @@ export function CombateNoTopo({
   ficha = null,
   enviar,
   reacao,
+  pedido = null,
 }: CombateNoTopoProps) {
   const avisos = useToast();
   const [modalCombate, setModalCombate] = useState(false);
   const [confirmarFim, setConfirmarFim] = useState(false);
+  const [pedidoVisto, setPedidoVisto] = useState(pedido?.seq ?? 0);
+  if (pedido && pedido.seq !== pedidoVisto) {
+    setPedidoVisto(pedido.seq);
+    if (mestre && pedido.acao === 'iniciar' && !combate) setModalCombate(true);
+    if (mestre && pedido.acao === 'encerrar' && combate) setConfirmarFim(true);
+  }
   const [atacando, setAtacando] = useState(false);
   // A iniciativa sendo rolada: a janela abre sozinha a cada fase nova; "Depois" fecha até a próxima.
   const iniciativa = visao.iniciativa ?? null;
