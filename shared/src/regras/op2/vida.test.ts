@@ -166,6 +166,10 @@ describe('0 PV dos personagens: lutando pela vida (v1.2, Cap. 4)', () => {
     expect(executado.efeitos).toEqual(['morreu']);
     expect(executado.vida.morto).toBe(true);
 
+    // Quem não está morrendo não tem o que estabilizar.
+    const dePe = jogador();
+    expect(estabilizar(dePe)).toEqual({ vida: dePe, efeitos: [] });
+
     const estavel = estabilizar(caindo()).vida;
     expect(estavel.morrendo).toBeUndefined();
     expect(ajustarVida(estavel, 'pv', -2).vida.morrendo).toEqual({ sucessos: 0, falhas: 1 });
