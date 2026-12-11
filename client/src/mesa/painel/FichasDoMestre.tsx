@@ -59,7 +59,13 @@ function periciasDaAmeaca(ficha: FichaDeAmeaca): string {
 }
 
 /** Anotada no Escudo sem ficha de combate: o texto dela e o caminho para montar a ficha. */
-function AmeacaSemFicha({ ameaca, campanhaId }: { ameaca: BlocoDoEscudo; campanhaId?: string }) {
+export function AmeacaSemFicha({
+  ameaca,
+  campanhaId,
+}: {
+  ameaca: BlocoDoEscudo;
+  campanhaId?: string;
+}) {
   return (
     <div className="col jogador-ficha" style={{ gap: 8 }}>
       <b className="h3">{ameaca.titulo}</b>
@@ -78,7 +84,7 @@ function AmeacaSemFicha({ ameaca, campanhaId }: { ameaca: BlocoDoEscudo; campanh
   );
 }
 
-function CartaoDeAmeaca({ ameaca }: { ameaca: AmeacaComFicha }) {
+export function CartaoDeAmeaca({ ameaca }: { ameaca: AmeacaComFicha }) {
   // O modo (virtual ou físico) se escolhe no painel Dados e testes; aqui só se usa.
   const [modo] = useDadosDoMestre();
   const { ficha } = ameaca;

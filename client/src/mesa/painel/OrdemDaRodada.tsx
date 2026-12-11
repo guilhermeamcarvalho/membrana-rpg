@@ -1,12 +1,18 @@
 // Ordem da rodada no painel esquerdo da mesa (#73), para o mestre e para o jogador. Rodadas só
-// existem no combate: lá, é a ordem de iniciativa (o mestre reordena, acrescenta e tira
-// participantes; todos veem de quem é a vez e o que ela já gastou no turno). Fora dele, a mesa é
-// livre e o painel só mostra quem está nela e, sem jogadores, o convite.
-import { useState } from 'react';
+// existem no combate: lá, é a ordem de iniciativa e o lugar de todos os controles do combate (o topo
+// da mesa só mostra o status). No alto, a rodada e o modo de automação; logo abaixo, Anterior e
+// Próximo; no rodapé fixo, Adicionar e Encerrar combate. Só o card da vez fica aberto (PV e PD com
+// ajuste, o que o turno já gastou e "Atacar"); os outros ficam recolhidos em uma linha, com as barras
+// finas, e abrem com um clique. O mestre reordena arrastando a alça ⋮⋮ e tem o resto no "⋯" do card.
+// Fora do combate, a mesa é livre e o painel só mostra quem está nela e, sem jogadores, o convite.
+import { useState, type DragEvent } from 'react';
 import {
+  MODOS_DE_AUTOMACAO,
+  MOVIMENTO_POR_TURNO,
   type ComandoDaMesa,
   type EstadoDoCombate,
   type Membro,
+  type ModoDeAutomacao,
   type Papel,
   type ParticipanteDoCombate,
   type PersonagemNaMesa,
@@ -16,7 +22,18 @@ import {
 import { pedir } from '../../auth/api.ts';
 import { iniciais, linkDoConvite } from '../../casos/formatos.ts';
 import { primeiroNome, TOM_DO_PERFIL } from '../../personagens/formatos.ts';
-import { Avatar, Button, cx, Icon, Input, Tag, useConfirmacao, useToast } from '../../ui/index.ts';
+import {
+  Avatar,
+  Button,
+  cx,
+  Icon,
+  Input,
+  Select,
+  useConfirmacao,
+  useToast,
+} from '../../ui/index.ts';
+import { NOMES_DOS_MODOS, podeAtacarNaVez } from '../Ataque.tsx';
+import { MenuSuspenso, type ItemDoMenuSuspenso } from '../MenuSuspenso.tsx';
 import { ehMinhaVez, resumoDoTurno, turnoAtual } from '../turno.ts';
 import { VidaNoCombate } from './VidaNoCombate.tsx';
 
@@ -28,6 +45,10 @@ export interface OrdemDaRodadaProps {
   meuId?: string;
   meuPersonagemId?: string | null;
   enviar?: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
+  /** "Atacar" no card da vez: abre a janela de ataque (que mora no topo da mesa). */
+  aoAtacar?: () => void;
+  /** "Encerrar combate" no rodapé: abre a confirmação. */
+  aoEncerrar?: () => void;
 }
 
 export function OrdemDaRodada({
@@ -40,6 +61,8 @@ export function OrdemDaRodada({
   meuId = '',
   meuPersonagemId = null,
   enviar,
+  aoAtacar,
+  aoEncerrar,
 }: OrdemDaRodadaProps & { campanhaId?: string; papel?: Papel }) {
   const avisos = useToast();
   const { confirmar, janela } = useConfirmacao();
@@ -48,6 +71,17 @@ export function OrdemDaRodada({
   const [adicionando, setAdicionando] = useState(false);
   const [novoNome, setNovoNome] = useState('');
   const [novaInic, setNovaInic] = useState('10');
+  // Cards abertos ou fechados à mão; sem escolha, só o da vez fica aberto. Na vez seguinte, recomeça.
+  const [abertos, setAbertos] = useState<Readonly<Record<string, boolean>>>({});
+  const vez = combate ? `${String(combate.rodada)}:${String(combate.turnoIndex)}` : '';
+  const [vezVista, setVezVista] = useState(vez);
+  if (vez !== vezVista) {
+    setVezVista(vez);
+    setAbertos({});
+  }
+  // O arrasto da alça ⋮⋮: quem está sendo arrastado e sobre quem está.
+  const [arrastando, setArrastando] = useState<string | null>(null);
+  const [sobre, setSobre] = useState<string | null>(null);
 
   async function cmdCombate(comando: ComandoDaMesa) {
     if (!enviar) return;
@@ -58,21 +92,27 @@ export function OrdemDaRodada({
   if (combate?.ativo) {
     const mestre = papel === 'mestre';
     const meuTurno = !mestre && ehMinhaVez(combate, meuId, meuPersonagemId);
-    const resumo = resumoDoTurno(turnoAtual(combate));
-    // O ajuste mais novo é sempre o último do participante dele: dá para desfazer.
-    const ultimoAjuste = mestre ? combate.ajustes?.at(-1) : undefined;
-    const nomeDoUltimo = ultimoAjuste
-      ? combate.participantes.find((p) => p.id === ultimoAjuste.participanteId)?.nome
-      : undefined;
+    const turno = turnoAtual(combate);
+    const resumo = resumoDoTurno(turno);
+    const modo: ModoDeAutomacao = combate.modoAutomacao ?? 'assistido';
+    const podeAtacar =
+      aoAtacar !== undefined && podeAtacarNaVez(combate, mestre, meuId, meuPersonagemId);
 
     function mover(index: number, delta: number) {
       if (!combate) return;
       const destino = index + delta;
-      if (destino < 0 || destino >= combate.participantes.length) return;
+      if (delta === 0 || destino < 0 || destino >= combate.participantes.length) return;
       const ids = combate.participantes.map((p) => p.id);
       const [item] = ids.splice(index, 1);
       if (item) ids.splice(destino, 0, item);
       void cmdCombate({ type: 'combat.reorder', ordem: ids });
+    }
+
+    function soltarEm(destino: number) {
+      const origem = combate?.participantes.findIndex((p) => p.id === arrastando) ?? -1;
+      setArrastando(null);
+      setSobre(null);
+      if (origem >= 0) mover(origem, destino - origem);
     }
 
     function adicionarManual() {
@@ -96,56 +136,103 @@ export function OrdemDaRodada({
       setAdicionando(false);
     }
 
+    const acoesDoCard = (p: ParticipanteDoCombate, idx: number): ItemDoMenuSuspenso[] => [
+      {
+        rotulo: p.oculto ? 'Mostrar aos jogadores' : 'Ocultar dos jogadores',
+        icone: p.oculto ? 'eye' : 'eyeoff',
+        aoEscolher: () =>
+          void cmdCombate({ type: 'combat.updateParticipant', id: p.id, oculto: !p.oculto }),
+      },
+      {
+        rotulo: p.incapacitado ? 'Reativar' : 'Marcar incapacitado',
+        icone: 'shield',
+        aoEscolher: () =>
+          void cmdCombate({
+            type: 'combat.updateParticipant',
+            id: p.id,
+            incapacitado: !p.incapacitado,
+          }),
+      },
+      { tipo: 'separador' },
+      // O arrasto é de mouse: pelo teclado (e no toque), sobe e desce por aqui.
+      {
+        rotulo: 'Subir na ordem',
+        desligado: idx === 0,
+        aoEscolher: () => {
+          mover(idx, -1);
+        },
+      },
+      {
+        rotulo: 'Descer na ordem',
+        desligado: idx === combate.participantes.length - 1,
+        aoEscolher: () => {
+          mover(idx, 1);
+        },
+      },
+      { tipo: 'separador' },
+      {
+        rotulo: 'Remover do combate',
+        icone: 'close',
+        perigo: true,
+        aoEscolher: () => {
+          confirmar({
+            titulo: `Remover ${p.nome} do combate?`,
+            mensagem: `${p.nome} sai da ordem de iniciativa.`,
+            rotulo: 'Remover',
+            aoConfirmar: () => cmdCombate({ type: 'combat.removeParticipant', id: p.id }),
+          });
+        },
+      },
+    ];
+
     return (
-      <div className="col jogador-secao">
-        <div className="row between">
-          <span className="lab red">Iniciativa · Rodada {combate.rodada}</span>
+      <div className="col jogador-secao ordem-combate">
+        <div className="ordem-cabecalho">
+          <span className="lab red">Rodada {combate.rodada}</span>
           {mestre && (
-            <button
-              type="button"
-              className="btn ghost sm"
-              title="Adicionar participante ao combate"
-              onClick={() => {
-                setAdicionando((v) => !v);
+            <Select
+              className="xs ordem-modo"
+              aria-label="Automação do combate"
+              title="Manual: tudo à mão. Assistido: o app rola e calcula, você aplica. Automático: aplica direto."
+              value={modo}
+              onChange={(e) => {
+                void cmdCombate({
+                  type: 'combat.setMode',
+                  modo: e.target.value as ModoDeAutomacao,
+                });
               }}
             >
-              <Icon name="plus" size="sm" />
-            </button>
+              {MODOS_DE_AUTOMACAO.map((m) => (
+                <option key={m} value={m}>
+                  {NOMES_DOS_MODOS[m]}
+                </option>
+              ))}
+            </Select>
           )}
         </div>
 
         {mestre && (
-          <div className="row" style={{ gap: 6 }}>
+          <div className="row ordem-turnos">
             <Button
               size="sm"
-              className="grow mesa-btn-secundario"
+              className="mesa-btn-secundario ordem-voltar"
+              aria-label="Turno anterior"
+              title="Turno anterior"
               onClick={() => void cmdCombate({ type: 'combat.prevTurn' })}
             >
-              ← Anterior
+              ←
             </Button>
             <Button
               size="sm"
               variant="primary"
               className="grow"
+              title="Próximo turno (tecla ])"
+              aria-keyshortcuts="]"
               onClick={() => void cmdCombate({ type: 'combat.nextTurn' })}
             >
-              Próximo →
+              Próximo turno →
             </Button>
           </div>
-        )}
-
-        {ultimoAjuste && (
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={<Icon name="refresh" size="sm" />}
-            title="Desfaz o último dano ou cura (e o que ele disparou sozinho)"
-            onClick={() =>
-              void cmdCombate({ type: 'combat.undoDamage', registroId: ultimoAjuste.id })
-            }
-          >
-            Desfazer ajuste{nomeDoUltimo ? ` de ${nomeDoUltimo}` : ''}
-          </Button>
         )}
 
         {meuTurno && (
@@ -164,14 +251,155 @@ export function OrdemDaRodada({
           </div>
         )}
 
+        {janela}
+        <div className="ordem-lista" role="list" aria-label="Ordem de iniciativa">
+          {combate.participantes.map((p, idx) => {
+            const ativo = idx === combate.turnoIndex;
+            const aberto = abertos[p.id] ?? ativo;
+            const estado = [
+              p.oculto ? 'oculto' : '',
+              p.incapacitado ? 'incapacitado' : '',
+              ...p.condicoes,
+            ].filter(Boolean);
+            const abrir = () => {
+              setAbertos((agora) => ({ ...agora, [p.id]: !aberto }));
+            };
+            return (
+              <div
+                key={p.id}
+                role="listitem"
+                aria-current={ativo ? 'true' : undefined}
+                className={cx(
+                  'combate-item',
+                  ativo && 'on',
+                  p.incapacitado && 'ausente',
+                  !aberto && 'recolhido',
+                  arrastando === p.id && 'arrastando',
+                  arrastando !== null && sobre === p.id && arrastando !== p.id && 'alvo',
+                )}
+                {...(mestre && {
+                  onDragOver: (e: DragEvent) => {
+                    if (arrastando === null) return;
+                    e.preventDefault();
+                    if (sobre !== p.id) setSobre(p.id);
+                  },
+                  onDrop: (e: DragEvent) => {
+                    e.preventDefault();
+                    soltarEm(idx);
+                  },
+                })}
+              >
+                {/* O cabeçalho do card é a alça do arrasto (do mestre): nada empurra a iniciativa. */}
+                <div
+                  className="combate-card-topo"
+                  {...(mestre && {
+                    draggable: true,
+                    title: 'Arraste para mudar a ordem',
+                    onDragStart: (e: DragEvent<HTMLDivElement>) => {
+                      e.dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.setData('text/plain', p.id);
+                      const card = e.currentTarget.closest('.combate-item');
+                      if (card) e.dataTransfer.setDragImage(card, 16, 16);
+                      setArrastando(p.id);
+                    },
+                    onDragEnd: () => {
+                      setArrastando(null);
+                      setSobre(null);
+                    },
+                  })}
+                >
+                  <span className="combate-inic" title="Iniciativa">
+                    {p.iniciativa}
+                  </span>
+                  <button
+                    type="button"
+                    className="combate-card-nome"
+                    aria-expanded={aberto}
+                    title={aberto ? 'Recolher' : 'Abrir os controles'}
+                    onClick={abrir}
+                  >
+                    <b>{p.nome}</b>
+                  </button>
+                  {estado.map((e) => (
+                    <span key={e} className="combate-tag">
+                      {e}
+                    </span>
+                  ))}
+                  {mestre && (
+                    <MenuSuspenso
+                      rotulo={`Ações de ${p.nome}`}
+                      rotuloDoBotao={`Ações de ${p.nome}`}
+                      className="ghost combate-mais"
+                      conteudo={<Icon name="more" size="sm" />}
+                      titulo={p.nome}
+                      itens={acoesDoCard(p, idx)}
+                    />
+                  )}
+                </div>
+                {aberto ? (
+                  <div className="combate-vida">
+                    <VidaNoCombate
+                      participante={p}
+                      mestre={mestre}
+                      enviar={(comando) => void cmdCombate(comando)}
+                    />
+                    {ativo && (p.tipo === 'jogador' || podeAtacar) && (
+                      <div className="combate-turno">
+                        {/* O limite do turno só vale para jogadores: o mestre move os NPCs à vontade. */}
+                        {p.tipo === 'jogador' ? (
+                          <span className="small combate-resumo" title={resumo}>
+                            <span className={cx(turno.acaoImportante && 'usada')}>
+                              {turno.acaoImportante ? '✓ Ação usada' : 'Ação livre'}
+                            </span>
+                            {' · '}
+                            {MOVIMENTO_POR_TURNO} quad.
+                          </span>
+                        ) : (
+                          <span />
+                        )}
+                        {podeAtacar && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="combate-atacar"
+                            icon={<Icon name="sword" size="sm" />}
+                            onClick={aoAtacar}
+                          >
+                            Atacar
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  // Recolhido, clicar nos valores também abre (o nome é o caminho pelo teclado).
+                  <div className="combate-vida" onClick={abrir} role="presentation">
+                    <VidaNoCombate
+                      participante={p}
+                      mestre={mestre}
+                      compacta
+                      enviar={(comando) => void cmdCombate(comando)}
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
         {mestre && adicionando && (
           <div className="col combate-add-form" style={{ gap: 6 }}>
             <div className="row" style={{ gap: 6 }}>
               <Input
                 placeholder="Nome do NPC…"
+                aria-label="Nome do participante"
                 value={novoNome}
+                autoFocus
                 onChange={(e) => {
                   setNovoNome(e.target.value);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') adicionarManual();
                 }}
               />
               <Input
@@ -206,124 +434,36 @@ export function OrdemDaRodada({
           </div>
         )}
 
-        {janela}
-        <div className="list" role="list" aria-label="Ordem de iniciativa">
-          {combate.participantes.map((p, idx) => {
-            const ativo = idx === combate.turnoIndex;
-            return (
-              <div
-                key={p.id}
-                role="listitem"
-                className={cx(
-                  'li jogador-ordem-item combate-item',
-                  ativo && 'on',
-                  p.incapacitado && 'ausente',
-                )}
+        {mestre && (
+          <div className="ordem-rodape">
+            <Button
+              size="sm"
+              variant="ghost"
+              className="ordem-adicionar"
+              icon={<Icon name="plus" size="sm" />}
+              title="Adicionar participante ao combate"
+              aria-expanded={adicionando}
+              onClick={() => {
+                setAdicionando((v) => !v);
+              }}
+            >
+              Adicionar
+            </Button>
+            {aoEncerrar && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="ordem-encerrar"
+                icon={<Icon name="flag" size="sm" />}
+                aria-label="Encerrar combate"
+                title="Encerrar combate"
+                onClick={aoEncerrar}
               >
-                <span className="combate-inic" title="Iniciativa">
-                  {p.iniciativa}
-                </span>
-                <div className="col grow" style={{ gap: 2, minWidth: 0 }}>
-                  <b className="small" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {p.nome}
-                  </b>
-                  {(p.oculto || p.incapacitado || p.condicoes.length > 0) && (
-                    <span className="small muted">
-                      {[
-                        p.oculto ? 'oculto' : '',
-                        p.incapacitado ? 'incapacitado' : '',
-                        ...p.condicoes,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                  )}
-                </div>
-                {ativo && <Tag tone="red">Turno</Tag>}
-                {mestre && (
-                  <div className="row combate-acoes" style={{ gap: 2 }}>
-                    <button
-                      type="button"
-                      className="btn ghost sm"
-                      aria-label={`Subir ${p.nome}`}
-                      disabled={idx === 0}
-                      onClick={() => {
-                        mover(idx, -1);
-                      }}
-                    >
-                      ↑
-                    </button>
-                    <button
-                      type="button"
-                      className="btn ghost sm"
-                      aria-label={`Descer ${p.nome}`}
-                      disabled={idx === combate.participantes.length - 1}
-                      onClick={() => {
-                        mover(idx, 1);
-                      }}
-                    >
-                      ↓
-                    </button>
-                    <button
-                      type="button"
-                      className="btn ghost sm"
-                      title={p.oculto ? 'Mostrar aos jogadores' : 'Ocultar dos jogadores'}
-                      onClick={() =>
-                        void cmdCombate({
-                          type: 'combat.updateParticipant',
-                          id: p.id,
-                          oculto: !p.oculto,
-                        })
-                      }
-                    >
-                      <Icon name={p.oculto ? 'eyeoff' : 'eye'} size="sm" />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn ghost sm"
-                      title={p.incapacitado ? 'Reativar' : 'Marcar incapacitado'}
-                      onClick={() =>
-                        void cmdCombate({
-                          type: 'combat.updateParticipant',
-                          id: p.id,
-                          incapacitado: !p.incapacitado,
-                        })
-                      }
-                    >
-                      <Icon name="shield" size="sm" />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn ghost sm"
-                      aria-label={`Remover ${p.nome}`}
-                      onClick={() => {
-                        confirmar({
-                          titulo: `Remover ${p.nome} do combate?`,
-                          mensagem: `${p.nome} sai da ordem de iniciativa.`,
-                          rotulo: 'Remover',
-                          aoConfirmar: () =>
-                            cmdCombate({ type: 'combat.removeParticipant', id: p.id }),
-                        });
-                      }}
-                    >
-                      <Icon name="close" size="sm" />
-                    </button>
-                  </div>
-                )}
-                {/* Linha própria, na largura toda: na coluna do nome, espremia tudo. */}
-                <div className="combate-vida">
-                  <VidaNoCombate
-                    participante={p}
-                    mestre={mestre}
-                    enviar={(comando) => void cmdCombate(comando)}
-                  />
-                  {/* O limite do turno só vale para jogadores: o mestre move os NPCs à vontade. */}
-                  {ativo && p.tipo === 'jogador' && <span className="small muted">{resumo}</span>}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                Encerrar
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     );
   }

@@ -11,9 +11,13 @@ const titulos = (colunas: ReturnType<typeof colunasDoGuia>) =>
 
 describe('guia de atalhos (issue 245)', () => {
   it('o jogador vê Navegação, Ferramentas e Geral, sem as teclas do mestre', () => {
-    for (const f of FERRAMENTAS.filter((x) => x.soMestre)) {
+    // O C do jogador é a própria ficha (issue 246); as outras teclas do mestre não aparecem.
+    for (const f of FERRAMENTAS.filter((x) => x.soMestre && x.tecla !== 'c')) {
       expect(teclas(false)).not.toContain(f.tecla.toUpperCase());
     }
+    expect(teclas(false)).not.toContain('E');
+    const ferramentas = atalhosDaMesa(false).find((s) => s.titulo === 'Ferramentas');
+    expect(ferramentas?.atalhos).toContainEqual({ descricao: 'Minha ficha', combinacoes: [['C']] });
     expect(teclas(false)).toEqual(expect.arrayContaining(['V', 'M', 'P', 'D', 'F', 'Ctrl+K', '?']));
     // Duas colunas: a do Mestre some.
     expect(titulos(colunasDoGuia(atalhosDaMesa(false)))).toEqual([
@@ -30,6 +34,10 @@ describe('guia de atalhos (issue 245)', () => {
     ]);
     for (const f of FERRAMENTAS) expect(teclas(true)).toContain(f.tecla.toUpperCase());
     expect(teclas(true)).toContain(']');
+    const mestre = atalhosDaMesa(true).find((s) => s.titulo === 'Mestre');
+    expect(mestre?.atalhos[0]).toEqual({ descricao: 'Mini-Escudo', combinacoes: [['E']] });
+    // O mestre não tem ficha própria: o C dele é Pistas.
+    expect(teclas(true).filter((t) => t === 'C')).toHaveLength(1);
   });
 
   it('os atalhos de interface ficam em Geral, e mover o mapa é uma linha só com as duas formas', () => {
@@ -40,6 +48,7 @@ describe('guia de atalhos (issue 245)', () => {
       '/',
       'Ctrl+K',
       '?',
+      'H',
       'Esc',
     ]);
     const navegacao = secoes.find((s) => s.titulo === 'Navegação');

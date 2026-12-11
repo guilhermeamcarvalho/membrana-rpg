@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { EstadoDoCombate, ParticipanteDoCombate } from '@membrana/shared';
 import { ToastProvider } from '../../ui/index.ts';
 import { OrdemDaRodada } from './OrdemDaRodada.tsx';
+import { valorDigitado } from './VidaNoCombate.tsx';
 
 afterEach(cleanup);
 
@@ -23,6 +24,7 @@ function montar(
   papel: 'mestre' | 'jogador',
   participantes: ParticipanteDoCombate[],
   extra: Partial<EstadoDoCombate> = {},
+  callbacks: { aoAtacar?: () => void; aoEncerrar?: () => void } = {},
 ) {
   const enviar = vi.fn().mockResolvedValue({ ok: true });
   render(
@@ -35,63 +37,226 @@ function montar(
         combate={{ ativo: true, rodada: 1, turnoIndex: 0, participantes, ...extra }}
         meuId="usr_bia"
         enviar={enviar}
+        {...callbacks}
       />
     </ToastProvider>,
   );
   return enviar;
 }
 
+describe('valor digitado no PV e no PD', () => {
+  it('aceita relativo (-5, +4) e exato (8), entre 0 e o máximo', () => {
+    expect(valorDigitado('-5', 13, 14)).toBe(8);
+    expect(valorDigitado('+4', 10, 14)).toBe(14);
+    expect(valorDigitado('8', 13, 14)).toBe(8);
+    expect(valorDigitado(' − 20', 13, 14)).toBe(0);
+    expect(valorDigitado('99', 13, 14)).toBe(14);
+    expect(valorDigitado('abc', 13, 14)).toBeNull();
+    expect(valorDigitado('', 13, 14)).toBeNull();
+  });
+});
+
 describe('PV e PD na ordem de iniciativa (issue 234)', () => {
-  it('o mestre vê as barras e aplica dano, cura e dano mental', () => {
+  it('o mestre ajusta 1 ponto por clique em [−] e [+], em PV e em PD', () => {
     const enviar = montar('mestre', [{ ...BASE, pv: 7, pvMax: 12, pd: 4, pdMax: 4 }]);
     expect(screen.getByRole('meter', { name: 'PV' }).getAttribute('aria-valuetext')).toBe(
       '7 de 12 PV',
     );
-    fireEvent.change(screen.getByLabelText('Quanto ajustar em Zumbi'), { target: { value: '3' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Dano em PV de Zumbi' }));
+    // Sem o campo numérico solto e sem a fileira −PV/+PV/−PD/+PD.
+    expect(screen.queryByLabelText(/Quanto ajustar/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar 1 PV de Zumbi' }));
     expect(enviar).toHaveBeenCalledWith({
       type: 'combat.applyDamage',
       participanteId: 'p_zumbi',
-      valor: 3,
+      valor: 1,
       tipo: 'pv',
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Curar PV de Zumbi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Somar 1 PV a Zumbi' }));
     expect(enviar).toHaveBeenLastCalledWith(
-      expect.objectContaining({ type: 'combat.applyHeal', tipo: 'pv' }),
+      expect.objectContaining({ type: 'combat.applyHeal', tipo: 'pv', valor: 1 }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Dano em PD de Zumbi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tirar 1 PD de Zumbi' }));
     expect(enviar).toHaveBeenLastCalledWith(
-      expect.objectContaining({ type: 'combat.applyDamage', tipo: 'pd' }),
+      expect.objectContaining({ type: 'combat.applyDamage', tipo: 'pd', valor: 1 }),
     );
-
-    // Valor inválido trava os atalhos.
-    fireEvent.change(screen.getByLabelText('Quanto ajustar em Zumbi'), { target: { value: '0' } });
-    expect(screen.getByRole('button', { name: 'Dano em PV de Zumbi' })).toHaveProperty(
+    // No máximo, o [+] trava.
+    expect(screen.getByRole('button', { name: 'Somar 1 PD a Zumbi' })).toHaveProperty(
       'disabled',
       true,
     );
   });
 
-  it('o mestre desfaz o último ajuste', () => {
-    const enviar = montar('mestre', [{ ...BASE, pv: 7, pvMax: 12 }], {
-      ajustes: [
-        {
-          id: 'aju_1',
-          participanteId: 'p_zumbi',
-          campo: 'pv',
-          aplicado: -5,
-          antes: { pv: 12, pd: 0, incapacitado: false, condicoes: [] },
-        },
-      ],
-    });
-    fireEvent.click(screen.getByRole('button', { name: /Desfazer ajuste de Zumbi/ }));
-    expect(enviar).toHaveBeenCalledWith({ type: 'combat.undoDamage', registroId: 'aju_1' });
+  it('clicar no valor edita: -5 é dano, +4 é cura, 8 é exato; Enter e sair confirmam, Esc cancela', () => {
+    const enviar = montar('mestre', [{ ...BASE, pv: 13, pvMax: 14 }]);
+    const editar = () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Editar PV de Zumbi/ }));
+      return screen.getByLabelText('Novo PV de Zumbi');
+    };
+
+    let campo = editar();
+    fireEvent.change(campo, { target: { value: '-5' } });
+    fireEvent.keyDown(campo, { key: 'Enter' });
+    expect(enviar).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: 'combat.applyDamage', tipo: 'pv', valor: 5 }),
+    );
+    expect(enviar).toHaveBeenCalledTimes(1);
+    expect(screen.queryByLabelText('Novo PV de Zumbi')).toBeNull();
+
+    // Exato acima do atual: cura da diferença, sem passar do máximo.
+    campo = editar();
+    fireEvent.change(campo, { target: { value: '20' } });
+    fireEvent.blur(campo);
+    expect(enviar).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: 'combat.applyHeal', tipo: 'pv', valor: 1 }),
+    );
+
+    campo = editar();
+    fireEvent.change(campo, { target: { value: '8' } });
+    fireEvent.keyDown(campo, { key: 'Escape' });
+    expect(enviar).toHaveBeenCalledTimes(2);
+    expect(screen.queryByLabelText('Novo PV de Zumbi')).toBeNull();
   });
 
   it('o jogador vê só o estado da ameaça, sem números nem atalhos', () => {
     montar('jogador', [{ ...BASE, saude: 'machucado' }]);
     expect(screen.getByText('Machucado')).toBeTruthy();
     expect(screen.queryByRole('meter')).toBeNull();
-    expect(screen.queryByRole('button', { name: /Dano em PV/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Tirar 1 PV/ })).toBeNull();
+  });
+});
+
+describe('aba Ordem: cabeçalho, cards e rodapé', () => {
+  const DAVI: ParticipanteDoCombate = {
+    ...BASE,
+    id: 'p_davi',
+    tipo: 'jogador',
+    nome: 'Davi',
+    donoId: 'usr_bia',
+    pv: 10,
+    pvMax: 10,
+  };
+
+  it('só o card da vez fica aberto; os outros abrem e fecham com um clique', () => {
+    montar('mestre', [
+      { ...DAVI, pv: 10, pvMax: 10 },
+      { ...BASE, pv: 7, pvMax: 12 },
+    ]);
+    const daVez = screen.getByRole('button', { name: 'Davi' });
+    const outro = screen.getByRole('button', { name: 'Zumbi' });
+    expect(daVez.getAttribute('aria-expanded')).toBe('true');
+    expect(outro.getAttribute('aria-expanded')).toBe('false');
+    // Recolhido: só as barras finas, sem os ajustes.
+    expect(screen.queryByRole('button', { name: 'Tirar 1 PV de Zumbi' })).toBeNull();
+    fireEvent.click(outro);
+    expect(outro.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Tirar 1 PV de Zumbi' })).toBeDefined();
+  });
+
+  it('o modo fica no cabeçalho; Atacar e os selos no card da vez; Encerrar e Adicionar no rodapé', () => {
+    const aoAtacar = vi.fn();
+    const aoEncerrar = vi.fn();
+    const enviar = montar('mestre', [DAVI, BASE], {}, { aoAtacar, aoEncerrar });
+    expect(screen.getByText('Rodada 1')).toBeDefined();
+    fireEvent.change(screen.getByLabelText('Automação do combate'), {
+      target: { value: 'automatico' },
+    });
+    expect(enviar).toHaveBeenCalledWith({ type: 'combat.setMode', modo: 'automatico' });
+
+    expect(screen.getByText('Ação livre')).toBeDefined();
+    expect(screen.getByText(/6 quad\./)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Atacar' }));
+    expect(aoAtacar).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Encerrar combate' }));
+    expect(aoEncerrar).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
+    fireEvent.change(screen.getByLabelText('Nome do participante'), {
+      target: { value: 'Cultista' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Incluir' }));
+    expect(enviar).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        type: 'combat.addParticipant',
+        participante: expect.objectContaining({ nome: 'Cultista' }) as unknown,
+      }),
+    );
+  });
+
+  it('no modo Manual não há Atacar', () => {
+    montar('mestre', [DAVI], { modoAutomacao: 'manual' }, { aoAtacar: vi.fn() });
+    expect(screen.queryByRole('button', { name: 'Atacar' })).toBeNull();
+  });
+
+  it('o ⋯ do card oculta, marca incapacitado, sobe, desce e remove (com confirmação)', async () => {
+    const enviar = montar('mestre', [DAVI, BASE]);
+    const abrirMenu = (nome: string) => {
+      fireEvent.click(screen.getByRole('button', { name: `Ações de ${nome}` }));
+      return screen.getByRole('menu', { name: `Ações de ${nome}` });
+    };
+
+    fireEvent.click(
+      within(abrirMenu('Zumbi')).getByRole('menuitem', { name: 'Ocultar dos jogadores' }),
+    );
+    expect(enviar).toHaveBeenLastCalledWith({
+      type: 'combat.updateParticipant',
+      id: 'p_zumbi',
+      oculto: true,
+    });
+
+    fireEvent.click(
+      within(abrirMenu('Zumbi')).getByRole('menuitem', { name: 'Marcar incapacitado' }),
+    );
+    expect(enviar).toHaveBeenLastCalledWith({
+      type: 'combat.updateParticipant',
+      id: 'p_zumbi',
+      incapacitado: true,
+    });
+
+    const menuDoDavi = abrirMenu('Davi');
+    expect(within(menuDoDavi).getByRole('menuitem', { name: 'Subir na ordem' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    fireEvent.click(within(menuDoDavi).getByRole('menuitem', { name: 'Descer na ordem' }));
+    expect(enviar).toHaveBeenLastCalledWith({
+      type: 'combat.reorder',
+      ordem: ['p_zumbi', 'p_davi'],
+    });
+
+    fireEvent.click(
+      within(abrirMenu('Zumbi')).getByRole('menuitem', { name: 'Remover do combate' }),
+    );
+    const dialogo = await screen.findByRole('dialog', { name: 'Remover Zumbi do combate?' });
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Remover' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenLastCalledWith({
+        type: 'combat.removeParticipant',
+        id: 'p_zumbi',
+      });
+    });
+  });
+
+  it('arrastar o cabeçalho de um card e soltar em outro reordena', () => {
+    const enviar = montar('mestre', [DAVI, BASE, { ...BASE, id: 'p_cao', nome: 'Cão' }]);
+    const itens = screen.getAllByRole('listitem');
+    const alca = itens[2]?.querySelector('.combate-card-topo');
+    const dados = { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: '' };
+    if (!alca || !itens[0]) throw new Error('sem a alça');
+    fireEvent.dragStart(alca, { dataTransfer: dados });
+    fireEvent.dragOver(itens[0], { dataTransfer: dados });
+    fireEvent.drop(itens[0], { dataTransfer: dados });
+    expect(enviar).toHaveBeenCalledWith({
+      type: 'combat.reorder',
+      ordem: ['p_cao', 'p_davi', 'p_zumbi'],
+    });
+  });
+
+  it('o jogador não arrasta e não tem ⋯, modo nem rodapé', () => {
+    montar('jogador', [DAVI, BASE]);
+    expect(document.querySelector('[draggable="true"]')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Ações de/ })).toBeNull();
+    expect(screen.queryByLabelText('Automação do combate')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Encerrar combate' })).toBeNull();
   });
 });

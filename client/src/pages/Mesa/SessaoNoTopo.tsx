@@ -1,16 +1,42 @@
-// A sessão de jogo no topo da mesa (4.05): todos veem "Sessão 4"; o mestre começa e encerra. O
-// diário, a linha do tempo e o "Desde a última sessão" da Central contam por estas sessões.
+// A sessão de jogo no topo da mesa (4.05), junto de quem está na mesa: um controle só. Antes de
+// começar, o mestre vê "Começar sessão"; com a sessão aberta, todos veem "● Em sessão · 2 na mesa",
+// que abre a lista de quem está conectado e, para o mestre, o "Encerrar sessão". O diário, a linha do
+// tempo e o "Desde a última sessão" da Central contam por estas sessões.
 import { useState } from 'react';
-import type { ComandoDaMesa, RespostaDoComando, SessaoDeJogo } from '@membrana/shared';
-import { Button, Icon, Modal, useToast } from '../../ui/index.ts';
+import type {
+  ComandoDaMesa,
+  PresencaNaMesa,
+  RespostaDoComando,
+  SessaoDeJogo,
+} from '@membrana/shared';
+import { MenuSuspenso } from '../../mesa/MenuSuspenso.tsx';
+import { Button, cx, Icon, Modal, useToast } from '../../ui/index.ts';
+
+/** Quem está conectado, para ler no menu da sessão. */
+function QuemEstaNaMesa({ online }: { online: readonly PresencaNaMesa[] }) {
+  if (online.length === 0)
+    return <p className="small muted menu-suspenso-texto">Ninguém conectado.</p>;
+  return (
+    <ul className="menu-suspenso-online" aria-label="Conectados">
+      {online.map((p) => (
+        <li key={p.id} className="small">
+          <span className="mesa-sessao-ponto" aria-hidden="true" />
+          {p.nome}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function SessaoNoTopo({
   sessao,
   mestre,
+  online,
   enviar,
 }: {
   sessao: SessaoDeJogo | null;
   mestre: boolean;
+  online: readonly PresencaNaMesa[];
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
 }) {
   const avisos = useToast();
@@ -31,39 +57,67 @@ export function SessaoNoTopo({
     }
   }
 
-  if (!mestre) {
-    return sessao ? <span className="tag mesa-sessao">Sessão {sessao.numero}</span> : null;
-  }
+  const naMesa = `${String(online.length)} na mesa`;
 
-  if (!sessao) {
+  if (!mestre || !sessao) {
+    if (!sessao && mestre) {
+      return (
+        <Button
+          size="sm"
+          className="mesa-sessao"
+          icon={<Icon name="play" size="sm" />}
+          loading={enviando}
+          title={`Abre a sessão: o que acontecer agora conta no diário e na linha do tempo. ${naMesa}.`}
+          onClick={() => void mandar({ type: 'session.start' }, 'Não deu para começar a sessão')}
+        >
+          Começar sessão
+        </Button>
+      );
+    }
+    // O jogador: o estado da sessão e quem está na mesa, só para ler.
     return (
-      <Button
-        size="sm"
-        className="mesa-sessao"
-        icon={<Icon name="play" size="sm" />}
-        loading={enviando}
-        title="Abre a sessão: o que acontecer agora conta no diário e na linha do tempo"
-        onClick={() => void mandar({ type: 'session.start' }, 'Não deu para começar a sessão')}
-      >
-        Começar sessão
-      </Button>
+      <MenuSuspenso
+        rotulo={sessao ? `Sessão ${String(sessao.numero)} · ${naMesa}` : naMesa}
+        className={cx('ghost mesa-sessao', sessao && 'ativa')}
+        lado="esquerda"
+        conteudo={
+          <>
+            {sessao && <span className="mesa-sessao-ponto" aria-hidden="true" />}
+            {sessao ? `Em sessão · ${naMesa}` : naMesa}
+          </>
+        }
+        {...(sessao && { titulo: `Sessão ${String(sessao.numero)}` })}
+        antes={<QuemEstaNaMesa online={online} />}
+      />
     );
   }
 
   return (
     <>
-      <Button
-        size="sm"
-        variant="ghost"
-        className="mesa-sessao"
-        icon={<Icon name="flag" size="sm" />}
-        title="Encerrar a sessão"
-        onClick={() => {
-          setConfirmarFim(true);
-        }}
-      >
-        Sessão {sessao.numero} · encerrar
-      </Button>
+      <MenuSuspenso
+        rotulo={`Sessão ${String(sessao.numero)} · ${naMesa}`}
+        className="ghost mesa-sessao ativa"
+        lado="esquerda"
+        conteudo={
+          <>
+            <span className="mesa-sessao-ponto" aria-hidden="true" />
+            Em sessão · {naMesa}
+          </>
+        }
+        titulo={`Sessão ${String(sessao.numero)}`}
+        antes={<QuemEstaNaMesa online={online} />}
+        itens={[
+          { tipo: 'separador' },
+          {
+            rotulo: 'Encerrar sessão',
+            icone: 'flag',
+            perigo: true,
+            aoEscolher: () => {
+              setConfirmarFim(true);
+            },
+          },
+        ]}
+      />
       <Modal
         open={confirmarFim}
         onClose={() => {

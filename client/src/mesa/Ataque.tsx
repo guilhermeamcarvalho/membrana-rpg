@@ -187,6 +187,24 @@ export const ehMeu = (
   (p.donoId !== null && p.donoId === meuId) ||
   (p.personagemId !== null && p.personagemId === meuPersonagemId);
 
+/**
+ * Quem está vendo pode abrir "Atacar" agora: fora do modo Manual, sem ataque em curso, e a vez é de
+ * alguém de pé que é dele (o mestre ataca na vez de qualquer um).
+ */
+export function podeAtacarNaVez(
+  combate: EstadoDoCombate | null,
+  mestre: boolean,
+  meuId: string,
+  meuPersonagemId: string | null,
+): boolean {
+  if (!combate?.ativo || (combate.modoAutomacao ?? 'assistido') === 'manual' || combate.ataque) {
+    return false;
+  }
+  const daVez = combate.participantes[combate.turnoIndex];
+  if (!daVez || daVez.incapacitado) return false;
+  return mestre || ehMeu(daVez, meuId, meuPersonagemId);
+}
+
 const ARMA_DO_MESTRE: ArmaOp2 = { ...DESARMADO, nome: 'Ataque', base: 'RA' };
 
 /** Atacar: escolhe o alvo, a arma e os modificadores; o servidor confere a vez e o alcance. */

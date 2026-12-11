@@ -184,20 +184,20 @@ test('jornada completa do mestre e isolamento dos segredos do escudo', async ({
     const janelaIniciativa = page.getByRole('dialog', { name: 'Rolar iniciativa' });
     await janelaIniciativa.getByRole('button', { name: /Começar/ }).click();
 
-    await expect(page.getByText('Iniciativa · Rodada 1')).toBeVisible();
+    await expect(page.getByText('Rodada 1', { exact: true })).toBeVisible();
     // Confirma que o jogador conectado recebeu o combate ao vivo.
-    await expect(pageJogador.getByText('Iniciativa · Rodada 1')).toBeVisible();
+    await expect(pageJogador.getByText('Rodada 1', { exact: true })).toBeVisible();
 
     // Passa o turno (com 1 participante vira para a Rodada 2) e encerra o combate.
-    await page.getByRole('button', { name: 'Próximo →' }).click();
-    await expect(page.getByText('Iniciativa · Rodada 2')).toBeVisible();
-    await expect(pageJogador.getByText('Iniciativa · Rodada 2')).toBeVisible();
+    await page.getByRole('button', { name: 'Próximo turno →' }).click();
+    await expect(page.getByText('Rodada 2', { exact: true })).toBeVisible();
+    await expect(pageJogador.getByText('Rodada 2', { exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Encerrar combate' }).click();
     const confirmarFim = page.getByRole('dialog', { name: 'Encerrar combate' });
     await confirmarFim.getByRole('button', { name: 'Encerrar combate' }).click();
-    await expect(page.getByText(/Iniciativa · Rodada/)).toHaveCount(0);
-    await expect(pageJogador.getByText(/Iniciativa · Rodada/)).toHaveCount(0);
+    await expect(page.getByText(/^Rodada \d+$/)).toHaveCount(0);
+    await expect(pageJogador.getByText(/^Rodada \d+$/)).toHaveCount(0);
 
     // 7. Confirma que o jogador conectado NÃO recebe nada do Escudo nem segredos do mestre:
     //    (a) rotas do Escudo devolvem 403 para o jogador

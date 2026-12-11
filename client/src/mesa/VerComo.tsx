@@ -11,7 +11,8 @@ import {
   type VisaoDaMesa,
 } from '@membrana/shared';
 import { primeiroNome } from '../personagens/formatos.ts';
-import { Button, Icon, Select } from '../ui/index.ts';
+import { Button, Icon } from '../ui/index.ts';
+import { MenuSuspenso, type ItemDoMenuSuspenso } from './MenuSuspenso.tsx';
 
 export interface AlvoVerComo {
   donoId: string;
@@ -78,41 +79,71 @@ export function projetarVisaoComoJogador(visaoMestre: VisaoDaMesa, alvo: AlvoVer
   );
 }
 
-export function SeletorVerComo({
+/**
+ * "Visão: Mestre ▾" no topo da mesa: o mestre escolhe ver como um jogador (#97) e liga o Modo Foco
+ * (issue 246); o jogador, que não troca de visão, só tem o Modo Foco aqui.
+ */
+export function MenuDaVisao({
+  mestre,
   alvos,
   atual,
   aoEscolher,
+  foco,
 }: {
+  mestre: boolean;
   alvos: readonly AlvoVerComo[];
   atual: AlvoVerComo | null;
   aoEscolher: (alvo: AlvoVerComo | null) => void;
+  /** Sem ele (no celular), o menu não oferece o Modo Foco. */
+  foco?: { ligado: boolean; aoAlternar: () => void };
 }) {
-  if (alvos.length === 0) return null;
+  const itens: ItemDoMenuSuspenso[] = mestre
+    ? [
+        {
+          tipo: 'radio',
+          rotulo: 'Mestre',
+          marcado: atual === null,
+          aoEscolher: () => {
+            aoEscolher(null);
+          },
+        },
+        ...alvos.map((a): ItemDoMenuSuspenso => ({
+          tipo: 'radio',
+          rotulo: a.nome,
+          marcado: atual?.donoId === a.donoId,
+          aoEscolher: () => {
+            aoEscolher(a);
+          },
+        })),
+      ]
+    : [];
+  if (foco) {
+    if (itens.length > 0) itens.push({ tipo: 'separador' });
+    itens.push({
+      tipo: 'checkbox',
+      rotulo: 'Modo Foco',
+      tecla: 'H',
+      marcado: foco.ligado,
+      aoEscolher: foco.aoAlternar,
+    });
+  }
+  if (itens.length === 0) return null;
+  const nome = mestre ? `Visão: ${atual?.nome ?? 'Mestre'}` : 'Visão';
 
   return (
-    <div className="row" style={{ gap: 4, alignItems: 'center' }}>
-      <Select
-        className="sm"
-        aria-label="Visão da mesa"
-        value={atual ? atual.donoId : ''}
-        onChange={(e) => {
-          const id = e.target.value;
-          if (!id) {
-            aoEscolher(null);
-            return;
-          }
-          const encontrado = alvos.find((a) => a.donoId === id) ?? null;
-          aoEscolher(encontrado);
-        }}
-      >
-        <option value="">Visão: Mestre</option>
-        {alvos.map((a) => (
-          <option key={a.donoId} value={a.donoId}>
-            Visão: {a.nome}
-          </option>
-        ))}
-      </Select>
-    </div>
+    <MenuSuspenso
+      rotulo="Visão da mesa"
+      className="ghost mesa-visao"
+      title={mestre ? 'Ver como um jogador e o Modo Foco (tecla H)' : 'Modo Foco (tecla H)'}
+      {...(mestre && { titulo: 'Ver a mesa como' })}
+      conteudo={
+        <>
+          {nome}
+          <Icon name="down" size="sm" />
+        </>
+      }
+      itens={itens}
+    />
   );
 }
 
