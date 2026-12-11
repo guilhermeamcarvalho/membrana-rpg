@@ -91,12 +91,6 @@
   display: contents;
 }
 
-@media (width <= 480px) {
-  .mesa-online {
-    display: none;
-  }
-}
-
 .mesa-corpo {
   position: relative;
   display: flex;
@@ -2199,32 +2193,11 @@
   color: var(--text);
 }
 
-.combate-item.on {
-  border-color: var(--red-hi-a60);
-  background: var(--red-a12);
-}
-
-.combate-item .combate-acoes {
-  opacity: 0.7;
-  transition: opacity var(--dur-micro) var(--ease-out);
-}
-
-.combate-item:hover .combate-acoes,
-.combate-item:focus-within .combate-acoes {
-  opacity: 1;
-}
-
 .combate-add-form {
   padding: 8px;
   border-radius: var(--r-sm);
   border: 1px solid var(--line-2);
   background: var(--white-a04);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .combate-item .combate-acoes {
-    transition: none;
-  }
 }
 
 .combate-modal-linha.inativo {
@@ -2378,44 +2351,6 @@
 .vida-saude.perigo {
   background: var(--red-a18);
   color: var(--red-hi);
-}
-
-/* O item quebra em duas linhas: iniciativa, nome e ações em cima; vida e turno embaixo. */
-.combate-item {
-  flex-wrap: wrap;
-  row-gap: 6px;
-}
-
-.combate-vida {
-  display: flex;
-  flex-direction: column;
-  flex: 1 0 100%;
-  gap: 4px;
-  min-width: 0;
-}
-
-.combate-vida:empty {
-  display: none;
-}
-
-.vida-atalhos {
-  display: grid;
-  grid-template-columns: 48px repeat(4, minmax(0, 1fr));
-  gap: 4px;
-}
-
-.vida-valor.fld {
-  width: 100%;
-  padding: 0 4px;
-  text-align: center;
-}
-
-.vida-atalho {
-  min-width: 0;
-  height: 26px;
-  padding: 0 4px;
-  justify-content: center;
-  font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2971,5 +2906,638 @@
   .tbtn-atalhos {
     margin-top: 0;
     border-top: 0;
+  }
+}
+
+/* ---------- Gaveta sobre a mesa, mini-Escudo e Modo Foco (issue 246) ---------- */
+
+/* A gaveta na borda direita do palco: não cobre o mapa inteiro nem tira o foco dele. */
+.mesa-palco {
+  --gaveta-l: min(540px, calc(100% - var(--barra-l) - 48px));
+}
+
+.mesa-gaveta {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  width: var(--gaveta-l);
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow-md);
+}
+
+.mesa-gaveta-h {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 10px 16px;
+  border-bottom: 1px solid var(--line-2);
+}
+
+.mesa-gaveta-h .h3 {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mesa-gaveta-b {
+  flex: 1;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+}
+
+/* Com a gaveta aberta, os controles de zoom passam para o lado dela. */
+.mesa-palco:has(.mesa-gaveta) .zoom {
+  right: calc(var(--gaveta-l) + 26px);
+}
+
+.mini-escudo-item {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  background: var(--panel-2);
+  color: var(--text);
+  font: 500 var(--t-sm) var(--f-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mini-escudo-item:hover,
+.mini-escudo-item:focus-visible {
+  border-color: var(--line-3);
+  background: var(--panel-3);
+  color: var(--text-forte);
+}
+
+.mini-escudo-item span:first-of-type {
+  flex: 1;
+}
+
+.mini-escudo-relogio {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+
+/* O mostrador do relógio é o do Escudo, que tem o CSS na página dele. */
+.mini-escudo .escudo-relogio-fatia {
+  fill: var(--panel-3);
+  stroke: var(--line-2);
+  stroke-width: 1;
+}
+
+.mini-escudo .escudo-relogio-fatia.on {
+  fill: var(--red);
+}
+
+.mini-escudo .escudo-relogio-aro {
+  fill: none;
+  stroke: var(--line-3);
+  stroke-width: 1.5;
+}
+
+/* Modo Foco (H): só o mapa e o que é do jogo agora (combate, resultados, gaveta). */
+.mesa.foco .mesa-topo,
+.mesa.foco .mesa-corpo > .pnl,
+.mesa.foco .mesa-corpo > .pnl-tg,
+.mesa.foco .tool,
+.mesa.foco .tool-submenu,
+.mesa.foco .mesa-painel,
+.mesa.foco .mesa-legenda {
+  display: none;
+}
+
+.mesa-sair-foco {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 9;
+  opacity: 0.55;
+  transition: opacity var(--dur-micro) var(--ease-out);
+}
+
+.mesa-sair-foco:hover,
+.mesa-sair-foco:focus-visible {
+  opacity: 1;
+}
+
+/* ---------- Topo enxuto e aba Ordem (refino da issue 246) ---------- */
+
+/* O título e a trilha da cena encolhem dentro da própria caixa: nada vaza por trás dos botões. */
+.mesa-titulo-linha {
+  overflow: hidden;
+  padding: 2px;
+}
+
+/* A pílula do combate é um botão: abre a aba Ordem. Encolhe com reticências antes de cortar. */
+button.mesa-combate-pilula {
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button.mesa-combate-pilula > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+button.mesa-combate-pilula:hover {
+  border-color: var(--red-hi-a60);
+}
+
+.mesa-topo-acoes > .mesa-combate-pilula {
+  flex: 0 1 auto;
+}
+
+.mesa-sessao-ponto {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--green);
+}
+
+.mesa-sessao.ativa {
+  color: var(--text);
+}
+
+.mesa-visao .ic {
+  opacity: 0.7;
+}
+
+/* O menu que desce de um botão (Visão, sessão, ⋯ do card). */
+.menu-suspenso {
+  position: relative;
+  display: inline-flex;
+}
+
+/* Em posição fixa, fora de tudo (portal): top/bottom e left/right vêm do botão, no componente. */
+.menu-suspenso-lista {
+  position: fixed;
+  z-index: var(--z-res);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  max-width: 280px;
+  padding: 4px;
+  border: 1px solid var(--line-3);
+  border-radius: var(--r);
+  background: var(--panel);
+  box-shadow: var(--shadow-menu);
+  white-space: normal;
+}
+
+.menu-suspenso-lista:focus {
+  outline: none;
+}
+
+.menu-suspenso-titulo {
+  padding: 4px 8px 6px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.menu-suspenso-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--line);
+}
+
+.menu-suspenso-texto {
+  margin: 0;
+  padding: 4px 8px;
+}
+
+.menu-suspenso-online {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 2px 8px 4px;
+  list-style: none;
+}
+
+.menu-suspenso-online li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.menu-suspenso-marca {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+}
+
+.menu-suspenso-tecla {
+  padding: 0 5px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  color: var(--muted);
+  font: 600 var(--t-2xs) var(--f-ui);
+}
+
+.menu-contexto-item.perigo {
+  color: var(--red-hi);
+}
+
+.menu-contexto-item:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.menu-contexto-item:disabled:hover {
+  background: none;
+}
+
+/* ---------- Aba Ordem: cards arredondados e compactos (refino da issue 246) ---------- */
+
+/* O cabeçalho: RODADA X à esquerda, o modo à direita, num seletor discreto. */
+.ordem-cabecalho {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+select.fld.ordem-modo {
+  flex: none;
+  width: auto;
+  height: 26px;
+  min-height: 0;
+  padding-block: 0;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background-color: transparent;
+  box-shadow: none;
+  font-size: var(--t-xs);
+}
+
+select.fld.ordem-modo:hover:not(:disabled),
+select.fld.ordem-modo:focus {
+  border-color: var(--line-3);
+  box-shadow: none;
+}
+
+select.fld.ordem-modo:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* [ ← ] pequeno; o Próximo turno fica com o resto da linha. */
+.ordem-turnos {
+  gap: 6px;
+}
+
+.btn.sm.ordem-voltar {
+  flex: none;
+  width: 34px;
+  padding: 0;
+  justify-content: center;
+}
+
+.ordem-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Todos os cards iguais: cantos de 12px, fundo escuro sutil, borda fina; o da vez ganha a faixa. */
+.combate-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--white-a02);
+  transition:
+    border-color var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
+}
+
+.combate-item:hover {
+  border-color: var(--line-3);
+}
+
+/* A faixa da vez é uma sombra interna: acompanha o canto arredondado sem cortar o que sai do card. */
+.combate-item.on {
+  border-color: var(--red-a40);
+  background: var(--red-a08);
+  box-shadow: inset 3px 0 0 var(--red-hi);
+}
+
+.combate-item.ausente {
+  opacity: 0.55;
+}
+
+.combate-item.recolhido {
+  gap: 6px;
+  padding-block: 7px;
+}
+
+.combate-item.arrastando {
+  opacity: 0.45;
+}
+
+.combate-item.alvo {
+  border-color: var(--red-hi-a60);
+  box-shadow: inset 0 2px 0 var(--red-hi);
+}
+
+/* Linha 1: iniciativa, nome, tags e ⋯, todos na mesma margem esquerda. */
+.combate-card-topo {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.combate-card-topo[draggable='true'] {
+  cursor: grab;
+}
+
+.combate-item .combate-inic {
+  flex: none;
+  border-radius: 6px;
+}
+
+.combate-card-nome {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 2px 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: var(--t-sm);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.combate-card-nome:focus-visible {
+  outline: 2px solid var(--red-hi);
+  outline-offset: 1px;
+}
+
+.combate-tag {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-full);
+  color: var(--muted);
+  font-size: var(--t-2xs);
+  line-height: 16px;
+}
+
+/* O ⋯ sempre à vista no canto direito, discreto até o hover. */
+.combate-card-topo .menu-suspenso {
+  flex: none;
+  margin-left: auto;
+}
+
+/* Com a especificidade do .btn.sm, que senão devolve o padding de 12px e esmaga o ícone. */
+.btn.sm.combate-mais {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  border-radius: var(--r-sm);
+  color: var(--text);
+  opacity: 0.6;
+  transition:
+    opacity var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
+}
+
+.combate-item:hover .btn.sm.combate-mais,
+.btn.sm.combate-mais:focus-visible,
+.btn.sm.combate-mais[aria-expanded='true'] {
+  opacity: 1;
+}
+
+.combate-vida {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.combate-vida:empty {
+  display: none;
+}
+
+.combate-item.recolhido .combate-vida {
+  cursor: pointer;
+}
+
+/* O turno: o resumo à esquerda e Atacar à direita, na mesma linha. */
+.combate-turno {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.combate-resumo {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.combate-resumo .usada {
+  color: var(--gold);
+}
+
+/* Atacar é secundário: não disputa com o Próximo turno. */
+.btn.sm.combate-atacar {
+  border: 1px solid var(--red-a40);
+  background: var(--white-a04);
+}
+
+.btn.sm.combate-atacar:hover:not(:disabled) {
+  border-color: var(--red-hi-a60);
+  background: var(--red-a10);
+}
+
+/* PV e PD abertos: rótulo, barra e o stepper em pílula [ − | 12/14 | + ]. */
+.vida-no-combate {
+  gap: 6px;
+}
+
+.vida-barra-trilho {
+  display: block;
+}
+
+.vida-ajuste {
+  display: inline-flex;
+  align-items: stretch;
+  height: 26px;
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-full);
+  background: var(--panel-3);
+}
+
+.vida-passo {
+  width: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 700 var(--t-sm) var(--f-ui);
+  cursor: pointer;
+}
+
+.vida-passo:hover:not(:disabled) {
+  background: var(--white-a06);
+}
+
+.vida-passo:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.vida-passo:disabled {
+  color: var(--muted-2);
+  cursor: default;
+}
+
+.vida-ajuste > :nth-child(2) {
+  border-inline: 1px solid var(--line-2);
+}
+
+.vida-editar {
+  min-width: 52px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  cursor: text;
+}
+
+.vida-editar:hover {
+  background: var(--white-a04);
+}
+
+.vida-editar:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.vida-ajuste .vida-edicao.fld {
+  width: 52px;
+  height: 100%;
+  min-height: 0;
+  padding: 0 4px;
+  border-block: 0;
+  border-radius: 0;
+  text-align: center;
+}
+
+/* Recolhido: PV e PD lado a lado, números legíveis e a barra fina de 4px embaixo. */
+.vida-no-combate.compacta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.vida-coluna {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: var(--t-xs);
+}
+
+.vida-coluna-topo {
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+}
+
+.vida-coluna .vida-barra-trilho {
+  height: 4px;
+  border-radius: 2px;
+}
+
+.vida-coluna .vida-barra-cheio {
+  border-radius: 2px;
+}
+
+.vida-coluna.pv.alerta .vida-barra-cheio {
+  background: var(--gold);
+}
+
+.vida-coluna.pv.perigo .vida-barra-cheio {
+  background: var(--red-hi);
+}
+
+.vida-coluna.pd .vida-barra-cheio {
+  background: var(--blue);
+}
+
+/* Rodapé preso e enxuto: Adicionar à esquerda, Encerrar à direita (vermelho só no hover). */
+.ordem-rodape {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -16px;
+  padding: 6px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.ordem-encerrar {
+  color: var(--muted);
+}
+
+.ordem-encerrar:hover:not(:disabled) {
+  background: var(--red-a10);
+  color: var(--red-hi);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .combate-item,
+  .btn.sm.combate-mais {
+    transition: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .btn.sm.combate-mais {
+    opacity: 1;
+  }
+  .vida-passo {
+    width: 36px;
   }
 }

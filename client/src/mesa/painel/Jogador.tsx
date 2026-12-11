@@ -49,6 +49,11 @@ export interface PainelEsquerdoProps {
   visao?: VisaoDaMesa;
   /** Falso no celular: tudo empilhado, como antes. */
   abas?: boolean;
+  /** Sobe quando alguém pede a aba Ordem (a pílula do combate no topo): ela vem para a frente. */
+  pedidoDaOrdem?: number;
+  /** Os controles do combate que abrem janelas no topo da mesa (ataque e confirmação de encerrar). */
+  aoAtacar?: () => void;
+  aoEncerrarCombate?: () => void;
 }
 
 type AbaEsquerda = 'ficha' | 'itens' | 'ordem';
@@ -109,6 +114,9 @@ export function Jogador({
   aoAbrirTestesDaFicha,
   visao,
   abas = true,
+  pedidoDaOrdem = 0,
+  aoAtacar,
+  aoEncerrarCombate,
 }: PainelEsquerdoProps) {
   const idAbas = useId();
   const [aba, setAba] = useState<AbaEsquerda>(combate?.ativo ? 'ordem' : 'ficha');
@@ -118,6 +126,11 @@ export function Jogador({
   if (emCombate !== combateVisto) {
     setCombateVisto(emCombate);
     if (emCombate) setAba('ordem');
+  }
+  const [pedidoVisto, setPedidoVisto] = useState(pedidoDaOrdem);
+  if (pedidoDaOrdem !== pedidoVisto) {
+    setPedidoVisto(pedidoDaOrdem);
+    setAba('ordem');
   }
   const mestre = papel === 'mestre';
   const comItens = !mestre && visao !== undefined;
@@ -172,6 +185,8 @@ export function Jogador({
       meuId={meuId}
       meuPersonagemId={meuPersonagemId}
       enviar={enviar}
+      {...(aoAtacar && { aoAtacar })}
+      {...(aoEncerrarCombate && { aoEncerrar: aoEncerrarCombate })}
     />
   );
   const linkDoEscudo = campanhaId && mestre && (

@@ -125,7 +125,8 @@ export const FERRAMENTAS: DefinicaoDeFerramenta[] = [
     id: 'passagens',
     curto: 'Passagens',
     titulo: 'Passagens',
-    tecla: 'e',
+    // O E é do mini-Escudo do mestre (issue 246).
+    tecla: 'r',
     icone: 'door2',
     rotulo: 'Passagens para outras cenas, ferramenta do mestre',
     soMestre: true,

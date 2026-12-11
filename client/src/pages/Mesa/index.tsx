@@ -42,7 +42,7 @@ import {
   alvosParaVerComo,
   FaixaVerComo,
   projetarVisaoComoJogador,
-  SeletorVerComo,
+  MenuDaVisao,
   type AlvoVerComo,
 } from '../../mesa/VerComo.tsx';
 import { ControleCelular } from '../Mestre/ControleCelular.tsx';
@@ -63,7 +63,7 @@ import {
 import './mesa.css';
 import '../../mesa/celular/celular.css';
 import { BarraDeFerramentas } from './BarraDeFerramentas.tsx';
-import { CombateNoTopo } from './CombateNoTopo.tsx';
+import { CombateNoTopo, type PedidoDeCombate } from './CombateNoTopo.tsx';
 import { SessaoNoTopo } from './SessaoNoTopo.tsx';
 import { FERRAMENTAS, type Ferramenta } from './ferramentas.ts';
 import { PedidoDeTesteDoGrupo } from './jogador/PedidoDeTesteDoGrupo.tsx';
@@ -88,6 +88,8 @@ import { PistasNoCelular } from '../../mesa/celular/PistasNoCelular.tsx';
 import { useAlturaVisivel, useCelular } from '../../mesa/celular/useCelular.ts';
 import { Guia } from '../../mesa/painel/Guia.tsx';
 import { GuiaDeAtalhos } from '../../mesa/GuiaDeAtalhos.tsx';
+import { ConteudoDaGavetaDaMesa } from '../../mesa/GavetaDaMesa.tsx';
+import { gavetaDoToken, mesmaGaveta, type Gaveta as GavetaSobreAMesa } from '../../mesa/gaveta.ts';
 import { PaletaDeComandos } from '../../mesa/PaletaDeComandos.tsx';
 import { atalhosDaMesa } from './atalhos.ts';
 import { comandosDaPaleta } from './comandosDaPaleta.ts';
@@ -117,6 +119,25 @@ function lerPaineisSalvos(): PaineisSalvos {
 function salvarPaineis(paineis: PaineisSalvos) {
   try {
     localStorage.setItem(CHAVE_PAINEIS, JSON.stringify(paineis));
+  } catch {
+    // Armazenamento indisponível não impede de usar a mesa.
+  }
+}
+
+// "Seguir a vez" (issue 246): ligado por padrão; quem desliga, desliga neste navegador.
+const CHAVE_SEGUIR_A_VEZ = 'membrana:mesa-seguir-a-vez';
+
+function lerSeguirAVez(): boolean {
+  try {
+    return localStorage.getItem(CHAVE_SEGUIR_A_VEZ) !== 'nao';
+  } catch {
+    return true;
+  }
+}
+
+function salvarSeguirAVez(ligado: boolean) {
+  try {
+    localStorage.setItem(CHAVE_SEGUIR_A_VEZ, ligado ? 'sim' : 'nao');
   } catch {
     // Armazenamento indisponível não impede de usar a mesa.
   }
@@ -198,10 +219,13 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const [paletaAberta, setPaletaAberta] = useState(false);
   const [atalhosAbertos, setAtalhosAbertos] = useState(false);
   const [enquadrarSeq, setEnquadrarSeq] = useState(0);
-  const [pedidoDeCombate, setPedidoDeCombate] = useState<{
-    acao: 'iniciar' | 'encerrar';
-    seq: number;
-  } | null>(null);
+  // A gaveta sobre a mesa (ficha, ameaça ou mini-Escudo), o Modo Foco e o seguir a vez (issue 246).
+  const [gavetaAberta, setGavetaAberta] = useState<GavetaSobreAMesa | null>(null);
+  const [foco, setFoco] = useState(false);
+  const [seguirAVez, setSeguirAVez] = useState(lerSeguirAVez);
+  const [pedidoDeCombate, setPedidoDeCombate] = useState<PedidoDeCombate | null>(null);
+  // Sobe quando a pílula do combate pede a aba Ordem do painel esquerdo.
+  const [pedidoDaOrdem, setPedidoDaOrdem] = useState(0);
   const [escolhendoPoi, setEscolhendoPoi] = useState<((ponto: Ponto) => void) | null>(null);
   const [escolhendoPista, setEscolhendoPista] = useState<((ponto: Ponto) => void) | null>(null);
   const [escolhendoPassagem, setEscolhendoPassagem] = useState<((ponto: Ponto) => void) | null>(
@@ -340,6 +364,26 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     });
   }
 
+  /** Os botões da aba Ordem abrem as janelas do combate, que moram no topo (CombateNoTopo). */
+  function pedirAoCombate(acao: PedidoDeCombate['acao']) {
+    setPedidoDeCombate((p) => ({ acao, seq: (p?.seq ?? 0) + 1 }));
+  }
+
+  /** A pílula do combate no topo: traz a aba Ordem para a frente, abrindo o painel se preciso. */
+  function abrirOrdem() {
+    setPedidoDaOrdem((n) => n + 1);
+    setFoco(false);
+    if (celular) {
+      setAbaCelular('ficha');
+      return;
+    }
+    if (!paineis.esquerdo) {
+      setEsquerdaMovel(true);
+      setConversaMovel(false);
+      setControleMovel(false);
+    }
+  }
+
   function trocarAba(nova: AbaLateral) {
     const topoSeq = eventosRegistrados.at(-1)?.seq ?? 0;
     setSeqVistoChat(topoSeq);
@@ -385,7 +429,9 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
         return;
       }
       if (e.key === 'Escape') {
-        if (mira) {
+        if (gavetaAberta) {
+          setGavetaAberta(null);
+        } else if (mira) {
           setMira(null);
         } else if (
           escolhendoGrupo ||
@@ -421,6 +467,25 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
       if (e.key === '?') {
         e.preventDefault();
         setAtalhosAbertos(true);
+        return;
+      }
+      // H: Modo Foco; E: mini-Escudo do mestre; C: a ficha do jogador (issue 246). Para o mestre,
+      // o C continua sendo Pistas.
+      const letra = e.key.toLowerCase();
+      const alternarGaveta = (g: GavetaSobreAMesa) => {
+        setGavetaAberta((atual) => (mesmaGaveta(atual, g) ? null : g));
+      };
+      if (letra === 'h' && !celular) {
+        setFoco((ligado) => !ligado);
+        return;
+      }
+      if (letra === 'e' && mestre) {
+        alternarGaveta({ tipo: 'escudo' });
+        return;
+      }
+      const minhaFichaId = detalhe?.meuPersonagem?.id;
+      if (letra === 'c' && !mestre && minhaFichaId) {
+        alternarGaveta({ tipo: 'ficha', personagemId: minhaFichaId });
         return;
       }
       // "/": escrever no chat. No celular o chat é uma gaveta: abre e foca quando aparecer.
@@ -482,6 +547,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     poiAbertoId,
     pistaAbertaId,
     passagemAbertaId,
+    gavetaAberta,
+    detalhe,
     painel,
     adicionandoSala,
     salaEmReajusteId,
@@ -692,6 +759,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
       ? comandosDaPaleta({
           visao: visaoNoPalco,
           mestre: mestre && !vendoComo,
+          temFicha: Boolean(detalhe?.meuPersonagem),
           celular,
           combateAtivo: combate !== null,
           iniciativaEmCurso: Boolean(visao?.iniciativa),
@@ -705,10 +773,10 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               setPainel(f);
             },
             iniciarCombate: () => {
-              setPedidoDeCombate((p) => ({ acao: 'iniciar', seq: (p?.seq ?? 0) + 1 }));
+              pedirAoCombate('iniciar');
             },
             encerrarCombate: () => {
-              setPedidoDeCombate((p) => ({ acao: 'encerrar', seq: (p?.seq ?? 0) + 1 }));
+              pedirAoCombate('encerrar');
             },
             proximoTurno: () => {
               void enviar({ type: 'combat.nextTurn' }).then((r) => {
@@ -729,6 +797,16 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
             },
             abrirAtalhos: () => {
               setAtalhosAbertos(true);
+            },
+            alternarFoco: () => {
+              setFoco((ligado) => !ligado);
+            },
+            abrirMinhaFicha: () => {
+              const id = detalhe?.meuPersonagem?.id;
+              if (id) setGavetaAberta({ tipo: 'ficha', personagemId: id });
+            },
+            abrirEscudo: () => {
+              setGavetaAberta({ tipo: 'escudo' });
             },
             trocarCena: (mapaId) => {
               void enviar({ type: 'map.activate', mapaId }).then((r) => {
@@ -796,6 +874,13 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
       enviar={enviar}
       visao={visao}
       abas={!celular}
+      pedidoDaOrdem={pedidoDaOrdem}
+      aoAtacar={() => {
+        pedirAoCombate('atacar');
+      }}
+      aoEncerrarCombate={() => {
+        pedirAoCombate('encerrar');
+      }}
       aoAbrirDadosAvulsos={() => {
         if (celular && !mestre) {
           setAbaCelular('teste');
@@ -994,7 +1079,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
 
   return (
     <div
-      className={cx('mesa', celular && 'celular')}
+      className={cx('mesa', celular && 'celular', foco && !celular && 'foco')}
       {...(alturaVisivel !== null && { style: { height: alturaVisivel } })}
     >
       <header className="mesa-topo">
@@ -1021,9 +1106,20 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           )}
         </div>
 
-        {/* No computador, `display: contents` (nada muda); no celular, uma linha só que rola. */}
+        {/* No computador, `display: contents` (nada muda); no celular, uma linha só que rola. O topo
+            fica enxuto (issue 246): a sessão com quem está na mesa num controle só, o combate como
+            uma pílula de status no meio (os controles moram na aba Ordem) e, à direita, Escudo (ou a
+            Ficha) e "Visão ▾", que leva o Modo Foco. */}
         <div className="mesa-topo-acoes">
-          {visao && <SessaoNoTopo sessao={visao.sessao ?? null} mestre={mestre} enviar={enviar} />}
+          {visao && (
+            <SessaoNoTopo
+              sessao={visao.sessao ?? null}
+              mestre={mestre}
+              online={mesa.online}
+              enviar={enviar}
+            />
+          )}
+          <span className="grow" />
           {visao && (
             <CombateNoTopo
               visao={visao}
@@ -1038,6 +1134,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               enviar={enviar}
               reacao={reacaoAoAtaque}
               pedido={pedidoDeCombate}
+              aoAbrirOrdem={abrirOrdem}
             />
           )}
 
@@ -1119,31 +1216,71 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               Chat
             </Button>
           )}
-          {visao && mestre && (
-            <SeletorVerComo alvos={alvosVerComo} atual={vendoComo} aoEscolher={setVendoComo} />
+          {visao && <TrilhaNoTopo trilha={visao.trilha} />}
+          {/* Escudo e Ficha abrem numa gaveta sobre a mesa (issue 246): ninguém sai da mesa. */}
+          {mestre && !celular && (
+            <Button
+              size="sm"
+              className="mesa-link-topo"
+              icon={<Icon name="shield" size="sm" />}
+              aria-pressed={gavetaAberta?.tipo === 'escudo'}
+              aria-keyshortcuts="e"
+              title="Mini-Escudo sobre a mesa (tecla E)"
+              onClick={() => {
+                setGavetaAberta((atual) => (atual?.tipo === 'escudo' ? null : { tipo: 'escudo' }));
+              }}
+            >
+              Escudo
+            </Button>
           )}
-          {mestre && (
+          {mestre && celular && (
             <Link className="btn sm mesa-link-topo" to={linkDaCampanha(campanhaId, 'escudo')}>
               <Icon name="shield" size="sm" />
               Escudo
             </Link>
           )}
-          {!mestre && detalhe?.meuPersonagem && (
+          {!mestre && detalhe?.meuPersonagem && !celular && (
+            <Button
+              size="sm"
+              className="mesa-link-topo"
+              icon={<Icon name="user" size="sm" />}
+              aria-pressed={gavetaAberta?.tipo === 'ficha'}
+              aria-keyshortcuts="c"
+              title="Sua ficha sobre a mesa (tecla C)"
+              onClick={() => {
+                const id = detalhe.meuPersonagem?.id;
+                if (!id) return;
+                setGavetaAberta((atual) =>
+                  atual?.tipo === 'ficha' ? null : { tipo: 'ficha', personagemId: id },
+                );
+              }}
+            >
+              Ficha de {primeiroNome(detalhe.meuPersonagem.nome) || detalhe.meuPersonagem.nome}
+            </Button>
+          )}
+          {!mestre && detalhe?.meuPersonagem && celular && (
             <Link className="btn sm mesa-link-topo" to={linkDaFicha(detalhe.meuPersonagem.id)}>
               <Icon name="user" size="sm" />
               Ficha de {primeiroNome(detalhe.meuPersonagem.nome) || detalhe.meuPersonagem.nome}
             </Link>
           )}
-          {visao && <TrilhaNoTopo trilha={visao.trilha} />}
+          {visao && (
+            <MenuDaVisao
+              mestre={mestre}
+              alvos={alvosVerComo}
+              atual={vendoComo}
+              aoEscolher={setVendoComo}
+              {...(!celular && {
+                foco: {
+                  ligado: foco,
+                  aoAlternar: () => {
+                    setFoco((f) => !f);
+                  },
+                },
+              })}
+            />
+          )}
         </div>
-        {mesa.online.length > 0 && (
-          <span
-            className="small muted mesa-online"
-            title={mesa.online.map((p) => p.nome).join(', ')}
-          >
-            {mesa.online.length} na mesa
-          </span>
-        )}
         <TextoDaSituacao situacao={situacao} />
       </header>
 
@@ -1341,6 +1478,24 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               salaFocada={salaFocada}
               pontoFocado={pontoFocado}
               enquadrarSeq={enquadrarSeq}
+              aoAbrirToken={(token) => {
+                if (vendoComo) return;
+                const g = gavetaDoToken(token, {
+                  mestre,
+                  meuId,
+                  meuPersonagemId,
+                  ameacas: ameacasDoEscudo,
+                  combate,
+                });
+                if (g) setGavetaAberta(g);
+              }}
+              seguirAVez={seguirAVez}
+              aoAlternarSeguirAVez={() => {
+                setSeguirAVez((ligado) => {
+                  salvarSeguirAVez(!ligado);
+                  return !ligado;
+                });
+              }}
               podeAtacarToken={(token) =>
                 combate !== null &&
                 ataquePeloToken(combate, token, { mestre, meuId, meuPersonagemId }) !== null
@@ -1426,6 +1581,41 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                 Sair
               </Button>
             </div>
+          )}
+
+          {foco && !celular && (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="mesa-sair-foco"
+              icon={<Icon name="eyeoff" size="sm" />}
+              aria-keyshortcuts="h"
+              title="Mostrar a interface de novo (tecla H)"
+              onClick={() => {
+                setFoco(false);
+              }}
+            >
+              Sair do Modo Foco
+            </Button>
+          )}
+
+          {visao && gavetaAberta && !celular && (
+            <ConteudoDaGavetaDaMesa
+              gaveta={gavetaAberta}
+              campanhaId={campanhaId}
+              caso={detalhe}
+              ameacas={ameacasDoEscudo}
+              personagens={personagens}
+              aoAbrir={setGavetaAberta}
+              aoFechar={() => {
+                setGavetaAberta(null);
+              }}
+              aoAbrirItens={() => {
+                setFoco(false);
+                trocarAba('itens');
+                if (!paineis.direito) setConversaMovel(true);
+              }}
+            />
           )}
 
           {visaoNoPalco &&

@@ -141,6 +141,12 @@ export interface PalcoProps {
   aoAtacarToken?: (token: TokenNaMesa) => void;
   /** "Trazer o grupo aqui" no menu do mestre. */
   aoTrazerGrupo?: (ponto: Ponto) => void;
+  /** Duplo clique num token: a ficha dele numa gaveta sobre a mesa (issue 246). */
+  aoAbrirToken?: (token: TokenNaMesa) => void;
+  /** No combate, a câmera desliza até o token da vez a cada turno (issue 246). */
+  seguirAVez?: boolean;
+  /** Liga e desliga o seguir a vez, pelo botão da barra de zoom. */
+  aoAlternarSeguirAVez?: () => void;
 }
 
 /** O menu de contexto aberto: o que está sob o clique, o ponto do mapa e onde ele aparece. */
@@ -209,6 +215,9 @@ export function Palco({
   podeAtacarToken,
   aoAtacarToken,
   aoTrazerGrupo,
+  aoAbrirToken,
+  seguirAVez = false,
+  aoAlternarSeguirAVez,
 }: PalcoProps) {
   const { mapa } = visao;
   const avisos = useToast();
@@ -225,7 +234,9 @@ export function Palco({
   const [medicao, setMedicao] = useState<Medicao | null>(null);
   const [pulsos, setPulsos] = useState<PulsoNoMapa[]>([]);
   const [menu, setMenu] = useState<MenuAberto | null>(null);
-  const [focoPuxado, setFocoPuxado] = useState<PulsoNoMapa | null>(null);
+  // Para onde a câmera desliza: o ponto puxado pelo mestre ou o token da vez no combate.
+  const [focoPuxado, setFocoPuxado] = useState<Ponto | null>(null);
+  const [turnoVisto, setTurnoVisto] = useState(turnoTokenId);
   const { confirmar, janela: janelaDeConfirmacao } = useConfirmacao();
   /** Onde o botão direito apertou (na tela): soltar perto dali abre o menu. */
   const inicioDoDireito = useRef<Ponto | null>(null);
@@ -334,10 +345,17 @@ export function Palco({
 
   if (ultimoPulso && ultimoPulso.seq !== ultimoPulsoVisto) {
     setUltimoPulsoVisto(ultimoPulso.seq);
-    if (ultimoPulso.puxarCamera) setFocoPuxado(ultimoPulso);
+    if (ultimoPulso.puxarCamera) setFocoPuxado({ x: ultimoPulso.x, y: ultimoPulso.y });
     setPulsos((atuais) =>
       atuais.some((p) => p.seq === ultimoPulso.seq) ? atuais : [...atuais, ultimoPulso],
     );
+  }
+
+  // A vez passou: com "Seguir a vez" ligado, a câmera vai até o token de quem joga agora.
+  if (turnoTokenId !== turnoVisto) {
+    setTurnoVisto(turnoTokenId);
+    const daVez = turnoTokenId ? visao.tokens.find((t) => t.id === turnoTokenId) : undefined;
+    if (seguirAVez && daVez) setFocoPuxado({ x: daVez.x, y: daVez.y });
   }
 
   // Cada pulso de "marcar ponto" tem seu próprio timer para sumir, mesmo com vários em sequência.
@@ -360,7 +378,8 @@ export function Palco({
     timersDosPulsos.current.set(seq, timer);
   }, [ultimoPulso]);
 
-  // O mestre puxou a câmera de todos (issue 244): ela desliza até o ponto (ou pula, com menos
+  // O mestre puxou a câmera de todos (issue 244) ou a vez passou com "Seguir a vez" ligado (issue
+  // 246): ela desliza até o ponto (ou pula, com menos
   // movimento pedido pelo sistema).
   useLayoutEffect(() => {
     cameraAtual.current = camera;
@@ -848,6 +867,7 @@ export function Palco({
             turnoTokenId={turnoTokenId}
             {...(vidas && { vidas })}
             aoSelecionar={selecionarToken}
+            {...(aoAbrirToken && { aoAbrir: aoAbrirToken })}
             enviar={enviar}
             aoRecusar={recusado}
             cancelarArrasto={cancelarArrasto}
@@ -996,6 +1016,22 @@ export function Palco({
         >
           <Icon name="target" size="sm" />
         </button>
+        {aoAlternarSeguirAVez && (
+          <button
+            type="button"
+            className={seguirAVez ? 'tbtn on' : 'tbtn'}
+            aria-label="Seguir o token da vez no combate"
+            aria-pressed={seguirAVez}
+            title={
+              seguirAVez
+                ? 'Seguindo o token da vez: clique para desligar'
+                : 'Seguir o token da vez no combate'
+            }
+            onClick={aoAlternarSeguirAVez}
+          >
+            <Icon name="eye" size="sm" />
+          </button>
+        )}
       </div>
     </div>
   );

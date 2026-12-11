@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { estadoVazioDaMesa, projetarEstado, type VisaoDaMesa } from '@membrana/shared';
 import {
   alvosParaVerComo,
   FaixaVerComo,
   projetarVisaoComoJogador,
-  SeletorVerComo,
+  MenuDaVisao,
 } from './VerComo.tsx';
 
 afterEach(cleanup);
@@ -110,19 +110,35 @@ describe('Ver como jogador (#97)', () => {
     expect(visaoJogador).toEqual(direta);
   });
 
-  it('renderiza seletor com "Visão: Mestre" como padrão e faixa "Vendo como Davi" com saída', () => {
+  it('menu "Visão: Mestre ▾" escolhe o jogador e liga o Modo Foco; faixa "Vendo como Davi" com saída', () => {
     const alvos = alvosParaVerComo(
       [{ id: 'usr_davi', nome: 'Davi Rocha', papel: 'jogador' }],
       [{ id: 'chr_davi', donoId: 'usr_davi', nome: 'Davi Rocha', perfil: 'executor' }],
     );
     const aoEscolher = vi.fn();
-    render(<SeletorVerComo alvos={alvos} atual={null} aoEscolher={aoEscolher} />);
+    const aoAlternar = vi.fn();
+    render(
+      <MenuDaVisao
+        mestre
+        alvos={alvos}
+        atual={null}
+        aoEscolher={aoEscolher}
+        foco={{ ligado: false, aoAlternar }}
+      />,
+    );
 
-    expect(screen.getByRole('option', { name: 'Visão: Mestre' })).toBeDefined();
-    fireEvent.change(screen.getByLabelText('Visão da mesa'), {
-      target: { value: 'usr_davi' },
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Visão: Mestre' }));
+    const menu = screen.getByRole('menu', { name: 'Visão da mesa' });
+    expect(
+      within(menu).getByRole('menuitemradio', { name: 'Mestre' }).getAttribute('aria-checked'),
+    ).toBe('true');
+    fireEvent.click(within(menu).getByRole('menuitemradio', { name: 'Davi' }));
     expect(aoEscolher).toHaveBeenCalledWith(alvos[0]);
+    expect(screen.queryByRole('menu')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Visão: Mestre' }));
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /Modo Foco/ }));
+    expect(aoAlternar).toHaveBeenCalledTimes(1);
 
     const aoSair = vi.fn();
     render(<FaixaVerComo nome="Davi" aoSair={aoSair} />);

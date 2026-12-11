@@ -1,8 +1,8 @@
 // O ataque no mapa: enquanto espera a reação, uma seta tracejada de quem ataca até o alvo; quando
-// se resolve, um número sobe e some sobre quem sofreu o dano ("−5"), ou "errou" sobre o alvo.
-import { useEffect, useRef } from 'react';
+// se resolve, uma pílula sobe e some sobre quem sofreu o dano ("−5", vermelha) ou "Errou" sobre o alvo.
+import { useEffect, useRef, useState } from 'react';
 import Konva from 'konva';
-import { Arrow, Layer, Text } from 'react-konva';
+import { Arrow, Label, Layer, Tag, Text } from 'react-konva';
 import type { EstadoDoCombate, TokenNaMesa, UltimoAtaque } from '@membrana/shared';
 import { cores } from '../cores.ts';
 
@@ -29,6 +29,19 @@ export function numeroDoAtaque(u: UltimoAtaque): { participanteId: string; texto
   return null;
 }
 
+/** A fonte da interface, lida do CSS (o Konva desenha fora dele). */
+function fonteDaInterface() {
+  return (
+    getComputedStyle(document.documentElement).getPropertyValue('--f-ui').trim() || 'sans-serif'
+  );
+}
+
+const reduzirMovimento = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * O número numa pílula sobre o token: vermelha com brilho no dano ("−5"), de vidro neutro no erro
+ * ("Errou"). Entra com um salto curto, sobe e some; com movimento reduzido, só aparece e esmaece.
+ */
 function NumeroQueSobe({
   ponto,
   texto,
@@ -40,46 +53,77 @@ function NumeroQueSobe({
   dano: boolean;
   escala: number;
 }) {
-  const ref = useRef<Konva.Text>(null);
+  const ref = useRef<Konva.Label>(null);
   const c = cores();
-  const inv = 1 / Math.max(0.1, escala);
-  // A subida usa o zoom de quando o número apareceu: mexer no zoom não recomeça a animação.
-  const invInicial = useRef(inv);
+  // O tamanho e a subida usam o zoom de quando o número apareceu: mexer no zoom não recomeça nada.
+  const [inv] = useState(() => 1 / Math.max(0.1, escala));
+  const tamanho = dano ? 20 : 14;
+  const folga = dano ? 7 : 5;
 
   useEffect(() => {
     const no = ref.current;
     const camada = no?.getLayer();
     if (!no || !camada) return;
+    // A pílula cresce a partir do centro de baixo, logo acima do token.
+    no.offsetX(no.width() / 2);
+    no.offsetY(no.height());
+    const base = inv;
     const inicioY = no.y();
-    const subida = 28 * invInicial.current;
+    const subida = 26 * base;
+    const parado = reduzirMovimento();
     const anim = new Konva.Animation((quadro) => {
       const t = Math.min(1, quadro.time / DURACAO_DO_NUMERO);
-      no.y(inicioY - t * subida);
-      no.opacity(t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4);
+      // Salto: 0,6 → 1,15 nos primeiros 12%, assenta em 1 até 22%.
+      const salto = parado
+        ? 1
+        : t < 0.12
+          ? 0.6 + (t / 0.12) * 0.55
+          : t < 0.22
+            ? 1.15 - ((t - 0.12) / 0.1) * 0.15
+            : 1;
+      no.scale({ x: base * salto, y: base * salto });
+      // Sobe devagar depois do salto, com a desaceleração de quem perde força.
+      const s = parado || t < 0.22 ? 0 : (t - 0.22) / 0.78;
+      no.y(inicioY - subida * (1 - (1 - s) * (1 - s)));
+      no.opacity(t < 0.65 ? 1 : 1 - (t - 0.65) / 0.35);
       if (t >= 1) anim.stop();
     }, camada);
     anim.start();
     return () => {
       anim.stop();
     };
-  }, []);
+  }, [inv]);
 
   return (
-    <Text
+    <Label
       ref={ref}
-      x={ponto.x - 40 * inv}
-      y={ponto.y - 46 * inv}
-      width={80 * inv}
-      align="center"
-      text={texto}
-      fontSize={(dano ? 26 : 18) * inv}
-      fontStyle="bold"
-      fill={dano ? c['red-hi'] : c['map-texto']}
-      stroke={c.bg}
-      strokeWidth={3 * inv}
-      fillAfterStrokeEnabled
+      x={ponto.x}
+      y={ponto.y - 30 * inv}
+      scaleX={inv * 0.6}
+      scaleY={inv * 0.6}
       listening={false}
-    />
+    >
+      <Tag
+        fill={dano ? c.red : c['panel-glass']}
+        stroke={dano ? c['red-hi'] : c['line-3']}
+        strokeWidth={1.5}
+        cornerRadius={(tamanho + folga * 2) / 2}
+        shadowColor={dano ? c['red-hi'] : c.black}
+        shadowBlur={dano ? 14 : 8}
+        shadowOpacity={dano ? 0.7 : 0.5}
+        shadowOffsetY={dano ? 0 : 2}
+      />
+      <Text
+        text={dano ? texto : 'Errou'}
+        fontFamily={fonteDaInterface()}
+        fontSize={tamanho}
+        fontStyle={dano ? 'bold' : '600'}
+        letterSpacing={dano ? 0.5 : 0.3}
+        padding={folga}
+        fill={dano ? c.white : c.text}
+        listening={false}
+      />
+    </Label>
   );
 }
 

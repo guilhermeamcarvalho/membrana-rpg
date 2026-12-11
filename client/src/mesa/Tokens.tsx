@@ -314,6 +314,8 @@ export interface CamadaDeTokensProps {
   /** PV e estado de cada token no combate (issue 234), como o espectador pode ver. */
   vidas?: ReadonlyMap<string, VidaNoToken>;
   aoSelecionar: (id: string) => void;
+  /** Duplo clique (ou duplo toque) no token: abre a ficha dele numa gaveta (issue 246). */
+  aoAbrir?: (token: TokenNaMesa) => void;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   aoRecusar: (motivo: string) => void;
   /** Ligado pela pinça: o arrasto em curso é cancelado e o token volta. */
@@ -333,6 +335,7 @@ export function CamadaDeTokens({
   turnoTokenId = null,
   vidas,
   aoSelecionar,
+  aoAbrir,
   enviar,
   aoRecusar,
   cancelarArrasto,
@@ -401,6 +404,12 @@ export function CamadaDeTokens({
                 aoSelecionar(token.id);
                 // No celular não há "passar o mouse": o toque mostra de quem é.
                 setSobre(token.id);
+              },
+              onDblClick: () => {
+                if (!bloqueado) aoAbrir?.(token);
+              },
+              onDblTap: () => {
+                if (!bloqueado) aoAbrir?.(token);
               },
               onDragStart: () => {
                 cancelarArrasto.current = false;

@@ -197,16 +197,22 @@ describe('conexão', () => {
     const combate = { ativo: true, rodada: 1, turnoIndex: 0, participantes: [participante] };
     await naMesa({ ...visao(), combate });
     expect((await screen.findByText('Sua vez')).getAttribute('role')).toBe('status');
-    // No aviso do turno e na linha de quem está na vez.
-    expect(screen.getAllByText('Ação importante livre · anda até 6 quadrados')).toHaveLength(2);
+    // No aviso do turno; no card da vez, em selos curtos.
+    expect(screen.getAllByText('Ação importante livre · anda até 6 quadrados')).toHaveLength(1);
+    const card = within(screen.getByRole('list', { name: 'Ordem de iniciativa' })).getByRole(
+      'listitem',
+    );
+    expect(within(card).getByText('Ação livre')).toBeDefined();
+    expect(within(card).getByText(/6 quad\./)).toBeDefined();
 
     socket().receber({
       type: 'combat.updated',
       combate: { ...combate, turno: { acaoImportante: true, inicio: null } },
       seq: 2,
     });
-    // Na etiqueta do topo e na pílula da HUD do turno (issue 236).
+    // Na etiqueta do topo e na pílula da HUD do turno (issue 236); no card, o selo.
     expect(await screen.findAllByText('Ação usada')).toHaveLength(2);
+    expect(screen.getByText('✓ Ação usada')).toBeDefined();
     expect(screen.queryByText('Sua vez')).toBeNull();
     expect(screen.getByRole('region', { name: 'Turno no combate' })).toBeDefined();
   });
@@ -537,7 +543,7 @@ describe('eventos', () => {
 });
 
 describe('sessão de jogo (4.05)', () => {
-  it('mestre: começa a sessão, e o topo passa a mostrar o número e o encerrar', async () => {
+  it('mestre: começa a sessão; o topo passa a "Em sessão · N na mesa", que lista quem está e encerra', async () => {
     await naMesa(visao({ papel: 'mestre', sessao: null }));
     fireEvent.click(await screen.findByRole('button', { name: 'Começar sessão' }));
     await waitFor(() => {
@@ -546,16 +552,22 @@ describe('sessão de jogo (4.05)', () => {
 
     const sessao = { numero: 1, iniciadaEm: '2026-12-02T22:00:00.000Z' };
     socket().receber({ type: 'session.started', sessao, seq: 2 });
-    fireEvent.click(await screen.findByRole('button', { name: 'Sessão 1 · encerrar' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Em sessão · \d+ na mesa$/ }));
+    const menu = screen.getByRole('menu', { name: /^Sessão 1 · / });
+    expect(within(menu).getByText('Sessão 1')).toBeDefined();
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Encerrar sessão' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Encerrar sessão' }));
     await waitFor(() => {
       expect(socket().comandos).toContainEqual({ type: 'session.end' });
     });
   });
 
-  it('jogador: vê o número da sessão aberta, sem botões', async () => {
+  it('jogador: vê a sessão aberta e quem está na mesa, sem encerrar', async () => {
     await naMesa(visao({ sessao: { numero: 4, iniciadaEm: '2026-12-02T22:00:00.000Z' } }));
-    expect(await screen.findByText('Sessão 4')).toBeDefined();
+    fireEvent.click(await screen.findByRole('button', { name: /^Em sessão · \d+ na mesa$/ }));
+    const quadro = screen.getByRole('dialog', { name: /^Sessão 4 · / });
+    expect(within(quadro).getByText('Sessão 4')).toBeDefined();
+    expect(within(quadro).queryByRole('menuitem')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Começar sessão' })).toBeNull();
   });
 });
@@ -1976,9 +1988,8 @@ describe('ver como jogador, atalhos entre mapas e controle celular (3.16, 3.20, 
     );
 
     expect(palco().visao.tokens).toHaveLength(1);
-    fireEvent.change(await screen.findByLabelText('Visão da mesa'), {
-      target: { value: 'usr_davi' },
-    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Visão: Mestre' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Davi' }));
 
     expect(await screen.findByText('Vendo como Davi')).toBeDefined();
     expect(palco().visao.papel).toBe('jogador');
@@ -2385,7 +2396,7 @@ describe('painel esquerdo em abas', () => {
     });
     const ordem = await within(esquerda).findByRole('tab', { name: 'Ordem' });
     expect(ordem.getAttribute('aria-selected')).toBe('true');
-    expect(within(esquerda).getByText('Iniciativa · Rodada 1')).toBeDefined();
+    expect(within(esquerda).getByText('Rodada 1')).toBeDefined();
   });
 });
 
@@ -2542,5 +2553,258 @@ describe('barra agrupada, modo ativo, paleta e atalhos (issue 245)', () => {
     fireEvent.keyDown(campo, { key: '?' });
     expect(screen.queryByRole('dialog', { name: 'Atalhos do teclado' })).toBeNull();
     campo.remove();
+  });
+});
+
+describe('gaveta sobre a mesa, seguir a vez e Modo Foco (issue 246)', () => {
+  const NOTAS = {
+    regras: [],
+    ameacas: [
+      {
+        id: 'amc_z',
+        titulo: 'Zumbi',
+        texto: 'Arrasta a perna.',
+        ficha: {
+          fisico: 'd8',
+          mente: 'd4',
+          emocao: 'd6',
+          acrobacia: 'd4',
+          luta: 'd6',
+          pontaria: 'd4',
+          pvMax: 8,
+          pdMax: 4,
+        },
+      },
+    ],
+    relogios: [{ id: 'rel_1', titulo: 'Ritual', segmentos: 4, preenchidos: 1 }],
+    segredos: [],
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('C abre a ficha do jogador na gaveta, sem sair da mesa; C de novo e Esc fecham', async () => {
+    const davi = personagem();
+    await naMesa(visao({ papel: 'jogador', tokens: [token({ personagemId: davi.id })] }), {
+      'GET /api/campanhas/cmp_1': json(200, {
+        campanha: detalhe({ meuPersonagem: { id: davi.id, nome: davi.ficha.nome } }),
+      }),
+      'GET /api/personagens/chr_davi': json(200, { personagem: davi }),
+    });
+    await screen.findByTestId('palco');
+    await screen.findByRole('button', { name: /^Ficha de/ });
+    const conexao = socket();
+
+    fireEvent.keyDown(window, { key: 'c' });
+    const gaveta = await screen.findByRole('complementary', { name: /^Ficha · / });
+    expect(gaveta).toBeDefined();
+    // A mesa segue de pé, com a mesma conexão.
+    expect(screen.getByTestId('palco')).toBeDefined();
+    expect(socket()).toBe(conexao);
+
+    fireEvent.keyDown(window, { key: 'c' });
+    await waitFor(() => {
+      expect(screen.queryByRole('complementary', { name: /^Ficha · / })).toBeNull();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Ficha de/ }));
+    await screen.findByRole('complementary', { name: /^Ficha · / });
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByRole('complementary', { name: /^Ficha · / })).toBeNull();
+    });
+  });
+
+  it('duplo clique: o jogador abre o próprio token, não o dos outros', async () => {
+    const davi = personagem();
+    const meu = token({ personagemId: davi.id });
+    const outro = token({ id: 'tok_2', nome: 'Bia', personagemId: 'chr_bia', donoId: 'usr_bia' });
+    await naMesa(visao({ papel: 'jogador', tokens: [meu, outro] }), {
+      'GET /api/campanhas/cmp_1': json(200, {
+        campanha: detalhe({ meuPersonagem: { id: davi.id, nome: davi.ficha.nome } }),
+      }),
+      'GET /api/personagens/chr_davi': json(200, { personagem: davi }),
+    });
+    await screen.findByTestId('palco');
+    act(() => {
+      palco().aoAbrirToken?.(outro);
+    });
+    expect(screen.queryByRole('complementary', { name: /^Ficha/ })).toBeNull();
+    act(() => {
+      palco().aoAbrirToken?.(meu);
+    });
+    expect(await screen.findByRole('complementary', { name: /^Ficha/ })).toBeDefined();
+  });
+
+  it('E abre o mini-Escudo do mestre: ameaça na mesma gaveta e relógio que avança', async () => {
+    const chamadas = await naMesa(visao({ papel: 'mestre' }), {
+      'GET /api/campanhas/cmp_1/escudo/notas': json(200, { notas: NOTAS }),
+      'PUT /api/campanhas/cmp_1/escudo/notas': json(200, { notas: NOTAS }),
+    });
+    await screen.findByTestId('palco');
+    fireEvent.keyDown(window, { key: 'e' });
+    const escudo = await screen.findByRole('complementary', { name: 'Escudo' });
+    // O E não abre mais as Passagens: elas foram para o R.
+    expect(screen.queryByRole('complementary', { name: 'Passagens' })).toBeNull();
+
+    fireEvent.click(await within(escudo).findByRole('button', { name: 'Avançar Ritual' }));
+    await waitFor(() => {
+      const put = chamadas.find((c) => c.metodo === 'PUT');
+      expect(put?.corpo).toMatchObject({
+        relogios: [{ id: 'rel_1', preenchidos: 2 }],
+        ameacas: [{ id: 'amc_z' }],
+      });
+    });
+
+    fireEvent.click(within(escudo).getByRole('button', { name: /Zumbi/ }));
+    const ameaca = await screen.findByRole('complementary', { name: 'Zumbi' });
+    expect(within(ameaca).getByText('PV 8 · PD 4')).toBeDefined();
+    fireEvent.click(within(ameaca).getByRole('button', { name: 'Voltar ao Escudo' }));
+    expect(await screen.findByRole('complementary', { name: 'Escudo' })).toBeDefined();
+
+    fireEvent.keyDown(window, { key: 'e' });
+    await waitFor(() => {
+      expect(screen.queryByRole('complementary', { name: 'Escudo' })).toBeNull();
+    });
+    fireEvent.keyDown(window, { key: 'r' });
+    expect(await screen.findByRole('complementary', { name: /^Passagens/ })).toBeDefined();
+  });
+
+  it('duplo clique num NPC com o nome de uma ameaça abre a ficha rápida dela (mestre)', async () => {
+    const npc = token({ id: 'tok_z', nome: 'Zumbi', personagemId: null, donoId: null });
+    await naMesa(visao({ papel: 'mestre', tokens: [npc] }), {
+      'GET /api/campanhas/cmp_1/escudo/notas': json(200, { notas: NOTAS }),
+    });
+    await screen.findByTestId('palco');
+    // As ameaças chegam do Escudo depois da mesa.
+    await waitFor(() => {
+      act(() => {
+        palco().aoAbrirToken?.(npc);
+      });
+      expect(screen.getByRole('complementary', { name: 'Zumbi' })).toBeDefined();
+    });
+  });
+
+  it('seguir a vez vem ligado e o botão desliga (e lembra neste navegador)', async () => {
+    await naMesa(visao({ papel: 'jogador' }));
+    await screen.findByTestId('palco');
+    expect(palco().seguirAVez).toBe(true);
+    act(() => {
+      palco().aoAlternarSeguirAVez?.();
+    });
+    await waitFor(() => {
+      expect(palco().seguirAVez).toBe(false);
+    });
+    expect(localStorage.getItem('membrana:mesa-seguir-a-vez')).toBe('nao');
+  });
+
+  it('H liga o Modo Foco (some o topo, os painéis e a barra) e o botão flutuante restaura', async () => {
+    const { container } = { container: document.body };
+    await naMesa(visao({ papel: 'mestre' }));
+    await screen.findByTestId('palco');
+    const raiz = container.querySelector('.mesa');
+    expect(raiz?.classList.contains('foco')).toBe(false);
+
+    fireEvent.keyDown(window, { key: 'h' });
+    expect(raiz?.classList.contains('foco')).toBe(true);
+    const sair = screen.getByRole('button', { name: 'Sair do Modo Foco' });
+    fireEvent.click(sair);
+    expect(raiz?.classList.contains('foco')).toBe(false);
+
+    // Também pelo menu "Visão ▾" do topo.
+    fireEvent.click(screen.getByRole('button', { name: 'Visão: Mestre' }));
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /Modo Foco/ }));
+    expect(raiz?.classList.contains('foco')).toBe(true);
+    fireEvent.keyDown(window, { key: 'h' });
+    expect(raiz?.classList.contains('foco')).toBe(false);
+  });
+
+  it('as teclas não valem dentro de um campo de texto', async () => {
+    await naMesa(visao({ papel: 'mestre' }));
+    await screen.findByTestId('palco');
+    const campo = document.createElement('input');
+    document.body.append(campo);
+    fireEvent.keyDown(campo, { key: 'h' });
+    fireEvent.keyDown(campo, { key: 'e' });
+    expect(document.querySelector('.mesa.foco')).toBeNull();
+    expect(screen.queryByRole('complementary', { name: 'Escudo' })).toBeNull();
+    campo.remove();
+  });
+});
+
+describe('topo enxuto e combate na aba Ordem (issue 246)', () => {
+  const ZUMBI = {
+    id: 'p_zumbi',
+    tipo: 'npc' as const,
+    nome: 'Zumbi',
+    tokenId: null,
+    donoId: null,
+    personagemId: null,
+    iniciativa: 12,
+    oculto: false,
+    incapacitado: false,
+    condicoes: [],
+    pv: 10,
+    pvMax: 10,
+  };
+  const combate = { ativo: true, rodada: 3, turnoIndex: 0, participantes: [ZUMBI] };
+
+  it('o topo só mostra a pílula do combate; clicar nela traz a aba Ordem, com os controles', async () => {
+    await naMesa(visao({ papel: 'mestre', combate }));
+    const esquerda = await screen.findByRole('complementary', { name: 'Grupo e ordem' });
+    fireEvent.click(within(esquerda).getByRole('tab', { name: 'Fichas' }));
+    const topo = screen.getByRole('banner');
+    expect(within(topo).queryByRole('button', { name: /Próximo turno/ })).toBeNull();
+    expect(within(topo).queryByRole('button', { name: 'Encerrar combate' })).toBeNull();
+    expect(within(topo).queryByLabelText('Automação do combate')).toBeNull();
+    expect(within(topo).queryByRole('button', { name: 'Modo Foco' })).toBeNull();
+
+    const pilula = within(topo).getByRole('button', { name: /^Combate · Rodada 3/ });
+    expect(pilula.textContent).toBe('Combate · Rodada 3 · Zumbi');
+    fireEvent.click(pilula);
+    expect(within(esquerda).getByRole('tab', { name: 'Ordem' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    expect(within(esquerda).getByLabelText('Automação do combate')).toBeDefined();
+  });
+
+  it('"Encerrar combate" no rodapé da Ordem pede confirmação e encerra', async () => {
+    await naMesa(visao({ papel: 'mestre', combate }));
+    const esquerda = await screen.findByRole('complementary', { name: 'Grupo e ordem' });
+    fireEvent.click(within(esquerda).getByRole('button', { name: 'Encerrar combate' }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Encerrar combate' });
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Encerrar combate' }));
+    await waitFor(() => {
+      expect(socket().comandos).toContainEqual({ type: 'combat.end' });
+    });
+  });
+
+  it('o dano novo vira um aviso com "Desfazer" (sem botão fixo na Ordem)', async () => {
+    await naMesa(visao({ papel: 'mestre', combate }));
+    await screen.findByRole('complementary', { name: 'Grupo e ordem' });
+    expect(screen.queryByRole('button', { name: /Desfazer ajuste/ })).toBeNull();
+    socket().receber({
+      type: 'combat.updated',
+      combate: {
+        ...combate,
+        participantes: [{ ...ZUMBI, pv: 7 }],
+        ajustes: [
+          {
+            id: 'aju_1',
+            participanteId: 'p_zumbi',
+            campo: 'pv',
+            aplicado: -3,
+            antes: { pv: 10, pd: 0, incapacitado: false, condicoes: [] },
+          },
+        ],
+      },
+      seq: 2,
+    });
+    expect(await screen.findByText('Zumbi: −3 PV')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
+    await waitFor(() => {
+      expect(socket().comandos).toContainEqual({ type: 'combat.undoDamage', registroId: 'aju_1' });
+    });
   });
 });

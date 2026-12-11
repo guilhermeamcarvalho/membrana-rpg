@@ -11,6 +11,9 @@ const acoes = (): AcoesDaPaleta => ({
   trazerGrupo: vi.fn(),
   enquadrarMapa: vi.fn(),
   abrirAtalhos: vi.fn(),
+  alternarFoco: vi.fn(),
+  abrirMinhaFicha: vi.fn(),
+  abrirEscudo: vi.fn(),
   trocarCena: vi.fn(),
   focarToken: vi.fn(),
   focarSala: vi.fn(),
@@ -35,6 +38,7 @@ const contexto = (campos: Partial<ContextoDaPaleta> = {}): ContextoDaPaleta => (
   visao: visao(),
   mestre: false,
   celular: false,
+  temFicha: true,
   combateAtivo: false,
   iniciativaEmCurso: false,
   mapasDoCaso: [],
@@ -116,6 +120,16 @@ describe('itens da paleta (issue 245)', () => {
     expect(lista).not.toContain('modo:mover');
     expect(lista).not.toContain('ferramenta:tokens');
     expect(lista).not.toContain('token:tok_1');
+  });
+
+  it('Modo Foco para todos; a própria ficha para o jogador; o mini-Escudo para o mestre (issue 246)', () => {
+    expect(ids(contexto())).toEqual(expect.arrayContaining(['acao:foco', 'acao:minha-ficha']));
+    expect(ids(contexto())).not.toContain('acao:escudo');
+    expect(ids(contexto({ temFicha: false }))).not.toContain('acao:minha-ficha');
+    const doMestre = ids(contexto({ mestre: true }));
+    expect(doMestre).toContain('acao:escudo');
+    expect(doMestre).not.toContain('acao:minha-ficha');
+    expect(ids(contexto({ celular: true }))).not.toContain('acao:foco');
   });
 
   it('no celular, o mestre não abre as ferramentas de preparar', () => {

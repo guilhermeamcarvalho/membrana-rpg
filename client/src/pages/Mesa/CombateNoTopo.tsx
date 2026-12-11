@@ -1,31 +1,29 @@
-// O combate no topo da mesa: a pílula com a rodada e de quem é o turno (todos veem) e, para o
-// mestre, "Iniciar combate", "Próximo turno" e "Encerrar combate", com a confirmação. Também é daqui
-// que sai o fluxo de ataque (issue 235): "Atacar" na vez, a janela de reação de quem foi atacado, a de
-// resolução do mestre e o modo de automação (Manual, Assistido, Automático).
-import { useState } from 'react';
-import {
-  MODOS_DE_AUTOMACAO,
-  type BlocoDoEscudo,
-  type ComandoDaMesa,
-  type EstadoDoCombate,
-  type FichaOp2,
-  type Membro,
-  type ModoDeAutomacao,
-  type PersonagemNaMesa,
-  type RespostaDoComando,
-  type VisaoDaMesa,
+// O combate no topo da mesa: só uma pílula de status ("Combate · Rodada 3 · Clara"), que abre a aba
+// Ordem, onde ficam os controles do combate. Daqui saem as janelas que a aba Ordem pede: iniciar,
+// encerrar (com a confirmação) e o fluxo de ataque (issue 235): "Atacar" na vez, a janela de reação de
+// quem foi atacado e a de resolução do mestre. E o "Desfazer" do último dano ou cura, num aviso.
+import { useEffect, useRef, useState } from 'react';
+import type {
+  BlocoDoEscudo,
+  ComandoDaMesa,
+  EstadoDoCombate,
+  FichaOp2,
+  Membro,
+  PersonagemNaMesa,
+  RespostaDoComando,
+  VisaoDaMesa,
 } from '@membrana/shared';
 import {
   ehMeu,
   JanelaDeReacao,
   JanelaDeResolucao,
   ModalAtaque,
-  NOMES_DOS_MODOS,
+  podeAtacarNaVez,
 } from '../../mesa/Ataque.tsx';
 import { JanelaDeIniciativa, vagasQueRolo } from '../../mesa/Iniciativa.tsx';
 import { ModalCombate } from '../../mesa/painel/ModalCombate.tsx';
 import type { ReacaoAoAtaque } from '../../mesa/useReacaoAoAtaque.ts';
-import { Button, Icon, Modal, Select, useToast } from '../../ui/index.ts';
+import { Button, Icon, Modal, useToast } from '../../ui/index.ts';
 import {
   RevelacaoDoDado,
   revelacaoDaIniciativa,
@@ -52,7 +50,24 @@ export interface CombateNoTopoProps {
    * Um pedido de fora (a paleta Ctrl+K, issue 245): abre o modal de iniciar ou a confirmação de
    * encerrar, como os botões daqui. O `seq` sobe a cada pedido.
    */
-  pedido?: { acao: 'iniciar' | 'encerrar'; seq: number } | null;
+  pedido?: PedidoDeCombate | null;
+  /** Clicar na pílula do combate: abre (e põe em foco) a aba Ordem. */
+  aoAbrirOrdem?: () => void;
+}
+
+/**
+ * Um pedido de fora para as janelas do combate: da paleta Ctrl+K (issue 245) ou dos botões da aba
+ * Ordem. O `seq` sobe a cada pedido, para o mesmo pedido duas vezes valer duas vezes.
+ */
+export interface PedidoDeCombate {
+  acao: 'iniciar' | 'encerrar' | 'atacar';
+  seq: number;
+}
+
+/** O texto curto de um ajuste de vida no aviso: "Zumbi: −3 PV". */
+function textoDoAjuste(nome: string, campo: 'pv' | 'pd', aplicado: number) {
+  const sinal = aplicado < 0 ? '−' : '+';
+  return `${nome}: ${sinal}${String(Math.abs(aplicado))} ${campo.toUpperCase()}`;
 }
 
 export function CombateNoTopo({
@@ -68,17 +83,50 @@ export function CombateNoTopo({
   enviar,
   reacao,
   pedido = null,
+  aoAbrirOrdem,
 }: CombateNoTopoProps) {
   const avisos = useToast();
   const [modalCombate, setModalCombate] = useState(false);
   const [confirmarFim, setConfirmarFim] = useState(false);
+  const [atacando, setAtacando] = useState(false);
   const [pedidoVisto, setPedidoVisto] = useState(pedido?.seq ?? 0);
   if (pedido && pedido.seq !== pedidoVisto) {
     setPedidoVisto(pedido.seq);
     if (mestre && pedido.acao === 'iniciar' && !combate) setModalCombate(true);
     if (mestre && pedido.acao === 'encerrar' && combate) setConfirmarFim(true);
+    if (pedido.acao === 'atacar' && podeAtacarNaVez(combate, mestre, meuId, meuPersonagemId)) {
+      setAtacando(true);
+    }
   }
-  const [atacando, setAtacando] = useState(false);
+  // O último dano ou cura do mestre vira um aviso que some sozinho, com "Desfazer" (issue 234): sem
+  // um botão fixo ocupando a aba Ordem. Só os ajustes novos: o que já estava lá ao abrir a mesa, não.
+  const ultimoAjuste = mestre ? (combate?.ajustes?.at(-1) ?? null) : null;
+  const alvoDoAjuste = ultimoAjuste
+    ? combate?.participantes.find((p) => p.id === ultimoAjuste.participanteId)
+    : undefined;
+  const registroId = ultimoAjuste?.id ?? null;
+  const tituloDoAjuste =
+    ultimoAjuste && alvoDoAjuste
+      ? textoDoAjuste(alvoDoAjuste.nome, ultimoAjuste.campo, ultimoAjuste.aplicado)
+      : null;
+  // Todos os já vistos: depois de um "Desfazer", o ajuste de antes volta a ser o último e não avisa.
+  const ajustesVistos = useRef(new Set(combate?.ajustes?.map((a) => a.id)));
+  useEffect(() => {
+    if (!registroId || !tituloDoAjuste || ajustesVistos.current.has(registroId)) return;
+    ajustesVistos.current.add(registroId);
+    avisos.show({
+      type: 'info',
+      title: tituloDoAjuste,
+      action: {
+        label: 'Desfazer',
+        onClick: () => {
+          void enviar({ type: 'combat.undoDamage', registroId }).then((r) => {
+            if (!r.ok) avisos.show({ type: 'err', title: 'Não deu para desfazer', text: r.motivo });
+          });
+        },
+      },
+    });
+  }, [registroId, tituloDoAjuste, avisos, enviar]);
   // A iniciativa sendo rolada: a janela abre sozinha a cada fase nova; "Depois" fecha até a próxima.
   const iniciativa = visao.iniciativa ?? null;
   const [iniciativaVista, setIniciativaVista] = useState(iniciativa);
@@ -114,7 +162,6 @@ export function CombateNoTopo({
   const faltaEuRolar = minhasVagas.some((v) => !v.pronto);
   const participanteDaVez = combate ? (combate.participantes[combate.turnoIndex] ?? null) : null;
 
-  const modo: ModoDeAutomacao = combate?.modoAutomacao ?? 'assistido';
   const ataque = combate?.ataque ?? null;
   const alvoDoAtaque = ataque
     ? (combate?.participantes.find((p) => p.id === ataque.alvoId) ?? null)
@@ -126,24 +173,6 @@ export function CombateNoTopo({
     ataque?.fase === 'reacao' &&
     reacao.adiada !== ataque.id &&
     ((!mestre && souOAlvo) || (mestre && (!alvoDeJogador || reacao.noLugar === ataque.id)));
-  const podeAtacar =
-    combate !== null &&
-    modo !== 'manual' &&
-    !ataque &&
-    participanteDaVez !== null &&
-    !participanteDaVez.incapacitado &&
-    (mestre || ehMeu(participanteDaVez, meuId, meuPersonagemId));
-
-  async function trocarModo(novo: ModoDeAutomacao) {
-    const r = await enviar({ type: 'combat.setMode', modo: novo });
-    if (!r.ok) avisos.show({ type: 'err', title: 'Não deu para trocar o modo', text: r.motivo });
-  }
-
-  async function proximoTurno() {
-    const r = await enviar({ type: 'combat.nextTurn' });
-    if (!r.ok) avisos.show({ type: 'err', title: 'Não deu para avançar o turno', text: r.motivo });
-  }
-
   async function encerrar() {
     const r = await enviar({ type: 'combat.end' });
     if (!r.ok) {
@@ -156,73 +185,17 @@ export function CombateNoTopo({
   return (
     <>
       {combate && (
-        <div className="row mesa-rodada-pilula mesa-combate-pilula">
+        <button
+          type="button"
+          className="row mesa-rodada-pilula mesa-combate-pilula"
+          title="Abrir a ordem de iniciativa"
+          onClick={aoAbrirOrdem}
+        >
           <span className="small">
             <b className="red">Combate · Rodada {combate.rodada}</b>
-            {participanteDaVez && <span className="muted"> · Turno: {participanteDaVez.nome}</span>}
+            {participanteDaVez && <span className="muted"> · {participanteDaVez.nome}</span>}
           </span>
-          {podeAtacar && (
-            <>
-              <span className="mesa-rodada-divisor" aria-hidden="true" />
-              <button
-                type="button"
-                className="mesa-rodada-btn"
-                onClick={() => {
-                  setAtacando(true);
-                }}
-              >
-                <Icon name="sword" size="sm" />
-                Atacar
-              </button>
-            </>
-          )}
-          {mestre && (
-            <>
-              <span className="mesa-rodada-divisor" aria-hidden="true" />
-              <Select
-                className="xs mesa-rodada-modo"
-                aria-label="Automação do combate"
-                title="Manual: tudo à mão. Assistido: o app rola e calcula, você aplica. Automático: aplica direto."
-                value={modo}
-                onChange={(e) => {
-                  void trocarModo(e.target.value as ModoDeAutomacao);
-                }}
-              >
-                {MODOS_DE_AUTOMACAO.map((m) => (
-                  <option key={m} value={m}>
-                    {NOMES_DOS_MODOS[m]}
-                  </option>
-                ))}
-              </Select>
-            </>
-          )}
-          {mestre && (
-            <>
-              <span className="mesa-rodada-divisor" aria-hidden="true" />
-              <button
-                type="button"
-                className="mesa-rodada-btn"
-                title="Próximo turno (tecla ])"
-                aria-keyshortcuts="]"
-                onClick={() => void proximoTurno()}
-              >
-                <Icon name="next" size="sm" />
-                Próximo turno
-              </button>
-              <span className="mesa-rodada-divisor" aria-hidden="true" />
-              <button
-                type="button"
-                className="mesa-rodada-btn"
-                onClick={() => {
-                  setConfirmarFim(true);
-                }}
-              >
-                <Icon name="flag" size="sm" />
-                Encerrar combate
-              </button>
-            </>
-          )}
-        </div>
+        </button>
       )}
 
       {iniciativa && (

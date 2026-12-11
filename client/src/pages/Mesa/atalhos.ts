@@ -56,6 +56,8 @@ export function atalhosDaMesa(mestre: boolean): SecaoDeAtalhos[] {
         um('Medir distância', 'M'),
         um('Marcar ponto para todos', 'P'),
         ...ferramentas(false),
+        // O C do jogador é a ficha; o do mestre, as Pistas.
+        ...(mestre ? [] : [um('Minha ficha', 'C')]),
       ],
     },
     {
@@ -66,6 +68,7 @@ export function atalhosDaMesa(mestre: boolean): SecaoDeAtalhos[] {
         um('Escrever no chat', '/'),
         um('Buscar ferramentas e cenas', 'Ctrl', 'K'),
         um('Atalhos do teclado', '?'),
+        um('Modo Foco', 'H'),
         um('Sair ou fechar painel', 'Esc'),
       ],
     },
@@ -77,7 +80,11 @@ export function atalhosDaMesa(mestre: boolean): SecaoDeAtalhos[] {
     {
       titulo: 'Mestre',
       coluna: 3,
-      atalhos: [...ferramentas(true), um('Puxar câmera de todos', 'Shift', 'clique')],
+      atalhos: [
+        um('Mini-Escudo', 'E'),
+        ...ferramentas(true),
+        um('Puxar câmera de todos', 'Shift', 'clique'),
+      ],
     },
   ];
 }

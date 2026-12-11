@@ -15,6 +15,10 @@ export interface AcoesDaPaleta {
   trazerGrupo: () => void;
   enquadrarMapa: () => void;
   abrirAtalhos: () => void;
+  /** Modo Foco (H), a própria ficha (C, jogador) e o mini-Escudo (E, mestre): issue 246. */
+  alternarFoco: () => void;
+  abrirMinhaFicha: () => void;
+  abrirEscudo: () => void;
   trocarCena: (mapaId: string) => void;
   focarToken: (token: TokenNaMesa) => void;
   focarSala: (salaId: string) => void;
@@ -28,6 +32,8 @@ export interface ContextoDaPaleta {
   mestre: boolean;
   /** No celular, as ferramentas de preparar não abrem (4.17). */
   celular: boolean;
+  /** O jogador tem personagem no caso (a ficha abre na gaveta). */
+  temFicha: boolean;
   /** Há um combate em andamento (ou a iniciativa sendo rolada): não se inicia outro. */
   combateAtivo: boolean;
   iniciativaEmCurso: boolean;
@@ -99,6 +105,23 @@ export function comandosDaPaleta(c: ContextoDaPaleta): ItemDaPaleta[] {
     });
   }
   acao('atalhos', 'Atalhos do teclado', acoes.abrirAtalhos, { dica: '?', palavras: 'ajuda' });
+  if (!c.celular) {
+    acao('foco', 'Modo Foco', acoes.alternarFoco, {
+      icone: 'eye',
+      dica: 'H',
+      palavras: 'cinema esconder interface',
+    });
+  }
+  if (!mestre && c.temFicha) {
+    acao('minha-ficha', 'Minha ficha', acoes.abrirMinhaFicha, { icone: 'user', dica: 'C' });
+  }
+  if (mestre) {
+    acao('escudo', 'Escudo', acoes.abrirEscudo, {
+      icone: 'shield',
+      dica: 'E',
+      palavras: 'ameacas relogios',
+    });
+  }
 
   if (mestre) {
     for (const m of c.mapasDoCaso) {
