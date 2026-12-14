@@ -1,6 +1,6 @@
 // Consultas de personagem. As rotas decidem permissão com shared/permissoes.ts; aqui se lê, grava,
 // valida a ficha e limpa os arquivos.
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
   lerPreferencias,
@@ -74,36 +74,39 @@ export function paraApi({ personagem: p }: LinhaDePersonagem): Personagem {
 
 /** Os personagens do dono, com o caso, o sistema e se cada um está em uso no seu caso. */
 export function listarDoDono(db: Banco, donoId: string): PersonagemNaLista[] {
-  return db
-    .select({
-      personagem: characters,
-      tipo: gameSystems.tipo,
-      sistema: { id: gameSystems.id, nome: gameSystems.nome, tipo: gameSystems.tipo },
-      campanha: { id: campaigns.id, nome: campaigns.nome, encerradoEm: campaigns.encerradoEm },
-      emUsoNoCaso: memberships.characterId,
-    })
-    .from(characters)
-    .innerJoin(gameSystems, eq(gameSystems.id, characters.systemId))
-    .leftJoin(campaigns, eq(campaigns.id, characters.campaignId))
-    .leftJoin(
-      memberships,
-      and(eq(memberships.campaignId, characters.campaignId), eq(memberships.userId, donoId)),
-    )
-    .where(eq(characters.ownerId, donoId))
-    .orderBy(characters.criadoEm)
-    .all()
-    .map((linha) => ({
-      ...paraApi(linha),
-      sistema: linha.sistema,
-      campanha: linha.campanha
-        ? {
-            id: linha.campanha.id,
-            nome: linha.campanha.nome,
-            encerrado: linha.campanha.encerradoEm !== null,
-          }
-        : null,
-      emUso: linha.emUsoNoCaso === linha.personagem.id,
-    }));
+  return (
+    db
+      .select({
+        personagem: characters,
+        tipo: gameSystems.tipo,
+        sistema: { id: gameSystems.id, nome: gameSystems.nome, tipo: gameSystems.tipo },
+        campanha: { id: campaigns.id, nome: campaigns.nome, encerradoEm: campaigns.encerradoEm },
+        emUsoNoCaso: memberships.characterId,
+      })
+      .from(characters)
+      .innerJoin(gameSystems, eq(gameSystems.id, characters.systemId))
+      .leftJoin(campaigns, eq(campaigns.id, characters.campaignId))
+      .leftJoin(
+        memberships,
+        and(eq(memberships.campaignId, characters.campaignId), eq(memberships.userId, donoId)),
+      )
+      // Os investigadores do caso de treino somem com ele: não entram na lista.
+      .where(and(eq(characters.ownerId, donoId), isNull(campaigns.treino)))
+      .orderBy(characters.criadoEm)
+      .all()
+      .map((linha) => ({
+        ...paraApi(linha),
+        sistema: linha.sistema,
+        campanha: linha.campanha
+          ? {
+              id: linha.campanha.id,
+              nome: linha.campanha.nome,
+              encerrado: linha.campanha.encerradoEm !== null,
+            }
+          : null,
+        emUso: linha.emUsoNoCaso === linha.personagem.id,
+      }))
+  );
 }
 
 /** Põe o personagem como o de `userId` no caso (memberships.character_id). */

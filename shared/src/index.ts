@@ -35,3 +35,4 @@ export * from './mesa/pois.ts';
 export * from './mesa/projecao.ts';
 export * from './mesa/prontos.ts';
 export * from './mesa/trilha.ts';
+export * from './mesa/treino.ts';

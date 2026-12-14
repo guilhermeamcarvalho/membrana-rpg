@@ -2,7 +2,7 @@
 // semanas, mais recentes primeiro (as que o mestre entregou a um personagem de quem pede e as que
 // outra pessoa apresentou ao grupo num caso de quem pede), e as mesas abertas agora em que a pessoa
 // joga. Os convites pendentes o client já guarda.
-import { and, desc, eq, gte, inArray } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { PistaNova, RespostaDasNotificacoes } from '@membrana/shared';
 import {
@@ -30,7 +30,7 @@ export function rotaNotificacoes(app: FastifyInstance) {
       .select({ id: campaigns.id, nome: campaigns.nome })
       .from(memberships)
       .innerJoin(campaigns, eq(campaigns.id, memberships.campaignId))
-      .where(eq(memberships.userId, eu.id))
+      .where(and(eq(memberships.userId, eu.id), isNull(campaigns.treino)))
       .all();
     if (casos.length === 0) return { pistas: [], mesas: [] };
     const mesas = listarDoUsuario(app.db, eu.id, app.presenca).filter(

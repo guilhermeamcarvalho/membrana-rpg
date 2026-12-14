@@ -80,8 +80,10 @@ continua aqui.
 });
 
 describe('conteúdo do Arquivo', () => {
-  it('tem as sete seções, em ordem, com ícones que existem (os itens foram para o Escudo)', () => {
+  it('tem as nove seções, em ordem, com ícones que existem (os itens foram para o Escudo)', () => {
     expect(SECOES.map((s) => s.titulo)).toEqual([
+      'Como jogar',
+      'Como mestrar',
       'Testes e dados',
       'Perfis e habilidades',
       'As 20 perícias',
@@ -94,6 +96,42 @@ describe('conteúdo do Arquivo', () => {
       expect(NOMES_DOS_ICONES).toContain(s.icone);
       expect(s.entradas.length).toBeGreaterThan(0);
       for (const e of s.entradas) expect(e.blocos.length, e.id).toBeGreaterThan(0);
+    }
+  });
+
+  it('os primeiros passos: uma trilha para quem joga e outra para quem mestra, do zero', () => {
+    // Cada entrada é um passo: o que é no jogo e onde fica no Membrana.
+    expect(titulos('como-jogar')).toEqual([
+      'O que é RPG',
+      'Entrar num caso',
+      'Criar o personagem',
+      'A ficha',
+      'Fazer um teste',
+      'PV e PD',
+      'Na mesa',
+      'Investigar',
+      'Pistas',
+      'Combate',
+      'Se der errado',
+    ]);
+    expect(titulos('como-mestrar')).toEqual([
+      'O papel do mestre',
+      'Segurança da mesa',
+      'Abrir um caso e convidar',
+      'Preparar a missão',
+      'O Escudo',
+      'Montar a cena',
+      'Conduzir a investigação',
+      'Pedir testes',
+      'Pistas e relógios',
+      'Combate',
+      'Atalhos da mesa',
+    ]);
+    // O app também ensina: toda entrada diz onde aquilo fica no Membrana.
+    for (const id of ['como-jogar', 'como-mestrar']) {
+      for (const e of secao(id).entradas) {
+        expect(TEXTO_DE_BUSCA.get(e), e.id).toContain('no membrana');
+      }
     }
   });
 

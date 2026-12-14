@@ -45,6 +45,54 @@ afterEach(() => {
 
 const continuar = () => screen.findByRole('article', { name: /./ });
 
+describe('Primeiros passos', () => {
+  it('a Central leva quem chega aos guias de jogar e de mestrar, no Arquivo', async () => {
+    servidor({ 'GET /api/campanhas': json(200, { campanhas: [] }) });
+    abrir('/');
+    const guia = await screen.findByRole('region', { name: 'Primeiros passos' });
+    expect(
+      within(guia)
+        .getByRole('link', { name: /Como jogar/ })
+        .getAttribute('href'),
+    ).toBe('/arquivo?secao=como-jogar');
+    expect(
+      within(guia)
+        .getByRole('link', { name: /Como mestrar/ })
+        .getAttribute('href'),
+    ).toBe('/arquivo?secao=como-mestrar');
+  });
+
+  it('Praticar como mestre cria o caso de treino e abre a mesa dele', async () => {
+    const chamadas = servidor({
+      'GET /api/campanhas': json(200, { campanhas: [] }),
+      'POST /api/treino': json(201, { campanhaId: 'cmp_treino' }),
+    });
+    abrir('/');
+    const guia = await screen.findByRole('region', { name: 'Primeiros passos' });
+    fireEvent.click(within(guia).getByRole('button', { name: /Praticar como mestre/ }));
+    await waitFor(() => {
+      expect(endereco()).toBe('/campanhas/cmp_treino/mesa');
+    });
+    expect(chamadas).toContainEqual({
+      metodo: 'POST',
+      url: '/api/treino',
+      corpo: { papel: 'mestre' },
+    });
+  });
+
+  it('se não der para criar o treino, avisa e fica na Central', async () => {
+    servidor({
+      'GET /api/campanhas': json(200, { campanhas: [] }),
+      'POST /api/treino': json(500, { erro: { codigo: 'X', mensagem: 'Deu ruim.' } }),
+    });
+    abrir('/');
+    const guia = await screen.findByRole('region', { name: 'Primeiros passos' });
+    fireEvent.click(within(guia).getByRole('button', { name: /Praticar como mestre/ }));
+    expect(await screen.findByText('Deu ruim.')).toBeDefined();
+    expect(endereco()).toBe('/');
+  });
+});
+
 describe('Continuar investigação', () => {
   it('jogador: mostra o caso com sessão mais próxima e os botões Entrar na mesa e Ficha', async () => {
     servidor({

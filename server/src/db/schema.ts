@@ -199,6 +199,11 @@ export const campaigns = sqliteTable(
     agenda: text('agenda', { mode: 'json' }).$type<Agenda>(),
     /** Preenchido quando o mestre encerra o caso. */
     encerradoEm: integer('encerrado_em', { mode: 'timestamp_ms' }),
+    /**
+     * Caso de treino do tutorial (de quem o criou, para aprender a mestrar ou a jogar). Não aparece
+     * nas listas de casos e de personagens; sair do treino apaga tudo. Nulo num caso de verdade.
+     */
+    treino: text('treino').$type<'mestre' | 'jogador'>(),
     criadoPor: text('criado_por')
       .notNull()
       .references(() => users.id),
