@@ -9,6 +9,11 @@ import {
   TABELA_FALHA_CRITICA,
   type EfeitoDeFalhaCritica,
 } from './falha-critica.ts';
+import {
+  aplicarPenalidades,
+  textoDaPenalidade,
+  type PenalidadeDeCondicao,
+} from './condicoes-no-combate.ts';
 import { montarTeste } from './ficha.ts';
 import { bonusDosItens } from './itens.ts';
 import {
@@ -43,6 +48,8 @@ export interface PedidoDeTesteOp2 {
   habilidades?: readonly string[] | undefined;
   /** Dados a mais que vêm da regra da ação, não do jogador (Força bruta ao Arrombar, #197). */
   extras?: readonly ExtraDeTeste[] | undefined;
+  /** Os passos que as condições do combate tiram (#237); o servidor calcula, a tela mostra. */
+  penalidades?: readonly PenalidadeDeCondicao[] | undefined;
 }
 
 /** O efeito da falha crítica, com o d4 da perda quando houve. */
@@ -89,6 +96,11 @@ export function prepararTeste(ficha: FichaOp2, pedido: PedidoDeTesteOp2): TesteP
     ajuda: pedido.ajuda ?? false,
   });
   const efeitos: string[] = [];
+
+  if (pedido.penalidades?.length) {
+    teste = aplicarPenalidades(teste, pedido.penalidades);
+    efeitos.push(...pedido.penalidades.map(textoDaPenalidade));
+  }
 
   for (const extra of pedido.extras ?? []) {
     teste = { ...teste, extras: [...teste.extras, extra] };

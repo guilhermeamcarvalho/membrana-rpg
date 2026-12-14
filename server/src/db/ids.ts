@@ -35,7 +35,9 @@ export type PrefixoDeId =
   /** Passagem entre cenas (#230). */
   | 'prt'
   /** Pedido do jogador para atravessar uma passagem (#230). */
-  | 'ppd';
+  | 'ppd'
+  /** Dano de fim de rodada esperando o mestre (#237). */
+  | 'dfr';
 
 export function novoId(prefixo: PrefixoDeId): string {
   return `${prefixo}_${gerar()}`;

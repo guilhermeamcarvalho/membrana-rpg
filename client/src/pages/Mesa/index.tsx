@@ -19,6 +19,7 @@ import { useMe } from '../../auth/sessao.tsx';
 import { linkDaCampanha } from '../../casos/formatos.ts';
 import type { Ponto } from '../../mesa/camera.ts';
 import { filtrarEventosDoChat } from '../../mesa/Chat.tsx';
+import { CombateDaMesa } from '../../mesa/CombateDaMesa.tsx';
 import { mesclarEventosRegistrados } from '../../mesa/estado.ts';
 import { enviarImagemDaMesa, nomeDoArquivoSemExtensao } from '../../mesa/imagens.ts';
 import { dentroDoMapa } from '../../mesa/interacao.ts';
@@ -1077,7 +1078,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   }
   const gaveta = celular && visao ? conteudoDaGaveta(visao) : null;
 
-  return (
+  const tela = (
     <div
       className={cx('mesa', celular && 'celular', foco && !celular && 'foco')}
       {...(alturaVisivel !== null && { style: { height: alturaVisivel } })}
@@ -1978,4 +1979,6 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
       )}
     </div>
   );
+  // Os painéis de teste leem o combate daqui (issue 237): as condições descem os dados físicos.
+  return <CombateDaMesa value={combate}>{tela}</CombateDaMesa>;
 }

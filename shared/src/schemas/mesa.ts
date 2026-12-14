@@ -15,6 +15,10 @@ import type {
 } from '../regras/op2/desafios.ts';
 import { IDS_DAS_PERICIAS_OP2, type PericiaOp2 } from '../regras/op2/pericias.ts';
 import type { EfeitoDaVida, EstadoDeSaude, MarcasDeMorte } from '../regras/op2/vida.ts';
+import type {
+  DuracoesDasCondicoes,
+  PenalidadeDeCondicao,
+} from '../regras/op2/condicoes-no-combate.ts';
 import type { TipoDeAcaoDoItem } from './itens.ts';
 import type { Dado } from '../regras/dados.ts';
 import type { ArmaOp2, CalculoMostrado, ReacaoOp2, RolagemDoAtaque } from '../regras/op2/ataque.ts';
@@ -479,13 +483,17 @@ const diceRoll = comando('dice.roll', {
 });
 
 // Testes da ficha passando pela mesa: o mesmo pedido das rotas HTTP, com o personagem.
+// No combate, as condições do personagem pesam no teste (#237); só o mestre deixa alguma de fora.
+const ignorarNoTeste = z.array(z.string().min(1).max(40)).max(20).optional();
 const testResolve = esquemaPedidoDeTeste.extend({
   type: z.literal('test.resolve'),
   personagemId: id,
+  ignorarCondicoes: ignorarNoTeste,
 });
 const testReport = esquemaTesteInformado.extend({
   type: z.literal('test.report'),
   personagemId: id,
+  ignorarCondicoes: ignorarNoTeste,
 });
 
 /** A DT nunca é automática: num teste rolado sem ela, o mestre a define depois de ver o total. */
@@ -537,6 +545,15 @@ const chatSend = comando('chat.send', {
   narracao: z.boolean().optional(),
 });
 
+/** Quando a condição sai sozinha (#237); sem duração guardada, só o mestre tira. */
+const esquemaDuracaoDaCondicao = z.discriminatedUnion('tipo', [
+  z.object({ tipo: z.literal('manual') }).strict(),
+  z.object({ tipo: z.literal('rodadas'), ateRodada: z.int().min(1).max(9999) }).strict(),
+  z.object({ tipo: z.literal('proxima-acao') }).strict(),
+  z.object({ tipo: z.literal('proximo-ataque'), ateRodada: z.int().min(1).max(9999) }).strict(),
+]);
+const esquemaDuracoes = z.record(z.string().min(1).max(40), esquemaDuracaoDaCondicao);
+
 const camposDoParticipante = {
   id: id,
   tipo: z.enum(['jogador', 'npc']),
@@ -547,6 +564,7 @@ const camposDoParticipante = {
   oculto: z.boolean().default(false),
   incapacitado: z.boolean().default(false),
   condicoes: z.array(z.string().min(1).max(40)).max(20).default([]),
+  duracoes: esquemaDuracoes.optional(),
   /** Ameaça do Escudo de onde vieram PV, PD e proteção (#234). */
   ameacaId: id.nullable().optional(),
   // PV e PD da ameaça; para personagem de jogador, o servidor lê da ficha e ignora estes.
@@ -625,6 +643,11 @@ const combatUpdateParticipant = comando('combat.updateParticipant', {
   oculto: z.boolean().optional(),
   incapacitado: z.boolean().optional(),
   condicoes: z.array(z.string().min(1).max(40)).max(20).optional(),
+  /**
+   * A duração de cada condição (#237). Condição nova sem duração aqui ganha a do livro; com
+   * `manual`, fica até o mestre tirar.
+   */
+  duracoes: esquemaDuracoes.optional(),
 });
 const combatReorder = comando('combat.reorder', {
   ordem: z.array(id).min(1).max(50),
@@ -675,6 +698,8 @@ const gastosDaRolagem = {
   habilidades: z.array(z.string().trim().min(1).max(40)).max(2).optional(),
   /** Os dados da rolagem, do modal (rolados no app ou na mão); o servidor só aplica a regra. */
   dados: esquemaDadosInformados.optional(),
+  /** Só o mestre: condições que não pesam nesta rolagem (#237). */
+  ignorarCondicoes: ignorarNoTeste,
 };
 const combatAttackDeclare = comando('combat.attackDeclare', {
   atacanteId: id,
@@ -707,6 +732,10 @@ const combatAttackApply = comando('combat.attackApply', {
   valor: z.int().min(0).max(999).optional(),
 });
 const combatAttackCancel = comando('combat.attackCancel', { ataqueId: id });
+/** O mestre aplica um dano de fim de rodada sugerido (#237, modo assistido). */
+const combatOngoingApply = comando('combat.ongoingApply', { id });
+/** O mestre dispensa os danos de fim de rodada sugeridos (#237); com `id`, só aquele. */
+const combatOngoingDismiss = comando('combat.ongoingDismiss', { id: id.optional() });
 
 const boardPing = comando('board.ping', {
   x: coordenada,
@@ -852,6 +881,8 @@ export const esquemaComando = z.discriminatedUnion(
     combatAttackReact,
     combatAttackApply,
     combatAttackCancel,
+    combatOngoingApply,
+    combatOngoingDismiss,
     ritualCast,
     boardPing,
     groupRequestTest,
@@ -1159,6 +1190,8 @@ export interface ParticipanteDoCombate {
   oculto: boolean;
   incapacitado: boolean;
   condicoes: string[];
+  /** Quando cada condição sai sozinha (#237); sem a entrada, só o mestre tira. */
+  duracoes?: DuracoesDasCondicoes | undefined;
   /** A ameaça do Escudo de onde veio a ficha (#234). */
   ameacaId?: string | null | undefined;
   /**
@@ -1212,6 +1245,8 @@ export interface AtaqueNoCombate {
   habilidades?: string[];
   /** Os dados de quem ataca esperam a reação. Só o servidor e o mestre veem. */
   dados?: DadosInformados;
+  /** Os passos que as condições tiram de quem ataca, fixados ao declarar (#237). Só o servidor. */
+  penalidades?: PenalidadeDeCondicao[];
   /** Alvo indefeso no corpo a corpo ou à queima-roupa: acerta sem DT. */
   automatico?: boolean;
   /** Golpe em personagem que morre (corpo a corpo ou queima-roupa): acertando, mata na hora. */
@@ -1272,6 +1307,31 @@ export interface EstadoDoCombate {
   ataque?: AtaqueNoCombate | null;
   /** O desfecho do último ataque, para o cartão do resultado; sai quando outro é declarado. */
   ultimoAtaque?: UltimoAtaque | null;
+  /**
+   * Modo assistido (#237): o dano de Sangrando e Em chamas do fim da rodada, esperando o mestre
+   * aplicar ou dispensar. Some na virada seguinte. Só o mestre recebe.
+   */
+  danoContinuo?: DanoDeFimDeRodada[];
+}
+
+/** Uma condição que mudou sozinha, para o registro da mesa (#237). */
+export interface MudancaDeCondicao {
+  participanteId: string;
+  nome: string;
+  condicaoId: string;
+  /** `venceu`: a duração acabou; `perdeu-a-acao`: Paralisado levou a ação; `sofreu-o-ataque`: Surpreendido. */
+  motivo: 'venceu' | 'perdeu-a-acao' | 'sofreu-o-ataque';
+}
+
+/** Um dano de fim de rodada sugerido ao mestre (#237). */
+export interface DanoDeFimDeRodada {
+  id: string;
+  participanteId: string;
+  nome: string;
+  condicao: 'sangrando' | 'em-chamas';
+  /** Sangrando: 1. Em chamas: o d6 rolado pelo servidor. */
+  valor: number;
+  rodada: number;
 }
 
 /**
@@ -1731,6 +1791,8 @@ export type EventoDaMesaSemSeq =
       esgotamento?: { d12: number; nome: string; efeito: string };
     }
   | { type: 'combat.vitalsUndone'; registroId: string; participanteId: string; nome: string }
+  /** As condições mudaram sozinhas (#237): venceram, levaram a ação, saíram depois do ataque. */
+  | { type: 'combat.conditionsChanged'; mudancas: MudancaDeCondicao[] }
   /**
    * Um ataque foi resolvido (#235): quem atacou quem, com o quê, as rolagens, a reação e o cálculo
    * do dano. `aplicado` diz se o dano já entrou (modo automático) ou espera o mestre.

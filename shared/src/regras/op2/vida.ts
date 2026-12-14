@@ -51,7 +51,9 @@ export type EfeitoDaVida =
   /** 3 sucessos, ou Medicina DT 10 de um aliado. */
   | 'estabilizou'
   /** 3 falhas, ou um golpe de propósito em quem morria. */
-  | 'morreu';
+  | 'morreu'
+  /** Uma cura tirou o Sangrando (#237). */
+  | 'estancou';
 
 export interface AjusteDaVida<T extends VidaNoCombate> {
   vida: T;
@@ -112,6 +114,8 @@ const caidoVivo = (alvo: VidaNoCombate) => alvo.tipo === 'jogador' && alvo.pv ==
 export interface OpcoesDoAjuste {
   /** Golpe corpo a corpo ou tiro à queima-roupa dado de propósito: em quem morre, mata na hora. */
   execucao?: boolean;
+  /** A automação do combate está ligada: qualquer cura de PV tira o Sangrando (#237). */
+  estancaSangramento?: boolean;
 }
 
 /** Soma `delta` ao PV ou PD (entre 0 e o máximo) e aplica as condições automáticas. */
@@ -168,6 +172,16 @@ export function ajustarVida<T extends VidaNoCombate>(
       vida.condicoes = sem(vida.condicoes, 'perturbado');
       efeitos.push('recomposto');
     }
+  }
+
+  if (
+    campo === 'pv' &&
+    delta > 0 &&
+    opcoes.estancaSangramento &&
+    vida.condicoes.includes('sangrando')
+  ) {
+    vida.condicoes = sem(vida.condicoes, 'sangrando');
+    efeitos.push('estancou');
   }
 
   return { vida, aplicado: depois - antes, efeitos, pedeEsgotamento };

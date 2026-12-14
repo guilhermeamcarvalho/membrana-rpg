@@ -92,6 +92,23 @@ describe('testarPericia', () => {
     expect(r.resultado.veredito).toBe('sucesso');
   });
 
+  it('as condições descem os passos e aparecem nos efeitos', () => {
+    const r = testarPericia(
+      fichaDoDavi(),
+      {
+        periciaId: 'maquinas',
+        dt: 7,
+        penalidades: [
+          { condicaoId: 'exposto', nome: 'Exposto', passos: -1, dado: 'pericia' },
+          { condicaoId: 'agarrado', nome: 'Agarrado', passos: -1, dado: 'pericia' },
+        ],
+      },
+      rolagens([5, 6], [5, 6]),
+    );
+    expect(r.teste).toMatchObject({ atributo: 'd6', pericia: 'd6' });
+    expect(r.efeitos).toEqual(['Exposto: −1 passo.', 'Agarrado: −1 passo.']);
+  });
+
   it('falha do Executor em Físico enche Ímpeto (Mente não); Analista enche Plano em Mente', () => {
     const rFisico = testarPericia(
       fichaDoDavi(),

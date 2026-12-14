@@ -244,6 +244,8 @@ function participanteParaJogador(
     oculto: p.oculto,
     incapacitado: p.incapacitado,
     condicoes: p.condicoes,
+    // Quanto falta para a condição sair (#237): todos veem, como a própria condição.
+    ...(p.duracoes && { duracoes: p.duracoes }),
     // Morrer é à vista de todos: a mesa acompanha a luta pela vida.
     ...(p.morrendo && { morrendo: p.morrendo }),
     ...(p.morto && { morto: true }),
@@ -568,6 +570,15 @@ function projetarParaJogador(
       const combate = combatParaJogador(quem, depois.combate ?? antes.combate, depois);
       const visto = desfechoParaJogador(quem, evento, combate?.participantes ?? []);
       return visto ? [visto] : [];
+    }
+
+    // As condições que mudaram sozinhas: só as de quem o jogador vê.
+    case 'combat.conditionsChanged': {
+      const visiveis = combatParaJogador(quem, depois.combate, depois)?.participantes ?? [];
+      const mudancas = evento.mudancas.filter((m) =>
+        visiveis.some((p) => p.id === m.participanteId),
+      );
+      return mudancas.length > 0 ? [{ ...evento, mudancas }] : [];
     }
 
     // Do participante que o jogador não vê, nada; de quem não é dele, sem os números.

@@ -28,6 +28,7 @@ const TIPOS_REGISTRADOS: ReadonlySet<TipoDeEvento> = new Set([
   'combat.ended',
   'combat.vitalsChanged',
   'combat.vitalsUndone',
+  'combat.conditionsChanged',
   'combat.attackResolved',
   'item.used',
   'ritual.performed',
@@ -288,6 +289,7 @@ export function aplicarEvento(mesa: MesaNoCliente, evento: EventoDaMesa): MesaNo
     case 'combat.ended':
     case 'combat.vitalsChanged':
     case 'combat.vitalsUndone':
+    case 'combat.conditionsChanged':
     case 'combat.attackResolved':
       return { ...mesa, seq, eventos };
     case 'session.started':

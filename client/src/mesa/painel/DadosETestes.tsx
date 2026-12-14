@@ -45,6 +45,7 @@ import {
 } from '../../ui/index.ts';
 import { useDadosDoMestre } from '../dadosDoMestre.ts';
 import { ChipsDeGastos } from '../GastosDaRolagem.tsx';
+import { penalidadesDoTesteNaMesa, useCombateDaMesa } from '../CombateDaMesa.tsx';
 
 const DADOS_RAPIDOS = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'] as const;
 
@@ -124,6 +125,8 @@ function TestesDoPersonagem({
   const [armados, setArmados] = useState<Armados>(NADA_ARMADO);
   const [testando, setTestando] = useState(false);
   const [fisico, setFisico] = useState<PericiaOp2 | null>(null);
+  // No combate, as condições descem o dado que os dados físicos pedem (issue 237).
+  const combate = useCombateDaMesa();
   const [erroFisico, setErroFisico] = useState<string | null>(null);
   const [busca, setBusca] = useState('');
   const [escolhida, setEscolhida] = useState<PericiaOp2>(PERICIAS_OP2[0].id);
@@ -352,7 +355,11 @@ function TestesDoPersonagem({
               <ModalDadosFisicos
                 key={fisico}
                 ficha={ficha}
-                pedido={{ ...previaFisica.pedido, dt }}
+                pedido={{
+                  ...previaFisica.pedido,
+                  dt,
+                  penalidades: penalidadesDoTesteNaMesa(combate, personagem.id, fisico),
+                }}
                 enviando={testando}
                 erro={erroFisico}
                 ocultarVeredito={!dadosDoMestre}

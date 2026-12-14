@@ -2,6 +2,10 @@
 // O Registro e a janela de resolução do mestre usam os mesmos textos.
 import type { CalculoMostrado, ReacaoOp2, RolagemDoAtaque } from '@membrana/shared';
 
+/** " (Cego: −2 passos.)": as condições que tiraram passos da rolagem (issue 237). */
+const pesou = (r: RolagemDoAtaque) =>
+  r.penalidades?.length ? ` (${r.penalidades.join(' ')})` : '';
+
 /** "Ataque 14 contra esquiva 9" ou "Ataque 9 contra DT 7". */
 export function textoDasRolagens(item: {
   ataque: RolagemDoAtaque;
@@ -11,11 +15,11 @@ export function textoDasRolagens(item: {
   automatico?: boolean | undefined;
 }): string {
   const critico = item.ataque.veredito === 'critico' ? ' (crítico)' : '';
-  const ataque = `Ataque ${String(item.ataque.total)}${critico}`;
+  const ataque = `Ataque ${String(item.ataque.total)}${critico}${pesou(item.ataque)}`;
   if (item.automatico) return `${ataque} · acerto automático (alvo indefeso)`;
   if (item.defesa) {
     const nome = item.reacao === 'revidar' ? 'revide' : 'esquiva';
-    return `${ataque} contra ${nome} ${String(item.defesa.total)}`;
+    return `${ataque} contra ${nome} ${String(item.defesa.total)}${pesou(item.defesa)}`;
   }
   return item.dt === null ? ataque : `${ataque} contra DT ${String(item.dt)}`;
 }

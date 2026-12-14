@@ -5,15 +5,20 @@
 // Fora da própria vez, o jogador não anda nem investiga; testar continua livre, porque é como ele
 // reage (esquivar, resistir). Ações menores e reações não passam pelo app. O mestre nunca é barrado,
 // e quem não está no combate também não.
+//
+// As condições travam o turno com a automação ligada (#237): Agarrado não se move; Inconsciente não
+// age nem se move; Lento faz só um dos dois, a ação importante ou o movimento.
 import {
   MOVIMENTO_POR_TURNO,
   podeConduzirMesa,
   TURNO_NOVO,
+  travasDoTurno,
   type EstadoDoCombate,
   type EventoDaMesaSemSeq,
   type ParticipanteDoCombate,
   type TokenNaMesa,
 } from '@membrana/shared';
+import { automacaoLigada } from './condicoes.ts';
 import { Recusa, type Contexto } from './contexto.ts';
 
 /** Folga do movimento, em quadrados: o token solto no meio da casa não pode custar a jogada. */
@@ -37,25 +42,56 @@ function ehDoJogador(ctx: Contexto, p: ParticipanteDoCombate): boolean {
 function situacao(
   ctx: Contexto,
   escolher: (p: ParticipanteDoCombate) => boolean,
-): { tipo: 'fora' } | { tipo: 'esperando' } | { tipo: 'na-vez'; combate: EstadoDoCombate } {
+):
+  | { tipo: 'fora' }
+  | { tipo: 'esperando' }
+  | { tipo: 'na-vez'; combate: EstadoDoCombate; daVez: ParticipanteDoCombate } {
   if (podeConduzirMesa(ctx.quem, ctx.campanha)) return { tipo: 'fora' };
   const combate = combateAtivo(ctx);
   if (!combate) return { tipo: 'fora' };
   const meus = combate.participantes.filter((p) => ehDoJogador(ctx, p) && escolher(p));
   if (meus.length === 0) return { tipo: 'fora' };
   const daVez = combate.participantes[combate.turnoIndex];
-  return daVez && meus.includes(daVez) ? { tipo: 'na-vez', combate } : { tipo: 'esperando' };
+  return daVez && meus.includes(daVez) ? { tipo: 'na-vez', combate, daVez } : { tipo: 'esperando' };
 }
 
 /** Escolhe o participante pelo personagem; sem personagem, vale qualquer um do jogador. */
 const peloPersonagem = (personagemId: string | null | undefined) => (p: ParticipanteDoCombate) =>
   !personagemId || p.personagemId === null || p.personagemId === personagemId;
 
-function marcarAcaoImportante(ctx: Contexto, combate: EstadoDoCombate): EventoDaMesaSemSeq[] {
+/** As condições deixam usar a ação importante? Recusa se não. */
+function conferirCondicoesNaAcao(combate: EstadoDoCombate, daVez: ParticipanteDoCombate) {
+  if (!automacaoLigada(combate)) return;
+  const travas = travasDoTurno(daVez.condicoes);
+  if (travas.semAcao) throw new Recusa(`${daVez.nome} está Inconsciente: não age.`);
+  if (travas.lento && (combate.turno ?? TURNO_NOVO).inicio !== null) {
+    throw new Recusa('Lento: quem andou neste turno não usa a ação importante.');
+  }
+}
+
+/** As condições deixam o token andar? Recusa se não. */
+function conferirCondicoesNoMovimento(combate: EstadoDoCombate, daVez: ParticipanteDoCombate) {
+  if (!automacaoLigada(combate)) return;
+  const travas = travasDoTurno(daVez.condicoes);
+  if (travas.semMovimento) {
+    const qual = daVez.condicoes.includes('inconsciente') ? 'Inconsciente' : 'Agarrado';
+    throw new Recusa(`${daVez.nome} está ${qual}: não se move.`);
+  }
+  if (travas.lento && (combate.turno ?? TURNO_NOVO).acaoImportante) {
+    throw new Recusa('Lento: quem usou a ação importante neste turno não se move.');
+  }
+}
+
+function marcarAcaoImportante(
+  ctx: Contexto,
+  combate: EstadoDoCombate,
+  daVez: ParticipanteDoCombate,
+): EventoDaMesaSemSeq[] {
   const turno = combate.turno ?? TURNO_NOVO;
   if (turno.acaoImportante) {
     throw new Recusa('Você já usou a ação importante deste turno. Mova-se ou encerre o turno.');
   }
+  conferirCondicoesNaAcao(combate, daVez);
   const atualizado: EstadoDoCombate = { ...combate, turno: { ...turno, acaoImportante: true } };
   ctx.estado.combate = atualizado;
   return [{ type: 'combat.updated', combate: atualizado }];
@@ -71,7 +107,7 @@ export function gastarAcaoImportante(
   if (s.tipo === 'esperando') {
     throw new Recusa('Não é o seu turno. Espere a sua vez no combate.');
   }
-  return marcarAcaoImportante(ctx, s.combate);
+  return marcarAcaoImportante(ctx, s.combate, s.daVez);
 }
 
 /**
@@ -94,6 +130,7 @@ export function gastarTentativaDeDestrancar(
   if (feitas === 0 && turno.acaoImportante) {
     throw new Recusa('Você já usou a ação importante deste turno. Mova-se ou encerre o turno.');
   }
+  if (feitas === 0) conferirCondicoesNaAcao(combate, s.daVez);
   if (feitas >= limite) {
     throw new Recusa(
       `No combate, você faz até ${String(limite)} ${limite === 1 ? 'tentativa' : 'tentativas'} de destrancar por rodada. Tente de novo no próximo turno.`,
@@ -113,7 +150,7 @@ export function gastarTentativaDeDestrancar(
  */
 export function gastarAcaoDoTeste(ctx: Contexto, personagemId: string): EventoDaMesaSemSeq[] {
   const s = situacao(ctx, peloPersonagem(personagemId));
-  return s.tipo === 'na-vez' ? marcarAcaoImportante(ctx, s.combate) : [];
+  return s.tipo === 'na-vez' ? marcarAcaoImportante(ctx, s.combate, s.daVez) : [];
 }
 
 /**
@@ -134,6 +171,7 @@ export function conferirMovimentoNoTurno(
     throw new Recusa('Não é o seu turno. Espere a sua vez para mover o token.');
   }
   const { combate } = s;
+  conferirCondicoesNoMovimento(combate, s.daVez);
   const turno = combate.turno ?? TURNO_NOVO;
   const inicio = turno.inicio ?? { x: token.x, y: token.y };
   const celula = ctx.estado.mapa?.grade.celula ?? 0;

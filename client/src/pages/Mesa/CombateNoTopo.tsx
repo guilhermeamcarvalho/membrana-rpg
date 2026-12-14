@@ -311,6 +311,7 @@ export function CombateNoTopo({
           combate={combate}
           ataque={ataque}
           enviar={enviar}
+          mestre={mestre}
           ficha={souOAlvo ? ficha : null}
         />
       )}

@@ -312,3 +312,90 @@ describe('0 PV: lutando pela vida (v1.2)', () => {
     expect(screen.queryByRole('button', { name: /Lutar pela vida/ })).toBeNull();
   });
 });
+
+describe('condições vivas (issue 237)', () => {
+  it('a etiqueta diz quanto falta e explica a condição', () => {
+    montar('jogador', [
+      {
+        ...BASE,
+        condicoes: ['exposto', 'sangrando', 'surpreendido'],
+        duracoes: {
+          exposto: { tipo: 'rodadas', ateRodada: 2 },
+          surpreendido: { tipo: 'proximo-ataque', ateRodada: 1 },
+        },
+      },
+    ]);
+    const exposto = screen.getByText('Exposto · 2 rod.');
+    expect(exposto.getAttribute('title')).toMatch(/−1 passo em tudo\..*Faltam 2 rodadas/s);
+    expect(screen.getByText('Sangrando').getAttribute('title')).toMatch(/Perde 1 PV/);
+    expect(screen.getByText('Surpreendido · 1º ataque')).toBeTruthy();
+  });
+
+  it('o mestre aplica condições pelo ⋯, com a duração de cada uma', () => {
+    const enviar = montar('mestre', [{ ...BASE, condicoes: ['caido'] }], { rodada: 3 });
+    fireEvent.click(screen.getByRole('button', { name: 'Ações de Zumbi' }));
+    fireEvent.click(
+      within(screen.getByRole('menu', { name: 'Ações de Zumbi' })).getByRole('menuitem', {
+        name: 'Condições…',
+      }),
+    );
+    const janela = screen.getByRole('dialog', { name: 'Condições de Zumbi' });
+    expect(within(janela).getByRole('checkbox', { name: /Caído/ })).toHaveProperty('checked', true);
+    fireEvent.click(within(janela).getByRole('checkbox', { name: /Caído/ }));
+    fireEvent.click(within(janela).getByRole('checkbox', { name: /Exposto/ }));
+    fireEvent.click(within(janela).getByRole('checkbox', { name: /Lento/ }));
+    fireEvent.change(within(janela).getByRole('combobox', { name: 'Duração de Lento' }), {
+      target: { value: '2' },
+    });
+    fireEvent.click(within(janela).getByRole('button', { name: 'Salvar' }));
+    expect(enviar).toHaveBeenLastCalledWith({
+      type: 'combat.updateParticipant',
+      id: 'p_zumbi',
+      condicoes: ['exposto', 'lento'],
+      duracoes: { lento: { tipo: 'rodadas', ateRodada: 4 } },
+    });
+  });
+
+  it('assistido: o mestre aplica ou dispensa o dano de fim de rodada', () => {
+    const enviar = montar('mestre', [BASE], {
+      rodada: 2,
+      danoContinuo: [
+        {
+          id: 'dfr_1',
+          participanteId: 'p_zumbi',
+          nome: 'Zumbi',
+          condicao: 'sangrando',
+          valor: 1,
+          rodada: 1,
+        },
+        {
+          id: 'dfr_2',
+          participanteId: 'p_zumbi',
+          nome: 'Zumbi',
+          condicao: 'em-chamas',
+          valor: 4,
+          rodada: 1,
+        },
+      ],
+    });
+    const fila = screen.getByRole('region', { name: 'Fim da rodada 1' });
+    expect(within(fila).getByText('Zumbi · Em chamas · −4 PV')).toBeTruthy();
+    fireEvent.click(within(fila).getByRole('button', { name: 'Aplicar Em chamas em Zumbi' }));
+    expect(enviar).toHaveBeenLastCalledWith({ type: 'combat.ongoingApply', id: 'dfr_2' });
+    fireEvent.click(within(fila).getByRole('button', { name: 'Dispensar' }));
+    expect(enviar).toHaveBeenLastCalledWith({ type: 'combat.ongoingDismiss' });
+  });
+});
+
+describe('avisos das condições no turno (issue 237)', () => {
+  it('Apavorado avisa que a ação é para se afastar; Lento, que é uma coisa ou outra', () => {
+    montar('jogador', [
+      { ...BASE, tipo: 'jogador', donoId: 'usr_bia', condicoes: ['apavorado', 'lento'] },
+    ]);
+    const vez = screen.getByRole('status');
+    expect(within(vez).getByText(/Apavorado: use a ação importante para se afastar/)).toBeTruthy();
+    expect(
+      within(vez).getByText(/Lento: neste turno, a ação importante ou o movimento/),
+    ).toBeTruthy();
+  });
+});

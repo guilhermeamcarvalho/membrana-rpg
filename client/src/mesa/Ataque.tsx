@@ -5,6 +5,7 @@
 import { useState, type ReactNode } from 'react';
 import {
   alcanceDoAtaque,
+  aplicarPenalidades,
   armaDoGolpe,
   DESARMADO,
   DT_ATAQUE_BLOQUEADO,
@@ -14,9 +15,12 @@ import {
   ErroDeRegra,
   nomeDaPericia,
   NOMES_DAS_REACOES,
+  penalidadesContraOAlvo,
+  penalidadesDasCondicoes,
   periciaDaReacao,
   prepararTeste,
   testeDeAmeaca,
+  textoDaPenalidade,
   type ArmaOp2,
   type AtaqueNoCombate,
   type ComandoDaMesa,
@@ -25,6 +29,7 @@ import {
   type FichaOp2,
   type ModoDeAutomacao,
   type ParticipanteDoCombate,
+  type PenalidadeDeCondicao,
   type PericiaOp2,
   type ReacaoOp2,
   type RespostaDoComando,
@@ -37,6 +42,7 @@ import {
   Field,
   Input,
   Modal,
+  Note,
   ModalDaRolagem,
   Select,
   useToast,
@@ -95,17 +101,59 @@ function testeDaRolagem(
   fonte: FonteDosDados,
   periciaId: PericiaOp2,
   gastos: ReturnType<typeof gastosDaRolagem>,
+  penalidades: readonly PenalidadeDeCondicao[] = [],
 ): TesteOp2 | null {
   if (fonte.tipo === 'escudo' && participante.ficha) {
-    return testeDeAmeaca(participante.ficha, periciaId, null);
+    return aplicarPenalidades(testeDeAmeaca(participante.ficha, periciaId, null), penalidades);
   }
   if (fonte.tipo !== 'ficha') return null;
   try {
-    return prepararTeste(fonte.ficha, { periciaId, dt: null, ...gastos }).teste;
+    return prepararTeste(fonte.ficha, { periciaId, dt: null, ...gastos, penalidades }).teste;
   } catch (erro) {
     if (erro instanceof ErroDeRegra) return null;
     throw erro;
   }
+}
+
+/**
+ * Os passos que as condições tiram desta rolagem (issue 237), na explicação do modal. O mestre pode
+ * desmarcar um para deixar a condição de fora desta vez; o jogador só vê.
+ */
+function PenalidadesDaRolagem({
+  penalidades,
+  ignoradas,
+  mestre,
+  aoMudar,
+}: {
+  penalidades: readonly PenalidadeDeCondicao[];
+  ignoradas: readonly string[];
+  mestre: boolean;
+  aoMudar: (ignoradas: string[]) => void;
+}) {
+  if (penalidades.length === 0) return null;
+  return (
+    <span className="rolagem-penalidades">
+      {penalidades.map((p) =>
+        mestre ? (
+          <Checkbox
+            key={p.nome}
+            label={textoDaPenalidade(p)}
+            checked={!ignoradas.includes(p.condicaoId)}
+            onChange={(e) => {
+              const fica = e.target.checked;
+              aoMudar(
+                fica ? ignoradas.filter((id) => id !== p.condicaoId) : [...ignoradas, p.condicaoId],
+              );
+            }}
+          />
+        ) : (
+          <span key={p.nome} className="rolagem-penalidade">
+            {textoDaPenalidade(p)}
+          </span>
+        ),
+      )}
+    </span>
+  );
 }
 
 /** O modal de rolagem de quem ataca ou reage: pela ficha (com a falha crítica) ou pelo Escudo. */
@@ -115,6 +163,8 @@ function PedirDados({
   periciaId,
   gastos,
   explicacao,
+  penalidades = [],
+  mestre = false,
   enviando,
   aoEnviar,
   aoCancelar,
@@ -124,20 +174,41 @@ function PedirDados({
   periciaId: PericiaOp2;
   gastos: ReturnType<typeof gastosDaRolagem>;
   explicacao: ReactNode;
+  /** O que as condições tiram desta rolagem (issue 237). */
+  penalidades?: readonly PenalidadeDeCondicao[];
+  mestre?: boolean;
   enviando: boolean;
-  aoEnviar: (dados: DadosInformados) => void;
+  /** Com as condições que o mestre deixou de fora. */
+  aoEnviar: (dados: DadosInformados, ignorar: string[]) => void;
   aoCancelar: () => void;
 }) {
-  const teste = testeDaRolagem(participante, fonte, periciaId, gastos);
+  const [ignoradas, setIgnoradas] = useState<string[]>([]);
+  const valendo = penalidades.filter((p) => !ignoradas.includes(p.condicaoId));
+  const teste = testeDaRolagem(participante, fonte, periciaId, gastos, valendo);
   if (!teste) return null;
+  const ignorar = [...new Set(ignoradas)].filter((id) =>
+    penalidades.some((p) => p.condicaoId === id),
+  );
   return (
     <ModalDaRolagem
       titulo={`${participante.nome} · ${nomeDaPericia(periciaId)}`}
-      explicacao={explicacao}
+      explicacao={
+        <>
+          {explicacao}
+          <PenalidadesDaRolagem
+            penalidades={penalidades}
+            ignoradas={ignoradas}
+            mestre={mestre}
+            aoMudar={setIgnoradas}
+          />
+        </>
+      }
       teste={teste}
       pedeFalhaCritica={fonte.tipo === 'ficha'}
       enviando={enviando}
-      aoEnviar={aoEnviar}
+      aoEnviar={(dados) => {
+        aoEnviar(dados, ignorar);
+      }}
       aoCancelar={aoCancelar}
     />
   );
@@ -287,7 +358,13 @@ export function ModalAtaque({
   const bonus = Number(bonusDano);
   const bonusValido = Number.isInteger(bonus) && bonus >= -20 && bonus <= 40;
 
-  async function atacar(dados?: DadosInformados) {
+  // As condições de quem ataca e o alvo Caído sob tiro tiram passos (issue 237).
+  const penalidades = [
+    ...penalidadesDasCondicoes(atacante.condicoes, { periciaId: periciaDoAtaque, ataque: true }),
+    ...(alvo ? penalidadesContraOAlvo(alvo.condicoes, { aDistancia: ehADistancia(arma) }) : []),
+  ];
+
+  async function atacar(dados?: DadosInformados, ignorar: string[] = []) {
     if (!alvo || !bonusValido) return;
     setEnviando(true);
     const r = await enviar({
@@ -299,6 +376,7 @@ export function ModalAtaque({
       ...(fraco && { fracoAoElemento: true }),
       ...(cobertura && ehADistancia(arma) && { cobertura: true }),
       ...gastosDaRolagem(ficha, periciaDoAtaque, armados),
+      ...(ignorar.length > 0 && { ignorarCondicoes: ignorar }),
       ...(dados && { dados }),
     });
     setEnviando(false);
@@ -321,8 +399,10 @@ export function ModalAtaque({
             ? `Ataque com ${arma.nome} contra ${alvo.nome}: ${nomeDaPericia(periciaDoAtaque)} contra a reação de ${alvo.nome} ou, sem reação, contra DT ${String(ehADistancia(arma) && cobertura ? DT_COBERTURA_PARCIAL : DT_ATAQUE_BLOQUEADO)}. Acertando, ${textoDoDano(arma)}.`
             : ''
         }
+        penalidades={penalidades}
+        mestre={mestre}
         enviando={enviando}
-        aoEnviar={(dados) => void atacar(dados)}
+        aoEnviar={(dados, ignorar) => void atacar(dados, ignorar)}
         aoCancelar={() => {
           setPedindoDados(false);
         }}
@@ -358,6 +438,10 @@ export function ModalAtaque({
       }
     >
       <div className="col" style={{ gap: 12 }}>
+        {/* As armas não dizem se são leves: o app lembra, a mesa decide (issue 237). */}
+        {atacante.condicoes.includes('agarrado') && (
+          <Note>Agarrado: só ataca com armas leves.</Note>
+        )}
         <Field
           label="Alvo"
           {...(alcance &&
@@ -516,12 +600,15 @@ export function JanelaDeReacao({
   ataque,
   enviar,
   ficha = null,
+  mestre = false,
 }: {
   open: boolean;
   onClose: () => void;
   combate: EstadoDoCombate;
   ataque: AtaqueNoCombate;
   enviar: Enviar;
+  /** O mestre pode deixar uma condição de fora da rolagem (issue 237). */
+  mestre?: boolean;
   /** A ficha de quem reage, para gastar Ímpeto e habilidades na rolagem (issue 236). */
   ficha?: FichaOp2 | null;
 }) {
@@ -539,13 +626,14 @@ export function JanelaDeReacao({
   const atacante = nome(ataque.atacanteId) ?? 'Alguém';
   const alvo = nome(ataque.alvoId) ?? 'o alvo';
 
-  async function reagir(reacao: ReacaoOp2, dados?: DadosInformados) {
+  async function reagir(reacao: ReacaoOp2, dados?: DadosInformados, ignorar: string[] = []) {
     setEnviando(reacao);
     const r = await enviar({
       type: 'combat.attackReact',
       ataqueId: ataque.id,
       reacao,
       ...gastosDaRolagem(ficha, periciaDaReacao(reacao), armados),
+      ...(ignorar.length > 0 && { ignorarCondicoes: ignorar }),
       ...(dados && { dados }),
     });
     setEnviando(null);
@@ -569,8 +657,13 @@ export function JanelaDeReacao({
             ? `Revide contra o ataque de ${atacante} (${ataque.arma.nome}): Luta contra Luta. Quem tiver o maior total fere o outro; o empate é seu.`
             : `Esquiva contra o ataque de ${atacante} (${ataque.arma.nome}): o ataque precisa passar o seu total de Acrobacia; o empate é seu.`
         }
+        penalidades={penalidadesDasCondicoes(quemReage.condicoes, {
+          periciaId: periciaPedida,
+          esquiva: pedindoDados === 'esquivar',
+        })}
+        mestre={mestre}
         enviando={enviando !== null}
-        aoEnviar={(dados) => void reagir(pedindoDados, dados)}
+        aoEnviar={(dados, ignorar) => void reagir(pedindoDados, dados, ignorar)}
         aoCancelar={() => {
           setPedindoDados(null);
         }}
