@@ -37,23 +37,9 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+/* O estilo da pílula é o global (ui.css); aqui só a altura, maior nos filtros das Casos. */
 button.chip {
   min-height: 32px;
-  background: transparent;
-  cursor: pointer;
-}
-button.chip:hover {
-  border-color: var(--line-3);
-  color: var(--text);
-}
-button.chip[aria-pressed='true'] {
-  border-color: var(--red-hi);
-  background: var(--red-a18);
-  color: var(--text-forte);
-}
-button.chip:focus-visible {
-  outline: 2px solid var(--red-hi);
-  outline-offset: 2px;
 }
 .casos-item {
   padding: var(--s3) 14px;

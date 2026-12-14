@@ -2657,7 +2657,10 @@ describe('gaveta sobre a mesa, seguir a vez e Modo Foco (issue 246)', () => {
       });
     });
 
-    fireEvent.click(within(escudo).getByRole('button', { name: /Zumbi/ }));
+    // A ameaça abre ali mesmo, em acordeão; a ficha rápida vem pelo "Ficha completa".
+    fireEvent.click(within(escudo).getByRole('button', { name: 'Zumbi' }));
+    expect(within(escudo).getByText('PV 8/8')).toBeDefined();
+    fireEvent.click(within(escudo).getByRole('button', { name: 'Ficha completa' }));
     const ameaca = await screen.findByRole('complementary', { name: 'Zumbi' });
     expect(within(ameaca).getByText('PV 8 · PD 4')).toBeDefined();
     fireEvent.click(within(ameaca).getByRole('button', { name: 'Voltar ao Escudo' }));

@@ -72,18 +72,34 @@
   background: var(--red-hover);
   border-color: var(--red-hover);
 }
+/* O fantasma com texto tem o fundo dos campos e uma borda fina: discreto, mas com cara de botão (só o
+   texto parecia rótulo). No hover, clareia o fundo e a borda. */
 .btn.ghost {
+  background: var(--field);
+  border-color: var(--line-2);
+  color: var(--text);
+}
+.btn.ghost:hover {
+  color: var(--text-forte);
+  border-color: var(--line-3);
+  background: var(--panel-2);
+}
+.btn.ghost:disabled:hover {
+  border-color: var(--line-2);
+  background: var(--field);
+}
+/* Só com ícone (fechar, editar, remover), segue limpo em repouso para não pesar nos cabeçalhos. */
+.btn.ghost.icon {
   background: transparent;
   border-color: transparent;
   color: var(--muted);
 }
-/* Sem borda em repouso; no hover, ganha o fundo e a borda de um botão para dizer que é clicável. */
-.btn.ghost:hover {
+.btn.ghost.icon:hover {
   color: var(--text-forte);
   border-color: transparent;
   background: var(--panel-3);
 }
-.btn.ghost:disabled:hover {
+.btn.ghost.icon:disabled:hover {
   background: transparent;
 }
 .btn.danger:hover:not(:disabled) {
@@ -527,6 +543,37 @@ input.fld.paper:-webkit-autofill:focus {
   border-radius: var(--r-full);
   font: 600 var(--t-sm) var(--f-ui);
   color: var(--muted);
+}
+/* A pílula clicável (filtros, escolhas, quem recebe): fundo de campo e borda fina em repouso, e a
+   escolhida com o vermelho do botão principal. Vale em todas as telas; nenhuma precisa remendar. */
+button.chip {
+  background: var(--field);
+  color: var(--text);
+  cursor: pointer;
+}
+button.chip:hover:not(:disabled):not(.on):not([aria-pressed='true']) {
+  border-color: var(--line-3);
+  background: var(--panel-2);
+  color: var(--text-forte);
+}
+button.chip.on,
+button.chip[aria-pressed='true'] {
+  border-color: var(--red);
+  background: var(--red-a18);
+  color: var(--text-forte);
+}
+button.chip.on:hover:not(:disabled),
+button.chip[aria-pressed='true']:hover:not(:disabled) {
+  border-color: var(--red-hover);
+  background: var(--red-a35);
+}
+button.chip:focus-visible {
+  outline: 2px solid var(--red-hi);
+  outline-offset: 2px;
+}
+button.chip:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .dot {
   display: inline-block;

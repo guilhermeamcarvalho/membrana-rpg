@@ -586,25 +586,6 @@
   gap: 6px;
 }
 
-.prontos-categorias .chip {
-  border: 1px solid var(--line-2);
-  background: var(--panel-2);
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.prontos-categorias .chip:hover:not(.on) {
-  border-color: var(--line-3);
-  background: var(--panel-3);
-  color: var(--text-forte);
-}
-
-.prontos-categorias .chip.on {
-  border-color: var(--red);
-  background: var(--red-a18);
-  color: var(--text);
-}
-
 .prontos-grade {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -2955,42 +2936,229 @@
   overflow: auto;
 }
 
-/* Com a gaveta aberta, os controles de zoom passam para o lado dela. */
-.mesa-palco:has(.mesa-gaveta) .zoom {
+/* A gaveta de altura inteira (a ficha) cobriria o zoom: ele passa para o lado dela. A compacta
+   (o mini-Escudo) só flutua sobre o mapa e não mexe em nada: o zoom fica onde está. */
+.mesa-palco:has(.mesa-gaveta:not(.compacta)) .zoom {
   right: calc(var(--gaveta-l) + 26px);
 }
 
-.mini-escudo-item {
+/* A gaveta compacta (o mini-Escudo): estreita e só tão alta quanto o conteúdo, flutuando sobre o
+   mapa sem empurrar nada. Para antes da barra de zoom (5 botões, 152px, a 14px do fundo), que fica
+   sempre no mesmo lugar. O cabeçalho e as abas ficam fixos; só o corpo rola. */
+.mesa-gaveta.compacta {
+  bottom: auto;
+  width: min(340px, calc(100% - 24px));
+  max-height: min(75vh, calc(100% - 12px - 14px - 152px - 10px));
+}
+
+/* Arrastável: o cabeçalho é a alça (o toque arrasta a gaveta, não rola a página). */
+.mesa-gaveta-h.alca {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.mesa-gaveta-h.alca:active {
+  cursor: grabbing;
+}
+
+/* Movida para o meio do mapa, ganha uma sombra mais funda para se destacar dele. */
+.mesa-gaveta.movida {
+  box-shadow: var(--shadow-lg, var(--shadow-md));
+}
+
+.mesa-gaveta.compacta .mesa-gaveta-h {
+  padding: 6px 8px 6px 14px;
+  border-bottom: 0;
+}
+
+.mesa-gaveta.compacta .mesa-gaveta-b {
+  flex: 0 1 auto;
+  padding: 10px 12px 12px;
+}
+
+.mesa-gaveta-acoes {
   display: flex;
-  gap: 8px;
+  flex: none;
+  gap: 2px;
   align-items: center;
-  min-height: 36px;
-  padding: 0 10px;
-  border: 1px solid var(--line-2);
-  border-radius: var(--r);
+}
+
+.mesa-gaveta-link {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: var(--r-sm);
+  color: var(--muted);
+  font: 500 var(--t-xs) var(--f-ui);
+  text-decoration: none;
+}
+
+.mesa-gaveta-link:hover,
+.mesa-gaveta-link:focus-visible {
+  color: var(--text-forte);
   background: var(--panel-2);
+}
+
+.mesa-gaveta-abas {
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line-2);
+}
+
+.mesa-gaveta-abas .tabs {
+  border-bottom: 0;
+}
+
+.mini-escudo {
+  gap: 14px;
+}
+
+.mini-escudo-secao {
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Uma linha da gaveta: o nome ocupa o que sobra; os controles ficam à direita. */
+.mini-escudo-linha {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 32px;
+}
+
+.mini-escudo-nome {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
   color: var(--text);
   font: 500 var(--t-sm) var(--f-ui);
   text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.mini-escudo-nome {
   cursor: pointer;
 }
 
-.mini-escudo-item:hover,
-.mini-escudo-item:focus-visible {
-  border-color: var(--line-3);
+button.mini-escudo-nome:hover,
+button.mini-escudo-nome:focus-visible {
+  color: var(--text-forte);
+}
+
+.mini-escudo-nome.muted {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.mini-escudo-ameaca {
+  padding: 0 4px 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r);
+}
+
+.mini-escudo-ameaca:hover,
+.mini-escudo-ameaca.aberta {
+  border-color: var(--line-2);
+  background: var(--panel-2);
+}
+
+.mini-escudo-detalhe {
+  gap: 6px;
+  padding: 2px 0 10px;
+}
+
+/* A nota tática fica curta: duas linhas no máximo. */
+.mini-escudo-nota {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.mini-escudo-ficha {
+  align-self: flex-start;
+}
+
+/* O − valor + compacto e bem delimitado (PV das ameaças, relógios). */
+.mini-escudo-passos {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--panel);
+}
+
+.mini-escudo-passos button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 600 var(--t-sm) var(--f-ui);
+  cursor: pointer;
+}
+
+.mini-escudo-passos button + button {
+  border-left: 1px solid var(--line-2);
+}
+
+.mini-escudo-passos button:hover:not(:disabled),
+.mini-escudo-passos button:focus-visible {
   background: var(--panel-3);
   color: var(--text-forte);
 }
 
-.mini-escudo-item span:first-of-type {
-  flex: 1;
+.mini-escudo-passos button:disabled {
+  color: var(--muted-2);
+  cursor: default;
+}
+
+.mini-escudo-pv {
+  padding: 0 6px;
+  border-right: 1px solid var(--line-2);
+  border-left: 1px solid var(--line-2);
+  font: 500 var(--t-xs) var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .mini-escudo-relogio {
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 10px;
+  grid-template-columns: 28px minmax(0, 1fr) auto auto;
+  gap: 8px;
   align-items: center;
+  min-height: 32px;
+}
+
+.mini-escudo-relogio .escudo-relogio-svg {
+  width: 28px;
+  height: 28px;
+}
+
+.mini-escudo-relogio-titulo {
+  overflow: hidden;
+  font: 500 var(--t-sm) var(--f-ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini-escudo-olho {
+  color: var(--muted);
+}
+
+.mini-escudo-olho.on {
+  color: var(--gold);
 }
 
 /* O mostrador do relógio é o do Escudo, que tem o CSS na página dele. */

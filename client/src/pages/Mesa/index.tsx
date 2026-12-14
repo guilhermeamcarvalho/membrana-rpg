@@ -1607,6 +1607,10 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               caso={detalhe}
               ameacas={ameacasDoEscudo}
               personagens={personagens}
+              versaoPersonagens={mesa.versaoPersonagens}
+              pistas={visao.pistas.filter((p) => 'notaMestre' in p)}
+              enviar={enviar}
+              aoAbrirPista={abrirPistaDaGuia}
               aoAbrir={setGavetaAberta}
               aoFechar={() => {
                 setGavetaAberta(null);

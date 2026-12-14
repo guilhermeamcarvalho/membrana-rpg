@@ -1,12 +1,14 @@
 // A gaveta sobre a mesa (issue 246): a ficha de um personagem, a ficha rápida de uma ameaça ou o
 // mini-Escudo, na borda direita do palco. Não é modal: o mapa continua à vista e respondendo, e a
 // conexão da mesa segue a mesma. Fecha no X, com Esc ou com a mesma tecla que abriu (C ou E).
-import type { ReactNode } from 'react';
 import type {
   BlocoDoEscudo,
   CampanhaDetalhe,
+  ComandoDaMesa,
   Personagem,
   PersonagemNaMesa,
+  PistaNaMesa,
+  RespostaDoComando,
 } from '@membrana/shared';
 import { pedir } from '../auth/api.ts';
 import { FichaCompleta } from '../pages/Ficha/Ficha.tsx';
@@ -14,33 +16,8 @@ import { Async, Button, Icon, Skeleton, useCarga } from '../ui/index.ts';
 import { temFicha } from './ameacas.ts';
 import type { Gaveta } from './gaveta.ts';
 import { MiniEscudo } from './MiniEscudo.tsx';
+import { GavetaDaMesa } from './MolduraDaGaveta.tsx';
 import { AmeacaSemFicha, CartaoDeAmeaca } from './painel/FichasDoMestre.tsx';
-
-export function GavetaDaMesa({
-  titulo,
-  aoFechar,
-  children,
-}: {
-  titulo: string;
-  aoFechar: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <aside className="mesa-gaveta" aria-label={titulo}>
-      <div className="mesa-gaveta-h">
-        <h2 className="h3">{titulo}</h2>
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<Icon name="close" size="sm" />}
-          aria-label={`Fechar ${titulo}`}
-          onClick={aoFechar}
-        />
-      </div>
-      <div className="mesa-gaveta-b">{children}</div>
-    </aside>
-  );
-}
 
 /** A ficha completa do personagem, a mesma da página da Ficha, dentro da gaveta. */
 export function FichaNaGaveta({
@@ -93,10 +70,17 @@ export interface ConteudoDaGavetaDaMesaProps {
   caso: CampanhaDetalhe | null;
   ameacas: readonly BlocoDoEscudo[];
   personagens: readonly PersonagemNaMesa[];
+  /** A versão de cada ficha (para a entrega de itens do mini-Escudo). */
+  versaoPersonagens?: Readonly<Record<string, number>>;
+  /** As pistas da cena, para a aba Pistas do mini-Escudo. */
+  pistas: readonly PistaNaMesa[];
+  enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   /** Do mini-Escudo para a ficha de uma ameaça, na mesma gaveta. */
   aoAbrir: (gaveta: Gaveta) => void;
   aoFechar: () => void;
   aoAbrirItens: () => void;
+  /** Mostra a pista no mapa. */
+  aoAbrirPista?: (pistaId: string) => void;
 }
 
 /** A gaveta aberta com o título e o conteúdo de cada tipo. */
@@ -106,21 +90,29 @@ export function ConteudoDaGavetaDaMesa({
   caso,
   ameacas,
   personagens,
+  versaoPersonagens = {},
+  pistas,
+  enviar,
   aoAbrir,
   aoFechar,
   aoAbrirItens,
+  aoAbrirPista,
 }: ConteudoDaGavetaDaMesaProps) {
   if (gaveta.tipo === 'escudo') {
     return (
-      <GavetaDaMesa titulo="Escudo" aoFechar={aoFechar}>
-        <MiniEscudo
-          campanhaId={campanhaId}
-          aoAbrirAmeaca={(ameacaId) => {
-            aoAbrir({ tipo: 'ameaca', ameacaId });
-          }}
-          aoAbrirItens={aoAbrirItens}
-        />
-      </GavetaDaMesa>
+      <MiniEscudo
+        campanhaId={campanhaId}
+        personagens={personagens}
+        versoes={versaoPersonagens}
+        pistas={pistas}
+        enviar={enviar}
+        aoFechar={aoFechar}
+        aoAbrirAmeaca={(ameacaId) => {
+          aoAbrir({ tipo: 'ameaca', ameacaId });
+        }}
+        aoAbrirItens={aoAbrirItens}
+        {...(aoAbrirPista && { aoAbrirPista })}
+      />
     );
   }
   if (gaveta.tipo === 'ameaca') {

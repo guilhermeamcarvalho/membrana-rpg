@@ -1,0 +1,7 @@
+/* Os botões da seção Pistas (filtros e "Com quem está") em fila, na mesa e na página do Escudo, que
+   não carrega o CSS da mesa. O visual da pílula é o global (ui.css). */
+.prontos-categorias.pistas-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
