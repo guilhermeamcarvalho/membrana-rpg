@@ -1,0 +1,26 @@
+/* Tutorial: as duas trilhas (jogar e mestrar), lado a lado; uma embaixo da outra no celular. */
+.tutorial {
+  gap: var(--s5);
+  padding-top: var(--s6);
+  padding-bottom: var(--s8);
+}
+
+.tutorial-trilhas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s5);
+  align-items: start;
+}
+
+.tutorial-passos {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding-left: var(--s5);
+}
+
+@media (max-width: 720px) {
+  .tutorial-trilhas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

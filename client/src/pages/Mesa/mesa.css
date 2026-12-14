@@ -744,6 +744,12 @@
   width: min(340px, calc(100% - var(--barra-l) - 90px));
 }
 
+/* Com um painel da barra aberto (os Testes, de onde o teste saiu), o cartão vai para a direita
+   dele: sem isso, a escala de DT do teste livre ficava escondida atrás do painel. */
+:has(> .mesa-painel) > .mesa-resultado {
+  left: calc(var(--barra-l) + 24px + min(360px, 100% - var(--barra-l) - 36px) + 12px);
+}
+
 /* O ataque na tela: o cartão de "durante" e o de resultado, no alto do mapa, à direita. */
 .cartao-ataque {
   position: absolute;
@@ -2258,6 +2264,61 @@
 }
 .definir-dt-campo {
   width: 72px;
+}
+
+/* No cartão da mesa: a escala do livro num clique; cada DT diz se o total passa (verde) ou não. */
+.escolher-dt {
+  gap: var(--s2);
+}
+
+.escala-dt {
+  gap: 4px;
+}
+
+.escala-dt-item {
+  display: flex;
+  flex: 1 0 calc(25% - 4px);
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 4px 2px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--bg-2);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.escala-dt-item strong {
+  font-size: var(--t-md);
+}
+
+.escala-dt-item span {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.escala-dt-item.passa strong {
+  color: var(--green-hi);
+}
+
+.escala-dt-item.falha strong {
+  color: var(--red-hi);
+}
+
+.escala-dt-item:hover:not(:disabled),
+.escala-dt-item:focus-visible {
+  border-color: var(--red);
+}
+
+.escala-dt-item:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 
 /* Recapitular e Compartilhar (RF-34): a fala do jogador, como ele escreveu, para o mestre julgar. */

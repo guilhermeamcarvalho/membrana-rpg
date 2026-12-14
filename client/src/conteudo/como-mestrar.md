@@ -19,7 +19,7 @@ O mestre descreve o mundo, interpreta todos os outros personagens e decide quand
 - **Falhar move a história.** Uma falha custa algo (PD, tempo, barulho, um ferimento), mas o jogo segue. Nenhuma pista essencial depende de um único teste.
 - **Os jogadores são os protagonistas.** Os NPCs reagem; quem resolve o mistério são eles.
 - **No Membrana:** você vê tudo o que os jogadores não veem (salas, notas secretas, ameaças, o que está sob o breu) e decide o que revelar e quando.
-- **Para praticar:** na Central, em **Primeiros passos**, **Praticar como mestre** abre um caso de treino só seu, com dois investigadores prontos e um painel de tarefas que se marcam sozinhas. **Sair do treino** apaga o caso.
+- **Para praticar:** na aba **Tutorial**, no menu lateral, **Praticar como mestre** abre um caso de treino só seu, com dois investigadores prontos e um painel de tarefas que se marcam sozinhas. **Sair do treino** apaga o caso.
 
 ## Segurança da mesa
 

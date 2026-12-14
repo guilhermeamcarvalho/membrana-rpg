@@ -1,6 +1,8 @@
-// O treino de mestre (tutorial): as tarefas do painel e como cada uma se marca sozinha, olhando o
-// que a mesa já mostra (o estado e os eventos do registro). Nada aqui manda comando: é só leitura.
+// Os treinos (tutorial), de mestre e de jogador: as tarefas do painel e como cada uma se marca
+// sozinha, olhando o que a mesa já mostra (o estado e os eventos do registro). Nada aqui manda
+// comando: é só leitura.
 import {
+  ID_DA_RITA_NO_COMBATE,
   moveuNoTreino,
   revelouNoTreino,
   type EventoDaMesa,
@@ -8,8 +10,11 @@ import {
 } from '@membrana/shared';
 import type { PassoDoTutorial } from '../tutorial/alvo.ts';
 import type { ParadaDaApresentacao } from '../tutorial/Apresentacao.tsx';
+import type { Gaveta } from './gaveta.ts';
 
-export type IdDaTarefa =
+export type IdDaTarefa = IdDaTarefaDoMestre | IdDaTarefaDoJogador;
+
+type IdDaTarefaDoMestre =
   | 'escudo'
   | 'narrar'
   | 'mover'
@@ -21,18 +26,74 @@ export type IdDaTarefa =
   | 'dano'
   | 'encerrar';
 
+type IdDaTarefaDoJogador =
+  | 'ficha'
+  | 'chat'
+  | 'mover'
+  | 'teste'
+  | 'investigar'
+  | 'guardar'
+  | 'apresentar'
+  | 'iniciativa'
+  | 'atacar'
+  | 'turno';
+
 export interface TarefaDoTreino {
   id: IdDaTarefa;
   titulo: string;
   /** Onde fica, em uma frase. */
   dica: string;
-  /** A entrada de "Como mestrar" no Arquivo que explica o porquê. */
+  /** A entrada do guia no Arquivo (Como mestrar ou Como jogar) que explica o porquê. */
   porQue: string;
   /**
    * Onde clicar, passo a passo, na ordem em que as coisas vão abrindo: o apontador mostra o mais
    * adiantado que está na tela. Os pontos do mapa vêm do estado da mesa (onde o token está agora).
    */
   passos: (visao: VisaoDaMesa) => PassoDoTutorial[];
+  /** A gaveta em que a missão se faz (o Escudo): aberta, ela não atrapalha. */
+  gaveta?: Gaveta['tipo'];
+  /** O painel da barra de ferramentas em que a missão se faz (os Testes, o Breu). */
+  painel?: string;
+}
+
+/** Uma gaveta aberta (o Escudo, uma ficha) cobre a barra de ferramentas e parte do mapa. */
+const FECHAR_A_GAVETA: PassoDoTutorial = {
+  alvo: { papel: 'button', nome: 'Fechar ', parcial: true, dentro: '.mesa-gaveta' },
+  texto:
+    'Feche esta janela primeiro (no ×): ela cobre o mapa e a barra de ferramentas. Ela volta quando você quiser.',
+};
+
+/** A ficha aberta no modal do topo (tecla C) cobre a mesa inteira. */
+const FECHAR_A_FICHA: PassoDoTutorial = {
+  alvo: { papel: 'button', nome: 'Fechar a ficha', dentro: '[role="dialog"]' },
+  texto: 'Feche a ficha (no × ou com Esc) para voltar à mesa. Ela abre de novo com a tecla C.',
+};
+
+/** Um painel da barra (os Testes, as Pistas…) que ficou aberto de outra missão, por cima do mapa. */
+const fecharOPainel = (usado: string | undefined): PassoDoTutorial => ({
+  alvo: {
+    css: `.mesa-painel${usado ? `:not([data-painel="${usado}"])` : ''} button[aria-label^="Fechar"]`,
+  },
+  texto: 'Feche este painel (no ×): ele cobre o mapa. A barra de ferramentas o abre de novo.',
+});
+
+/**
+ * Os passos da missão como a tela está: com uma gaveta ou um painel aberto que a missão não usa, o
+ * último (o que vale) é fechá-lo, senão o anel apontaria para algo escondido atrás dele. O do
+ * painel só vale com ele na tela.
+ */
+export function passosDaTarefa(
+  tarefa: TarefaDoTreino,
+  visao: VisaoDaMesa,
+  gaveta: Gaveta['tipo'] | null,
+): PassoDoTutorial[] {
+  const passos = [
+    ...tarefa.passos(visao),
+    fecharOPainel(tarefa.painel),
+    // Só vale com a ficha aberta, e não na missão que manda abri-la.
+    ...(tarefa.id === 'ficha' ? [] : [FECHAR_A_FICHA]),
+  ];
+  return gaveta && gaveta !== tarefa.gaveta ? [...passos, FECHAR_A_GAVETA] : passos;
 }
 
 const ondeEsta = (visao: VisaoDaMesa, nome: string) => {
@@ -42,6 +103,11 @@ const ondeEsta = (visao: VisaoDaMesa, nome: string) => {
 
 const noMapa = (ponto: { x: number; y: number } | undefined, texto: string): PassoDoTutorial[] =>
   ponto ? [{ ponto, texto }] : [];
+
+const pontoDe = (lista: readonly { x: number; y: number }[] | undefined) => {
+  const primeiro = lista?.[0];
+  return primeiro ? { x: primeiro.x, y: primeiro.y } : undefined;
+};
 
 const ESCUDO: PassoDoTutorial = {
   alvo: { papel: 'button', nome: 'Escudo' },
@@ -87,17 +153,26 @@ export const TAREFAS_DO_MESTRE: readonly TarefaDoTreino[] = [
     titulo: 'Mova um investigador',
     dica: 'Arraste o token da Rita ou do Otto pela sala.',
     porQue: 'montar-a-cena',
-    passos: (v) =>
-      noMapa(
-        ondeEsta(v, 'Rita Paiva'),
-        'Arraste a Rita até a mancha de sangue. O jogador move o próprio token; você move qualquer um.',
-      ),
+    // O anel vai no destino (a mancha); sem ela no mapa, na própria Rita.
+    passos: (v) => {
+      const mancha = pontoDe(v.pois);
+      return mancha
+        ? noMapa(
+            mancha,
+            'Arraste a Rita (o RP) até aqui, na mancha de sangue. O jogador move o próprio token; você move qualquer um.',
+          )
+        : noMapa(
+            ondeEsta(v, 'Rita Paiva'),
+            'Arraste a Rita até a mancha de sangue. O jogador move o próprio token; você move qualquer um.',
+          );
+    },
   },
   {
     id: 'breu',
     titulo: 'Revele outra parte da casa',
     dica: 'Na ferramenta Breu (B), toque em Revelar numa sala ou desenhe uma área para revelar.',
     porQue: 'montar-a-cena',
+    painel: 'breu',
     passos: () => [
       {
         alvo: { papel: 'button', nome: 'Mapa e clima', parcial: true, dentro: '[role="toolbar"]' },
@@ -118,6 +193,7 @@ export const TAREFAS_DO_MESTRE: readonly TarefaDoTreino[] = [
     titulo: 'Faça um teste',
     dica: 'Dê dois cliques no Otto e role Medicina na ficha para examinar a mancha de sangue (DT 8).',
     porQue: 'pedir-testes',
+    painel: 'testes',
     passos: () => [
       {
         alvo: { papel: 'button', nome: 'Abrir testes da ficha' },
@@ -126,7 +202,7 @@ export const TAREFAS_DO_MESTRE: readonly TarefaDoTreino[] = [
       {
         alvo: { papel: 'button', nome: 'Testar Medicina', parcial: true },
         texto:
-          'Em Personagem para testar, escolha o Otto (o médico do grupo) e toque em Medicina. Com 8 ou mais, ele descobre que o sangue é de ontem.',
+          'Confira, no alto, que o Otto (o médico do grupo) está escolhido e toque em Medicina. Com 8 ou mais, ele descobre que o sangue é de ontem.',
       },
     ],
   },
@@ -135,6 +211,7 @@ export const TAREFAS_DO_MESTRE: readonly TarefaDoTreino[] = [
     titulo: 'Mostre o bilhete',
     dica: 'No mini-Escudo, aba Pistas, mostre o Bilhete rasgado, ou entregue-o a alguém.',
     porQue: 'pistas-e-relogios',
+    gaveta: 'escudo',
     passos: () => [
       ESCUDO,
       {
@@ -206,7 +283,8 @@ export const TAREFAS_DO_MESTRE: readonly TarefaDoTreino[] = [
       },
       {
         alvo: { papel: 'button', nome: 'Tirar 1 PV de ', parcial: true },
-        texto: 'O vulto acertou alguém? Use o − do PV no cartão de quem levou o golpe.',
+        texto:
+          'Pratique o dano: faça de conta que o vulto acertou a Rita e use o − do PV no cartão dela. Numa sessão, é no cartão de quem levou o golpe.',
       },
     ],
   },
@@ -308,5 +386,265 @@ export const APRESENTACAO_DA_MESA: readonly ParadaDaApresentacao[] = [
     titulo: 'As suas missões',
     texto:
       'Dez missões, uma de cada vez. Um anel mostra onde clicar e cada missão se marca sozinha. Rever a apresentação traz esta volta de novo.',
+  },
+];
+
+/** O vulto atacou: a janela da reação abre no meio de qualquer missão do combate. */
+const ESCOLHER_A_REACAO: PassoDoTutorial = {
+  alvo: { papel: 'button', nome: 'Esquivar', parcial: true, dentro: '[role="dialog"]' },
+  texto:
+    'O vulto atacou a Rita! Escolha a reação: Esquivar rola a Acrobacia dela contra o golpe. Se passar, ela não leva dano.',
+};
+
+const REACAO: readonly PassoDoTutorial[] = [
+  ESCOLHER_A_REACAO,
+  {
+    alvo: { papel: 'button', nome: 'Rolar', dentro: '[role="dialog"]' },
+    texto: 'Toque em Rolar: o app sorteia os dados e soma os maiores.',
+  },
+  {
+    alvo: { papel: 'button', nome: 'Enviar resultado', dentro: '[role="dialog"]' },
+    texto: 'Confira os dados e toque em Enviar resultado: só aí a rolagem vale para a mesa.',
+  },
+];
+
+/** Na ordem do caso: conhecer a ficha, falar, explorar, investigar e lutar. */
+export const TAREFAS_DO_JOGADOR: readonly TarefaDoTreino[] = [
+  {
+    id: 'ficha',
+    titulo: 'Abra a ficha da Rita',
+    dica: 'Toque em Ficha de Rita, no topo (ou aperte C).',
+    porQue: 'a-ficha',
+    passos: () => [
+      {
+        alvo: { papel: 'button', nome: 'Ficha de Rita' },
+        texto:
+          'Toque em Ficha de Rita, no topo (ou aperte C). Ali estão os atributos, as perícias, os PV e os PD dela.',
+      },
+    ],
+  },
+  {
+    id: 'chat',
+    titulo: 'Diga o que a Rita faz',
+    dica: 'Escreva no chat, no painel da direita, e aperte Enter.',
+    porQue: 'na-mesa',
+    passos: () => [
+      {
+        alvo: { css: '[aria-label="Chat e registros"] input[placeholder^="Fale como"]' },
+        texto:
+          'Escreva aqui o que a Rita faz ("Rita entra devagar, de lanterna na mão") e aperte Enter. O mestre responde.',
+      },
+    ],
+  },
+  {
+    id: 'mover',
+    titulo: 'Leve a Rita até a mancha',
+    dica: 'Arraste o token da Rita (RP) até perto do ponto 1, a mancha no tapete.',
+    porQue: 'na-mesa',
+    // O anel vai no destino (a mancha); sem ela no mapa, na própria Rita.
+    passos: (v) => {
+      const mancha = pontoDe(v.pois);
+      return mancha
+        ? noMapa(
+            mancha,
+            'Arraste o token da Rita (o RP) até aqui, perto da mancha de sangue. Você move só o seu token.',
+          )
+        : noMapa(
+            ondeEsta(v, 'Rita Paiva'),
+            'Arraste a Rita até perto da mancha de sangue (o ponto 1). Você move só o seu token.',
+          );
+    },
+  },
+  {
+    id: 'teste',
+    titulo: 'Role o teste pedido',
+    dica: 'Quando o mestre pedir um teste, toque em Rolar na janela que abrir.',
+    porQue: 'fazer-um-teste',
+    passos: () => [
+      {
+        alvo: { papel: 'button', nome: 'Rolar ', parcial: true, dentro: '[role="dialog"]' },
+        texto:
+          'O mestre pediu um teste: toque em Rolar. O app soma o atributo e a perícia da ficha e compara com a dificuldade.',
+      },
+    ],
+  },
+  {
+    id: 'investigar',
+    titulo: 'Investigue a mancha',
+    dica: 'Clique no ponto 1 do mapa e toque em Investigar.',
+    porQue: 'investigar',
+    passos: (v) => [
+      ...noMapa(
+        pontoDe(v.pois),
+        'Clique no ponto 1, a mancha de sangue: é um ponto de interesse, algo para examinar.',
+      ),
+      {
+        alvo: { papel: 'button', nome: 'Investigar', parcial: true },
+        texto:
+          'Toque em Investigar: a Rita rola o teste de graça e descobre o que o total alcançar.',
+      },
+    ],
+  },
+  {
+    id: 'guardar',
+    titulo: 'Guarde o bilhete',
+    dica: 'Leve a Rita até o bilhete, clique nele e toque em Guardar pista.',
+    porQue: 'pistas',
+    passos: (v) => [
+      ...noMapa(
+        pontoDe(v.pistas),
+        'Leve a Rita até o bilhete e clique nele. Uma pista no mapa só vai para quem está perto.',
+      ),
+      {
+        alvo: { papel: 'button', nome: 'Guardar pista' },
+        texto: 'Toque em Guardar pista: o bilhete vai para o inventário da Rita.',
+      },
+    ],
+  },
+  {
+    id: 'apresentar',
+    titulo: 'Apresente o bilhete ao grupo',
+    dica: 'No painel da direita, abra Pistas e toque em Apresentar ao grupo.',
+    porQue: 'pistas',
+    passos: () => [
+      {
+        alvo: {
+          papel: 'tab',
+          nome: 'Pistas',
+          parcial: true,
+          dentro: '[aria-label="Chat e registros"]',
+        },
+        texto: 'Abra Pistas, no painel da direita: as pistas que a Rita guardou.',
+      },
+      {
+        alvo: { papel: 'button', nome: 'Apresentar ao grupo' },
+        texto:
+          'Toque em Apresentar ao grupo: a pista que só você tinha passa a ser de todos, e o mestre fica sabendo.',
+      },
+    ],
+  },
+  {
+    id: 'iniciativa',
+    titulo: 'Role a iniciativa',
+    dica: 'Quando o combate começar, role a iniciativa da Rita na janela que abrir.',
+    porQue: 'combate',
+    passos: () => [
+      {
+        alvo: { papel: 'button', nome: 'Rolar online a iniciativa de ', parcial: true },
+        texto:
+          'Combate! Role a iniciativa da Rita: Físico mais Percepção. Quem tira mais age primeiro.',
+      },
+    ],
+  },
+  {
+    id: 'atacar',
+    titulo: 'Ataque o vulto',
+    dica: 'Na sua vez, toque em Atacar com a pistola e clique no vulto.',
+    porQue: 'combate',
+    passos: (v) => [
+      {
+        alvo: { papel: 'button', nome: 'Atacar com Pistola', parcial: true },
+        texto: 'É a sua vez: toque em Atacar com a pistola.',
+      },
+      ...noMapa(ondeEsta(v, 'Vulto do quarto'), 'Agora clique no vulto: ele é o alvo.').map(
+        (passo) => ({ ...passo, requer: { papel: 'button' as const, nome: 'Cancelar mira' } }),
+      ),
+      {
+        alvo: { papel: 'button', nome: 'Atacar', dentro: '[role="dialog"]' },
+        texto:
+          'Confira o alvo e a arma e toque em Atacar. O vulto reage, e o app compara a Pontaria da Rita com a reação dele.',
+      },
+      ...REACAO,
+    ],
+  },
+  {
+    id: 'turno',
+    titulo: 'Encerre o turno',
+    dica: 'Depois de agir, toque em Encerrar turno: a vez passa para o próximo.',
+    porQue: 'combate',
+    passos: () => [
+      {
+        alvo: { papel: 'button', nome: 'Encerrar turno' },
+        texto: 'Já agiu? Toque em Encerrar turno: a vez passa para o próximo da ordem.',
+      },
+      ...REACAO,
+    ],
+  },
+];
+
+export interface SinaisDoJogador {
+  visao: VisaoDaMesa;
+  /** Os eventos do registro (o histórico mais os que chegaram ao vivo). */
+  eventos: readonly EventoDaMesa[];
+  meuId: string;
+  fichaAberta: boolean;
+}
+
+/** As tarefas do treino de jogador que o estado e o registro da mesa já mostram como feitas. */
+export function tarefasDoJogadorCumpridas({
+  visao,
+  eventos,
+  meuId,
+  fichaAberta,
+}: SinaisDoJogador): Set<IdDaTarefa> {
+  const feitas = new Set<IdDaTarefa>();
+  const houve = (tipo: EventoDaMesa['type']) => eventos.some((e) => e.type === tipo);
+  const testes = eventos.filter((e) => e.type === 'test.resolved' && !e.doAtaque).length;
+
+  if (fichaAberta) feitas.add('ficha');
+  if (eventos.some((e) => e.type === 'chat.message' && !e.narracao && e.autorId === meuId)) {
+    feitas.add('chat');
+  }
+  if (moveuNoTreino(visao.tokens.filter((t) => t.personagemId))) feitas.add('mover');
+  // O primeiro teste é o que o mestre pede; o seguinte (ou uma descoberta) é a investigação.
+  if (testes >= 1) feitas.add('teste');
+  if (testes >= 2 || houve('poi.infoRevealed')) feitas.add('investigar');
+  if (visao.inventario.length > 0) feitas.add('guardar');
+  if (visao.inventario.some((i) => i.apresentada) || houve('clue.presented')) {
+    feitas.add('apresentar');
+  }
+  if (houve('combat.started') || visao.combate?.ativo) feitas.add('iniciativa');
+  if (
+    eventos.some(
+      (e) => e.type === 'combat.attackResolved' && e.atacanteId === ID_DA_RITA_NO_COMBATE,
+    ) ||
+    houve('combat.ended')
+  ) {
+    // Com o combate acabado, não há mais o que atacar: a missão não fica presa.
+    feitas.add('atacar');
+  }
+  if (houve('combat.roundChanged') || houve('combat.ended')) feitas.add('turno');
+  return feitas;
+}
+
+/** A apresentação da mesa para quem joga, na primeira vez no treino. */
+export const APRESENTACAO_DO_JOGADOR: readonly ParadaDaApresentacao[] = [
+  {
+    titulo: 'Bem-vindo à mesa',
+    texto:
+      'É aqui que o caso acontece. Você joga com a Rita Paiva, investigadora da Ordem, e o Mestre do treino conduz a história. Em um minuto, mostro onde fica cada coisa.',
+  },
+  {
+    alvo: { css: '.mesa-topo' },
+    titulo: 'O topo',
+    texto: 'O nome do caso, quem está online e a ficha da Rita, sempre a um toque (tecla C).',
+  },
+  {
+    alvo: { css: '.mesa-palco' },
+    titulo: 'O mapa',
+    texto:
+      'Arraste o fundo para mover e use a roda do mouse para o zoom. Você arrasta o token da Rita; o escuro é o que ela ainda não viu.',
+  },
+  {
+    alvo: { css: '[aria-label="Chat e registros"]' },
+    titulo: 'Chat e registro',
+    texto:
+      'Aqui você fala com a mesa e lê a narração do mestre. O registro guarda o que aconteceu, e Pistas, o que a Rita achou.',
+  },
+  {
+    alvo: { css: '.treino' },
+    titulo: 'As suas missões',
+    texto:
+      'Dez missões, uma de cada vez. Um anel mostra onde clicar e cada missão se marca sozinha. O mestre responde a cada passo: espere um instante por ele.',
   },
 ];

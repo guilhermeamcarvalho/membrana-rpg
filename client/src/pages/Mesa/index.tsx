@@ -91,6 +91,7 @@ import { useAlturaVisivel, useCelular } from '../../mesa/celular/useCelular.ts';
 import { Guia } from '../../mesa/painel/Guia.tsx';
 import { GuiaDeAtalhos } from '../../mesa/GuiaDeAtalhos.tsx';
 import { ConteudoDaGavetaDaMesa } from '../../mesa/GavetaDaMesa.tsx';
+import { ModalDaFicha } from '../../mesa/ModalDaFicha.tsx';
 import { PainelDoTreino } from '../../mesa/PainelDoTreino.tsx';
 import { gavetaDoToken, mesmaGaveta, type Gaveta as GavetaSobreAMesa } from '../../mesa/gaveta.ts';
 import { PaletaDeComandos } from '../../mesa/PaletaDeComandos.tsx';
@@ -224,6 +225,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const [enquadrarSeq, setEnquadrarSeq] = useState(0);
   // A gaveta sobre a mesa (ficha, ameaça ou mini-Escudo), o Modo Foco e o seguir a vez (issue 246).
   const [gavetaAberta, setGavetaAberta] = useState<GavetaSobreAMesa | null>(null);
+  // A ficha completa do jogador, num modal (o botão "Ficha de …" do topo e a tecla C).
+  const [fichaNoModal, setFichaNoModal] = useState(false);
   const [foco, setFoco] = useState(false);
   // Onde o mapa está na tela agora, para o tutorial pôr o anel em cima de um token (treino).
   const vistaDoPalco = useRef<{ camera: Camera; caixa: HTMLElement } | null>(null);
@@ -505,7 +508,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
       }
       const minhaFichaId = detalhe?.meuPersonagem?.id;
       if (letra === 'c' && !mestre && minhaFichaId) {
-        alternarGaveta({ tipo: 'ficha', personagemId: minhaFichaId });
+        setFichaNoModal(true);
         return;
       }
       // "/": escrever no chat. No celular o chat é uma gaveta: abre e foca quando aparecer.
@@ -1264,15 +1267,11 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               size="sm"
               className="mesa-link-topo"
               icon={<Icon name="user" size="sm" />}
-              aria-pressed={gavetaAberta?.tipo === 'ficha'}
+              aria-haspopup="dialog"
               aria-keyshortcuts="c"
-              title="Sua ficha sobre a mesa (tecla C)"
+              title="Sua ficha completa, sem sair da mesa (tecla C)"
               onClick={() => {
-                const id = detalhe.meuPersonagem?.id;
-                if (!id) return;
-                setGavetaAberta((atual) =>
-                  atual?.tipo === 'ficha' ? null : { tipo: 'ficha', personagemId: id },
-                );
+                setFichaNoModal(true);
               }}
             >
               Ficha de {primeiroNome(detalhe.meuPersonagem.nome) || detalhe.meuPersonagem.nome}
@@ -1620,14 +1619,29 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
             </Button>
           )}
 
-          {visao && mestre && detalhe?.treino === 'mestre' && !celular && !foco && (
+          {/* O treino de mestre para o mestre; o de jogador para quem joga (o mestre é automático). */}
+          {visao && detalhe?.treino === (mestre ? 'mestre' : 'jogador') && !celular && !foco && (
             <PainelDoTreino
+              papel={detalhe.treino}
               campanhaId={campanhaId}
               visao={visao}
               eventos={eventosRegistrados}
               meuId={meuId}
-              escudoAberto={gavetaAberta?.tipo === 'escudo'}
+              gaveta={gavetaAberta?.tipo ?? null}
+              fichaAberta={fichaNoModal || gavetaAberta?.tipo === 'ficha'}
               pontoNaTela={pontoNaTela}
+            />
+          )}
+
+          {!mestre && detalhe?.meuPersonagem && !celular && (
+            <ModalDaFicha
+              aberto={fichaNoModal}
+              personagemId={detalhe.meuPersonagem.id}
+              nome={detalhe.meuPersonagem.nome}
+              caso={detalhe}
+              aoFechar={() => {
+                setFichaNoModal(false);
+              }}
             />
           )}
 

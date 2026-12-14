@@ -37,3 +37,7 @@ export function revelouNoTreino(breu: readonly AreaDoBreu[]): boolean {
 export function moveuNoTreino(posicoes: readonly { x: number; y: number }[]): boolean {
   return posicoes.some((p) => !POSICOES_DO_TREINO.some((i) => i.x === p.x && i.y === p.y));
 }
+
+/** Os ids da Rita e do vulto no combate do treino de jogador (o Mestre do treino os escolhe). */
+export const ID_DA_RITA_NO_COMBATE = 'treino_rita';
+export const ID_DO_VULTO_NO_COMBATE = 'treino_vulto';

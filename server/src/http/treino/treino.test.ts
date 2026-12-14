@@ -1,20 +1,24 @@
-// O caso de treino (tutorial, entrega 2): cada pessoa ganha o seu, pequeno e pronto, para aprender
-// a mestrar na mesa de verdade. Não aparece nas listas de casos e de personagens; sair apaga tudo.
+// O caso de treino (tutorial): cada pessoa ganha o seu, pequeno e pronto, para aprender a mestrar
+// ou a jogar na mesa de verdade (no de jogador, o mestre é automático: mestre-automatico.ts).
+// Não aparece nas listas de casos e de personagens; sair apaga tudo.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { and, eq } from 'drizzle-orm';
-import { esquemaNotasDoEscudo } from '@membrana/shared';
+import { esquemaNotasDoEscudo, migrarFicha } from '@membrana/shared';
 import {
   campaigns,
   characters,
   clues,
   gmNotes,
+  identities,
   maps,
   memberships,
   pois,
   rooms,
   tokens,
+  users,
 } from '../../db/schema.ts';
+import { MESTRE_DO_TREINO } from './caso.ts';
 import { appDeTeste, casoDeTeste, pessoaLogada } from '../../teste/apoio.ts';
 
 let app: FastifyInstance | undefined;
@@ -139,12 +143,98 @@ describe('POST /api/treino (mestre)', () => {
     expect(a.db.select().from(campaigns).where(eq(campaigns.id, daAna)).get()).toBeDefined();
   });
 
-  it('só o treino de mestre existe por enquanto; sem login, 401', async () => {
+  it('papel desconhecido, 400; sem login, 401', async () => {
     const a = await montar();
     const ana = pessoaLogada(a, 'Ana');
-    expect((await comecar(a, ana, 'jogador')).statusCode).toBe(400);
+    expect((await comecar(a, ana, 'espectador')).statusCode).toBe(400);
     const r = await a.inject({ method: 'POST', url: '/api/treino', payload: { papel: 'mestre' } });
     expect(r.statusCode).toBe(401);
+  });
+});
+
+describe('POST /api/treino (jogador)', () => {
+  async function treinoDeJogador(a: FastifyInstance, quem: Pessoa): Promise<string> {
+    const r = await comecar(a, quem, 'jogador');
+    expect(r.statusCode).toBe(201);
+    return r.json<{ campanhaId: string }>().campanhaId;
+  }
+
+  it('a pessoa entra de jogadora com a Rita; o mestre é a conta do treino', async () => {
+    const a = await montar();
+    const ana = pessoaLogada(a, 'Ana');
+    const id = await treinoDeJogador(a, ana);
+
+    const caso = a.db.select().from(campaigns).where(eq(campaigns.id, id)).get();
+    expect(caso?.treino).toBe('jogador');
+    expect(caso?.criadoPor).toBe(ana.id);
+    const fichas = a.db.select().from(characters).where(eq(characters.campaignId, id)).all();
+    expect(fichas.map((f) => [f.ownerId, migrarFicha(f.ficha).nome])).toEqual([
+      [ana.id, 'Rita Paiva'],
+    ]);
+
+    const membros = a.db.select().from(memberships).where(eq(memberships.campaignId, id)).all();
+    expect(membros).toHaveLength(2);
+    expect(membros).toContainEqual(
+      expect.objectContaining({ userId: ana.id, papel: 'jogador', characterId: fichas[0]?.id }),
+    );
+    expect(membros).toContainEqual(
+      expect.objectContaining({ userId: MESTRE_DO_TREINO, papel: 'mestre' }),
+    );
+  });
+
+  it('ninguém entra com a conta do Mestre do treino, e ela serve a todos os treinos', async () => {
+    const a = await montar();
+    await treinoDeJogador(a, pessoaLogada(a, 'Ana'));
+    await treinoDeJogador(a, pessoaLogada(a, 'Bia'));
+    const mestre = a.db.select().from(users).where(eq(users.id, MESTRE_DO_TREINO)).all();
+    expect(mestre.map((m) => [m.nome, m.email])).toEqual([['Mestre do treino', null]]);
+    expect(
+      a.db.select().from(identities).where(eq(identities.userId, MESTRE_DO_TREINO)).all(),
+    ).toEqual([]);
+  });
+
+  it('o mapa tem a Rita e o vulto escondido, com a ficha de capanga do livro', async () => {
+    const a = await montar();
+    const id = await treinoDeJogador(a, pessoaLogada(a, 'Ana'));
+    const mapa = a.db.select().from(maps).where(eq(maps.campaignId, id)).get();
+    if (!mapa) throw new Error('sem mapa');
+    const noMapa = a.db.select().from(tokens).where(eq(tokens.mapId, mapa.id)).all();
+    expect(noMapa.map((t) => [t.nome, t.oculto])).toEqual([
+      ['Rita Paiva', false],
+      ['Vulto do quarto', true],
+    ]);
+
+    const linha = a.db.select().from(gmNotes).where(eq(gmNotes.campaignId, id)).get();
+    const ficha = esquemaNotasDoEscudo.parse(linha?.notas).ameacas[0]?.ficha;
+    // Capanga (Cap. 6): Físico d8, Mente d4, Emoção d6; PV 6 a 8; ataque d6, dano RA+1.
+    expect(ficha).toMatchObject({
+      fisico: 'd8',
+      mente: 'd4',
+      emocao: 'd6',
+      luta: 'd6',
+      pvMax: 7,
+      patamar: 'capanga',
+      golpes: [{ nome: 'Garras', base: 'RA', bonus: 1, alcance: 'corpo', quadrados: 1 }],
+    });
+  });
+
+  it('a jogadora vê no detalhe que é treino e pode sair dele', async () => {
+    const a = await montar();
+    const ana = pessoaLogada(a, 'Ana');
+    const id = await treinoDeJogador(a, ana);
+    const r = await a.inject({ method: 'GET', url: `/api/campanhas/${id}`, cookies: ana.cookies });
+    expect(r.json<{ campanha: { treino: string | null } }>().campanha.treino).toBe('jogador');
+    expect((await sair(a, ana, id)).statusCode).toBe(204);
+    expect(a.db.select().from(campaigns).where(eq(campaigns.id, id)).get()).toBeUndefined();
+  });
+
+  it('um treino novo, de qualquer papel, troca o anterior', async () => {
+    const a = await montar();
+    const ana = pessoaLogada(a, 'Ana');
+    const deMestre = await treinoDe(a, ana);
+    const deJogador = await treinoDeJogador(a, ana);
+    expect(a.db.select().from(campaigns).where(eq(campaigns.id, deMestre)).get()).toBeUndefined();
+    expect(a.db.select().from(campaigns).where(eq(campaigns.id, deJogador)).get()).toBeDefined();
   });
 });
 

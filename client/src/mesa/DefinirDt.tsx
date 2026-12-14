@@ -6,9 +6,11 @@ import { Button, Input } from '../ui/index.ts';
 export interface DefinirDtProps {
   /** Manda a DT; devolve o motivo se não deu. */
   aoDefinir: (dt: number) => Promise<{ ok: true } | { ok: false; motivo: string }>;
+  /** O nome do campo, visível: "DT do teste" (sozinho) ou "Outra DT" (ao lado da escala). */
+  rotulo?: string;
 }
 
-export function DefinirDt({ aoDefinir }: DefinirDtProps) {
+export function DefinirDt({ aoDefinir, rotulo = 'DT do teste' }: DefinirDtProps) {
   const id = useId();
   const [dt, setDt] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -29,7 +31,7 @@ export function DefinirDt({ aoDefinir }: DefinirDtProps) {
   return (
     <form className="row definir-dt" onSubmit={(e) => void definir(e)}>
       <label className="small muted" htmlFor={id}>
-        Sem DT
+        {rotulo}
       </label>
       <Input
         id={id}

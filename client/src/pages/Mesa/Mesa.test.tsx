@@ -2585,7 +2585,7 @@ describe('gaveta sobre a mesa, seguir a vez e Modo Foco (issue 246)', () => {
     localStorage.clear();
   });
 
-  it('C abre a ficha do jogador na gaveta, sem sair da mesa; C de novo e Esc fecham', async () => {
+  it('C e o botão do topo abrem a ficha do jogador num modal, sem sair da mesa; Esc fecha', async () => {
     const davi = personagem();
     await naMesa(visao({ papel: 'jogador', tokens: [token({ personagemId: davi.id })] }), {
       'GET /api/campanhas/cmp_1': json(200, {
@@ -2598,23 +2598,21 @@ describe('gaveta sobre a mesa, seguir a vez e Modo Foco (issue 246)', () => {
     const conexao = socket();
 
     fireEvent.keyDown(window, { key: 'c' });
-    const gaveta = await screen.findByRole('complementary', { name: /^Ficha · / });
-    expect(gaveta).toBeDefined();
+    const modal = await screen.findByRole('dialog', { name: `Ficha · ${davi.ficha.nome}` });
+    expect(modal).toBeDefined();
+    // Não é mais a gaveta lateral.
+    expect(screen.queryByRole('complementary', { name: /^Ficha · / })).toBeNull();
     // A mesa segue de pé, com a mesma conexão.
     expect(screen.getByTestId('palco')).toBeDefined();
     expect(socket()).toBe(conexao);
 
-    fireEvent.keyDown(window, { key: 'c' });
+    fireEvent.keyDown(modal, { key: 'Escape' });
     await waitFor(() => {
-      expect(screen.queryByRole('complementary', { name: /^Ficha · / })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: /^Ficha · / })).toBeNull();
     });
 
     fireEvent.click(screen.getByRole('button', { name: /^Ficha de/ }));
-    await screen.findByRole('complementary', { name: /^Ficha · / });
-    fireEvent.keyDown(window, { key: 'Escape' });
-    await waitFor(() => {
-      expect(screen.queryByRole('complementary', { name: /^Ficha · / })).toBeNull();
-    });
+    expect(await screen.findByRole('dialog', { name: /^Ficha · / })).toBeDefined();
   });
 
   it('duplo clique: o jogador abre o próprio token, não o dos outros', async () => {
@@ -2843,5 +2841,38 @@ describe('treino de mestre (tutorial)', () => {
     await naMesa(visao({ papel: 'mestre' }));
     await screen.findByTestId('palco');
     expect(screen.queryByRole('region', { name: 'Treino de mestre' })).toBeNull();
+  });
+});
+
+describe('treino de jogador (tutorial)', () => {
+  const noTreino = {
+    'GET /api/campanhas/cmp_1': json(200, {
+      campanha: detalhe({
+        treino: 'jogador',
+        meuPersonagem: { id: 'chr_davi', nome: 'Rita Paiva' },
+      }),
+    }),
+    'GET /api/personagens/chr_davi': json(200, { personagem: personagem() }),
+  };
+
+  it('quem joga vê a apresentação do jogador na primeira vez', async () => {
+    await naMesa(visao(), noTreino);
+    expect(await screen.findByRole('dialog', { name: 'Bem-vindo à mesa' })).toBeDefined();
+    expect(screen.getByText(/Você joga com a Rita Paiva/)).toBeDefined();
+  });
+
+  it('a primeira missão aponta a ficha e passa para a próxima quando ela abre', async () => {
+    localStorage.setItem(`${CHAVE_DA_APRESENTACAO}:jogador`, '1');
+    await naMesa(visao(), noTreino);
+    await screen.findByRole('region', { name: 'Treino de jogador' });
+    await waitFor(() => {
+      const dica = screen.getByRole('region', { name: 'Dica do treino' });
+      expect(within(dica).getByText(/Toque em Ficha de Rita, no topo/)).toBeDefined();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Ficha de Rita' }));
+    await waitFor(() => {
+      const dica = screen.getByRole('region', { name: 'Dica do treino' });
+      expect(within(dica).getByText('Diga o que a Rita faz')).toBeDefined();
+    });
   });
 });

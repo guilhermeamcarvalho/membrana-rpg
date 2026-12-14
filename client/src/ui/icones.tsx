@@ -381,6 +381,14 @@ export const ICONES = {
       <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
     </>
   ),
+  /** Capelo de formatura: aprender (o Tutorial). */
+  capelo: (
+    <>
+      <path d="M2 9l10-5 10 5-10 5z" />
+      <path d="M6 11v5c0 1.6 2.7 3 6 3s6-1.4 6-3v-5" />
+      <path d="M22 9v6" />
+    </>
+  ),
 } satisfies Record<string, ReactElement>;
 
 export type NomeDoIcone = keyof typeof ICONES;

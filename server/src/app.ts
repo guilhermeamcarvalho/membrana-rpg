@@ -21,6 +21,7 @@ import { rotas as rotasDePersonagens } from './http/personagens/index.ts';
 import { rotas as rotasDeUploads } from './http/uploads/index.ts';
 import { rotasDoPerfil } from './http/perfil.ts';
 import { rotas as rotasDoTreino } from './http/treino/index.ts';
+import { ligarMestreDoTreino } from './http/treino/mestre-automatico.ts';
 import { criarAvisosDaMesa, type AvisosDaMesa } from './mesa/index.ts';
 import { Mesas } from './mesa/mesas.ts';
 import { Presenca } from './mesa/presenca.ts';
@@ -87,6 +88,8 @@ export interface DependenciasDoApp {
   sorteio?: Rng;
   /** Troca o envio de e-mail (os testes passam um falso; `null` desliga). */
   correio?: Correio | null;
+  /** Quanto o Mestre do treino espera antes de cada passo, em ms (os testes passam 0). */
+  atrasoDoMestreDoTreino?: number;
 }
 
 /** A origem (https://host) do DSN do Sentry do navegador, se houver. */
@@ -107,6 +110,7 @@ export async function criarApp({
   discord,
   sorteio,
   correio,
+  atrasoDoMestreDoTreino,
 }: DependenciasDoApp) {
   const opcoes: FastifyServerOptions = {
     logger: logger ?? opcoesDoLogger(config),
@@ -171,6 +175,7 @@ export async function criarApp({
   // (SIGTERM do systemd), as conexões caem antes e o que estiver pendente é salvo depois.
   app.mesas.carregarSalvas();
   ligarMesaAoVivo(app);
+  ligarMestreDoTreino(app, atrasoDoMestreDoTreino);
   app.addHook('onClose', (_instancia, pronto) => {
     app.mesas.salvarTudo();
     pronto();

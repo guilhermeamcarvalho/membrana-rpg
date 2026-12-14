@@ -38,8 +38,8 @@ const VEREDITOS = {
   critico: { texto: 'Sucesso crítico', tom: 'crit', cor: 'gold' },
   falha: { texto: 'Falha', tom: 'ko', cor: 'red' },
   falhaCritica: { texto: 'Falha crítica', tom: 'ko', cor: 'red' },
-  // Teste livre: sem DT, quem decide é o mestre.
-  pendente: { texto: 'Aguardando o mestre', tom: '', cor: 'muted' },
+  // Teste livre: sem DT, o veredito espera o mestre escolher uma (só ele vê o veredito).
+  pendente: { texto: 'Falta a DT', tom: '', cor: 'muted' },
 } as const satisfies Record<Veredito, { texto: string; tom: string; cor: string }>;
 
 export const textoDoVeredito = (veredito: Veredito) => VEREDITOS[veredito].texto;

@@ -29,10 +29,18 @@ const MENU: ItemDoMenu[] = [
     dica: 'Criar e abrir fichas de personagem',
   },
   { para: '/arquivo', rotulo: 'Arquivo', icone: 'book', dica: 'Regras, perícias, itens e ameaças' },
+  {
+    para: '/tutorial',
+    rotulo: 'Tutorial',
+    icone: 'capelo',
+    dica: 'Aprender a jogar e a mestrar, com guias e casos de treino',
+  },
 ];
 
+// No celular, cinco abas: o Tutorial fica de fora (os treinos são para a tela do computador, e os
+// guias estão no Arquivo).
 const BARRA_DO_CELULAR: ItemDoMenu[] = [
-  ...MENU,
+  ...MENU.filter((i) => i.para !== '/tutorial'),
   { para: '/perfil', rotulo: 'Perfil', icone: 'user', dica: 'Sua conta e preferências' },
 ];
 
@@ -40,7 +48,9 @@ const BARRA_DO_CELULAR: ItemDoMenu[] = [
 function tituloDaRota(caminho: string): string {
   if (caminho === '/casos/novo') return 'Novo caso';
   if (caminho.startsWith('/casos')) return 'Casos';
-  const item = BARRA_DO_CELULAR.find((i) => i.para !== '/' && caminho.startsWith(i.para));
+  const item = [...MENU, ...BARRA_DO_CELULAR].find(
+    (i) => i.para !== '/' && caminho.startsWith(i.para),
+  );
   return item?.rotulo ?? 'Central';
 }
 

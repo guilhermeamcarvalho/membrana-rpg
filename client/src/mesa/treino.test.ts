@@ -1,13 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import {
   BREU_DO_TREINO,
+  ID_DA_RITA_NO_COMBATE,
+  ID_DO_VULTO_NO_COMBATE,
   POSICOES_DO_TREINO,
   type EventoDaMesa,
   type TokenNaMesa,
   type VisaoDaMesa,
 } from '@membrana/shared';
 import { SECOES } from '../conteudo/index.ts';
-import { TAREFAS_DO_MESTRE, tarefasCumpridas, type SinaisDoTreino } from './treino.ts';
+import { acharAlvo, passoDaVez } from '../tutorial/alvo.ts';
+import {
+  TAREFAS_DO_JOGADOR,
+  TAREFAS_DO_MESTRE,
+  passosDaTarefa,
+  tarefasCumpridas,
+  tarefasDoJogadorCumpridas,
+  type SinaisDoJogador,
+  type SinaisDoTreino,
+} from './treino.ts';
 
 const EU = 'usr_eu';
 
@@ -179,5 +190,186 @@ describe('passos das tarefas', () => {
     const visao = visaoInicial();
     visao.tokens = [];
     expect(TAREFAS_DO_MESTRE.find((t) => t.id === 'mover')?.passos(visao)).toEqual([]);
+  });
+
+  it('com o mapa e a mancha, mover aponta o destino (a mancha), não a Rita', () => {
+    const visao = visaoInicial();
+    visao.pois = [{ id: 'poi_1', x: 400, y: 690 } as VisaoDaMesa['pois'][number]];
+    const mover = TAREFAS_DO_MESTRE.find((t) => t.id === 'mover');
+    expect(mover?.passos(visao)[0]?.ponto).toEqual({ x: 400, y: 690 });
+  });
+
+  it('uma gaveta aberta que a missão não usa cobre o mapa: o último passo é fechá-la', () => {
+    const visao = visaoInicial();
+    const porId = (id: string) => TAREFAS_DO_MESTRE.find((t) => t.id === id);
+    const breu = porId('breu');
+    const pista = porId('pista');
+    if (!breu || !pista) throw new Error('sem as tarefas');
+    const fechar: unknown = expect.objectContaining({
+      alvo: expect.objectContaining({ nome: 'Fechar ', dentro: '.mesa-gaveta' }) as unknown,
+    });
+    expect(passosDaTarefa(breu, visao, 'escudo').at(-1)).toEqual(fechar);
+    expect(passosDaTarefa(breu, visao, null)).not.toContainEqual(fechar);
+    // A missão do bilhete se faz no próprio Escudo: aberto, ele não atrapalha.
+    expect(passosDaTarefa(pista, visao, 'escudo')).not.toContainEqual(fechar);
+    expect(passosDaTarefa(pista, visao, 'ficha').at(-1)).toEqual(fechar);
+  });
+
+  it('a ficha aberta no modal cobre a mesa: depois da missão da ficha, o balão pede para fechá-la', () => {
+    const visao = visaoInicial();
+    const porId = (id: string) => TAREFAS_DO_JOGADOR.find((t) => t.id === id);
+    const ficha = porId('ficha');
+    const chat = porId('chat');
+    if (!ficha || !chat) throw new Error('sem as tarefas');
+    const modal = document.createElement('div');
+    modal.setAttribute('role', 'dialog');
+    modal.innerHTML = '<button aria-label="Fechar a ficha">x</button>';
+    document.body.append(modal);
+    const ultimo = (tarefa: typeof ficha) => {
+      const passo = passosDaTarefa(tarefa, visao, null).at(-1);
+      return passo?.alvo ? acharAlvo(passo.alvo) : null;
+    };
+    expect(ultimo(chat)?.getAttribute('aria-label')).toBe('Fechar a ficha');
+    expect(ultimo(ficha)).toBeNull();
+    modal.remove();
+  });
+
+  it('um painel da barra que ficou aberto (os Testes, depois do teste) também pede para fechar', () => {
+    const visao = visaoInicial();
+    const porId = (id: string) => TAREFAS_DO_MESTRE.find((t) => t.id === id);
+    const vulto = porId('vulto');
+    const teste = porId('teste');
+    if (!vulto || !teste) throw new Error('sem as tarefas');
+    const painel = document.createElement('aside');
+    painel.className = 'mesa-painel';
+    painel.dataset.painel = 'testes';
+    painel.innerHTML = '<button aria-label="Fechar testes da ficha">x</button>';
+    document.body.append(painel);
+    const fechar = (tarefa: typeof vulto) => {
+      // O passo que vale é o mais adiantado que está na tela.
+      const vez = passoDaVez(passosDaTarefa(tarefa, visao, null))?.passo;
+      return vez?.alvo ? acharAlvo(vez.alvo) : null;
+    };
+    expect(fechar(vulto)?.getAttribute('aria-label')).toBe('Fechar testes da ficha');
+    // A missão do teste se faz no próprio painel dos Testes.
+    expect(fechar(teste)).toBeNull();
+    painel.remove();
+  });
+});
+
+describe('tarefas do treino de jogador', () => {
+  const RITA = 'chr_r';
+  const doJogador = (campos: Partial<SinaisDoJogador> = {}): SinaisDoJogador => {
+    const visao = visaoInicial();
+    visao.papel = 'jogador';
+    visao.tokens = [
+      token({ id: 'tok_r', nome: 'Rita Paiva', personagemId: RITA, ...POSICOES_DO_TREINO[0] }),
+    ];
+    return { visao, eventos: [], meuId: EU, fichaAberta: false, ...campos };
+  };
+  const feitas = (campos: Partial<SinaisDoJogador> = {}) =>
+    tarefasDoJogadorCumpridas(doJogador(campos));
+  const item = (apresentada: boolean) => ({
+    pistaId: 'pst_1',
+    personagemId: RITA,
+    apresentada,
+    em: '',
+    titulo: 'Bilhete rasgado',
+    texto: '',
+  });
+
+  it('no começo, nada feito', () => {
+    expect([...feitas()]).toEqual([]);
+  });
+
+  it('abrir a ficha e falar no chat (a narração do mestre não conta)', () => {
+    expect(feitas({ fichaAberta: true }).has('ficha')).toBe(true);
+    const fala = (autorId: string, narracao: boolean) =>
+      ev({ type: 'chat.message', autorId, narracao, texto: 'oi', para: null, id: 'm' });
+    expect(feitas({ eventos: [fala('usr_mestre', true)] }).has('chat')).toBe(false);
+    expect(feitas({ eventos: [fala(EU, false)] }).has('chat')).toBe(true);
+  });
+
+  it('mover a Rita do lugar em que ela começou', () => {
+    const visao = doJogador().visao;
+    visao.tokens = [token({ id: 'tok_r', personagemId: RITA, x: 400, y: 600 })];
+    expect(feitas({ visao }).has('mover')).toBe(true);
+  });
+
+  it('o teste pedido e a investigação: o primeiro teste, e outro depois (ou uma descoberta)', () => {
+    const teste = ev({ type: 'test.resolved', registro: {} });
+    expect(feitas({ eventos: [teste] }).has('teste')).toBe(true);
+    expect(feitas({ eventos: [teste] }).has('investigar')).toBe(false);
+    expect(feitas({ eventos: [teste, teste] }).has('investigar')).toBe(true);
+    const achou = ev({ type: 'poi.infoRevealed', poiId: 'poi', personagemIds: [RITA], texto: '' });
+    expect(feitas({ eventos: [achou] }).has('investigar')).toBe(true);
+    // O teste rolado num ataque não conta.
+    const doAtaque = ev({ type: 'test.resolved', registro: {}, doAtaque: true });
+    expect(feitas({ eventos: [doAtaque] }).has('teste')).toBe(false);
+  });
+
+  it('guardar o bilhete e apresentá-lo ao grupo', () => {
+    const guardado = doJogador().visao;
+    guardado.inventario = [item(false)];
+    expect(feitas({ visao: guardado }).has('guardar')).toBe(true);
+    expect(feitas({ visao: guardado }).has('apresentar')).toBe(false);
+    const mostrado = doJogador().visao;
+    mostrado.inventario = [item(true)];
+    expect(feitas({ visao: mostrado }).has('apresentar')).toBe(true);
+  });
+
+  it('o combate: iniciativa, o ataque da Rita e o fim do turno', () => {
+    expect(feitas({ eventos: [ev({ type: 'combat.started' })] }).has('iniciativa')).toBe(true);
+    const ataque = (atacanteId: string) =>
+      ev({ type: 'combat.attackResolved', atacanteId, alvoId: 'x' });
+    expect(feitas({ eventos: [ataque(ID_DO_VULTO_NO_COMBATE)] }).has('atacar')).toBe(false);
+    expect(feitas({ eventos: [ataque(ID_DA_RITA_NO_COMBATE)] }).has('atacar')).toBe(true);
+    expect(feitas({ eventos: [ev({ type: 'combat.roundChanged' })] }).has('turno')).toBe(true);
+    expect(feitas({ eventos: [ev({ type: 'combat.ended' })] }).has('turno')).toBe(true);
+  });
+
+  it('o combate acabou sem a Rita atacar: a missão de ataque não fica presa', () => {
+    expect(feitas({ eventos: [ev({ type: 'combat.ended' })] }).has('atacar')).toBe(true);
+  });
+
+  it('mover: o anel vai no destino, a mancha (o ponto 1), e não na Rita', () => {
+    const visao = doJogador().visao;
+    visao.pois = [{ id: 'poi_1', x: 400, y: 690 } as VisaoDaMesa['pois'][number]];
+    const mover = TAREFAS_DO_JOGADOR.find((t) => t.id === 'mover');
+    expect(mover?.passos(visao)[0]?.ponto).toEqual({ x: 400, y: 690 });
+  });
+
+  it('apresentar aponta para a aba Pistas; o combate ensina a reagir quando o vulto ataca', () => {
+    const visao = doJogador().visao;
+    const passos = (id: string) => TAREFAS_DO_JOGADOR.find((t) => t.id === id)?.passos(visao);
+    expect(passos('apresentar')?.[0]?.alvo).toMatchObject({ papel: 'tab', nome: 'Pistas' });
+    for (const id of ['atacar', 'turno']) {
+      expect(
+        passos(id)
+          ?.slice(-3)
+          .map((p) => p.alvo),
+      ).toMatchObject([
+        { nome: 'Esquivar' },
+        { nome: 'Rolar', dentro: '[role="dialog"]' },
+        { nome: 'Enviar resultado', dentro: '[role="dialog"]' },
+      ]);
+    }
+    expect(passos('atacar')?.[0]?.alvo).toMatchObject({ nome: 'Atacar com Pistola' });
+    // Clicado o vulto, abre a confirmação do ataque.
+    expect(passos('atacar')?.map((p) => p.alvo)).toContainEqual({
+      papel: 'button',
+      nome: 'Atacar',
+      dentro: '[role="dialog"]',
+    });
+  });
+
+  it('cada tarefa explica o porquê numa entrada de "Como jogar" e diz onde clicar', () => {
+    const entradas = new Set(SECOES.find((s) => s.id === 'como-jogar')?.entradas.map((e) => e.id));
+    const visao = doJogador().visao;
+    for (const tarefa of TAREFAS_DO_JOGADOR) {
+      expect(entradas).toContain(`como-jogar/${tarefa.porQue}`);
+      expect(tarefa.passos(visao).length).toBeGreaterThan(0);
+    }
+    expect(new Set(TAREFAS_DO_JOGADOR.map((t) => t.id)).size).toBe(TAREFAS_DO_JOGADOR.length);
   });
 });

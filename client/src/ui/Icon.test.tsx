@@ -36,7 +36,7 @@ describe('Icon', () => {
   });
 
   it('traz todos os ícones do canvas', () => {
-    expect(NOMES_DOS_ICONES).toHaveLength(64);
+    expect(NOMES_DOS_ICONES).toHaveLength(65);
     for (const nome of ['home', 'folder', 'users', 'map', 'book', 'eye', 'dice', 'clue', 'hand'])
       expect(NOMES_DOS_ICONES).toContain(nome);
     for (const nome of ['ruler', 'pin', 'darkness', 'mist', 'door', 'shield', 'externo'])

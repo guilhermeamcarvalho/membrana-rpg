@@ -1,4 +1,4 @@
-// O treino de mestre na mesa (tutorial), como o tutorial de um jogo: na primeira vez, uma
+// O treino na mesa (tutorial), de mestre ou de jogador, como o tutorial de um jogo: na primeira vez, uma
 // apresentação acende um holofote em cada área da tela; depois, uma missão de cada vez, com um anel
 // em volta de onde clicar e um balão dizendo o que fazer. A missão se marca sozinha quando a mesa
 // mostra que foi feita, e nunca se desmarca (fica guardada no navegador). Em cima, uma faixa
@@ -6,7 +6,7 @@
 // lista e um menu com as dicas, a apresentação, Recomeçar e Sair do treino.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import type { EventoDaMesa, VisaoDaMesa } from '@membrana/shared';
+import type { EventoDaMesa, PapelDoTreino, VisaoDaMesa } from '@membrana/shared';
 import { ErroDaApi, pedir } from '../auth/api.ts';
 import { linkDoArquivo } from '../conteudo/link.ts';
 import type { PontoNaTela } from '../tutorial/alvo.ts';
@@ -14,16 +14,72 @@ import { Apontador } from '../tutorial/Apontador.tsx';
 import { Apresentacao } from '../tutorial/Apresentacao.tsx';
 import { Button, Icon, useConfirmacao, useToast } from '../ui/index.ts';
 import { MenuSuspenso } from './MenuSuspenso.tsx';
+import type { Gaveta } from './gaveta.ts';
 import {
   APRESENTACAO_DA_MESA,
+  APRESENTACAO_DO_JOGADOR,
+  TAREFAS_DO_JOGADOR,
   TAREFAS_DO_MESTRE,
+  passosDaTarefa,
   tarefasCumpridas,
+  tarefasDoJogadorCumpridas,
   type IdDaTarefa,
+  type TarefaDoTreino,
 } from './treino.ts';
+import type { ParadaDaApresentacao } from '../tutorial/Apresentacao.tsx';
 import './painel-do-treino.css';
 
-/** A apresentação já vista (uma vez por navegador, não por caso). */
+/** A apresentação já vista (uma vez por navegador e por papel, não por caso). */
 export const CHAVE_DA_APRESENTACAO = 'membrana:treino:apresentacao-vista';
+
+interface SinaisDoPainel {
+  visao: VisaoDaMesa;
+  eventos: readonly EventoDaMesa[];
+  meuId: string;
+  gaveta: Gaveta['tipo'] | null;
+  fichaAberta: boolean;
+}
+
+/** O que muda de um treino para o outro. */
+interface Treino {
+  nome: string;
+  /** A seção do Arquivo com o porquê de cada missão. */
+  guia: 'como-mestrar' | 'como-jogar';
+  tarefas: readonly TarefaDoTreino[];
+  apresentacao: readonly ParadaDaApresentacao[];
+  chaveDaApresentacao: string;
+  cumpridas: (sinais: SinaisDoPainel) => Set<IdDaTarefa>;
+  fim: string;
+  aoSair: string;
+}
+
+const TREINOS: Record<PapelDoTreino, Treino> = {
+  mestre: {
+    nome: 'Treino de mestre',
+    guia: 'como-mestrar',
+    tarefas: TAREFAS_DO_MESTRE,
+    apresentacao: APRESENTACAO_DA_MESA,
+    chaveDaApresentacao: CHAVE_DA_APRESENTACAO,
+    cumpridas: ({ visao, eventos, meuId, gaveta }) =>
+      tarefasCumpridas({ visao, eventos, meuId, escudoAberto: gaveta === 'escudo' }),
+    fim: 'Pronto: você passou por uma sessão inteira. Recomece (no menu) quando quiser praticar de novo.',
+    aoSair: 'O caso de treino e os dois investigadores são apagados.',
+  },
+  jogador: {
+    nome: 'Treino de jogador',
+    guia: 'como-jogar',
+    tarefas: TAREFAS_DO_JOGADOR,
+    apresentacao: APRESENTACAO_DO_JOGADOR,
+    chaveDaApresentacao: `${CHAVE_DA_APRESENTACAO}:jogador`,
+    cumpridas: ({ visao, eventos, meuId, fichaAberta }) =>
+      tarefasDoJogadorCumpridas({ visao, eventos, meuId, fichaAberta }),
+    fim: 'Pronto: você jogou um caso inteiro, da chegada ao combate. Recomece (no menu) quando quiser praticar de novo.',
+    aoSair: 'O caso de treino e a Rita são apagados.',
+  },
+};
+
+/** Quanto tempo o "Feito" fica na faixa antes de voltar à missão da vez. */
+const DURACAO_DA_COMEMORACAO = 2600;
 
 const chaveDoTreino = (campanhaId: string) => `membrana:treino:${campanhaId}`;
 
@@ -33,13 +89,13 @@ interface Progresso {
 }
 
 const SEM_PROGRESSO: Progresso = { feitas: [], puladas: [] };
-const IDS = new Set<string>(TAREFAS_DO_MESTRE.map((t) => t.id));
-const soTarefas = (lista: unknown): IdDaTarefa[] =>
-  Array.isArray(lista)
-    ? lista.filter((v): v is IdDaTarefa => typeof v === 'string' && IDS.has(v))
-    : [];
 
-function lerProgresso(campanhaId: string): Progresso {
+function lerProgresso(campanhaId: string, tarefas: readonly TarefaDoTreino[]): Progresso {
+  const ids = new Set<string>(tarefas.map((t) => t.id));
+  const soTarefas = (lista: unknown): IdDaTarefa[] =>
+    Array.isArray(lista)
+      ? lista.filter((v): v is IdDaTarefa => typeof v === 'string' && ids.has(v))
+      : [];
   try {
     const valor: unknown = JSON.parse(localStorage.getItem(chaveDoTreino(campanhaId)) ?? 'null');
     // Antes das tarefas puladas, guardava só a lista das feitas.
@@ -62,44 +118,54 @@ function guardar(chave: string, valor: string | null) {
   }
 }
 
-function apresentacaoVista(): boolean {
+function apresentacaoVista(chave: string): boolean {
   try {
-    return localStorage.getItem(CHAVE_DA_APRESENTACAO) !== null;
+    return localStorage.getItem(chave) !== null;
   } catch {
     return true;
   }
 }
 
 interface PainelDoTreinoProps {
+  papel: PapelDoTreino;
   campanhaId: string;
   visao: VisaoDaMesa;
   eventos: readonly EventoDaMesa[];
   meuId: string;
-  escudoAberto: boolean;
+  /** A gaveta aberta sobre a mesa (o mini-Escudo, a ficha), que algumas missões pedem. */
+  gaveta: Gaveta['tipo'] | null;
+  /** A ficha do personagem aberta (no modal do topo ou na gaveta): a 1ª missão de quem joga. */
+  fichaAberta?: boolean;
   /** Onde um ponto do mapa está na tela, para o anel cair em cima do token. */
   pontoNaTela?: PontoNaTela;
 }
 
 export function PainelDoTreino({
+  papel,
   campanhaId,
   visao,
   eventos,
   meuId,
-  escudoAberto,
+  gaveta,
+  fichaAberta = false,
   pontoNaTela,
 }: PainelDoTreinoProps) {
+  const treino = TREINOS[papel];
+  const tarefas = treino.tarefas;
   const navigate = useNavigate();
   const avisos = useToast();
   const { confirmar, janela } = useConfirmacao();
   const [listaAberta, setListaAberta] = useState(false);
   const [dicas, setDicas] = useState(true);
-  const [apresentando, setApresentando] = useState(() => !apresentacaoVista());
+  const [apresentando, setApresentando] = useState(
+    () => !apresentacaoVista(treino.chaveDaApresentacao),
+  );
   const [ocupado, setOcupado] = useState(false);
-  const [progresso, setProgresso] = useState(() => lerProgresso(campanhaId));
+  const [progresso, setProgresso] = useState(() => lerProgresso(campanhaId, tarefas));
 
   const agora = useMemo(
-    () => tarefasCumpridas({ visao, eventos, meuId, escudoAberto }),
-    [visao, eventos, meuId, escudoAberto],
+    () => treino.cumpridas({ visao, eventos, meuId, gaveta, fichaAberta }),
+    [treino, visao, eventos, meuId, gaveta, fichaAberta],
   );
   // O que a mesa mostrou uma vez fica feito: guarda já, durante a renderização.
   const novas = [...agora].filter((id) => !progresso.feitas.includes(id));
@@ -109,23 +175,30 @@ export function PainelDoTreino({
     setProgresso(proximo);
   }
 
-  // Cada missão cumprida nesta visita ganha o seu "Feito!" (as que já vieram guardadas, não).
+  // Cada missão cumprida nesta visita ganha o seu "Feito!" na própria faixa, por um instante (as
+  // que já vieram guardadas, não). Na faixa, e não num aviso: os avisos cobriam o chat.
   const avisadas = useRef(new Set(progresso.feitas));
+  const [comemorada, setComemorada] = useState<string | null>(null);
   useEffect(() => {
-    for (const id of progresso.feitas) {
-      if (avisadas.current.has(id)) continue;
-      avisadas.current.add(id);
-      const tarefa = TAREFAS_DO_MESTRE.find((t) => t.id === id);
-      if (tarefa) avisos.show({ type: 'ok', title: `Feito: ${tarefa.titulo}` });
-    }
-  }, [progresso.feitas, avisos]);
+    const nova = progresso.feitas.filter((id) => !avisadas.current.has(id)).at(-1);
+    for (const id of progresso.feitas) avisadas.current.add(id);
+    const tarefa = tarefas.find((t) => t.id === nova);
+    if (!tarefa) return;
+    setComemorada(tarefa.titulo);
+    const fim = setTimeout(() => {
+      setComemorada(null);
+    }, DURACAO_DA_COMEMORACAO);
+    return () => {
+      clearTimeout(fim);
+    };
+  }, [progresso.feitas, tarefas]);
 
   const feitas = new Set(progresso.feitas);
   const puladas = new Set(progresso.puladas.filter((id) => !feitas.has(id)));
   const resolvidas = feitas.size + puladas.size;
-  const total = TAREFAS_DO_MESTRE.length;
-  const indiceDaVez = TAREFAS_DO_MESTRE.findIndex((t) => !feitas.has(t.id) && !puladas.has(t.id));
-  const daVez = TAREFAS_DO_MESTRE[indiceDaVez];
+  const total = tarefas.length;
+  const indiceDaVez = tarefas.findIndex((t) => !feitas.has(t.id) && !puladas.has(t.id));
+  const daVez = tarefas[indiceDaVez];
 
   function pular(id: IdDaTarefa) {
     const proximo = { ...progresso, puladas: [...progresso.puladas, id] };
@@ -134,7 +207,7 @@ export function PainelDoTreino({
   }
 
   function terminarApresentacao() {
-    guardar(CHAVE_DA_APRESENTACAO, '1');
+    guardar(treino.chaveDaApresentacao, '1');
     setApresentando(false);
   }
 
@@ -146,7 +219,7 @@ export function PainelDoTreino({
         const { campanhaId: novo } = await pedir<{ campanhaId: string }>('/api/treino', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ papel: 'mestre' }),
+          body: JSON.stringify({ papel }),
         });
         guardar(chaveDoTreino(campanhaId), null);
         void navigate(`/campanhas/${novo}/mesa`);
@@ -169,12 +242,12 @@ export function PainelDoTreino({
     <>
       {janela}
       {apresentando && (
-        <Apresentacao paradas={APRESENTACAO_DA_MESA} aoTerminar={terminarApresentacao} />
+        <Apresentacao paradas={treino.apresentacao} aoTerminar={terminarApresentacao} />
       )}
       {!apresentando && dicas && daVez && (
         <Apontador
           key={daVez.id}
-          passos={daVez.passos(visao)}
+          passos={passosDaTarefa(daVez, visao, gaveta)}
           semAlvo={daVez.dica}
           {...(pontoNaTela && { pontoNaTela })}
           cabecalho={
@@ -189,7 +262,7 @@ export function PainelDoTreino({
             <div className="tut-botoes">
               <a
                 className="small"
-                href={linkDoArquivo('como-mestrar', daVez.porQue)}
+                href={linkDoArquivo(treino.guia, daVez.porQue)}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -209,15 +282,27 @@ export function PainelDoTreino({
         />
       )}
 
-      <section className="treino" aria-labelledby="treino-titulo">
+      <section
+        className={comemorada ? 'treino comemorando' : 'treino'}
+        aria-labelledby="treino-titulo"
+      >
         <div className="treino-h">
           <Icon name="target" size="sm" />
           <div className="treino-missao">
             <h2 id="treino-titulo" className="sr-only">
-              Treino de mestre
+              {treino.nome}
             </h2>
-            <span className="treino-conta">
-              {daVez ? `Missão ${String(indiceDaVez + 1)}` : 'Treino concluído'}
+            <span className="treino-conta" aria-live="polite">
+              {comemorada ? (
+                <>
+                  <Icon name="check" size="sm" />
+                  {`Feito: ${comemorada}`}
+                </>
+              ) : daVez ? (
+                `Missão ${String(indiceDaVez + 1)}`
+              ) : (
+                'Treino concluído'
+              )}
             </span>
             {daVez && <span className="treino-atual">{daVez.titulo}</span>}
           </div>
@@ -252,7 +337,7 @@ export function PainelDoTreino({
             rotuloDoBotao="Opções do treino"
             className="ghost"
             conteudo={<Icon name="more" size="sm" />}
-            titulo="Treino de mestre"
+            titulo={treino.nome}
             itens={[
               {
                 tipo: 'checkbox',
@@ -291,7 +376,7 @@ export function PainelDoTreino({
                 aoEscolher: () => {
                   confirmar({
                     titulo: 'Sair do treino?',
-                    mensagem: 'O caso de treino e os dois investigadores são apagados.',
+                    mensagem: treino.aoSair,
                     rotulo: 'Sair e apagar',
                     aoConfirmar: () => trocarDeTreino('sair'),
                   });
@@ -300,16 +385,11 @@ export function PainelDoTreino({
             ]}
           />
         </div>
-        {!daVez && (
-          <p className="small treino-fim">
-            Pronto: você passou por uma sessão inteira. Recomece (no menu) quando quiser praticar de
-            novo.
-          </p>
-        )}
+        {!daVez && <p className="small treino-fim">{treino.fim}</p>}
 
         {listaAberta && (
           <ol className="treino-lista">
-            {TAREFAS_DO_MESTRE.map((t) => {
+            {tarefas.map((t) => {
               const feita = feitas.has(t.id);
               const pulada = puladas.has(t.id);
               return (
@@ -331,7 +411,7 @@ export function PainelDoTreino({
                     </span>
                     <a
                       className="small treino-porque"
-                      href={linkDoArquivo('como-mestrar', t.porQue)}
+                      href={linkDoArquivo(treino.guia, t.porQue)}
                       target="_blank"
                       rel="noreferrer"
                     >

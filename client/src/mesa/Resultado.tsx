@@ -3,6 +3,7 @@
 // todo teste físico) vê também a origem dos dados. Some sozinho após alguns segundos (pausando ao
 // passar o mouse).
 import { useEffect, useRef, useState } from 'react';
+import { ESCALA_DT_OP2 } from '@membrana/shared';
 import { DefinirDt } from './DefinirDt.tsx';
 import {
   nomeDaPericia,
@@ -132,7 +133,9 @@ export function Resultado({
           </span>
           {mestre && veredito && (
             <span className={cx('verdict', estilo?.cor)}>
-              {textoDoVeredito(veredito)} · {textoDaDt(dt ?? null)}
+              {veredito === 'pendente'
+                ? textoDoVeredito(veredito)
+                : `${textoDoVeredito(veredito)} · ${textoDaDt(dt ?? null)}`}
             </span>
           )}
         </div>
@@ -141,10 +144,71 @@ export function Resultado({
         <Note className="result-nota">{registro.efeitos.join(' ')}</Note>
       )}
       {esperandoDt && (
-        <div className="result-nota">
-          <DefinirDt aoDefinir={(dt) => enviar({ type: 'test.judge', testeId: registro.id, dt })} />
-        </div>
+        <EscolherADt
+          total={registro.resultado.total}
+          julgar={(dt) => enviar({ type: 'test.judge', testeId: registro.id, dt })}
+        />
       )}
     </section>
+  );
+}
+
+/**
+ * O teste saiu sem DT: o mestre escolhe uma da escala do livro (p. 4) num clique, já vendo se o
+ * total passa em cada uma, ou digita outra. O veredito sai do total contra a DT.
+ */
+function EscolherADt({
+  total,
+  julgar,
+}: {
+  total: number | undefined;
+  julgar: (dt: number) => Promise<RespostaDoComando>;
+}) {
+  const [enviando, setEnviando] = useState<number | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function escolher(dt: number) {
+    if (enviando !== null) return;
+    setEnviando(dt);
+    setErro(null);
+    const r = await julgar(dt);
+    setEnviando(null);
+    if (!r.ok) setErro(r.motivo);
+  }
+
+  return (
+    <div className="result-nota col escolher-dt">
+      <span className="small">Escolha a DT: o veredito sai do total contra ela.</span>
+      <div className="row wrapx escala-dt" role="group" aria-label="DT do teste">
+        {ESCALA_DT_OP2.map((item) => {
+          const passa = total === undefined ? null : total >= item.dt;
+          const nome = `DT ${String(item.dt)} · ${item.nome}`;
+          return (
+            <button
+              key={item.dt}
+              type="button"
+              className={cx(
+                'escala-dt-item',
+                passa === true && 'passa',
+                passa === false && 'falha',
+              )}
+              aria-label={passa === null ? nome : `${nome}: ${passa ? 'passa' : 'falha'}`}
+              title={nome}
+              disabled={enviando !== null}
+              onClick={() => void escolher(item.dt)}
+            >
+              <strong>{item.dt}</strong>
+              <span>{item.nome}</span>
+            </button>
+          );
+        })}
+      </div>
+      {erro && (
+        <span className="small red" role="alert">
+          {erro}
+        </span>
+      )}
+      <DefinirDt rotulo="Outra DT" aoDefinir={julgar} />
+    </div>
   );
 }
