@@ -229,6 +229,13 @@ export const ICONES = {
       <path d="M16 8V4H4v12h4" />
     </>
   ),
+  /** Abre noutra aba: a seta diagonal para fora. */
+  externo: (
+    <>
+      <path d="M7 17L17 7" />
+      <path d="M9 7h8v8" />
+    </>
+  ),
   link: (
     <>
       <path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1" />

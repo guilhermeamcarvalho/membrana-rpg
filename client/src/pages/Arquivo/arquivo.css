@@ -112,19 +112,6 @@
 .arq-filtros {
   gap: 6px;
 }
-.arq-filtros .chip {
-  background: none;
-  cursor: pointer;
-}
-.arq-filtros .chip:hover:not(.on) {
-  border-color: var(--line-3);
-  background: var(--panel-3);
-  color: var(--text-forte);
-}
-.arq-filtros .chip.on {
-  border-color: var(--red);
-  color: var(--text-forte);
-}
 .arq-lista {
   margin: 0;
   padding: 0;

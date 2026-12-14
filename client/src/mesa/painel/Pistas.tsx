@@ -35,6 +35,7 @@ import {
   useToast,
 } from '../../ui/index.ts';
 import { SeletorDePronto } from './SeletorDePronto.tsx';
+import './pistas.css';
 
 const TAMANHOS_DE_PISTA = [
   { valor: '0.5', rotulo: '0.5× · Pequena' },
@@ -334,7 +335,7 @@ function CartaoDaPistaNoPainel({
       {personagens.length > 0 && (
         <div className="col" style={{ gap: 4 }}>
           <span className="lab">Com quem está (clique para enviar ou recolher)</span>
-          <div className="prontos-categorias">
+          <div className="prontos-categorias pistas-chips">
             {personagens.map((p) => {
               const posse = possesDesta.find((i) => i.personagemId === p.id);
               const tem = Boolean(posse);
@@ -707,7 +708,7 @@ export function FerramentaDePistas({
                 setBusca(e.target.value);
               }}
             />
-            <div className="prontos-categorias">
+            <div className="prontos-categorias pistas-chips">
               {(
                 [
                   { id: 'todas', rotulo: 'Todas' },
