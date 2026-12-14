@@ -44,6 +44,7 @@ import {
   useToast,
   type ModoDeDados,
 } from '../../ui/index.ts';
+import { penalidadesDoTesteNaMesa, useCombateDaMesa } from '../CombateDaMesa.tsx';
 
 /** Escolhe as 3 perícias de maior dado efetivo na ficha para os testes rápidos. */
 export function periciasRapidas(ficha: FichaOp2): (typeof PERICIAS_OP2)[number][] {
@@ -208,6 +209,8 @@ export function CartaoDoPersonagem({
   const [armados, setArmados] = useState<Armados>(NADA_ARMADO);
   const [testando, setTestando] = useState(false);
   const [fisico, setFisico] = useState<PericiaOp2 | null>(null);
+  // No combate, as condições descem o dado que os dados físicos pedem (issue 237).
+  const combate = useCombateDaMesa();
   const [erroFisico, setErroFisico] = useState<string | null>(null);
 
   async function definirRecurso(p: Personagem, campo: 'pv' | 'pd', valor: number) {
@@ -449,7 +452,11 @@ export function CartaoDoPersonagem({
           <ModalDadosFisicos
             key={fisico}
             ficha={ficha}
-            pedido={{ ...previaFisica.pedido, dt }}
+            pedido={{
+              ...previaFisica.pedido,
+              dt,
+              penalidades: penalidadesDoTesteNaMesa(combate, personagemId, fisico),
+            }}
             enviando={testando}
             erro={erroFisico}
             ocultarVeredito={!dadosDoMestre}

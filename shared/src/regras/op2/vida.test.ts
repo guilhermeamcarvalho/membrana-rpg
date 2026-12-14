@@ -104,6 +104,29 @@ describe('vida no combate (OP2 v1.2, Cap. 4)', () => {
     expect(mais.pedeEsgotamento).toBe(false);
   });
 
+  it('com a automação, qualquer cura estanca o Sangrando, mesmo com o PV cheio', () => {
+    const ferido = ajustarVida(npc({ pv: 6, condicoes: ['sangrando', 'caido'] }), 'pv', 2, {
+      estancaSangramento: true,
+    });
+    expect(ferido.vida.condicoes).toEqual(['caido']);
+    expect(ferido.efeitos).toContain('estancou');
+
+    const cheio = ajustarVida(npc({ condicoes: ['sangrando'] }), 'pv', 1, {
+      estancaSangramento: true,
+    });
+    expect(cheio.aplicado).toBe(0);
+    expect(cheio.efeitos).toEqual(['estancou']);
+
+    // Sem automação (modo manual), a etiqueta fica; recuperar PD também não estanca.
+    expect(ajustarVida(npc({ pv: 6, condicoes: ['sangrando'] }), 'pv', 2).vida.condicoes).toEqual([
+      'sangrando',
+    ]);
+    expect(
+      ajustarVida(npc({ pd: 2, condicoes: ['sangrando'] }), 'pd', 2, { estancaSangramento: true })
+        .vida.condicoes,
+    ).toContain('sangrando');
+  });
+
   it('ajuste de zero não muda nada', () => {
     const r = ajustarVida(npc(), 'pd', 0);
     expect(r.aplicado).toBe(0);

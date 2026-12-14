@@ -20,6 +20,7 @@ import {
   resolverTesteInformado,
   resolverTesteSoVeredito,
   TABELA_FALHA_CRITICA,
+  textoDaPenalidade,
   type FalhaCriticaDoTeste,
   type FichaOp2,
   type PedidoDeTesteOp2,
@@ -142,6 +143,8 @@ export function ModalDadosFisicos({
     erroDoPedido = e.message;
   }
   const atributo = atributoDaPericia(pedido.periciaId);
+  // Os passos que as condições do combate tiram (issue 237): já estão nos dados pedidos.
+  const condicoes = (pedido.penalidades ?? []).map(textoDaPenalidade);
   const dados = preparado
     ? dadosDoTeste(preparado.teste).map((d) => ({
         ...d,
@@ -238,6 +241,8 @@ export function ModalDadosFisicos({
       erroDaPrevia = e;
     }
   }
+  // As linhas das condições já aparecem no alto: "Na ficha" fica só com o que muda nela.
+  const naFicha = previa?.efeitos.filter((e) => !condicoes.includes(e)) ?? [];
   // "Este efeito pede o d4" só aparece depois que a pessoa digita algo errado.
   const erroDoD4 =
     erroDaPrevia?.campo === 'falhaCritica.d4' && d4.trim() !== '' ? erroDaPrevia.message : null;
@@ -293,6 +298,7 @@ export function ModalDadosFisicos({
               ? `Role na mesa e digite o valor de cada dado. ${NOME_DO_APP} soma os três maiores e aplica a regra.`
               : 'Role na mesa e diga como foi. Os números só valem se o teste pedir.'}
           </p>
+          {condicoes.length > 0 && <Note>Condições: {condicoes.join(' ')}</Note>}
           <div className="row wrapx fisico-etiquetas">
             <Tag>
               {nomeDaPericia(pedido.periciaId)} · {nomeDoAtributo(atributo)}
@@ -532,9 +538,7 @@ export function ModalDadosFisicos({
             </section>
           )}
 
-          {previa && previa.efeitos.length > 0 && !destaque && (
-            <Note>Na ficha: {previa.efeitos.join(' ')}</Note>
-          )}
+          {previa && naFicha.length > 0 && !destaque && <Note>Na ficha: {naFicha.join(' ')}</Note>}
           {erro && <Banner tone="err">{erro}</Banner>}
         </>
       )}

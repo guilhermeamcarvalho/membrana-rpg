@@ -23,6 +23,9 @@ import {
   type DadosInformados,
   acertoAutomatico,
   alcanceDoAtaque,
+  aplicarPenalidades,
+  textoDaPenalidade,
+  type PenalidadeDeCondicao,
   alvoIndefeso,
   anotarMarcaDeMorte,
   DT_TESTE_DE_MORTE,
@@ -54,13 +57,19 @@ import {
 import { novoId } from '../../db/ids.ts';
 import {
   aplicarNaVida,
-  avancarTurno,
   comVidaDaFicha,
   exigirCombateAtivo,
   exigirMestre,
   gravarNaVida,
   vidaDoParticipante,
 } from './combate.ts';
+import {
+  conferirIgnorar,
+  passarAVez,
+  penalidadesDe,
+  penalidadesPeloAlvo,
+  tirarSurpreendido,
+} from './condicoes.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
 import { exigirCargaDaArma, gastarCargaDaArma } from './itens.ts';
 import { gastarAcaoDoTeste } from './turno.ts';
@@ -130,13 +139,21 @@ function distanciaEntre(
 }
 
 /** A rolagem como o combate guarda: o total, a RA, a RB, o veredito e cada dado. */
-const rolagemDo = (r: ResultadoDeTeste): RolagemDoAtaque => ({
+const rolagemDo = (
+  r: ResultadoDeTeste,
+  penalidades: readonly PenalidadeDeCondicao[],
+): RolagemDoAtaque => ({
   total: r.total,
   ra: r.ra,
   rb: r.rb,
   veredito: r.veredito,
   dados: r.dados.map(({ tipo, valor, descartado }) => ({ tipo, valor, descartado })),
+  ...(penalidades.length > 0 && { penalidades: penalidades.map(textoDaPenalidade) }),
 });
+
+/** Só as penalidades que houver, para o pedido do teste da ficha. */
+const comAs = (penalidades: readonly PenalidadeDeCondicao[]) =>
+  penalidades.length > 0 ? { penalidades } : {};
 
 /** Os dados no formato do teste informado (`test.report`). */
 const relatoDos = (dados: DadosInformados): RelatoDeTesteOp2 => ({
@@ -163,6 +180,7 @@ function conferirDados(
   periciaId: PericiaOp2,
   gastos: GastosDaRolagem,
   dados: DadosInformados | undefined,
+  penalidades: readonly PenalidadeDeCondicao[] = [],
 ): DadosInformados {
   exigirQuePossaRolar(ctx, p);
   if (!dados) throw new Recusa(`Role os dados de ${p.nome} antes de mandar.`);
@@ -171,7 +189,7 @@ function conferirDados(
     pelaRegra(() =>
       registrarTesteInformado(
         migrarFicha(noCaso.ficha),
-        { periciaId, dt: null, ...soOsGastos(gastos) },
+        { periciaId, dt: null, ...soOsGastos(gastos), ...comAs(penalidades) },
         relatoDos(dados),
       ),
     );
@@ -180,7 +198,8 @@ function conferirDados(
   if (dados.falhaCritica) throw new Recusa('A ameaça não rola a tabela de falha crítica.');
   const ficha = p.ficha;
   if (ficha) {
-    pelaRegra(() => resolverTesteInformado(testeDeAmeaca(ficha, periciaId, null), dados.valores));
+    const teste = aplicarPenalidades(testeDeAmeaca(ficha, periciaId, null), penalidades);
+    pelaRegra(() => resolverTesteInformado(teste, dados.valores));
   }
   return dados;
 }
@@ -208,12 +227,13 @@ function rolar(
   dt: number | null,
   gastos: GastosDaRolagem,
   dados: DadosInformados,
+  penalidades: readonly PenalidadeDeCondicao[] = [],
 ): { rolagem: RolagemDoAtaque; eventos: EventoDaMesaSemSeq[]; testeId: string | null } {
   const noCaso = p.personagemId ? ctx.fichaNoCaso(p.personagemId) : null;
   if (p.personagemId && noCaso) {
     const personagemId = p.personagemId;
     const ficha = migrarFicha(noCaso.ficha);
-    const pedido = { periciaId, dt, ...soOsGastos(gastos) };
+    const pedido = { periciaId, dt, ...soOsGastos(gastos), ...comAs(penalidades) };
     const teste = pelaRegra(() => registrarTesteInformado(ficha, pedido, relatoDos(dados)));
     const registro = ctx.gravarTeste({
       personagemId,
@@ -223,7 +243,7 @@ function rolar(
       teste,
     });
     return {
-      rolagem: rolagemDo(teste.resultado),
+      rolagem: rolagemDo(teste.resultado, penalidades),
       testeId: registro.id,
       eventos: [
         { type: 'test.resolved', registro, doAtaque: true },
@@ -234,9 +254,9 @@ function rolar(
   // exigirQuePossaRolar já garantiu a ficha da ameaça.
   const ficha = p.ficha;
   if (!ficha) throw new Recusa(`${p.nome} não tem ficha para rolar.`);
-  const teste = testeDeAmeaca(ficha, periciaId, dt);
+  const teste = aplicarPenalidades(testeDeAmeaca(ficha, periciaId, dt), penalidades);
   const resultado = pelaRegra(() => resolverTesteInformado(teste, dados.valores));
-  return { rolagem: rolagemDo(resultado), eventos: [], testeId: null };
+  return { rolagem: rolagemDo(resultado, penalidades), eventos: [], testeId: null };
 }
 
 /** A arma com que o alvo revida: a primeira de corpo a corpo da ficha, ou desarmado. */
@@ -268,7 +288,11 @@ function resolver(
   combate: EstadoDoCombate,
   ataque: AtaqueNoCombate,
   reacao: AtaqueNoCombate['reacoes'][number],
-  defesaPedida: { gastos: GastosDaRolagem; dados: DadosInformados } | null = null,
+  defesaPedida: {
+    gastos: GastosDaRolagem;
+    dados: DadosInformados;
+    penalidades: PenalidadeDeCondicao[];
+  } | null = null,
 ): EventoDaMesaSemSeq[] {
   const atacante = comVidaDaFicha(ctx, participante(combate, ataque.atacanteId));
   const alvo = comVidaDaFicha(ctx, participante(combate, ataque.alvoId));
@@ -292,7 +316,15 @@ function resolver(
   let defesa: RolagemDoAtaque | null = null;
   let testeDaDefesa: string | null = null;
   if (periciaDaDefesa && defesaPedida) {
-    const d = rolar(ctx, alvo, periciaDaDefesa, null, defesaPedida.gastos, defesaPedida.dados);
+    const d = rolar(
+      ctx,
+      alvo,
+      periciaDaDefesa,
+      null,
+      defesaPedida.gastos,
+      defesaPedida.dados,
+      defesaPedida.penalidades,
+    );
     defesa = d.rolagem;
     testeDaDefesa = d.testeId;
     eventos.push(...d.eventos);
@@ -302,7 +334,15 @@ function resolver(
     : ehADistancia(ataque.arma) && ataque.cobertura
       ? DT_COBERTURA_PARCIAL
       : DT_ATAQUE_BLOQUEADO;
-  const a = rolar(ctx, atacante, periciaDoAtaque, dtDoAtaque, ataque, dadosDoAtaque);
+  const a = rolar(
+    ctx,
+    atacante,
+    periciaDoAtaque,
+    dtDoAtaque,
+    ataque,
+    dadosDoAtaque,
+    ataque.penalidades ?? [],
+  );
   eventos.push(...a.eventos);
   if (testeDaDefesa) {
     const julgado = ctx.julgarTeste(testeDaDefesa, a.rolagem.total);
@@ -397,6 +437,8 @@ function resolver(
     }
   }
   if (!aplicado) depois.unshift({ type: 'combat.updated', combate: ctx.estado.combate });
+  // Depois do primeiro ataque sofrido, o Surpreendido sai (#237).
+  depois.push(...tirarSurpreendido(ctx, alvo.id));
 
   return [
     ...eventos,
@@ -486,7 +528,18 @@ export const tratadoresDeAtaque: Tratadores = {
     const gastos = soOsGastos(cmd);
     const periciaDoAtaque = ehADistancia(arma) ? 'pontaria' : 'luta';
     conferirGastos(ctx, atacante, periciaDoAtaque, gastos);
-    const dados = conferirDados(ctx, atacante, periciaDoAtaque, gastos, cmd.dados);
+    // As condições de quem ataca e o alvo Caído sob tiro tiram passos (#237).
+    conferirIgnorar(ctx, cmd.ignorarCondicoes);
+    const penalidades = [
+      ...penalidadesDe(
+        ctx,
+        atacante,
+        { periciaId: periciaDoAtaque, ataque: true },
+        cmd.ignorarCondicoes,
+      ),
+      ...penalidadesPeloAlvo(ctx, alvo, ehADistancia(arma), cmd.ignorarCondicoes),
+    ];
+    const dados = conferirDados(ctx, atacante, periciaDoAtaque, gastos, cmd.dados, penalidades);
     // A arma que gasta carga (Rajada) precisa de carga; ela sai no fim, quando nada mais recusa.
     const cargaDe =
       arma.consomeCarga && arma.itemId && atacante.personagemId
@@ -520,6 +573,7 @@ export const tratadoresDeAtaque: Tratadores = {
       }),
       ...gastos,
       dados,
+      ...(penalidades.length > 0 && { penalidades }),
       ...(automatico && { automatico: true }),
       ...(execucao && { execucao: true }),
       fase: 'reacao',
@@ -549,8 +603,21 @@ export const tratadoresDeAtaque: Tratadores = {
     const gastos = soOsGastos(cmd);
     const periciaDaDefesa = periciaDaReacao(cmd.reacao);
     conferirGastos(ctx, alvo, periciaDaDefesa, gastos);
+    conferirIgnorar(ctx, cmd.ignorarCondicoes);
+    const penalidades = periciaDaDefesa
+      ? penalidadesDe(
+          ctx,
+          alvo,
+          { periciaId: periciaDaDefesa, esquiva: cmd.reacao === 'esquivar' },
+          cmd.ignorarCondicoes,
+        )
+      : [];
     const defesa = periciaDaDefesa
-      ? { gastos, dados: conferirDados(ctx, alvo, periciaDaDefesa, gastos, cmd.dados) }
+      ? {
+          gastos,
+          dados: conferirDados(ctx, alvo, periciaDaDefesa, gastos, cmd.dados, penalidades),
+          penalidades,
+        }
       : null;
     if (!periciaDaDefesa && cmd.dados) {
       throw new Recusa(
@@ -638,11 +705,8 @@ export const tratadoresDeAtaque: Tratadores = {
     );
 
     // O teste é no lugar de agir: a vez passa.
-    const depois = ctx.estado.combate ?? combate;
-    const { combate: seguinte, mudouRodada } = avancarTurno(depois);
-    ctx.estado.combate = seguinte;
-    eventos.push({ type: 'combat.updated', combate: seguinte });
-    if (mudouRodada) eventos.push({ type: 'combat.roundChanged', rodada: seguinte.rodada });
+    // Passa como qualquer vez: o fim da rodada e o começo da vez seguinte (#237) vêm junto.
+    eventos.push(...passarAVez(ctx, ctx.estado.combate ?? combate));
     return eventos;
   },
 

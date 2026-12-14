@@ -3366,6 +3366,33 @@ select.fld.ordem-modo:focus-visible {
   color: var(--red-soft);
 }
 
+/* As condições vivas (issue 237): a fila do dano de fim de rodada e a janela "Condições…". */
+.combate-dano-continuo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--red-a40);
+  border-radius: var(--r-sm);
+  background: var(--red-a12);
+}
+
+.combate-dano-linha {
+  gap: 8px;
+}
+
+.condicoes-lista {
+  gap: 10px;
+}
+
+.condicoes-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 /* Com a especificidade do .btn.sm, que senão devolve o padding de 12px e esmaga o ícone. */
 .btn.sm.combate-mais {
   flex: none;
@@ -3598,4 +3625,10 @@ select.fld.ordem-modo:focus-visible {
   .vida-passo {
     width: 36px;
   }
+}
+
+/* O que as condições pedem de quem está na vez (issue 237). */
+.combate-aviso {
+  color: var(--red-soft);
+  font-size: var(--t-2xs);
 }

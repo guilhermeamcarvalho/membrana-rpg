@@ -24,6 +24,17 @@ describe('textos do ataque', () => {
     );
   });
 
+  it('as condições que pesaram, de cada lado (issue 237)', () => {
+    expect(
+      textoDasRolagens({
+        ataque: { ...rol(9), penalidades: ['Cego: −2 passos.'] },
+        defesa: { ...rol(6), penalidades: ['Caído: −1 passo.'] },
+        dt: null,
+        reacao: 'esquivar',
+      }),
+    ).toBe('Ataque 9 (Cego: −2 passos.) contra esquiva 6 (Caído: −1 passo.)');
+  });
+
   it('desfecho: errou, sem dano, revide e esperando o mestre', () => {
     const base = { atacanteId: 'a', sofreId: 'z', sofreNome: 'Zumbi', aplicado: false };
     expect(textoDoDesfecho({ ...base, acertou: false, sofreNome: null, dano: 0 })).toBe(

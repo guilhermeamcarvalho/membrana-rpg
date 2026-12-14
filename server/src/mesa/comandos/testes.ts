@@ -10,7 +10,9 @@ import {
   podeInformarTeste,
   registrarTesteInformado,
   testarPericia,
+  type PericiaOp2,
 } from '@membrana/shared';
+import { conferirIgnorar, participanteDoPersonagem, penalidadesDe } from './condicoes.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
 import { gastarAcaoDoTeste } from './turno.ts';
 
@@ -22,6 +24,23 @@ function carregarAlvo(ctx: Contexto, personagemId: string) {
     ficha: migrarFicha(alvo.ficha),
     minimo: { donoId: alvo.donoId, campanhaId: ctx.campanha.id },
   };
+}
+
+/** No combate, as condições do personagem tiram passos do teste (#237). */
+function penalidadesDoTeste(
+  ctx: Contexto,
+  personagemId: string,
+  periciaId: PericiaOp2,
+  ignorar: string[] | undefined,
+) {
+  conferirIgnorar(ctx, ignorar);
+  const penalidades = penalidadesDe(
+    ctx,
+    participanteDoPersonagem(ctx, personagemId),
+    { periciaId },
+    ignorar,
+  );
+  return penalidades.length > 0 ? { penalidades } : {};
 }
 
 /**
@@ -51,12 +70,19 @@ function rodarRegra<T>(regra: () => T): T {
 export const tratadoresDeTestes: Tratadores = {
   'test.resolve'(ctx, comando) {
     const { personagemId, periciaId, dt: dtPedida, ajuda, impeto, habilidades } = comando;
+    const comPenalidades = penalidadesDoTeste(
+      ctx,
+      personagemId,
+      periciaId,
+      comando.ignorarCondicoes,
+    );
     const pedido = {
       periciaId,
       ...(dtPedida !== undefined && { dt: dtPedida }),
       ...(ajuda !== undefined && { ajuda }),
       ...(impeto !== undefined && { impeto }),
       ...(habilidades !== undefined && { habilidades }),
+      ...comPenalidades,
     };
     const alvo = carregarAlvo(ctx, personagemId);
     if (!podeEditarFicha(ctx.quem, alvo.minimo, ctx.campanha)) {
@@ -120,12 +146,19 @@ export const tratadoresDeTestes: Tratadores = {
       resultado,
       falhaCritica,
     } = comando;
+    const comPenalidades = penalidadesDoTeste(
+      ctx,
+      personagemId,
+      periciaId,
+      comando.ignorarCondicoes,
+    );
     const pedido = {
       periciaId,
       ...(dtPedida !== undefined && { dt: dtPedida }),
       ...(ajuda !== undefined && { ajuda }),
       ...(impeto !== undefined && { impeto }),
       ...(habilidades !== undefined && { habilidades }),
+      ...comPenalidades,
     };
     const alvo = carregarAlvo(ctx, personagemId);
     if (!podeInformarTeste(ctx.quem, alvo.minimo, ctx.campanha)) {

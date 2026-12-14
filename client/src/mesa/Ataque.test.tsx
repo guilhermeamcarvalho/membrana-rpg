@@ -122,6 +122,29 @@ describe('janela de atacar', () => {
     expect(fechar).toHaveBeenCalled();
   });
 
+  it('Agarrado avisa que só ataca com armas leves (issue 237)', () => {
+    const agarrado: EstadoDoCombate = {
+      ...COMBATE,
+      participantes: COMBATE.participantes.map((p) =>
+        p.id === 'p_davi' ? { ...p, condicoes: ['agarrado'] } : p,
+      ),
+    };
+    comToast(
+      <ModalAtaque
+        open
+        onClose={vi.fn()}
+        combate={agarrado}
+        atacanteId="p_davi"
+        mestre={false}
+        tokens={[token('tok_davi', 25), token('tok_z', 75)]}
+        celula={50}
+        enviar={vi.fn()}
+        ficha={DAVI}
+      />,
+    );
+    expect(screen.getByText(/Agarrado: só ataca com armas leves/)).toBeTruthy();
+  });
+
   it('fora do alcance trava o botão', () => {
     comToast(
       <ModalAtaque
@@ -479,6 +502,78 @@ describe('o modal de rolagem no ataque', () => {
         type: 'combat.attackReact',
         ataqueId: 'atq_1',
         reacao: 'revidar',
+        dados: { valores: [3, 10], origem: 'mao' },
+      });
+    });
+  });
+
+  it('as condições de quem ataca descem o dado e aparecem no modal (issue 237)', async () => {
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    const cego: EstadoDoCombate = {
+      ...COMBATE,
+      participantes: COMBATE.participantes.map((p) =>
+        p.id === 'p_davi' ? { ...p, condicoes: ['cego'] } : p,
+      ),
+    };
+    comToast(
+      <ModalAtaque
+        open
+        onClose={vi.fn()}
+        combate={cego}
+        atacanteId="p_davi"
+        mestre={false}
+        tokens={[token('tok_davi', 25), token('tok_z', 75)]}
+        celula={50}
+        enviar={enviar}
+        ficha={DAVI}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Atacar' }));
+    expect(screen.getByText('Cego: −2 passos.')).toBeTruthy();
+    // O jogador vê, mas não tira.
+    expect(screen.queryByRole('checkbox', { name: 'Cego: −2 passos.' })).toBeNull();
+    informar('Valor do d8 de Físico', '8');
+    informar('Valor do d4 de Luta', '4');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalled();
+    });
+    // O jogador não tira condição: nada de ignorarCondicoes no comando.
+    expect(enviar.mock.lastCall?.[0]).not.toHaveProperty('ignorarCondicoes');
+  });
+
+  it('o mestre deixa uma condição de fora daquela rolagem (issue 237)', async () => {
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    const exposto: EstadoDoCombate = {
+      ...COM_FICHA_DO_ZUMBI,
+      participantes: COM_FICHA_DO_ZUMBI.participantes.map((p) =>
+        p.id === 'p_zumbi' ? { ...p, condicoes: ['exposto'] } : p,
+      ),
+    };
+    comToast(
+      <JanelaDeReacao
+        open
+        onClose={vi.fn()}
+        combate={exposto}
+        ataque={{ ...ATAQUE, atacanteId: 'p_davi', alvoId: 'p_zumbi' }}
+        enviar={enviar}
+        mestre
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Revidar/ }));
+    const valer = screen.getByRole('checkbox', { name: 'Exposto: −1 passo.' });
+    expect(valer).toHaveProperty('checked', true);
+    expect(screen.getByLabelText('Valor do d8 de Luta')).toBeTruthy();
+    fireEvent.click(valer);
+    informar('Valor do d8 de Físico', '3');
+    informar('Valor do d10 de Luta', '10');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'combat.attackReact',
+        ataqueId: 'atq_1',
+        reacao: 'revidar',
+        ignorarCondicoes: ['exposto'],
         dados: { valores: [3, 10], origem: 'mao' },
       });
     });

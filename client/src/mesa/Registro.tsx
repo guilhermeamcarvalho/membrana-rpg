@@ -6,6 +6,8 @@ import {
   fatiar,
   NOMES_DAS_REACOES,
   type EfeitoDaVida,
+  type MudancaDeCondicao,
+  nomeDaCondicao,
   nomeDaPericia,
   type ComandoDaMesa,
   type RespostaDoComando,
@@ -63,6 +65,7 @@ export type ItemDeAcontecimento = Extract<
       | 'combat.ended'
       | 'combat.vitalsChanged'
       | 'combat.vitalsUndone'
+      | 'combat.conditionsChanged'
       | 'combat.attackResolved'
       | 'item.used'
       | 'ritual.performed'
@@ -88,6 +91,7 @@ export function ehAcontecimento(evento: EventoDaMesa): evento is ItemDeAcontecim
     evento.type === 'combat.ended' ||
     evento.type === 'combat.vitalsChanged' ||
     evento.type === 'combat.vitalsUndone' ||
+    evento.type === 'combat.conditionsChanged' ||
     evento.type === 'combat.attackResolved' ||
     evento.type === 'item.used' ||
     evento.type === 'ritual.performed' ||
@@ -126,6 +130,7 @@ export function filtrarAcontecimentos(
           e.type === 'combat.ended' ||
           e.type === 'combat.vitalsChanged' ||
           e.type === 'combat.vitalsUndone' ||
+          e.type === 'combat.conditionsChanged' ||
           e.type === 'combat.attackResolved' ||
           e.type === 'item.used' ||
           e.type === 'ritual.performed' ||
@@ -171,6 +176,7 @@ function iconeDo(tipo: ItemDeAcontecimento['type']): NomeDoIcone {
       return 'flag';
     case 'combat.vitalsChanged':
     case 'combat.vitalsUndone':
+    case 'combat.conditionsChanged':
       return 'heart';
     case 'combat.attackResolved':
       return 'sword';
@@ -201,6 +207,7 @@ function categoriaDo(tipo: ItemDeAcontecimento['type']): string {
     case 'combat.ended':
     case 'combat.vitalsChanged':
     case 'combat.vitalsUndone':
+    case 'combat.conditionsChanged':
     case 'combat.attackResolved':
     case 'item.used':
     case 'ritual.performed':
@@ -230,7 +237,23 @@ const EFEITO_DO_AJUSTE: Record<EfeitoDaVida, string> = {
   sucessoDeMorte: 'anotou 1 sucesso (morrendo)',
   estabilizou: 'se estabilizou',
   morreu: 'morreu',
+  estancou: 'parou de sangrar',
 };
+
+const MOTIVO_DA_MUDANCA: Record<MudancaDeCondicao['motivo'], string> = {
+  venceu: 'saiu',
+  'perdeu-a-acao': 'perdeu a ação importante e saiu',
+  'sofreu-o-ataque': 'saiu depois do ataque',
+};
+
+/** "Davi: Exposto saiu · Zumbi: Paralisado perdeu a ação importante e saiu". */
+export function textoDasCondicoes(
+  item: Extract<EventoDaMesa, { type: 'combat.conditionsChanged' }>,
+): string {
+  return item.mudancas
+    .map((m) => `${m.nome}: ${nomeDaCondicao(m.condicaoId)} ${MOTIVO_DA_MUDANCA[m.motivo]}`)
+    .join(' · ');
+}
 
 /** "Davi: 14 (8 + 6)" online; "Eva: 9 (dados físicos)" quando informada. */
 export function textoDaIniciativa(r: ResultadoDeIniciativa): string {
@@ -666,6 +689,10 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
                       </span>
                       {hora && <span className="registro-hora">{hora}</span>}
                     </div>
+                  )}
+
+                  {item.type === 'combat.conditionsChanged' && (
+                    <span className="small">{textoDasCondicoes(item)}</span>
                   )}
 
                   {item.type === 'combat.vitalsUndone' && (

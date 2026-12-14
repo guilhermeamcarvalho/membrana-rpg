@@ -237,6 +237,8 @@ export interface RolagemDoAtaque {
   veredito: Veredito;
   /** Os dados de cada lado, para o cartão do resultado mostrar "4 + 2" (o descartado riscado). */
   dados?: { tipo: Dado; valor: number; descartado: boolean }[];
+  /** Os passos que as condições tiraram desta rolagem (#237): "Cego: −2 passos.". */
+  penalidades?: string[];
 }
 
 /**

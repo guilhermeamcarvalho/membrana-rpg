@@ -205,6 +205,8 @@ describe('validarComando', () => {
         'combat.attackReact',
         'combat.attackApply',
         'combat.attackCancel',
+        'combat.ongoingApply',
+        'combat.ongoingDismiss',
         'ritual.cast',
         'board.ping',
         'group.requestTest',

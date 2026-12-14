@@ -3,6 +3,7 @@
 import {
   AJUSTES_DESFAZIVEIS,
   ajustarVida,
+  duracoesAoEditar,
   armasDosItens,
   type AjusteDaVida,
   type OpcoesDoAjuste,
@@ -19,6 +20,7 @@ import {
   type ParticipanteDoCombate,
 } from '@membrana/shared';
 import { novoId } from '../../db/ids.ts';
+import { automacaoLigada, passarAVez } from './condicoes.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
 
 export function exigirMestre(ctx: Contexto) {
@@ -234,7 +236,11 @@ export function aplicarNaVida(
   if (!achado) throw new Recusa('Participante não encontrado no combate.');
   const p = comVidaDaFicha(ctx, achado);
   if (p.morto) throw new Recusa(`${p.nome} morreu.`);
-  const r = ajustarVida(vidaDoParticipante(p), campo, delta, opcoes);
+  // Com a automação ligada, qualquer cura estanca o Sangrando (#237).
+  const r = ajustarVida(vidaDoParticipante(p), campo, delta, {
+    estancaSangramento: automacaoLigada(atual),
+    ...opcoes,
+  });
   if (r.aplicado === 0 && r.efeitos.length === 0) {
     const nome = campo === 'pv' ? 'PV' : 'PD';
     throw new Recusa(
@@ -422,11 +428,7 @@ export const tratadoresDeCombate: Tratadores = {
   'combat.nextTurn'(ctx) {
     exigirMestre(ctx);
     const atual = exigirCombateAtivo(ctx);
-    const { combate, mudouRodada } = avancarTurno(atual);
-    ctx.estado.combate = combate;
-    const eventos: EventoDaMesaSemSeq[] = [{ type: 'combat.updated', combate }];
-    if (mudouRodada) eventos.push({ type: 'combat.roundChanged', rodada: combate.rodada });
-    return eventos;
+    return passarAVez(ctx, atual);
   },
 
   'combat.prevTurn'(ctx) {
@@ -450,11 +452,7 @@ export const tratadoresDeCombate: Tratadores = {
     if (!podeConduzirMesa(ctx.quem, ctx.campanha) && !ehDoJogador) {
       throw new Recusa('Não é o seu turno para encerrar.');
     }
-    const { combate, mudouRodada } = avancarTurno(atual);
-    ctx.estado.combate = combate;
-    const eventos: EventoDaMesaSemSeq[] = [{ type: 'combat.updated', combate }];
-    if (mudouRodada) eventos.push({ type: 'combat.roundChanged', rodada: combate.rodada });
-    return eventos;
+    return passarAVez(ctx, atual);
   },
 
   'combat.addParticipant'(ctx, cmd) {
@@ -524,6 +522,12 @@ export const tratadoresDeCombate: Tratadores = {
         ...(cmd.incapacitado !== undefined && { incapacitado: cmd.incapacitado }),
         ...(cmd.condicoes !== undefined && { condicoes: cmd.condicoes }),
       };
+      // A duração de cada condição (#237): a pedida, a que já tinha, ou a do livro na nova.
+      if (cmd.condicoes !== undefined || cmd.duracoes !== undefined) {
+        const duracoes = duracoesAoEditar(p, novo.condicoes, cmd.duracoes, atual.rodada);
+        if (Object.keys(duracoes).length > 0) novo.duracoes = duracoes;
+        else delete novo.duracoes;
+      }
       // Reativar à mão é a palavra final do mestre: tira também a morte (o capturado vivo).
       if (cmd.incapacitado === false) {
         delete novo.morto;

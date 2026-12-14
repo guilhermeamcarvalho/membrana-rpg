@@ -6,10 +6,12 @@
 // finas, e abrem com um clique. O mestre reordena arrastando a alça ⋮⋮ e tem o resto no "⋯" do card.
 // Quem está a 0 PV morrendo (v1.2) não perde a vez: no card dele, "Lutar pela vida" rola o Vigor
 // DT 7, e a etiqueta conta os sucessos e as falhas; o mestre estabiliza pelo "⋯".
+// As condições (issue 237) ficam numa linha de etiquetas, com quanto falta na dica; o mestre aplica
+// pelo "Condições…" do ⋯. No assistido, o dano de fim de rodada espera o mestre logo abaixo do topo.
 // Fora do combate, a mesa é livre e o painel só mostra quem está nela e, sem jogadores, o convite.
 import { useState, type DragEvent } from 'react';
 import {
-  CONDICOES_OP2,
+  avisosDoTurno,
   MODOS_DE_AUTOMACAO,
   MOVIMENTO_POR_TURNO,
   type ComandoDaMesa,
@@ -38,10 +40,12 @@ import {
 import { ehMeu, ModalLutaPelaVida, NOMES_DOS_MODOS, podeAtacarNaVez } from '../Ataque.tsx';
 import { MenuSuspenso, type ItemDoMenuSuspenso } from '../MenuSuspenso.tsx';
 import { ehMinhaVez, resumoDoTurno, turnoAtual } from '../turno.ts';
+import {
+  DanoDeFimDeRodadaPendente,
+  EtiquetaDaCondicao,
+  ModalCondicoes,
+} from './CondicoesNoCombate.tsx';
 import { VidaNoCombate } from './VidaNoCombate.tsx';
-
-/** "inconsciente" → "Inconsciente": o nome do livro, ou o texto como veio (condição da mesa). */
-const nomeDaCondicao = (id: string) => CONDICOES_OP2.find((c) => c.id === id)?.nome ?? id;
 
 export interface OrdemDaRodadaProps {
   membros: readonly Membro[];
@@ -90,6 +94,8 @@ export function OrdemDaRodada({
   const [sobre, setSobre] = useState<string | null>(null);
   // Quem está rolando o Vigor da luta pela vida.
   const [lutando, setLutando] = useState<string | null>(null);
+  // De quem o mestre está mexendo nas condições.
+  const [condicionando, setCondicionando] = useState<string | null>(null);
 
   async function cmdCombate(comando: ComandoDaMesa) {
     if (!enviar) return;
@@ -182,6 +188,13 @@ export function OrdemDaRodada({
 
     const acoesDoCard = (p: ParticipanteDoCombate, idx: number): ItemDoMenuSuspenso[] => [
       ...acoesDaMorte(p, idx === combate.turnoIndex),
+      {
+        rotulo: 'Condições…',
+        icone: 'flag',
+        aoEscolher: () => {
+          setCondicionando(p.id);
+        },
+      },
       {
         rotulo: p.oculto ? 'Mostrar aos jogadores' : 'Ocultar dos jogadores',
         icone: p.oculto ? 'eye' : 'eyeoff',
@@ -285,6 +298,13 @@ export function OrdemDaRodada({
             <span className="small col">
               <b>É o seu turno!</b>
               <span className="muted">{resumo}</span>
+              {avisosDoTurno(combate.participantes[combate.turnoIndex]?.condicoes ?? []).map(
+                (aviso) => (
+                  <span key={aviso} className="combate-aviso">
+                    {aviso}
+                  </span>
+                ),
+              )}
             </span>
             <Button
               size="sm"
@@ -296,7 +316,28 @@ export function OrdemDaRodada({
           </div>
         )}
 
+        {mestre && combate.danoContinuo && (
+          <DanoDeFimDeRodadaPendente
+            fila={combate.danoContinuo}
+            enviar={(comando) => void cmdCombate(comando)}
+          />
+        )}
+
         {janela}
+        {condicionando !== null &&
+          (() => {
+            const quem = combate.participantes.find((p) => p.id === condicionando);
+            return quem ? (
+              <ModalCondicoes
+                participante={quem}
+                rodada={combate.rodada}
+                aoSalvar={(comando) => void cmdCombate(comando)}
+                aoFechar={() => {
+                  setCondicionando(null);
+                }}
+              />
+            ) : null;
+          })()}
         {lutando !== null &&
           enviar &&
           (() => {
@@ -319,9 +360,9 @@ export function OrdemDaRodada({
             const estado = [
               p.oculto ? 'Oculto' : '',
               p.morto ? 'Morto' : p.incapacitado && !p.morrendo ? 'Incapacitado' : '',
-              ...p.condicoes.map(nomeDaCondicao),
             ].filter(Boolean);
-            const temEtiquetas = p.morrendo !== undefined || estado.length > 0;
+            const temEtiquetas =
+              p.morrendo !== undefined || estado.length > 0 || p.condicoes.length > 0;
             // Na vez de quem morre: o dono ou o mestre rola o Vigor.
             const podeLutar =
               ativo && p.morrendo !== undefined && (mestre || ehMeu(p, meuId, meuPersonagemId));
@@ -412,6 +453,14 @@ export function OrdemDaRodada({
                       <span key={e} className="combate-tag">
                         {e}
                       </span>
+                    ))}
+                    {p.condicoes.map((id) => (
+                      <EtiquetaDaCondicao
+                        key={id}
+                        id={id}
+                        duracao={p.duracoes?.[id]}
+                        rodada={combate.rodada}
+                      />
                     ))}
                   </div>
                 )}
