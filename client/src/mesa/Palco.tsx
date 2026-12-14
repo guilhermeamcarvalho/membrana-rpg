@@ -141,6 +141,8 @@ export interface PalcoProps {
   aoAtacarToken?: (token: TokenNaMesa) => void;
   /** "Trazer o grupo aqui" no menu do mestre. */
   aoTrazerGrupo?: (ponto: Ponto) => void;
+  /** A câmera mudou (zoom, arrasto, enquadrar): o tutorial acompanha onde as coisas estão na tela. */
+  aoMudarCamera?: (camera: Camera, caixa: HTMLElement) => void;
   /** Duplo clique num token: a ficha dele numa gaveta sobre a mesa (issue 246). */
   aoAbrirToken?: (token: TokenNaMesa) => void;
   /** No combate, a câmera desliza até o token da vez a cada turno (issue 246). */
@@ -216,6 +218,7 @@ export function Palco({
   aoAtacarToken,
   aoTrazerGrupo,
   aoAbrirToken,
+  aoMudarCamera,
   seguirAVez = false,
   aoAlternarSeguirAVez,
 }: PalcoProps) {
@@ -383,7 +386,8 @@ export function Palco({
   // movimento pedido pelo sistema).
   useLayoutEffect(() => {
     cameraAtual.current = camera;
-  }, [camera]);
+    if (camera && caixa.current) aoMudarCamera?.(camera, caixa.current);
+  }, [camera, aoMudarCamera]);
   useEffect(() => {
     const de = cameraAtual.current;
     if (!focoPuxado || !tamanho || !de) return;

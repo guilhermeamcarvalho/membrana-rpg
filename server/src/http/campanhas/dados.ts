@@ -1,5 +1,5 @@
 // Consultas de campanha. As rotas decidem permissão com shared/permissoes.ts; aqui só se lê e grava.
-import { and, count, desc, eq, inArray, max, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, max, sql } from 'drizzle-orm';
 import type {
   CampanhaComMembros,
   CampanhaDetalhe,
@@ -123,7 +123,8 @@ export function listarDoUsuario(
     .innerJoin(campaigns, eq(campaigns.id, memberships.campaignId))
     .innerJoin(gameSystems, eq(gameSystems.id, campaigns.systemId))
     .leftJoin(contagem, eq(contagem.campaignId, campaigns.id))
-    .where(eq(memberships.userId, userId))
+    // O caso de treino do tutorial não é um caso de verdade: fica fora da lista.
+    .where(and(eq(memberships.userId, userId), isNull(campaigns.treino)))
     .orderBy(desc(campaigns.criadoEm), desc(campaigns.numero))
     .all();
   const ids = linhas.map((l) => l.id);
@@ -191,6 +192,7 @@ export function detalhar(
       agenda: campaigns.agenda,
       proximaSessao: campaigns.proximaSessao,
       encerradoEm: campaigns.encerradoEm,
+      treino: campaigns.treino,
       jogadores: sql<number>`coalesce(${contagem.jogadores}, 0)`,
     })
     .from(campaigns)

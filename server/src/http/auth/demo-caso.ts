@@ -62,7 +62,7 @@ interface PersonagemDemo {
   ficha: () => FichaOp2;
 }
 
-interface MoldeDaFicha {
+export interface MoldeDaFicha {
   nome: string;
   nivel: number;
   perfil: PerfilOp2;
@@ -83,7 +83,7 @@ interface MoldeDaFicha {
   xp?: number;
 }
 
-function montarFicha(m: MoldeDaFicha): FichaOp2 {
+export function montarFicha(m: MoldeDaFicha): FichaOp2 {
   const base = fichaNova({ nome: m.nome, nivel: m.nivel, perfil: m.perfil, ocupacao: m.ocupacao });
   const cheia = comRecursosCheios({
     ...base,
@@ -110,7 +110,11 @@ function montarFicha(m: MoldeDaFicha): FichaOp2 {
  * Um item do catálogo, com a estrutura toda (ações, cargas, passivo, maldição): é o que a aba Itens
  * da mesa usa (issue 240). `extra` liga o que muda na ficha, como `equipado`.
  */
-function doCatalogo(nome: string, id: string, extra: Partial<ItemDaFicha> = {}): ItemDaFicha {
+export function doCatalogo(
+  nome: string,
+  id: string,
+  extra: Partial<ItemDaFicha> = {},
+): ItemDaFicha {
   const pronto = ITENS_PRONTOS.find((i) => i.nome === nome);
   if (!pronto) throw new Error(`Item do catálogo não encontrado: ${nome}`);
   const { dados, ...resto } = pronto;

@@ -1,0 +1,141 @@
+/* O tutorial na tela: o véu e o holofote da apresentação, o anel das missões e o balão. Acima da
+   mesa e das janelas, abaixo dos avisos. */
+
+.tut-veu {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-modal) + 5);
+}
+
+.tut-escuro {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+}
+
+.tut-holofote {
+  position: fixed;
+  border-radius: var(--r-lg);
+  box-shadow:
+    0 0 0 2px var(--red-hi),
+    0 0 0 9999px var(--scrim);
+  pointer-events: none;
+  transition:
+    left var(--dur-micro) var(--ease-out),
+    top var(--dur-micro) var(--ease-out),
+    width var(--dur-micro) var(--ease-out),
+    height var(--dur-micro) var(--ease-out);
+}
+
+.tut-anel {
+  position: fixed;
+  z-index: calc(var(--z-modal) + 5);
+  border: 2px solid var(--red-hi);
+  border-radius: var(--r-sm);
+  box-shadow: 0 0 0 4px var(--red-a35);
+  pointer-events: none;
+  animation: tut-pulso 1.4s var(--ease-out) infinite;
+}
+
+.tut-anel.redondo {
+  border-radius: 50%;
+}
+
+@keyframes tut-pulso {
+  0% {
+    box-shadow: 0 0 0 0 var(--red-a40);
+  }
+
+  70% {
+    box-shadow: 0 0 0 12px transparent;
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tut-anel {
+    animation: none;
+  }
+
+  .tut-holofote {
+    transition: none;
+  }
+}
+
+.tut-balao {
+  position: fixed;
+  z-index: calc(var(--z-modal) + 6);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(320px, calc(100vw - 24px));
+  padding: 12px 14px;
+  border: 1px solid var(--red-a40);
+  border-radius: var(--r-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow-lg);
+}
+
+/* A seta aponta para o alvo: um losango meio escondido atrás da borda do balão. */
+.tut-balao::before {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: inherit;
+  background: inherit;
+  transform: rotate(45deg);
+}
+
+.tut-balao[data-lado='baixo']::before {
+  top: -7px;
+  left: calc(var(--seta) - 6px);
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.tut-balao[data-lado='cima']::before {
+  bottom: -7px;
+  left: calc(var(--seta) - 6px);
+  border-top: 0;
+  border-left: 0;
+}
+
+.tut-balao[data-lado='direita']::before {
+  top: calc(var(--seta) - 6px);
+  left: -7px;
+  border-top: 0;
+  border-right: 0;
+}
+
+.tut-balao[data-lado='esquerda']::before {
+  top: calc(var(--seta) - 6px);
+  right: -7px;
+  border-bottom: 0;
+  border-left: 0;
+}
+
+.tut-balao:is([data-lado='dentro'], [data-lado='solto'])::before {
+  display: none;
+}
+
+.tut-titulo,
+.tut-texto {
+  margin: 0;
+}
+
+.tut-texto {
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.tut-botoes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}

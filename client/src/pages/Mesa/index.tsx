@@ -2,7 +2,7 @@
 // sem o cabeçalho comum: cabeçalho compacto, painel esquerdo (Você / Ordem da rodada), palco com o
 // mapa, cartão de resultado no canto, barra de ferramentas em grupos, e painel direito recolhível
 // com Chat, Registro, Pistas e Itens. O estado recolhido dos painéis fica salvo no navegador.
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import {
   tituloDaPagina,
@@ -17,7 +17,8 @@ import {
 import { pedir } from '../../auth/api.ts';
 import { useMe } from '../../auth/sessao.tsx';
 import { linkDaCampanha } from '../../casos/formatos.ts';
-import type { Ponto } from '../../mesa/camera.ts';
+import type { Camera, Ponto } from '../../mesa/camera.ts';
+import type { PontoNaTela } from '../../tutorial/alvo.ts';
 import { filtrarEventosDoChat } from '../../mesa/Chat.tsx';
 import { CombateDaMesa } from '../../mesa/CombateDaMesa.tsx';
 import { mesclarEventosRegistrados } from '../../mesa/estado.ts';
@@ -90,6 +91,7 @@ import { useAlturaVisivel, useCelular } from '../../mesa/celular/useCelular.ts';
 import { Guia } from '../../mesa/painel/Guia.tsx';
 import { GuiaDeAtalhos } from '../../mesa/GuiaDeAtalhos.tsx';
 import { ConteudoDaGavetaDaMesa } from '../../mesa/GavetaDaMesa.tsx';
+import { PainelDoTreino } from '../../mesa/PainelDoTreino.tsx';
 import { gavetaDoToken, mesmaGaveta, type Gaveta as GavetaSobreAMesa } from '../../mesa/gaveta.ts';
 import { PaletaDeComandos } from '../../mesa/PaletaDeComandos.tsx';
 import { atalhosDaMesa } from './atalhos.ts';
@@ -223,6 +225,23 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   // A gaveta sobre a mesa (ficha, ameaça ou mini-Escudo), o Modo Foco e o seguir a vez (issue 246).
   const [gavetaAberta, setGavetaAberta] = useState<GavetaSobreAMesa | null>(null);
   const [foco, setFoco] = useState(false);
+  // Onde o mapa está na tela agora, para o tutorial pôr o anel em cima de um token (treino).
+  const vistaDoPalco = useRef<{ camera: Camera; caixa: HTMLElement } | null>(null);
+  const guardarCamera = useCallback((camera: Camera, caixa: HTMLElement) => {
+    vistaDoPalco.current = { camera, caixa };
+  }, []);
+  const pontoNaTela = useCallback<PontoNaTela>((ponto) => {
+    const vista = vistaDoPalco.current;
+    if (!vista?.caixa.isConnected) return null;
+    const { camera } = vista;
+    const caixa = vista.caixa.getBoundingClientRect();
+    return {
+      x: caixa.left + camera.x + ponto.x * camera.escala,
+      y: caixa.top + camera.y + ponto.y * camera.escala,
+      // Um pouco maior que um token de uma célula (80 px no mapa do treino).
+      raio: Math.max(16, 46 * camera.escala),
+    };
+  }, []);
   const [seguirAVez, setSeguirAVez] = useState(lerSeguirAVez);
   const [pedidoDeCombate, setPedidoDeCombate] = useState<PedidoDeCombate | null>(null);
   // Sobe quando a pílula do combate pede a aba Ordem do painel esquerdo.
@@ -1479,6 +1498,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               salaFocada={salaFocada}
               pontoFocado={pontoFocado}
               enquadrarSeq={enquadrarSeq}
+              aoMudarCamera={guardarCamera}
               aoAbrirToken={(token) => {
                 if (vendoComo) return;
                 const g = gavetaDoToken(token, {
@@ -1598,6 +1618,17 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
             >
               Sair do Modo Foco
             </Button>
+          )}
+
+          {visao && mestre && detalhe?.treino === 'mestre' && !celular && !foco && (
+            <PainelDoTreino
+              campanhaId={campanhaId}
+              visao={visao}
+              eventos={eventosRegistrados}
+              meuId={meuId}
+              escudoAberto={gavetaAberta?.tipo === 'escudo'}
+              pontoNaTela={pontoNaTela}
+            />
           )}
 
           {visao && gavetaAberta && !celular && (

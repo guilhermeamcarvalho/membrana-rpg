@@ -173,6 +173,11 @@ export interface Membro {
 }
 
 /** Um caso aberto. `convites` só vem para o mestre. */
+/** Quem a pessoa aprende a ser no caso de treino. Por enquanto, só o mestre (o jogador vem depois). */
+export const PAPEIS_DO_TREINO = ['mestre'] as const;
+export type PapelDoTreino = (typeof PAPEIS_DO_TREINO)[number] | 'jogador';
+export const esquemaNovoTreino = z.object({ papel: z.enum(PAPEIS_DO_TREINO) }).strict();
+
 export interface CampanhaDetalhe extends CampanhaNaLista {
   tom: Tom;
   formato: Formato;
@@ -186,6 +191,8 @@ export interface CampanhaDetalhe extends CampanhaNaLista {
    */
   meuPersonagem: PersonagemEmUso | null;
   convites?: ConviteDoMestre[];
+  /** Caso de treino do tutorial: a mesa mostra as tarefas do treino. Nulo num caso de verdade. */
+  treino?: PapelDoTreino | null;
 }
 
 /** Como o mestre vê um convite: com quem entrou por ele. */

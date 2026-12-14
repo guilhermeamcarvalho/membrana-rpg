@@ -11,6 +11,7 @@ import type {
 } from '@membrana/shared';
 import { PROPS_PRONTOS } from '@membrana/shared';
 import type { PalcoProps } from '../../mesa/Palco.tsx';
+import { CHAVE_DA_APRESENTACAO } from '../../mesa/PainelDoTreino.tsx';
 import { abrir, detalhe, json, MARTA, personagem, servidor } from '../../teste/apoio.tsx';
 import { nomeDoArquivoSemExtensao as nomeDoToken } from '../../mesa/imagens.ts';
 
@@ -2809,5 +2810,38 @@ describe('topo enxuto e combate na aba Ordem (issue 246)', () => {
     await waitFor(() => {
       expect(socket().comandos).toContainEqual({ type: 'combat.undoDamage', registroId: 'aju_1' });
     });
+  });
+});
+
+describe('treino de mestre (tutorial)', () => {
+  it('no caso de treino, a primeira vez abre a apresentação da mesa', async () => {
+    await naMesa(visao({ papel: 'mestre' }), {
+      'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe({ treino: 'mestre' }) }),
+    });
+    expect(await screen.findByRole('dialog', { name: 'Bem-vindo à mesa' })).toBeDefined();
+  });
+
+  it('a missão da vez aponta o botão Escudo e passa para a próxima quando ele abre', async () => {
+    localStorage.setItem(CHAVE_DA_APRESENTACAO, '1');
+    await naMesa(visao({ papel: 'mestre' }), {
+      'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe({ treino: 'mestre' }) }),
+    });
+    await screen.findByRole('region', { name: 'Treino de mestre' });
+    const dica = screen.getByRole('region', { name: 'Dica do treino' });
+    await waitFor(() => {
+      expect(within(dica).getByText(/Clique em Escudo, no topo/)).toBeDefined();
+    });
+    expect(document.querySelector('.tut-anel')).not.toBeNull();
+    fireEvent.keyDown(window, { key: 'e' });
+    await waitFor(() => {
+      const nova = screen.getByRole('region', { name: 'Dica do treino' });
+      expect(within(nova).getByText('Narre a abertura')).toBeDefined();
+    });
+  });
+
+  it('num caso de verdade, não há painel de treino', async () => {
+    await naMesa(visao({ papel: 'mestre' }));
+    await screen.findByTestId('palco');
+    expect(screen.queryByRole('region', { name: 'Treino de mestre' })).toBeNull();
   });
 });

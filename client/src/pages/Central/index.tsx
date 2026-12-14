@@ -1,7 +1,7 @@
 // Central: artboards "02 · Central", "17 · Central carregando" e "Celular · 02".
 // O caso em andamento, os convites, a agenda e a lista curta de casos e de sobreviventes.
 // Cada bloco carrega e falha sozinho: se a agenda cair, o resto da página continua de pé.
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import {
   tituloDaPagina,
@@ -56,6 +56,7 @@ import {
 } from '../../ui/index.ts';
 import { opcoesDoFuso, partesNoFuso } from '../../app/preferencias.ts';
 import './central.css';
+import { linkDoArquivo } from '../../conteudo/link.ts';
 
 type Casos = UsoDaCarga<CampanhaNaLista[]>;
 
@@ -579,6 +580,72 @@ function ConvitesPendentes({ aoEntrar }: { aoEntrar: () => void }) {
 
 /* ---------- Agenda ---------- */
 
+/** Para quem chega: os guias do Arquivo que ensinam a jogar e a mestrar, do zero. */
+function PrimeirosPassos() {
+  const navigate = useNavigate();
+  const avisos = useToast();
+  const [criando, setCriando] = useState(false);
+
+  async function praticarComoMestre() {
+    setCriando(true);
+    try {
+      const { campanhaId } = await pedir<{ campanhaId: string }>('/api/treino', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ papel: 'mestre' }),
+      });
+      void navigate(`/campanhas/${campanhaId}/mesa`);
+    } catch (erro) {
+      setCriando(false);
+      avisos.show({
+        type: 'err',
+        title: 'Não deu para abrir o treino',
+        text: erro instanceof ErroDaApi ? erro.message : 'Confira a conexão e tente de novo.',
+      });
+    }
+  }
+
+  return (
+    <section className="card" aria-labelledby="primeiros-passos-titulo">
+      <div className="card-h">
+        <h2 id="primeiros-passos-titulo" className="lab">
+          Primeiros passos
+        </h2>
+        <Icon name="book" size="sm" />
+      </div>
+      <div className="card-b col" style={{ gap: 10 }}>
+        <p className="small muted">
+          Nunca jogou, ou é novo no Membrana? Os guias explicam o jogo e mostram onde fica cada
+          coisa.
+        </p>
+        <div className="row wrapx" style={{ gap: 8 }}>
+          <Link className="btn sm" to={linkDoArquivo('como-jogar')}>
+            <Icon name="user" size="sm" />
+            Como jogar
+          </Link>
+          <Link className="btn sm" to={linkDoArquivo('como-mestrar')}>
+            <Icon name="shield" size="sm" />
+            Como mestrar
+          </Link>
+        </div>
+        <p className="small muted">
+          Quer mestrar? Treine por conta própria num caso pequeno e pronto: a mesa mostra o que
+          fazer, passo a passo, e explica o porquê.
+        </p>
+        <Button
+          size="sm"
+          variant="primary"
+          icon={<Icon name="target" size="sm" />}
+          loading={criando}
+          onClick={() => void praticarComoMestre()}
+        >
+          Praticar como mestre
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 function Agenda({ casos }: { casos: Casos }) {
   return (
     <section className="card" aria-labelledby="agenda-titulo">
@@ -762,11 +829,12 @@ export function Central() {
         <aside
           className="side col"
           style={{ gap: 24 }}
-          aria-label="Convites, agenda e o que houve na última sessão"
+          aria-label="Convites, agenda, o que houve na última sessão e os primeiros passos"
         >
           <ConvitesPendentes aoEntrar={casos.recarregar} />
           <Agenda casos={casos} />
           <DesdeAUltimaSessao />
+          <PrimeirosPassos />
         </aside>
       </div>
     </div>

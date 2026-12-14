@@ -2,6 +2,7 @@
 // vêm dos Markdown de client/src/conteudo/. A busca procura em todas as seções de uma vez, mostra
 // quantos resultados achou e quantos há em cada seção; os filtros são as categorias da seção.
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router';
 import { tituloDaPagina } from '@membrana/shared';
 import { SECOES, TEXTO_DE_BUSCA, type Bloco, type Entrada } from '../../conteudo/index.ts';
 import { combina, tomDoSelo } from '../../conteudo/markdown.ts';
@@ -95,9 +96,13 @@ const plural = (n: number, um: string, varios: string) => `${String(n)} ${n === 
 
 export function Arquivo() {
   const [busca, setBusca] = useState('');
-  const [secaoId, setSecaoId] = useState(SECOES[0]?.id ?? '');
+  // A seção e a entrada abertas moram no endereço (?secao=como-jogar&entrada=pistas): o voltar do
+  // navegador funciona, o link se compartilha e o tutorial abre o trecho certo da regra.
+  const [parametros, setParametros] = useSearchParams();
+  const secaoId = parametros.get('secao') ?? SECOES[0]?.id ?? '';
+  const entradaPedida = parametros.get('entrada');
+  const escolhida = entradaPedida ? `${secaoId}/${entradaPedida}` : null;
   const [categoria, setCategoria] = useState(TODAS);
-  const [escolhida, setEscolhida] = useState<string | null>(null);
   const detalhe = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -130,9 +135,15 @@ export function Arquivo() {
   const aberta = visiveis.find((e) => e.id === escolhida) ?? visiveis[0];
 
   function abrirSecao(id: string) {
-    setSecaoId(id);
+    setParametros({ secao: id });
     setCategoria(TODAS);
-    setEscolhida(null);
+  }
+
+  /** Abre uma entrada da seção mostrada (nula: a primeira). Troca o endereço sem empilhar histórico. */
+  function setEscolhida(id: string | null) {
+    const onde = secao?.id ?? secaoId;
+    const entrada = id?.startsWith(`${onde}/`) ? id.slice(onde.length + 1) : null;
+    setParametros(entrada ? { secao: onde, entrada } : { secao: onde }, { replace: true });
   }
 
   let corpo: ReactNode;

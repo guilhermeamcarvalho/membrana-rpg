@@ -1,0 +1,148 @@
+/* O rastreador do treino de mestre: uma faixa fina no topo do mapa, centralizada entre a barra de
+   ferramentas e a borda, como a missão da vez num jogo. A lista das missões abre embaixo dela. */
+.treino {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  left: 76px;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 560px;
+  margin-inline: auto;
+  max-height: calc(100% - 24px);
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--red-a40);
+  border-radius: var(--r-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow-md);
+  overflow: auto;
+  container-type: inline-size;
+}
+
+.treino-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.treino-h > .ic {
+  flex: none;
+  color: var(--red-hi);
+}
+
+.treino-missao {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.treino-conta {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.treino-atual {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.treino-barra {
+  flex: none;
+  width: 72px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.treino-barra > span {
+  display: block;
+  height: 100%;
+  background: var(--red);
+  transition: width var(--dur-micro) var(--ease-out);
+}
+
+.treino-placar {
+  flex: none;
+  white-space: nowrap;
+}
+
+.treino-h > .btn,
+.treino-h > div:last-child {
+  flex: none;
+}
+
+.treino-fim {
+  margin: 0 0 4px;
+}
+
+.treino-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 4px 6px 6px 0;
+  list-style: none;
+}
+
+.treino-lista li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.treino-marca {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+
+.treino-lista li.feita .treino-marca {
+  border-color: var(--red);
+  color: var(--red);
+}
+
+.treino-lista li:is(.feita, .pulada) .treino-titulo {
+  color: var(--muted);
+}
+
+.treino-lista li.feita .treino-titulo {
+  text-decoration: line-through;
+}
+
+.treino-lista li.proxima .treino-titulo {
+  font-weight: 600;
+}
+
+.treino-porque {
+  width: fit-content;
+}
+
+/* Faixa estreita: some a barrinha (o placar já diz o progresso) e, mais estreita, o placar. */
+@container (width < 460px) {
+  .treino-barra {
+    display: none;
+  }
+}
+
+@container (width < 380px) {
+  .treino-placar,
+  .treino-rotulo {
+    display: none;
+  }
+}
