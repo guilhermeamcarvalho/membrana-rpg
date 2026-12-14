@@ -8,7 +8,9 @@ import {
   expirarCondicoes,
   penalidadesContraOAlvo,
   penalidadesDasCondicoes,
+  nomeDaCondicao,
   rodadasRestantes,
+  semCondicao,
   travasDoTurno,
   type CondicoesComDuracao,
 } from './condicoes-no-combate.ts';
@@ -208,5 +210,36 @@ describe('avisos do turno', () => {
     expect(avisosDoTurno(['agarrado'])).toEqual([
       'Agarrado: não se move e só ataca com armas leves.',
     ]);
+  });
+});
+
+describe('tirar e nomear condições', () => {
+  it('manual tira a duração guardada; sem durações, também funciona', () => {
+    const antes: CondicoesComDuracao = {
+      condicoes: ['lento'],
+      duracoes: { lento: { tipo: 'rodadas', ateRodada: 3 } },
+    };
+    expect(comCondicao(antes, 'lento', 2, { tipo: 'manual' })).toEqual({
+      condicoes: ['lento'],
+      duracoes: {},
+    });
+    expect(comCondicao({ condicoes: [] }, 'caido', 1)).toEqual({
+      condicoes: ['caido'],
+      duracoes: {},
+    });
+  });
+
+  it('semCondicao tira a condição e a duração; sem a condição, devolve o mesmo', () => {
+    const antes: CondicoesComDuracao = {
+      condicoes: ['exposto', 'caido'],
+      duracoes: { exposto: { tipo: 'rodadas', ateRodada: 2 } },
+    };
+    expect(semCondicao(antes, 'exposto')).toEqual({ condicoes: ['caido'], duracoes: {} });
+    expect(semCondicao(antes, 'lento')).toBe(antes);
+  });
+
+  it('nomeDaCondicao usa o nome do livro, ou o texto como veio', () => {
+    expect(nomeDaCondicao('em-chamas')).toBe('Em chamas');
+    expect(nomeDaCondicao('amarrado')).toBe('amarrado');
   });
 });
