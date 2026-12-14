@@ -9,7 +9,7 @@ import { Async, Modal, Skeleton, useCarga } from '../ui/index.ts';
 export interface ModalDaFichaProps {
   aberto: boolean;
   personagemId: string;
-  /** O nome para o título, já antes de a ficha chegar. */
+  /** O nome para o título enquanto a ficha não chega (depois, vale o nome da ficha). */
   nome: string;
   caso: CampanhaDetalhe | null;
   aoFechar: () => void;
@@ -25,7 +25,7 @@ export function ModalDaFicha({ aberto, personagemId, nome, caso, aoFechar }: Mod
     <Modal
       open={aberto}
       size="lg"
-      title={`Ficha · ${nome}`}
+      title={`Ficha · ${uso.carga.estado === 'pronto' ? uso.carga.dados.ficha.nome : nome}`}
       closeLabel="Fechar a ficha"
       onClose={aoFechar}
     >

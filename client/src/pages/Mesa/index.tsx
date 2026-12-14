@@ -225,8 +225,11 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const [enquadrarSeq, setEnquadrarSeq] = useState(0);
   // A gaveta sobre a mesa (ficha, ameaça ou mini-Escudo), o Modo Foco e o seguir a vez (issue 246).
   const [gavetaAberta, setGavetaAberta] = useState<GavetaSobreAMesa | null>(null);
-  // A ficha completa do jogador, num modal (o botão "Ficha de …" do topo e a tecla C).
-  const [fichaNoModal, setFichaNoModal] = useState(false);
+  // A ficha completa num modal: a do jogador (o botão "Ficha de …" do topo e a tecla C) ou, no
+  // duplo clique num token, a daquele investigador (o mestre abre qualquer um).
+  const [fichaNoModal, setFichaNoModal] = useState<{ personagemId: string; nome: string } | null>(
+    null,
+  );
   const [foco, setFoco] = useState(false);
   // Onde o mapa está na tela agora, para o tutorial pôr o anel em cima de um token (treino).
   const vistaDoPalco = useRef<{ camera: Camera; caixa: HTMLElement } | null>(null);
@@ -506,9 +509,9 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
         alternarGaveta({ tipo: 'escudo' });
         return;
       }
-      const minhaFichaId = detalhe?.meuPersonagem?.id;
-      if (letra === 'c' && !mestre && minhaFichaId) {
-        setFichaNoModal(true);
+      const meuPersonagem = detalhe?.meuPersonagem;
+      if (letra === 'c' && !mestre && meuPersonagem) {
+        setFichaNoModal({ personagemId: meuPersonagem.id, nome: meuPersonagem.nome });
         return;
       }
       // "/": escrever no chat. No celular o chat é uma gaveta: abre e foca quando aparecer.
@@ -825,8 +828,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               setFoco((ligado) => !ligado);
             },
             abrirMinhaFicha: () => {
-              const id = detalhe?.meuPersonagem?.id;
-              if (id) setGavetaAberta({ tipo: 'ficha', personagemId: id });
+              const meu = detalhe?.meuPersonagem;
+              if (meu) setFichaNoModal({ personagemId: meu.id, nome: meu.nome });
             },
             abrirEscudo: () => {
               setGavetaAberta({ tipo: 'escudo' });
@@ -1271,7 +1274,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               aria-keyshortcuts="c"
               title="Sua ficha completa, sem sair da mesa (tecla C)"
               onClick={() => {
-                setFichaNoModal(true);
+                const meu = detalhe.meuPersonagem;
+                if (meu) setFichaNoModal({ personagemId: meu.id, nome: meu.nome });
               }}
             >
               Ficha de {primeiroNome(detalhe.meuPersonagem.nome) || detalhe.meuPersonagem.nome}
@@ -1507,7 +1511,13 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                   ameacas: ameacasDoEscudo,
                   combate,
                 });
-                if (g) setGavetaAberta(g);
+                if (!g) return;
+                // A ficha de um investigador abre no modal; a ameaça de um NPC, na gaveta.
+                if (g.tipo === 'ficha' && !celular) {
+                  setFichaNoModal({ personagemId: g.personagemId, nome: token.nome });
+                } else {
+                  setGavetaAberta(g);
+                }
               }}
               seguirAVez={seguirAVez}
               aoAlternarSeguirAVez={() => {
@@ -1628,19 +1638,19 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               eventos={eventosRegistrados}
               meuId={meuId}
               gaveta={gavetaAberta?.tipo ?? null}
-              fichaAberta={fichaNoModal || gavetaAberta?.tipo === 'ficha'}
+              fichaAberta={fichaNoModal !== null || gavetaAberta?.tipo === 'ficha'}
               pontoNaTela={pontoNaTela}
             />
           )}
 
-          {!mestre && detalhe?.meuPersonagem && !celular && (
+          {fichaNoModal && !celular && (
             <ModalDaFicha
-              aberto={fichaNoModal}
-              personagemId={detalhe.meuPersonagem.id}
-              nome={detalhe.meuPersonagem.nome}
+              aberto
+              personagemId={fichaNoModal.personagemId}
+              nome={fichaNoModal.nome}
               caso={detalhe}
               aoFechar={() => {
-                setFichaNoModal(false);
+                setFichaNoModal(null);
               }}
             />
           )}

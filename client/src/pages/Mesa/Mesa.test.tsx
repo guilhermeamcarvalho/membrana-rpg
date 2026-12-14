@@ -2615,7 +2615,7 @@ describe('gaveta sobre a mesa, seguir a vez e Modo Foco (issue 246)', () => {
     expect(await screen.findByRole('dialog', { name: /^Ficha · / })).toBeDefined();
   });
 
-  it('duplo clique: o jogador abre o próprio token, não o dos outros', async () => {
+  it('duplo clique: o jogador abre a ficha do próprio token num modal, não a dos outros', async () => {
     const davi = personagem();
     const meu = token({ personagemId: davi.id });
     const outro = token({ id: 'tok_2', nome: 'Bia', personagemId: 'chr_bia', donoId: 'usr_bia' });
@@ -2629,11 +2629,26 @@ describe('gaveta sobre a mesa, seguir a vez e Modo Foco (issue 246)', () => {
     act(() => {
       palco().aoAbrirToken?.(outro);
     });
-    expect(screen.queryByRole('complementary', { name: /^Ficha/ })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: /^Ficha/ })).toBeNull();
     act(() => {
       palco().aoAbrirToken?.(meu);
     });
-    expect(await screen.findByRole('complementary', { name: /^Ficha/ })).toBeDefined();
+    expect(await screen.findByRole('dialog', { name: `Ficha · ${davi.ficha.nome}` })).toBeDefined();
+    expect(screen.queryByRole('complementary', { name: /^Ficha/ })).toBeNull();
+  });
+
+  it('duplo clique: o mestre abre a ficha de qualquer investigador num modal', async () => {
+    const davi = personagem();
+    const tokenDoDavi = token({ nome: 'Davi', personagemId: davi.id, donoId: 'usr_bia' });
+    await naMesa(visao({ papel: 'mestre', tokens: [tokenDoDavi] }), {
+      'GET /api/personagens/chr_davi': json(200, { personagem: davi }),
+    });
+    await screen.findByTestId('palco');
+    act(() => {
+      palco().aoAbrirToken?.(tokenDoDavi);
+    });
+    expect(await screen.findByRole('dialog', { name: /^Ficha · Davi/ })).toBeDefined();
+    expect(screen.queryByRole('complementary', { name: /^Ficha/ })).toBeNull();
   });
 
   it('E abre o mini-Escudo do mestre: ameaça na mesma gaveta e relógio que avança', async () => {
