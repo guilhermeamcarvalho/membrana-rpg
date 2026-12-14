@@ -1,7 +1,7 @@
 // O apontador das missões: um anel pulsando em volta do que clicar agora (um botão, ou uma coisa
 // no mapa) e um balão com o que fazer. Não bloqueia nada: a pessoa clica no próprio alvo. O passo
 // muda sozinho conforme ela abre menus e painéis (sempre o mais adiantado que está na tela).
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from '../ui/index.ts';
 import { passoDaVez, type PassoDoTutorial, type PontoNaTela, type Retangulo } from './alvo.ts';
@@ -43,8 +43,17 @@ export function Apontador({
   cabecalho: ReactNode;
   rodape?: ReactNode;
 }) {
+  // O alvo novo pode estar fora de vista, no fim de uma lista que rola: traz uma vez para a tela.
+  const ultimo = useRef<Element | null>(null);
   const vez = useAcompanhar<Vez>(() => {
     const achado = passoDaVez(passos, pontoNaTela);
+    const elemento = achado?.elemento ?? null;
+    if (elemento !== ultimo.current) {
+      ultimo.current = elemento;
+      // Nem todo ambiente tem scrollIntoView (o jsdom dos testes não tem).
+      const rolavel: Partial<Element> | null = elemento;
+      rolavel?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    }
     if (!achado) return { texto: semAlvo, retangulo: null, noMapa: false };
     const noMapa = !achado.passo.alvo;
     const folga = noMapa ? 0 : FOLGA;

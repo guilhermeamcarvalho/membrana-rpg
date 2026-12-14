@@ -33,6 +33,8 @@ export interface PassoDoTutorial {
   alvo?: Alvo;
   /** Um ponto do mapa (um token, um ponto de interesse). */
   ponto?: Ponto;
+  /** Só vale com isto na tela (como "Cancelar mira", ao apontar o alvo de um ataque). */
+  requer?: Alvo;
   texto: string;
 }
 
@@ -81,13 +83,13 @@ function retanguloDe(el: Element): Retangulo {
 export function passoDaVez(
   passos: readonly PassoDoTutorial[],
   pontoNaTela?: PontoNaTela,
-): { passo: PassoDoTutorial; retangulo: Retangulo } | null {
+): { passo: PassoDoTutorial; retangulo: Retangulo; elemento?: Element } | null {
   for (let i = passos.length - 1; i >= 0; i--) {
     const passo = passos[i];
-    if (!passo) continue;
+    if (!passo || (passo.requer && !acharAlvo(passo.requer))) continue;
     if (passo.alvo) {
       const el = acharAlvo(passo.alvo);
-      if (el) return { passo, retangulo: retanguloDe(el) };
+      if (el) return { passo, retangulo: retanguloDe(el), elemento: el };
     } else if (passo.ponto) {
       const naTela = pontoNaTela?.(passo.ponto);
       if (naTela) {

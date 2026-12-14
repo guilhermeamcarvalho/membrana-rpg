@@ -23,7 +23,19 @@ export type EventoDaMesa =
       eventos: readonly EventoDaMesaAoVivo[];
       antes: EstadoDaMesa;
       depois: EstadoDaMesa;
-    };
+    }
+  /**
+   * Só para o servidor (não vai para a sala): um comando mandado pelo socket deu certo. O Mestre do
+   * treino ouve aqui para responder à jogadora.
+   */
+  | {
+      type: 'mesa.comando';
+      campanhaId: string;
+      autorId: string;
+      eventos: readonly EventoDaMesaAoVivo[];
+    }
+  /** Só para o servidor: alguém abriu a mesa (ou voltou de uma queda). */
+  | { type: 'mesa.entrou'; campanhaId: string; userId: string };
 
 export type OuvinteDaMesa = (evento: EventoDaMesa) => void;
 

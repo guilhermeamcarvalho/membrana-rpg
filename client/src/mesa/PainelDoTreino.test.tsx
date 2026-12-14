@@ -1,13 +1,13 @@
-// O treino de mestre na mesa: a apresentação na primeira vez, a missão da vez com o apontador
+// O treino na mesa (de mestre e de jogador): a apresentação na primeira vez, a missão da vez com o apontador
 // (anel e balão), a barra com o progresso e a lista, e os botões Recomeçar e Sair do treino.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
-import { BREU_DO_TREINO, type VisaoDaMesa } from '@membrana/shared';
+import { BREU_DO_TREINO, type PapelDoTreino, type VisaoDaMesa } from '@membrana/shared';
 import { json, servidor } from '../teste/apoio.tsx';
 import { ToastProvider } from '../ui/index.ts';
 import { CHAVE_DA_APRESENTACAO, PainelDoTreino } from './PainelDoTreino.tsx';
-import { TAREFAS_DO_MESTRE } from './treino.ts';
+import { TAREFAS_DO_JOGADOR, TAREFAS_DO_MESTRE } from './treino.ts';
 
 const TOTAL = String(TAREFAS_DO_MESTRE.length);
 
@@ -40,16 +40,19 @@ function Endereco() {
   return <output data-testid="endereco">{local.pathname}</output>;
 }
 
-function montar(escudoAberto = false) {
+function montar(escudoAberto = false, papel: PapelDoTreino = 'mestre') {
   const tela = (aberto: boolean) => (
     <ToastProvider>
       <MemoryRouter initialEntries={['/campanhas/cmp_t/mesa']}>
         <PainelDoTreino
+          papel={papel}
           campanhaId="cmp_t"
           visao={VISAO}
           eventos={[]}
           meuId="usr_1"
-          escudoAberto={aberto}
+          // O mestre abre o mini-Escudo; quem joga, a ficha (no modal do topo).
+          gaveta={aberto && papel === 'mestre' ? 'escudo' : null}
+          fichaAberta={aberto && papel === 'jogador'}
         />
         <Endereco />
       </MemoryRouter>
@@ -63,7 +66,7 @@ function montar(escudoAberto = false) {
   };
 }
 
-const barra = () => screen.getByRole('region', { name: 'Treino de mestre' });
+const barra = () => screen.getByRole('region', { name: /^Treino de / });
 const dica = () => screen.getByRole('region', { name: 'Dica do treino' });
 /** Uma opção do menu ⋯ da barra. */
 function opcao(nome: string) {
@@ -121,10 +124,11 @@ describe('missão da vez', () => {
     botao.remove();
   });
 
-  it('feita, avisa e passa para a próxima; não desmarca quando o sinal some', async () => {
+  it('feita, comemora na própria faixa (sem aviso por cima do chat) e passa para a próxima', async () => {
     const { trocar } = montar();
     trocar(true);
-    expect(await screen.findByText('Feito: Abra o mini-Escudo')).toBeDefined();
+    expect(await within(barra()).findByText('Feito: Abra o mini-Escudo')).toBeDefined();
+    expect(screen.getAllByText('Feito: Abra o mini-Escudo')).toHaveLength(1);
     expect(within(dica()).getByText('Narre a abertura')).toBeDefined();
     expect(within(barra()).getByText(`1 de ${TOTAL}`)).toBeDefined();
     trocar(false);
@@ -212,5 +216,49 @@ describe('barra do treino', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Sair e apagar' }));
     expect(await screen.findByText('Deu ruim.')).toBeDefined();
     expect(screen.getByTestId('endereco').textContent).toBe('/campanhas/cmp_t/mesa');
+  });
+});
+
+describe('treino de jogador', () => {
+  const TOTAL_DO_JOGADOR = String(TAREFAS_DO_JOGADOR.length);
+
+  it('tem a própria apresentação: ver a do mestre não a pula', () => {
+    montar(false, 'jogador');
+    expect(screen.getByRole('dialog', { name: 'Bem-vindo à mesa' })).toBeDefined();
+    expect(screen.getByText(/Você joga com a Rita Paiva/)).toBeDefined();
+  });
+
+  it('as missões são as do jogador, e o porquê vai para o guia Como jogar', () => {
+    localStorage.setItem(`${CHAVE_DA_APRESENTACAO}:jogador`, '1');
+    montar(false, 'jogador');
+    expect(screen.getByRole('heading', { name: 'Treino de jogador' })).toBeDefined();
+    const dica = screen.getByRole('region', { name: 'Dica do treino' });
+    expect(within(dica).getByText(`1 de ${TOTAL_DO_JOGADOR}`)).toBeDefined();
+    expect(within(dica).getByText('Abra a ficha da Rita')).toBeDefined();
+    expect(within(dica).getByRole('link', { name: 'Por que isso?' }).getAttribute('href')).toMatch(
+      /como-jogar/,
+    );
+  });
+
+  it('abrir a ficha marca a primeira missão', async () => {
+    localStorage.setItem(`${CHAVE_DA_APRESENTACAO}:jogador`, '1');
+    montar(true, 'jogador');
+    expect(await within(barra()).findByText('Feito: Abra a ficha da Rita')).toBeDefined();
+  });
+
+  it('Recomeçar cria outro treino de jogador', async () => {
+    localStorage.setItem(`${CHAVE_DA_APRESENTACAO}:jogador`, '1');
+    const chamadas = servidor({ 'POST /api/treino': json(201, { campanhaId: 'cmp_novo' }) });
+    montar(false, 'jogador');
+    opcao('Recomeçar');
+    fireEvent.click(await screen.findByRole('button', { name: 'Recomeçar o treino' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('endereco').textContent).toBe('/campanhas/cmp_novo/mesa');
+    });
+    expect(chamadas).toContainEqual({
+      metodo: 'POST',
+      url: '/api/treino',
+      corpo: { papel: 'jogador' },
+    });
   });
 });

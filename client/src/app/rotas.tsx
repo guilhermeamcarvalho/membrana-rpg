@@ -56,6 +56,7 @@ const CriarConta = pagina(() => import('../pages/Acesso/CriarConta.tsx'), 'Criar
 const RedefinirSenha = pagina(() => import('../pages/Acesso/RedefinirSenha.tsx'), 'RedefinirSenha');
 const Convite = pagina(() => import('../pages/Convite.tsx'), 'Convite');
 const Central = pagina(() => import('../pages/Central/index.tsx'), 'Central');
+const Tutorial = pagina(() => import('../pages/Tutorial/index.tsx'), 'Tutorial');
 const Casos = pagina(() => import('../pages/Casos/index.tsx'), 'Casos');
 const NovoCaso = pagina(() => import('../pages/NovoCaso/index.tsx'), 'NovoCaso');
 const Personagens = pagina(() => import('../pages/Personagens/index.tsx'), 'Personagens');
@@ -110,6 +111,7 @@ export function Rotas() {
             <Route path="/personagens/novo/ficha" element={<FichaEmBranco />} />
             <Route path="/personagens/:id/ficha" element={<FichaDoPersonagem />} />
             <Route path="/arquivo" element={<Arquivo />} />
+            <Route path="/tutorial" element={<Tutorial />} />
             <Route path="/perfil" element={<Perfil />} />
             <Route path="/campanhas/:id/escudo" element={<Escudo />} />
             <Route path="/campanhas/:id/ficha" element={<Ficha />} />

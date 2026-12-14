@@ -153,6 +153,7 @@ export function ligarMesaAoVivo(app: FastifyInstance): ServidorDaMesa {
       seq: mesa.seq,
     });
     avisarPresenca(mesa);
+    app.mesa.emitir({ type: 'mesa.entrou', campanhaId, userId: usuario.id });
 
     const balde = criarBalde();
     conexao.on('cmd', (comando: unknown, responder: unknown) => {
@@ -179,6 +180,12 @@ export function ligarMesaAoVivo(app: FastifyInstance): ServidorDaMesa {
       }
       responda({ ok: true });
       transmitir(campanhaId, resultado.eventos, resultado.antes, resultado.depois, conexao.id);
+      app.mesa.emitir({
+        type: 'mesa.comando',
+        campanhaId,
+        autorId: usuario.id,
+        eventos: resultado.eventos,
+      });
       // Limpeza em segundo plano: uma falha (disco, permissão) vai para o log e o Sentry. Sem o
       // `catch`, a rejeição sem tratamento derrubaria o processo e a mesa de todos os casos.
       limparImagensDePistasOrfas(
@@ -232,6 +239,8 @@ export function ligarMesaAoVivo(app: FastifyInstance): ServidorDaMesa {
   }
 
   const pararDeOuvir = app.mesa.ouvir((evento) => {
+    // Avisos só para o servidor (o Mestre do treino): a sala já recebeu o que importa.
+    if (evento.type === 'mesa.comando' || evento.type === 'mesa.entrou') return;
     const sala = salaDa(evento.campanhaId);
     if (!io.sockets.adapter.rooms.has(sala)) return;
     if (evento.type === 'mesa.aplicados') {

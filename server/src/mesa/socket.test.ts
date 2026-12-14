@@ -194,6 +194,27 @@ describe('na sala', () => {
     expect(await jogadora.esperar(ehDo('token.moved'))).toMatchObject({ x: 300, y: 200 });
   });
 
+  it('avisa o servidor (não a sala) de quem entra e de cada comando aceito', async () => {
+    const { a, url, caso, bia } = await servidor();
+    const avisos: { type: string; userId?: string; autorId?: string; tipos?: string[] }[] = [];
+    a.mesa.ouvir((e) => {
+      if (e.type === 'mesa.entrou') avisos.push({ type: e.type, userId: e.userId });
+      if (e.type === 'mesa.comando') {
+        avisos.push({ type: e.type, autorId: e.autorId, tipos: e.eventos.map((x) => x.type) });
+      }
+    });
+    const jogadora = abrir(url, bia, caso);
+    await conectado(jogadora);
+    expect(await jogadora.emitir({ type: 'chat.send', texto: 'Oi' })).toEqual({ ok: true });
+    await jogadora.esperar(ehDo('chat.message'));
+    expect(avisos).toEqual([
+      { type: 'mesa.entrou', userId: bia.id },
+      { type: 'mesa.comando', autorId: bia.id, tipos: ['chat.message'] },
+    ]);
+    expect(jogadora.eventos.map((e) => e.type)).not.toContain('mesa.comando');
+    expect(jogadora.eventos.map((e) => e.type)).not.toContain('mesa.entrou');
+  });
+
   it('comando recusado volta só ao autor, com o motivo', async () => {
     const { url, caso, ana, bia } = await servidor();
     const mestre = abrir(url, ana, caso);

@@ -1,6 +1,6 @@
-// O caso de treino de mestre (tutorial): uma casa abandonada, dois investigadores prontos e uma
-// ameaça escondida no quarto do casal. Pequeno de propósito: cada tarefa do painel de treino tem
-// alguma coisa aqui para praticar (narrar, revelar o breu, pedir teste, mostrar a pista, combate).
+// Os casos de treino (tutorial): uma casa abandonada, investigadores prontos e uma ameaça escondida
+// no quarto do casal. No treino de mestre, a pessoa conduz a Rita e o Otto; no de jogador, joga com
+// a Rita e o Mestre do treino (uma conta sem login) conduz a mesa sozinho: mestre-automatico.ts.
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
@@ -10,6 +10,8 @@ import {
   MAPA_DO_TREINO,
   modeloPadraoDoEscudo,
   POSICOES_DO_TREINO,
+  type FichaDeAmeaca,
+  type PapelDoTreino,
   type Ponto,
 } from '@membrana/shared';
 import {
@@ -22,6 +24,7 @@ import {
   pois,
   rooms,
   tokens,
+  users,
 } from '../../db/schema.ts';
 import { novoId } from '../../db/ids.ts';
 import { doCatalogo, montarFicha, type Transacao } from '../auth/demo-caso.ts';
@@ -63,29 +66,39 @@ const fichaDoOtto = () =>
     anotacoes: 'Investigador de treino: lê, examina e cuida dos feridos.',
   });
 
-const AMEACA = 'Vulto do quarto';
+/** O nome do token da ameaça no mapa: o mestre automático acha o vulto por ele. */
+export const NOME_DO_VULTO = 'Vulto do quarto';
+export const ID_DO_VULTO = 'amc_treino_vulto';
+
+/**
+ * Um capanga do livro (Cap. 6, "Ameaças"): Físico d8, Mente d4, Emoção d6, PV entre 6 e 8,
+ * ataque d6 e dano RA+1. Fraco de propósito: no treino de jogador ele foge antes de alguém cair.
+ */
+export const FICHA_DO_VULTO: FichaDeAmeaca = {
+  fisico: 'd8',
+  mente: 'd4',
+  emocao: 'd6',
+  acrobacia: 'd6',
+  luta: 'd6',
+  pontaria: 'd4',
+  percepcao: 'd6',
+  pvMax: 7,
+  pdMax: 4,
+  ataques: 'Garras: Luta, Dano: RA+1',
+  golpes: [{ nome: 'Garras', base: 'RA', bonus: 1, alcance: 'corpo', quadrados: 1 }],
+  patamar: 'capanga',
+};
 
 function notasDoEscudo() {
   return esquemaNotasDoEscudo.parse({
     regras: modeloPadraoDoEscudo().regras,
     ameacas: [
       {
-        id: 'amc_treino_vulto',
-        titulo: AMEACA,
-        texto: 'Espera no quarto do casal. Ataca quem entrar com a luz apagada.',
-        ficha: {
-          fisico: 'd6',
-          mente: 'd4',
-          emocao: 'd6',
-          acrobacia: 'd6',
-          luta: 'd6',
-          pontaria: 'd4',
-          percepcao: 'd6',
-          pvMax: 7,
-          pdMax: 4,
-          ataques: 'Garras: Luta, Dano: RA+1',
-          patamar: 'capanga',
-        },
+        id: ID_DO_VULTO,
+        titulo: NOME_DO_VULTO,
+        texto:
+          'Espera no quarto do casal. Ataca quem entrar com a luz apagada. Comportamento: foge quando fica com metade do PV ou quando derruba metade da vida de alguém.',
+        ficha: FICHA_DO_VULTO,
       },
     ],
     relogios: [
@@ -112,12 +125,18 @@ function notasDoEscudo() {
   });
 }
 
-/** Cria o caso de treino de mestre da pessoa e devolve o id dele. */
-export function semearTreinoDeMestre(tx: Transacao, userId: string, agora: Date): string {
-  const campanhaId = novoId('cmp');
-  const mapaId = novoId('map');
-  const salaId = novoId('rom');
+/** A conta que mestra os treinos de jogador. Sem e-mail nem identidade: ninguém entra com ela. */
+export const MESTRE_DO_TREINO = 'usr_mestre_do_treino';
 
+function garantirMestreDoTreino(tx: Transacao) {
+  tx.insert(users)
+    .values({ id: MESTRE_DO_TREINO, nome: 'Mestre do treino' })
+    .onConflictDoNothing()
+    .run();
+}
+
+function novoCaso(tx: Transacao, userId: string, treino: PapelDoTreino): string {
+  const campanhaId = novoId('cmp');
   tx.insert(campaigns)
     .values({
       id: campanhaId,
@@ -132,14 +151,60 @@ export function semearTreinoDeMestre(tx: Transacao, userId: string, agora: Date)
       dadosFisicos: false,
       fichasVisiveis: true,
       criadoPor: userId,
-      treino: 'mestre',
+      treino,
     })
     .run();
+  return campanhaId;
+}
+
+/** Cria o caso de treino de mestre da pessoa e devolve o id dele. */
+export function semearTreinoDeMestre(tx: Transacao, userId: string, agora: Date): string {
+  const campanhaId = novoCaso(tx, userId, 'mestre');
   tx.insert(memberships)
     .values({ campaignId: campanhaId, userId, papel: 'mestre', entrouEm: agora })
     .run();
+  semearCasa(tx, campanhaId, userId, [fichaDaRita(), fichaDoOtto()]);
+  return campanhaId;
+}
 
-  const investigadores = [fichaDaRita(), fichaDoOtto()].map((ficha, i) => ({
+/**
+ * Cria o caso de treino de jogador: a pessoa joga com a Rita, já pronta, e o Mestre do treino
+ * conduz a mesa sozinho (mestre-automatico.ts). Devolve o id do caso.
+ */
+export function semearTreinoDeJogador(tx: Transacao, userId: string, agora: Date): string {
+  garantirMestreDoTreino(tx);
+  const campanhaId = novoCaso(tx, userId, 'jogador');
+  const [rita] = semearCasa(tx, campanhaId, userId, [fichaDaRita()]);
+  tx.insert(memberships)
+    .values([
+      { campaignId: campanhaId, userId: MESTRE_DO_TREINO, papel: 'mestre', entrouEm: agora },
+      {
+        campaignId: campanhaId,
+        userId,
+        papel: 'jogador',
+        characterId: rita ?? null,
+        entrouEm: agora,
+      },
+    ])
+    .run();
+  return campanhaId;
+}
+
+/**
+ * A casa: os investigadores (de `donoId`), o mapa com breu, as salas, a mancha, o bilhete
+ * escondido e as notas do Escudo. Devolve os ids dos investigadores, na ordem das fichas.
+ */
+function semearCasa(
+  tx: Transacao,
+  campanhaId: string,
+  donoId: string,
+  fichas: ReturnType<typeof fichaDaRita>[],
+): string[] {
+  const mapaId = novoId('map');
+  const salaId = novoId('rom');
+  const userId = donoId;
+
+  const investigadores = fichas.map((ficha, i) => ({
     id: novoId('chr'),
     ficha,
     posicao: POSICOES_DO_TREINO[i] ?? { x: 360, y: 440 },
@@ -186,7 +251,7 @@ export function semearTreinoDeMestre(tx: Transacao, userId: string, agora: Date)
       {
         mapId: mapaId,
         characterId: null,
-        nome: AMEACA,
+        nome: NOME_DO_VULTO,
         imagem: 'npc:sombra',
         x: 1700,
         y: 1300,
@@ -282,7 +347,7 @@ export function semearTreinoDeMestre(tx: Transacao, userId: string, agora: Date)
     .run();
 
   tx.insert(gmNotes).values({ campaignId: campanhaId, notas: notasDoEscudo() }).run();
-  return campanhaId;
+  return investigadores.map((p) => p.id);
 }
 
 /** Os casos de treino que a pessoa criou. */

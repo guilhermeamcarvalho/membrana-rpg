@@ -20,6 +20,7 @@ Ninguém ganha sozinho e o mestre não é seu adversário. O grupo vence quando 
 - **Dados só quando há risco:** se a ação pode falhar e a falha importa, o mestre pede um teste. Abrir uma porta destrancada não precisa de dado; arrombar uma trancada, sim.
 - **Uma boa ideia vale tanto quanto um bom teste:** pergunte, descreva, levante hipóteses.
 - **No Membrana:** a mesa mostra o mapa, o chat e as rolagens para todos ao mesmo tempo. Vocês podem jogar juntos na mesma sala ou cada um da sua casa.
+- **Para praticar:** na aba **Tutorial**, no menu lateral, **Praticar como jogador** abre um caso de treino só seu: você joga com a Rita Paiva, um mestre automático conduz a história e um painel de missões mostra onde clicar. **Sair do treino** apaga o caso.
 
 ## Entrar num caso
 

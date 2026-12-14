@@ -86,6 +86,18 @@ describe('Apontador', () => {
     });
   });
 
+  it('traz o alvo para a vista uma vez (o fim de uma lista que rola), sem brigar com a rolagem', async () => {
+    const grupo = document.createElement('button');
+    grupo.textContent = 'Grupo';
+    const rolar = vi.fn();
+    grupo.scrollIntoView = rolar;
+    document.body.append(grupo);
+    montar();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(rolar).toHaveBeenCalledTimes(1);
+    expect(rolar).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+  });
+
   it('sem nada na tela, dá a dica geral e não mostra o anel', () => {
     montar();
     expect(screen.getByText('Abra a barra.')).toBeDefined();

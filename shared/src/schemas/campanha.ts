@@ -173,9 +173,9 @@ export interface Membro {
 }
 
 /** Um caso aberto. `convites` só vem para o mestre. */
-/** Quem a pessoa aprende a ser no caso de treino. Por enquanto, só o mestre (o jogador vem depois). */
-export const PAPEIS_DO_TREINO = ['mestre'] as const;
-export type PapelDoTreino = (typeof PAPEIS_DO_TREINO)[number] | 'jogador';
+/** Quem a pessoa aprende a ser no caso de treino: mestre, ou jogador com um mestre automático. */
+export const PAPEIS_DO_TREINO = ['mestre', 'jogador'] as const;
+export type PapelDoTreino = (typeof PAPEIS_DO_TREINO)[number];
 export const esquemaNovoTreino = z.object({ papel: z.enum(PAPEIS_DO_TREINO) }).strict();
 
 export interface CampanhaDetalhe extends CampanhaNaLista {

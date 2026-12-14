@@ -20,7 +20,7 @@ async function menus() {
 }
 
 describe('cabeçalho comum', () => {
-  it('tem marca, os quatro itens, "Entrar com código", notificações e perfil', async () => {
+  it('tem marca, os cinco itens, "Entrar com código", notificações e perfil', async () => {
     servidor({ 'GET /api/campanhas': json(200, { campanhas: [] }) });
     abrir('/');
 
@@ -29,7 +29,7 @@ describe('cabeçalho comum', () => {
       within(cima)
         .getAllByRole('link')
         .map((l) => l.textContent),
-    ).toEqual(['Central', 'Casos', 'Personagens', 'Arquivo']);
+    ).toEqual(['Central', 'Casos', 'Personagens', 'Arquivo', 'Tutorial']);
     expect(
       screen.getAllByRole('link', { name: 'MEMBRANA, ir para a Central' })[0]?.getAttribute('href'),
     ).toBe('/');

@@ -48,6 +48,7 @@ export async function appDeTeste(
     env?: NodeJS.ProcessEnv;
     sorteio?: Rng;
     correio?: Correio | null;
+    atrasoDoMestreDoTreino?: number;
   } = {},
 ) {
   const { db, sqlite } = bancoDeTeste();
@@ -58,6 +59,9 @@ export async function appDeTeste(
     ...(opcoes.discord !== undefined && { discord: opcoes.discord }),
     ...(opcoes.sorteio && { sorteio: opcoes.sorteio }),
     ...(opcoes.correio !== undefined && { correio: opcoes.correio }),
+    ...(opcoes.atrasoDoMestreDoTreino !== undefined && {
+      atrasoDoMestreDoTreino: opcoes.atrasoDoMestreDoTreino,
+    }),
   });
   app.addHook('onClose', () => {
     sqlite.close();

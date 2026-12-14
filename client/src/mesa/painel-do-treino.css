@@ -21,6 +21,13 @@
   container-type: inline-size;
 }
 
+/* Com um painel da barra aberto (os Testes, o Breu), a faixa vai para a direita dele e fica por
+   baixo: o × do painel nunca some atrás dela. */
+:has(> .mesa-painel) > .treino {
+  left: calc(var(--barra-l, 52px) + 24px + min(360px, 100% - var(--barra-l, 52px) - 36px) + 12px);
+  z-index: 6;
+}
+
 .treino-h {
   display: flex;
   align-items: center;
@@ -144,5 +151,39 @@
   .treino-placar,
   .treino-rotulo {
     display: none;
+  }
+}
+
+/* Missão cumprida: a faixa acende por um instante e diz o que foi feito. */
+.treino.comemorando {
+  border-color: var(--red);
+  animation: treino-feito var(--dur-enter) var(--ease-out);
+}
+
+.treino.comemorando .treino-conta {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  overflow: hidden;
+  color: var(--red-hi);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+@keyframes treino-feito {
+  0% {
+    box-shadow: 0 0 0 0 var(--red-a40);
+  }
+
+  100% {
+    box-shadow:
+      0 0 0 10px transparent,
+      var(--shadow-md);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .treino.comemorando {
+    animation: none;
   }
 }

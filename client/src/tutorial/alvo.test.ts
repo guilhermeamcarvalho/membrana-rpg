@@ -57,4 +57,20 @@ describe('passoDaVez', () => {
   it('nada na tela: nenhum passo', () => {
     expect(passoDaVez(passos)).toBeNull();
   });
+
+  it('um passo que requer outra coisa na tela só vale com ela à vista', () => {
+    const naMira: PassoDoTutorial[] = [
+      { alvo: { papel: 'button', nome: 'Atacar' }, texto: 'mire' },
+      {
+        ponto: { x: 10, y: 20 },
+        requer: { papel: 'button', nome: 'Cancelar mira' },
+        texto: 'clique no alvo',
+      },
+    ];
+    const ponto = (p: { x: number; y: number }) => ({ ...p, raio: 10 });
+    document.body.innerHTML = '<button>Atacar</button>';
+    expect(passoDaVez(naMira, ponto)?.passo.texto).toBe('mire');
+    document.body.innerHTML = '<button>Cancelar mira</button>';
+    expect(passoDaVez(naMira, ponto)?.passo.texto).toBe('clique no alvo');
+  });
 });
