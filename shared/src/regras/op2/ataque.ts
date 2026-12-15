@@ -218,15 +218,18 @@ export const periciaDaReacao = (reacao: ReacaoOp2): 'acrobacia' | 'luta' | null 
 /**
  * As reações que valem para o alvo. Quem não age (incapacitado, inconsciente) não reage; tiro não
  * se esquiva nem se revida; Bloquear pede escudo; as condições tiram o resto (Cap. 4, p. 29).
+ * Uma reação por rodada (Cap. 4, "Turno"): quem já reagiu nesta rodada fica sem reação.
  */
 export function reacoesPossiveis(alvo: {
   aDistancia: boolean;
   escudo: boolean;
   incapacitado: boolean;
   condicoes: readonly string[];
+  /** Já gastou a reação desta rodada (revidou, esquivou ou bloqueou). */
+  jaReagiu?: boolean | undefined;
 }): ReacaoOp2[] {
   const c = new Set(alvo.condicoes);
-  if (alvo.incapacitado || c.has('inconsciente')) return ['nenhuma'];
+  if (alvo.incapacitado || alvo.jaReagiu || c.has('inconsciente')) return ['nenhuma'];
   const lista: ReacaoOp2[] = [];
   const semEsquiva = c.has('cego') || c.has('paralisado') || c.has('surpreendido');
   if (!alvo.aDistancia && !semEsquiva) lista.push('esquivar');

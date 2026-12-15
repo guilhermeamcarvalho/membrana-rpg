@@ -1334,8 +1334,8 @@ export interface ParticipanteDoCombate {
   /** Personagem: carrega escudo (Bloquear; 1 de proteção passiva). */
   escudo?: boolean;
   /**
-   * Reações usadas desde o começo da última vez dele (#236). Sem limite (Cap. 4, "Reação: quando
-   * provocada"): só conta, para a mesa ver. Sem o campo, nenhuma.
+   * Reações usadas nesta rodada (#236). Uma por rodada (Cap. 4, "Turno"): com 1, o próximo ataque
+   * vem sem reação. Volta quando a rodada vira. Sem o campo, nenhuma.
    */
   reacoes?: number;
 }

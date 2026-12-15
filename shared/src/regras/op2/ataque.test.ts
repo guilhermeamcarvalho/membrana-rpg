@@ -207,6 +207,15 @@ describe('reações e alcance', () => {
     expect(reacoesPossiveis({ ...livre, incapacitado: true, escudo: true })).toEqual(['nenhuma']);
   });
 
+  it('uma reação por rodada: quem já reagiu fica sem reação, até com escudo', () => {
+    expect(reacoesPossiveis({ ...livre, escudo: true, jaReagiu: true })).toEqual(['nenhuma']);
+    expect(reacoesPossiveis({ ...livre, jaReagiu: false })).toEqual([
+      'esquivar',
+      'revidar',
+      'nenhuma',
+    ]);
+  });
+
   it('perícia e nome de cada reação', () => {
     expect(periciaDaReacao('esquivar')).toBe('acrobacia');
     expect(periciaDaReacao('revidar')).toBe('luta');

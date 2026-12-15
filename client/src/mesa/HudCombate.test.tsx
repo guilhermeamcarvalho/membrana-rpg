@@ -118,7 +118,7 @@ describe('HUD do jogador (issue 236)', () => {
     const { enviar, aoMirar, hud } = montar(combate(0));
     expect(within(hud).getByText('Ação')).toBeTruthy();
     expect(within(hud).getByText('Movimento 6/6')).toBeTruthy();
-    expect(within(hud).getByText('Reações 1')).toBeTruthy();
+    expect(within(hud).getByText('Reação usada')).toBeTruthy();
 
     fireEvent.click(within(hud).getByRole('button', { name: /\+d4/ }));
     fireEvent.click(within(hud).getByRole('button', { name: 'Atacar com Faca' }));
@@ -199,9 +199,9 @@ describe('HUD do jogador (issue 236)', () => {
     expect(screen.getByRole('button', { name: `Conjurar ${RITUAL.nome}` })).toBeTruthy();
   });
 
-  it('fora da vez: compacta, só as reações', () => {
+  it('fora da vez: compacta, só a reação', () => {
     const { hud } = montar(combate(1));
-    expect(within(hud).getByText('Reações 1')).toBeTruthy();
+    expect(within(hud).getByText('Reação usada')).toBeTruthy();
     expect(within(hud).queryByRole('button', { name: 'Atacar com Faca' })).toBeNull();
     expect(within(hud).queryByRole('button', { name: 'Encerrar turno' })).toBeNull();
   });

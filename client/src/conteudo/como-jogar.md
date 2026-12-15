@@ -145,7 +145,7 @@ Quando a luta começa, todos rolam **iniciativa** (Físico + Percepção) e agem
 - **Na sua vez:** uma **ação importante** (atacar, investigar, usar um item de cura) e uma **ação menor** (mover até 6 quadrados, sacar um item, abrir uma porta), mais ações livres.
 - **Corpo a corpo:** você rola Luta, e o alvo pode reagir esquivando ou revidando. **À distância:** você rola Pontaria contra DT 7 (DT 10 se o alvo estiver atrás de cobertura parcial).
 - **Fora da sua vez:** uma **reação** por rodada quando te atacam: Esquivar, Revidar ou Bloquear.
-- **No Membrana:** quando chega a sua vez, aparece **Sua vez** e o painel do turno, com as armas da sua ficha, a ação, o movimento e as reações. Termine em **Encerrar turno**.
+- **No Membrana:** quando chega a sua vez, aparece **Sua vez** e o painel do turno, com as armas da sua ficha, a ação, o movimento e a reação (uma por rodada: depois dela, os outros ataques da rodada vêm sem reação). Termine em **Encerrar turno**.
 
 ## Se der errado
 

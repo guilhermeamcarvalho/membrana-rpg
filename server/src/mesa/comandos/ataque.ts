@@ -608,6 +608,7 @@ export const tratadoresDeAtaque: Tratadores = {
         escudo: alvo.escudo ?? false,
         incapacitado: alvo.incapacitado,
         condicoes: alvo.condicoes,
+        jaReagiu: (alvo.reacoes ?? 0) > 0,
       }),
       ...gastos,
       dados,
@@ -662,7 +663,7 @@ export const tratadoresDeAtaque: Tratadores = {
         `${cmd.reacao === 'nenhuma' ? 'Sem reação' : 'Bloquear não rola'}: não há dados a informar.`,
       );
     }
-    // A reação conta para o alvo até a próxima vez dele (sem limite: Cap. 4, "quando provocada").
+    // A reação da rodada (Cap. 4, "Turno"): gasta, o alvo fica sem reação até a rodada virar.
     const comReacao: EstadoDoCombate =
       cmd.reacao === 'nenhuma'
         ? combate
