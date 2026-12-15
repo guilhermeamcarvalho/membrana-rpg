@@ -1,6 +1,7 @@
 // Como o cartão do resultado conta um ataque: os dois lados (perícia, total e dados), o desfecho
 // com o porquê ("A esquiva de Bia venceu (9 contra 6).") e o que houve com o dano.
 import {
+  DT_DO_SONIFERO,
   nomeDaPericia,
   periciaDaReacao,
   type RolagemDoAtaque,
@@ -60,6 +61,20 @@ export interface DesfechoDoAtaque {
   texto: string;
 }
 
+/** O dardo Sonífero (Cap. 3): o Vigor DT 10 que falta, ou o que houve com ele. */
+export function textoDoSonifero(
+  alvo: string,
+  resistencia: { passou: boolean; total: number | null } | undefined,
+): string {
+  if (!resistencia) {
+    return `O dardo não fere: ${alvo} faz Vigor DT ${String(DT_DO_SONIFERO)}. Falhando, dorme até o fim da cena; passando, fica Exposto por 1 rodada.`;
+  }
+  const total = resistencia.total === null ? '' : ` (${String(resistencia.total)})`;
+  return resistencia.passou
+    ? `${alvo} passou no Vigor${total}: fica Exposto por 1 rodada.`
+    : `${alvo} falhou no Vigor${total}: dorme até o fim da cena (Inconsciente).`;
+}
+
 /** Quem venceu e por quê, em uma frase. */
 export function desfechoDoAtaque(u: UltimoAtaque): DesfechoDoAtaque {
   // Revide vencedor: quem atacou é quem sofre.
@@ -88,6 +103,13 @@ export function desfechoDoAtaque(u: UltimoAtaque): DesfechoDoAtaque {
         u.dano > 0
           ? `Acerto automático: ${String(u.dano)} de dano em ${u.sofreNome ?? u.alvoNome}.`
           : `Acerto automático, mas a proteção de ${u.alvoNome} segurou o dano.`,
+    };
+  }
+  if (u.acertou && u.sonifero) {
+    return {
+      tom: 'acerto',
+      titulo: 'Acertou · Sonífero',
+      texto: textoDoSonifero(u.alvoNome, u.sonifero.resistencia),
     };
   }
   if (u.acertou) {

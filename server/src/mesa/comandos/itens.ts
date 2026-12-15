@@ -40,6 +40,12 @@ import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
 import { resolverPersonagemId } from './investigar.ts';
 import { gastarAcaoImportante } from './turno.ts';
 
+/** A arma tem a propriedade Automática em algum ataque (Cap. 3). */
+const ehAutomatica = (item: Pick<ItemDaFicha, 'acoes'>) =>
+  (item.acoes ?? []).some(
+    (a) => a.tipo === 'atacar' && (a.propriedades?.includes('automatica') ?? false),
+  );
+
 type AcaoDe<T extends AcaoDoItem['tipo']> = Extract<AcaoDoItem, { tipo: T }>;
 
 const mestre = (ctx: Contexto) => podeConduzirMesa(ctx.quem, ctx.campanha);
@@ -413,8 +419,12 @@ export const tratadoresDeItens: Tratadores = {
     if (item.cargas.atual >= item.cargas.maxima) {
       throw new Recusa(`${item.nome} já está com todas as cargas.`);
     }
+    // Arma Automática (Cap. 3): depois da rajada, só volta a ter munição quando alguém gasta uma
+    // ação importante recarregando. No combate, é a ação importante da vez; fora dele, é livre. A
+    // Recarga (besta) é ação menor, que o app não conta.
+    const eventos = ehAutomatica(item) ? gastarAcaoImportante(ctx, personagemId) : [];
     trocarItem(ctx, personagemId, item.id, (i) => recarregar(i, cmd.quantidade));
-    return [fichaMudou(ctx, personagemId)];
+    return [...eventos, fichaMudou(ctx, personagemId)];
   },
 
   'item.applyUse'(ctx, cmd) {

@@ -205,6 +205,7 @@ describe('validarComando', () => {
         'combat.attackReact',
         'combat.attackApply',
         'combat.attackCancel',
+        'combat.soniferoResist',
         'combat.ongoingApply',
         'combat.ongoingDismiss',
         'combat.areaDeclare',

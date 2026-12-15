@@ -73,7 +73,7 @@ describe('estrutura do item: ações, cargas, passivo e maldição (issue 239)',
     const protecoes = ITENS_PRONTOS.filter((i) => i.categoria === 'Proteções');
     expect(protecoes.every((p) => p.passivo)).toBe(true);
     expect(porNome('Lanterna')?.passivo?.luzQuadrados).toBe(6);
-    expect(porNome('Fuzil')?.acoes?.map((a) => a.nome)).toEqual(['Tiro', 'Rajada']);
+    expect(porNome('Fuzil de assalto')?.acoes?.map((a) => a.nome)).toEqual(['Tiro', 'Rajada']);
     expect(porNome('Granada de fragmentação')?.acoes?.[0]).toMatchObject({
       tipo: 'efeito',
       dano: '3d6',

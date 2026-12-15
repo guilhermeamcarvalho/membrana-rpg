@@ -99,6 +99,8 @@ export const PROPRIEDADES_DE_ARMA = [
   'duas-maos',
   'pesada',
   'barulho',
+  'recarga',
+  'sonifero',
 ] as const;
 export type PropriedadeDeArma = (typeof PROPRIEDADES_DE_ARMA)[number];
 
@@ -112,6 +114,8 @@ export const NOMES_DAS_PROPRIEDADES: Record<PropriedadeDeArma, string> = {
   'duas-maos': 'Duas mãos',
   pesada: 'Pesada',
   barulho: 'Barulho',
+  recarga: 'Recarga',
+  sonifero: 'Sonífero',
 };
 
 export const RECARGAS_DO_ITEM = ['consumivel', 'cena', 'municao'] as const;
@@ -140,15 +144,48 @@ const acaoAtacar = z
     nome: nomeDaAcao,
     pericia: z.enum(['luta', 'pontaria'], { error: 'Ataque é com Luta ou Pontaria.' }),
     alcance: z.enum(ALCANCES_DO_ITEM, { error: 'Escolha o alcance.' }),
-    /** Como no livro: a rolagem alta ou baixa do teste, com bônus (RA+2, RB). */
-    dano: expressaoDoItem.refine((d) => PADRAO_DO_DANO_DE_ARMA.test(d), {
-      error: 'O dano de um ataque é RA ou RB, com bônus (RA+2).',
-    }),
+    /**
+     * Como no livro: a rolagem alta ou baixa do teste, com bônus (RA+2, RB). Só o Sonífero vem sem
+     * dano ("—" na tabela do Cap. 3).
+     */
+    dano: expressaoDoItem
+      .refine((d) => PADRAO_DO_DANO_DE_ARMA.test(d), {
+        error: 'O dano de um ataque é RA ou RB, com bônus (RA+2).',
+      })
+      .optional(),
     elemento: z.enum(IDS_DOS_ELEMENTOS).optional(),
     propriedades: z.array(z.enum(PROPRIEDADES_DE_ARMA)).max(PROPRIEDADES_DE_ARMA.length).optional(),
     consomeCarga: z.boolean().optional(),
+    /**
+     * A rajada da arma Automática (Cap. 3): +d6 no ataque, e a arma fica sem munição até alguém
+     * gastar uma ação importante recarregando.
+     */
+    rajada: z.boolean().optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((acao, ctx) => {
+    const sonifero = acao.propriedades?.includes('sonifero') ?? false;
+    if (!sonifero && acao.dano === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['dano'], message: 'Dê o dano do ataque (RA+2).' });
+    }
+    if (sonifero && acao.dano !== undefined) {
+      ctx.addIssue({ code: 'custom', path: ['dano'], message: 'O Sonífero não causa dano.' });
+    }
+    if (acao.rajada && !acao.propriedades?.includes('automatica')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['rajada'],
+        message: 'Só arma Automática faz rajada.',
+      });
+    }
+    if (acao.rajada && !acao.consomeCarga) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['rajada'],
+        message: 'A rajada esvazia a arma: marque que gasta carga.',
+      });
+    }
+  });
 
 const acaoCurar = z
   .object({

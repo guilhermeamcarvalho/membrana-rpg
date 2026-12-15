@@ -396,6 +396,37 @@ export const ICONES = {
       <path d="M22 9v6" />
     </>
   ),
+  // Os ataques da HUD do turno: um desenho por tipo de arma, e o brilho dos rituais.
+  lamina: (
+    <>
+      <path d="M20 3c-6 1.5-10 5.5-12 10l3 3c4.5-2 8.5-6 9-13z" />
+      <path d="M8 13l-4.5 4.5 3 3L11 16" />
+    </>
+  ),
+  martelo: (
+    <>
+      <path d="M13 4l7 7-3 3-7-7z" />
+      <path d="M3 21l10.5-10.5" />
+    </>
+  ),
+  pistola: (
+    <>
+      <path d="M3 7h18v5H10l-2 8H4l2-8H3z" />
+      <path d="M10 12v2.5h3V12" />
+    </>
+  ),
+  punho: (
+    <>
+      <path d="M7 10V7.5a1.5 1.5 0 0 1 3 0V10M10 10V6.5a1.5 1.5 0 0 1 3 0V10M13 10V7a1.5 1.5 0 0 1 3 0v3" />
+      <path d="M16 9.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-1a6 6 0 0 1-6-6v-2a3 3 0 0 1 3-3h4" />
+    </>
+  ),
+  brilho: (
+    <>
+      <path d="M11 4l1.8 6.2L19 12l-6.2 1.8L11 20l-1.8-6.2L3 12l6.2-1.8z" />
+      <path d="M19 3v4M17 5h4" />
+    </>
+  ),
 } satisfies Record<string, ReactElement>;
 
 export type NomeDoIcone = keyof typeof ICONES;

@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `catalogo_de_itens` integer DEFAULT 0 NOT NULL;

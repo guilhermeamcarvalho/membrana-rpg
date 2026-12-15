@@ -38,6 +38,7 @@ const ITENS: ItemDaFicha[] = [
   pronto('Taser', 'taser'),
   pronto('Lanterna', 'lanterna'),
   pronto('Fuzil de assalto', 'fuzil'),
+  pronto('Disparador de dardos', 'dardos'),
   {
     id: 'amuleto',
     nome: 'Amuleto do mestre',
@@ -382,23 +383,37 @@ describe('efeitos, rolagens e cargas', () => {
     expect(item('curativo')?.cargas?.atual).toBe(1);
   });
 
-  it('a Rajada gasta a carga do fuzil; sem carga, não dispara', () => {
+  it('a Rajada soma +d6 ao ataque e gasta a carga do fuzil; sem carga, não dispara', () => {
     const { mesa, ana, bia, item, davi: daviId } = montar();
     ok(mesa.aplicar(ana, { type: 'combat.start', participantes: [davi(daviId, bia.id), ZUMBI] }));
     const armas = mesa.estado.combate?.participantes[0]?.armas ?? [];
     const rajada = armas.findIndex((a) => a.nome === 'Fuzil de assalto (Rajada)');
-    expect(armas[rajada]).toMatchObject({ itemId: 'fuzil', consomeCarga: true });
+    expect(armas[rajada]).toMatchObject({ itemId: 'fuzil', consomeCarga: true, rajada: true });
 
+    // Sem o d6 da rajada, os dados não fecham com o teste (Cap. 3, "Automática").
+    expect(
+      motivo(
+        mesa.aplicar(bia, {
+          type: 'combat.attackDeclare',
+          atacanteId: 'p_davi',
+          alvoId: 'p_zumbi',
+          arma: rajada,
+          dados: { valores: [5, 4], origem: 'app' },
+        }),
+      ),
+    ).toBeTruthy();
     ok(
       mesa.aplicar(bia, {
         type: 'combat.attackDeclare',
         atacanteId: 'p_davi',
         alvoId: 'p_zumbi',
         arma: rajada,
-        // Pontaria: Físico d8 e Pontaria d6, rolados no modal.
-        dados: { valores: [5, 4], origem: 'app' },
+        // Pontaria: Físico d8, Pontaria d6 e o d6 da rajada, rolados no modal.
+        dados: { valores: [5, 4, 6], origem: 'app' },
       }),
     );
+    const rolados = mesa.estado.combate?.ultimoAtaque?.ataque.dados ?? [];
+    expect(rolados.map((d) => d.tipo)).toEqual(['d8', 'd6', 'd6']);
     expect(item('fuzil')?.cargas?.atual).toBe(0);
 
     // Tiro em quem não tem escudo resolve na hora; o que ficar esperando, o mestre cancela.
@@ -411,9 +426,116 @@ describe('efeitos, rolagens e cargas', () => {
           atacanteId: 'p_davi',
           alvoId: 'p_zumbi',
           arma: rajada,
-          dados: { valores: [5, 4], origem: 'app' },
+          dados: { valores: [5, 4, 6], origem: 'app' },
         }),
       ),
     ).toMatch(/sem carga/);
+  });
+
+  it('recarregar a arma Automática no combate gasta a ação importante da vez', () => {
+    const { mesa, ana, bia, item, mudar, ficha, davi: daviId } = montar();
+    mudar(daviId, {
+      itens: ficha(daviId).itens.map((i) =>
+        i.id === 'fuzil' && i.cargas ? { ...i, cargas: { ...i.cargas, atual: 0 } } : i,
+      ),
+    });
+    ok(mesa.aplicar(ana, { type: 'combat.start', participantes: [davi(daviId, bia.id), ZUMBI] }));
+    // Na vez do zumbi, o Davi não recarrega.
+    ok(mesa.aplicar(ana, { type: 'combat.nextTurn' }));
+    expect(motivo(mesa.aplicar(bia, { type: 'item.recharge', itemId: 'fuzil' }))).toMatch(
+      /não é o seu turno/i,
+    );
+    ok(mesa.aplicar(ana, { type: 'combat.nextTurn' }));
+    ok(mesa.aplicar(bia, { type: 'item.recharge', itemId: 'fuzil' }));
+    expect(item('fuzil')?.cargas?.atual).toBe(1);
+    expect(mesa.estado.combate?.turno?.acaoImportante).toBe(true);
+    // A ação importante já foi: atacar fica para o próximo turno.
+    const armas = mesa.estado.combate?.participantes[0]?.armas ?? [];
+    expect(
+      motivo(
+        mesa.aplicar(bia, {
+          type: 'combat.attackDeclare',
+          atacanteId: 'p_davi',
+          alvoId: 'p_zumbi',
+          arma: armas.findIndex((a) => a.nome === 'Fuzil de assalto (Tiro)'),
+          dados: { valores: [5, 4], origem: 'app' },
+        }),
+      ),
+    ).toMatch(/ação importante/);
+  });
+
+  it('fora do combate, recarregar é livre', () => {
+    const { mesa, bia, item, mudar, ficha, davi: daviId } = montar();
+    mudar(daviId, {
+      itens: ficha(daviId).itens.map((i) =>
+        i.id === 'dardos' && i.cargas ? { ...i, cargas: { ...i.cargas, atual: 2 } } : i,
+      ),
+    });
+    ok(mesa.aplicar(bia, { type: 'item.recharge', itemId: 'dardos' }));
+    expect(item('dardos')?.cargas?.atual).toBe(5);
+  });
+
+  it('o dardo Sonífero não fere: gasta 1 dos 5 dardos e o alvo faz Vigor DT 10', () => {
+    const { mesa, ana, bia, item, davi: daviId } = montar();
+    ok(mesa.aplicar(ana, { type: 'combat.start', participantes: [davi(daviId, bia.id), ZUMBI] }));
+    const armas = mesa.estado.combate?.participantes[0]?.armas ?? [];
+    const dardo = armas.findIndex((a) => a.nome === 'Disparador de dardos');
+    expect(armas[dardo]).toMatchObject({ sonifero: true, consomeCarga: true });
+    ok(
+      mesa.aplicar(bia, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'p_davi',
+        alvoId: 'p_zumbi',
+        arma: dardo,
+        dados: { valores: [7, 6], origem: 'app' },
+      }),
+    );
+    const ataque = mesa.estado.combate?.ataque;
+    if (ataque?.fase === 'reacao') {
+      ok(mesa.aplicar(ana, { type: 'combat.attackReact', ataqueId: ataque.id, reacao: 'nenhuma' }));
+    }
+    const ultimo = mesa.estado.combate?.ultimoAtaque;
+    expect(ultimo).toMatchObject({ acertou: true, dano: 0, estado: 'sem-dano', sonifero: {} });
+    expect(item('dardos')?.cargas?.atual).toBe(4);
+    const zumbi = () => mesa.estado.combate?.participantes.find((p) => p.id === 'p_zumbi');
+    expect(zumbi()?.pv).toBe(12);
+
+    const ataqueId = ultimo?.ataqueId ?? '';
+    // Quem joga com o Davi não rola pelo zumbi; o mestre marca o que rolou na mão.
+    expect(
+      motivo(mesa.aplicar(bia, { type: 'combat.soniferoResist', ataqueId, passou: false })),
+    ).toMatch(/quem joga com Zumbi/);
+    ok(mesa.aplicar(ana, { type: 'combat.soniferoResist', ataqueId, passou: false }));
+    expect(zumbi()?.condicoes).toContain('inconsciente');
+    expect(mesa.estado.combate?.ultimoAtaque?.sonifero).toEqual({
+      resistencia: { passou: false, total: null },
+    });
+    expect(
+      motivo(mesa.aplicar(ana, { type: 'combat.soniferoResist', ataqueId, passou: true })),
+    ).toMatch(/já fez o Vigor/);
+  });
+
+  it('passando no Vigor, o alvo do dardo fica Exposto por 1 rodada', () => {
+    const { mesa, ana, bia, davi: daviId } = montar();
+    ok(mesa.aplicar(ana, { type: 'combat.start', participantes: [davi(daviId, bia.id), ZUMBI] }));
+    const armas = mesa.estado.combate?.participantes[0]?.armas ?? [];
+    ok(
+      mesa.aplicar(bia, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'p_davi',
+        alvoId: 'p_zumbi',
+        arma: armas.findIndex((a) => a.nome === 'Disparador de dardos'),
+        dados: { valores: [7, 6], origem: 'app' },
+      }),
+    );
+    const ataque = mesa.estado.combate?.ataque;
+    if (ataque?.fase === 'reacao') {
+      ok(mesa.aplicar(ana, { type: 'combat.attackReact', ataqueId: ataque.id, reacao: 'nenhuma' }));
+    }
+    const ataqueId = mesa.estado.combate?.ultimoAtaque?.ataqueId ?? '';
+    ok(mesa.aplicar(ana, { type: 'combat.soniferoResist', ataqueId, passou: true }));
+    const zumbi = mesa.estado.combate?.participantes.find((p) => p.id === 'p_zumbi');
+    expect(zumbi?.condicoes).toEqual(['exposto']);
+    expect(zumbi?.duracoes?.exposto).toEqual({ tipo: 'rodadas', ateRodada: 2 });
   });
 });

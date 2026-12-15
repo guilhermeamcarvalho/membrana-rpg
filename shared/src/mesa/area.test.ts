@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MoldeDeArea } from '../schemas/mesa.ts';
+import { esquemaMoldeDeArea, type MoldeDeArea } from '../schemas/mesa.ts';
 import { ANGULO_DO_CONE, alvosNaArea } from './area.ts';
 
 const CELULA = 50;
@@ -62,29 +62,9 @@ describe('alvos de um molde de área (issue 238)', () => {
     expect(ids(paraBaixo, [token('baixo', 10, 13), token('direita', 14, 10)])).toEqual(['baixo']);
   });
 
-  it('linha: pega quem a faixa cruza, na largura e no comprimento', () => {
-    const origem = { x: 11 * CELULA, y: 10.5 * CELULA };
-    const molde: MoldeDeArea = { forma: 'linha', origem, direcao: 0, comprimento: 8, largura: 1 };
-    const tokens = [
-      token('na-faixa', 14, 10),
-      token('ponta', 18, 10), // centro a 7,5 casas: dentro
-      token('depois', 20, 10), // 9,5: fora
-      token('ao-lado', 14, 11), // 1 casa para o lado: o corpo só encosta na faixa
-      token('atras', 9, 10),
-    ];
-    expect(ids(molde, tokens)).toEqual(['na-faixa', 'ponta']);
-  });
-
-  it('linha na diagonal acompanha a direção', () => {
-    const origem = { x: 10.5 * CELULA, y: 10.5 * CELULA };
-    const molde: MoldeDeArea = {
-      forma: 'linha',
-      origem,
-      direcao: Math.PI / 4,
-      comprimento: 6,
-      largura: 1,
-    };
-    expect(ids(molde, [token('diag', 13, 13), token('reto', 14, 10)])).toEqual(['diag']);
+  it('o esquema só aceita as formas do livro: círculo e cone', () => {
+    const linha = { forma: 'linha', origem: centro, direcao: 0, comprimento: 6, largura: 1 };
+    expect(esquemaMoldeDeArea.safeParse(linha).success).toBe(false);
   });
 
   it('sem grade não há casas para medir: ninguém', () => {

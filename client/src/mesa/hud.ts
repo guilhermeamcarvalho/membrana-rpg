@@ -3,6 +3,7 @@
 import {
   alcanceDoAtaque,
   armaDoGolpe,
+  DESARMADO,
   FOLGA_DO_MOVIMENTO,
   MOVIMENTO_POR_TURNO,
   travasDoTurno,
@@ -159,4 +160,59 @@ export function textoDaMira(
     return { texto, aviso: 'Alcance médio: Dispersa causa metade do dano', fora: false };
   }
   return { texto, aviso: null, fora: false };
+}
+
+/** O ícone do botão de ataque na HUD: punho, lâmina, arma de impacto, de fogo ou de disparo. */
+export type IconeDaArma = 'punho' | 'lamina' | 'martelo' | 'pistola' | 'target';
+
+// A arma na mesa não guarda o grupo da tabela do Cap. 3 (Leve, Pesada, Pistola…): o ícone sai do
+// alcance e do nome. É só o desenho do botão; a regra não depende dele.
+const DE_IMPACTO =
+  /\b(marreta|martelo|porrete|taco|bast[ãa]o|cajado|bord[ãa]o|clava|soqueira|acha|picareta|montante|corrente)\b/i;
+const DE_DISPARO = /\b(arco|besta|balestra|dardos?|pedra|arremesso)\b/i;
+
+export function iconeDaArma(arma: Pick<ArmaOp2, 'nome' | 'base' | 'alcance'>): IconeDaArma {
+  if (arma.nome === DESARMADO.nome || arma.base === 'RB') return 'punho';
+  if (arma.alcance !== 'corpo') return DE_DISPARO.test(arma.nome) ? 'target' : 'pistola';
+  return DE_IMPACTO.test(arma.nome) ? 'martelo' : 'lamina';
+}
+
+const NOMES_DO_ALCANCE = {
+  corpo: 'Corpo a corpo',
+  curto: 'Alcance curto',
+  medio: 'Alcance médio',
+  longo: 'Alcance longo',
+} as const;
+
+/** A dica do botão de ataque: o nome inteiro, o alcance e o dano ("Faca / Canivete (Leve) · Corpo a corpo · RA+1"). */
+export function dicaDaArma(arma: ArmaOp2): string {
+  const bonus =
+    arma.bonus === 0 ? '' : arma.bonus > 0 ? `+${String(arma.bonus)}` : `−${String(-arma.bonus)}`;
+  const dano = arma.sonifero ? 'Sonífero, sem dano' : `${arma.base}${bonus}`;
+  const partes = [arma.nome, NOMES_DO_ALCANCE[arma.alcance], dano];
+  if (arma.rajada) partes.push('rajada +d6');
+  return partes.join(' · ');
+}
+
+/** O nome sem o grupo entre parênteses e sem os outros nomes depois da barra: "Faca / Canivete (Leve)" → "Faca". */
+function nomeBase(nome: string): { base: string; acao: string | null } {
+  const acao = /\(([^()]+)\)\s*$/.exec(nome)?.[1]?.trim() ?? null;
+  const semParenteses = nome.replace(/\s*\([^()]*\)/g, '').trim();
+  const base = (semParenteses.split(/\s*[/,]\s*/)[0] ?? semParenteses).trim();
+  return { base: base || nome, acao };
+}
+
+/**
+ * Os nomes curtos dos botões de ataque, na ordem das armas, para caberem numa linha só. Duas ações
+ * da mesma arma ("Fuzil de assalto (Tiro)" e "(Rajada)") ficam com a primeira palavra e a ação:
+ * "Fuzil · Tiro", "Fuzil · Rajada". O nome inteiro vai na dica.
+ */
+export function nomesCurtos(nomes: readonly string[]): string[] {
+  const partes = nomes.map(nomeBase);
+  const vezes = new Map<string, number>();
+  for (const p of partes) vezes.set(p.base, (vezes.get(p.base) ?? 0) + 1);
+  return partes.map((p) => {
+    if ((vezes.get(p.base) ?? 0) < 2 || !p.acao) return p.base;
+    return `${p.base.split(/\s+/)[0] ?? p.base} · ${p.acao}`;
+  });
 }

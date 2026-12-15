@@ -124,7 +124,10 @@ function CamposDaAcao({
       label="Gasta 1 carga"
       checked={'consomeCarga' in acao && acao.consomeCarga === true}
       onChange={(e) => {
-        if (acao.tipo === 'atacar' || acao.tipo === 'curar' || acao.tipo === 'efeito') {
+        // A rajada esvazia a arma: sem gastar carga, deixa de ser rajada.
+        if (acao.tipo === 'atacar' && !e.target.checked) {
+          aoMudar({ ...sem(acao, 'rajada'), consomeCarga: false });
+        } else if (acao.tipo === 'atacar' || acao.tipo === 'curar' || acao.tipo === 'efeito') {
           aoMudar({ ...acao, consomeCarga: e.target.checked });
         }
       }}
@@ -161,17 +164,20 @@ function CamposDaAcao({
                 ))}
               </Select>
             </Field>
-            <Field label="Dano" error={erro('dano')}>
-              <Input
-                maxLength={20}
-                style={{ width: 90 }}
-                placeholder="RA+2"
-                value={acao.dano}
-                onChange={(e) => {
-                  aoMudar({ ...acao, dano: e.target.value });
-                }}
-              />
-            </Field>
+            {/* O Sonífero não causa dano (Cap. 3): o campo some. */}
+            {!acao.propriedades?.includes('sonifero') && (
+              <Field label="Dano" error={erro('dano')}>
+                <Input
+                  maxLength={20}
+                  style={{ width: 90 }}
+                  placeholder="RA+2"
+                  value={acao.dano ?? ''}
+                  onChange={(e) => {
+                    aoMudar(e.target.value ? { ...acao, dano: e.target.value } : sem(acao, 'dano'));
+                  }}
+                />
+              </Field>
+            )}
             <Field label="Elemento">
               <Select
                 value={acao.elemento ?? ''}
@@ -202,17 +208,35 @@ function CamposDaAcao({
                     const novas: PropriedadeDeArma[] = e.target.checked
                       ? [...marcadas, p]
                       : marcadas.filter((x) => x !== p);
-                    aoMudar(
+                    let nova: AcaoDoItem & { tipo: 'atacar' } =
                       novas.length > 0
                         ? { ...acao, propriedades: novas }
-                        : sem(acao, 'propriedades'),
-                    );
+                        : sem(acao, 'propriedades');
+                    // Sonífero não tem dano; sem Automática, não há rajada.
+                    if (p === 'sonifero' && e.target.checked) nova = sem(nova, 'dano');
+                    if (p === 'sonifero' && !e.target.checked) nova = { ...nova, dano: 'RA' };
+                    if (p === 'automatica' && !e.target.checked) nova = sem(nova, 'rajada');
+                    aoMudar(nova);
                   }}
                 />
               );
             })}
           </div>
           {gastaCarga}
+          {acao.propriedades?.includes('automatica') && (
+            // O editor já marca a carga e tira a rajada sem Automática: o esquema não tem o que recusar.
+            <Checkbox
+              label="É a rajada (+d6 no ataque; esvazia a arma)"
+              checked={acao.rajada === true}
+              onChange={(e) => {
+                aoMudar(
+                  e.target.checked
+                    ? { ...acao, rajada: true, consomeCarga: true }
+                    : sem(acao, 'rajada'),
+                );
+              }}
+            />
+          )}
         </>
       );
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DESARMADO,
   MOVIMENTO_POR_TURNO,
   TURNO_NOVO,
   type ArmaOp2,
@@ -11,7 +12,10 @@ import {
   alcanceDoMovimento,
   armaDaMira,
   ataquePeloToken,
+  dicaDaArma,
+  iconeDaArma,
   movimentoRestante,
+  nomesCurtos,
   participanteNoPonto,
   quemAHudConduz,
   rotuloDoMovimento,
@@ -213,5 +217,48 @@ describe('mira no mapa (issue 238)', () => {
     expect(textoDaMira(espingarda, 10).fora).toBe(false);
     // Sem arma conhecida (a descrita na hora), só a distância.
     expect(textoDaMira(null, 1)).toEqual({ texto: '1 quadrado · 1,5 m', aviso: null, fora: false });
+  });
+});
+
+describe('os botões de ataque da HUD', () => {
+  const arma = (nome: string, extra: Partial<ArmaOp2> = {}): ArmaOp2 => ({
+    ...DESARMADO,
+    nome,
+    base: 'RA',
+    bonus: 1,
+    ...extra,
+  });
+
+  it('o ícone sai do alcance e do nome: punho, lâmina, impacto, fogo e disparo', () => {
+    expect(iconeDaArma(DESARMADO)).toBe('punho');
+    expect(iconeDaArma(arma('Faca / Canivete (Leve)'))).toBe('lamina');
+    expect(iconeDaArma(arma('Espada / Katana (De guerra)'))).toBe('lamina');
+    expect(iconeDaArma(arma('Marreta / Montante (Pesada)'))).toBe('martelo');
+    expect(iconeDaArma(arma('Facão / Porrete (Média)'))).toBe('martelo');
+    expect(iconeDaArma(arma('Pistola / Revólver', { alcance: 'curto' }))).toBe('pistola');
+    expect(iconeDaArma(arma('Besta de caça / Balestra', { alcance: 'medio' }))).toBe('target');
+    expect(iconeDaArma(arma('Disparador de dardos', { alcance: 'curto' }))).toBe('target');
+  });
+
+  it('os nomes curtos tiram o grupo e os outros nomes; duas ações da mesma arma levam a ação', () => {
+    expect(
+      nomesCurtos([
+        'Faca / Canivete (Leve)',
+        'Pistola / Revólver',
+        'Fuzil de assalto (Tiro)',
+        'Fuzil de assalto (Rajada)',
+        'Escopeta',
+      ]),
+    ).toEqual(['Faca', 'Pistola', 'Fuzil · Tiro', 'Fuzil · Rajada', 'Escopeta']);
+  });
+
+  it('a dica traz o nome inteiro, o alcance e o dano', () => {
+    expect(dicaDaArma(DESARMADO)).toBe('Desarmado · Corpo a corpo · RB');
+    expect(dicaDaArma(arma('Rifle de precisão', { bonus: 4, alcance: 'longo' }))).toBe(
+      'Rifle de precisão · Alcance longo · RA+4',
+    );
+    expect(dicaDaArma(arma('Disparador de dardos', { alcance: 'curto', sonifero: true }))).toBe(
+      'Disparador de dardos · Alcance curto · Sonífero, sem dano',
+    );
   });
 });

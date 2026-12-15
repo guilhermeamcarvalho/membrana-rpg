@@ -65,6 +65,11 @@ export const users = sqliteTable('users', {
   itensProntosRecebidos: integer('itens_prontos_recebidos', { mode: 'boolean' })
     .notNull()
     .default(false),
+  /**
+   * A versão do catálogo pronto que a pessoa já recebeu (VERSAO_DO_CATALOGO): os itens que entram
+   * no catálogo depois chegam uma vez só, sem trazer de volta o que ela excluiu.
+   */
+  catalogoDeItens: integer('catalogo_de_itens').notNull().default(0),
   /** Preferências do Perfil (4.18). Lidas com `lerPreferencias`: o que faltar vale o padrão. */
   preferencias: text('preferencias', { mode: 'json' })
     .$type<Partial<Preferencias>>()

@@ -12,6 +12,20 @@ export interface ItemPronto extends EstruturaDoItem {
   dados: DadoDoItem[];
 }
 
+/**
+ * A versão do catálogo: sobe quando entram itens novos, para os mestres que já receberam a lista
+ * ganharem só os novos. 1: as armas da tabela do Cap. 3 que faltavam.
+ */
+export const VERSAO_DO_CATALOGO = 1;
+
+/** Em que versão do catálogo cada item entrou, pelo nome; os que não estão aqui, desde o começo. */
+export const VERSAO_DOS_ITENS_PRONTOS: Readonly<Record<string, number>> = {
+  'Besta de caça / Balestra': 1,
+  'Fuzil de caça / Espingarda': 1,
+  Submetralhadora: 1,
+  'Disparador de dardos': 1,
+};
+
 export const ITENS_PRONTOS: readonly ItemPronto[] = [
   // Luz e utilidades (primeiro item mantém categoria "Luz", 1 espaço)
   {
@@ -137,6 +151,26 @@ export const ITENS_PRONTOS: readonly ItemPronto[] = [
     ],
   },
   {
+    nome: 'Besta de caça / Balestra',
+    categoria: 'Armas',
+    espacos: 2,
+    descricao:
+      'Cat. I · Alcance médio · Duas mãos, Recarga (recarregar é ação menor; não dá para atacar duas vezes seguidas sem ela).',
+    dados: [{ rotulo: 'Dano', expressao: 'RA+3' }],
+    cargas: { atual: 1, maxima: 1, recarga: 'municao' },
+    acoes: [
+      {
+        tipo: 'atacar',
+        nome: 'Virote',
+        pericia: 'pontaria',
+        alcance: 'medio',
+        dano: 'RA+3',
+        propriedades: ['duas-maos', 'recarga'],
+        consomeCarga: true,
+      },
+    ],
+  },
+  {
     nome: 'Pistola / Revólver',
     categoria: 'Armas',
     espacos: 1,
@@ -171,11 +205,57 @@ export const ITENS_PRONTOS: readonly ItemPronto[] = [
     ],
   },
   {
+    nome: 'Fuzil de caça / Espingarda',
+    categoria: 'Armas',
+    espacos: 2,
+    descricao: 'Cat. I · Alcance médio (30 m / 20 quadrados) · Duas mãos, Barulho.',
+    dados: [{ rotulo: 'Dano', expressao: 'RA+3' }],
+    acoes: [
+      {
+        tipo: 'atacar',
+        nome: 'Tiro',
+        pericia: 'pontaria',
+        alcance: 'medio',
+        dano: 'RA+3',
+        propriedades: ['duas-maos', 'barulho'],
+      },
+    ],
+  },
+  {
+    nome: 'Submetralhadora',
+    categoria: 'Armas',
+    espacos: 1,
+    descricao:
+      'Cat. II · Alcance curto · Barulho, Automática (rajada: +d6 ao ataque; a arma fica sem munição até alguém gastar uma ação importante recarregando).',
+    dados: [{ rotulo: 'Dano', expressao: 'RA+3' }],
+    cargas: { atual: 1, maxima: 1, recarga: 'municao' },
+    acoes: [
+      {
+        tipo: 'atacar',
+        nome: 'Tiro',
+        pericia: 'pontaria',
+        alcance: 'curto',
+        dano: 'RA+3',
+        propriedades: ['barulho', 'automatica'],
+      },
+      {
+        tipo: 'atacar',
+        nome: 'Rajada',
+        pericia: 'pontaria',
+        alcance: 'curto',
+        dano: 'RA+3',
+        propriedades: ['barulho', 'automatica'],
+        consomeCarga: true,
+        rajada: true,
+      },
+    ],
+  },
+  {
     nome: 'Fuzil de assalto',
     categoria: 'Armas',
     espacos: 2,
     descricao:
-      'Cat. II · Alcance médio · Duas mãos, Barulho, Automática (rajada: +d6 ao ataque, esvazia munição).',
+      'Cat. II · Alcance médio · Duas mãos, Barulho, Automática (rajada: +d6 ao ataque; a arma fica sem munição até alguém gastar uma ação importante recarregando).',
     dados: [{ rotulo: 'Dano', expressao: 'RA+3' }],
     cargas: { atual: 1, maxima: 1, recarga: 'municao' },
     acoes: [
@@ -195,6 +275,7 @@ export const ITENS_PRONTOS: readonly ItemPronto[] = [
         dano: 'RA+3',
         propriedades: ['duas-maos', 'barulho', 'automatica'],
         consomeCarga: true,
+        rajada: true,
       },
     ],
   },
@@ -221,6 +302,25 @@ export const ITENS_PRONTOS: readonly ItemPronto[] = [
         alcance: 'longo',
         dano: 'RA+4',
         propriedades: ['duas-maos', 'barulho', 'mira'],
+      },
+    ],
+  },
+  {
+    nome: 'Disparador de dardos',
+    categoria: 'Armas',
+    espacos: 1,
+    descricao:
+      'Cat. I · Alcance curto · Sonífero: não causa dano. Quem perder o teste oposto faz Vigor DT 10: se falhar, dorme até o fim da cena; se passar, fica Exposto por 1 rodada. Cinco dardos por carga.',
+    dados: [],
+    cargas: { atual: 5, maxima: 5, recarga: 'municao' },
+    acoes: [
+      {
+        tipo: 'atacar',
+        nome: 'Dardo',
+        pericia: 'pontaria',
+        alcance: 'curto',
+        propriedades: ['sonifero'],
+        consomeCarga: true,
       },
     ],
   },

@@ -177,4 +177,38 @@ describe('cartão do ataque', () => {
     expect(screen.getByText('(RA 4 + arma 1) → − proteção = 3')).toBeTruthy();
     expect(screen.getByText('Esperando o mestre aplicar o dano.')).toBeTruthy();
   });
+
+  it('depois: o dardo Sonífero pede o Vigor do alvo; o mestre marca o que rolou na mão', async () => {
+    const dardo = (resistencia?: { passou: boolean; total: number | null }) =>
+      combate({
+        ultimoAtaque: {
+          ...ULTIMO,
+          arma: 'Disparador de dardos',
+          acertou: true,
+          sofreId: 'p_bia',
+          sofreNome: 'Bia',
+          sonifero: resistencia ? { resistencia } : {},
+        },
+      });
+    abrir(dardo(), { meuId: 'usr_bia', meuPersonagemId: 'chr_bia' });
+    expect(screen.getByRole('status').textContent).toMatch(/Bia faz Vigor DT 10/);
+    expect(screen.getByRole('button', { name: 'Rolar Vigor' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Passou' })).toBeNull();
+    cleanup();
+
+    const { enviar } = abrir(dardo(), { mestre: true, meuId: 'usr_m' });
+    fireEvent.click(screen.getByRole('button', { name: 'Falhou' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'combat.soniferoResist',
+        ataqueId: 'atq_1',
+        passou: false,
+      });
+    });
+    cleanup();
+
+    abrir(dardo({ passou: false, total: 6 }), { mestre: true, meuId: 'usr_m' });
+    expect(screen.getByRole('status').textContent).toMatch(/Bia falhou no Vigor \(6\): dorme/);
+    expect(screen.queryByRole('button', { name: 'Falhou' })).toBeNull();
+  });
 });

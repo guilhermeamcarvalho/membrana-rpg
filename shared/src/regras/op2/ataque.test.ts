@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ITENS_PRONTOS } from '../itens-prontos.ts';
-import { textoDosDadosDoItem } from '../../schemas/itens.ts';
+import { esquemaAcaoDoItem, textoDosDadosDoItem } from '../../schemas/itens.ts';
 import {
   acertoAutomatico,
   alcanceDoAtaque,
@@ -10,6 +10,8 @@ import {
   armaDoItem,
   armasDosItens,
   DESARMADO,
+  DT_DO_SONIFERO,
+  extrasDaArma,
   NOMES_DAS_REACOES,
   periciaDaReacao,
   protecaoDosItens,
@@ -46,7 +48,10 @@ const PISTOLA: ArmaOp2 = { ...FACA, nome: 'Pistola', bonus: 3, alcance: 'curto' 
 
 describe('armas e proteção a partir dos itens da ficha', () => {
   it('lê o dano, o alcance e a Dispersa dos itens do catálogo', () => {
-    const nomes = ITENS_PRONTOS.filter((i) => i.categoria === 'Armas').map((i) => i.nome);
+    // O Disparador de dardos não tem dano (Sonífero): só pelo texto, não vira arma.
+    const nomes = ITENS_PRONTOS.filter(
+      (i) => i.categoria === 'Armas' && i.nome !== 'Disparador de dardos',
+    ).map((i) => i.nome);
     const armas = nomes.map((n) => armaDoItem(naFicha(n)));
     expect(armas.every((a) => a !== null)).toBe(true);
 
@@ -420,5 +425,109 @@ describe('alvo indefeso (v1.2, Cap. 4, "Situações comuns")', () => {
     });
     expect(r).toMatchObject({ acertou: true, sofre: 'alvo', dt: null, dano: 3 });
     expect(r.calculo).toMatchObject({ baseDe: 'dados', base: 3 });
+  });
+});
+
+describe('munição e propriedades do Cap. 3', () => {
+  const acao = {
+    tipo: 'atacar' as const,
+    nome: 'Rajada',
+    pericia: 'pontaria' as const,
+    alcance: 'medio' as const,
+    dano: 'RA+3',
+    propriedades: ['automatica' as const],
+    consomeCarga: true,
+  };
+
+  it('a rajada da Automática soma +d6 ao ataque; o tiro comum, não', () => {
+    expect(extrasDaArma(armaDaAcao('Fuzil (Rajada)', { ...acao, rajada: true }))).toEqual([
+      { tipo: 'd6', origem: 'Rajada' },
+    ]);
+    expect(
+      extrasDaArma(armaDaAcao('Fuzil (Tiro)', { ...acao, nome: 'Tiro', consomeCarga: false })),
+    ).toEqual([]);
+    // A "Rajada" das fichas de antes da marca continua valendo.
+    expect(armaDaAcao('Fuzil (Rajada)', acao).rajada).toBe(true);
+    expect(armaDaAcao('Fuzil (Rajada)', { ...acao, rajada: false }).rajada).toBeUndefined();
+    // Sem a Automática, a ação chamada Rajada é um tiro comum.
+    expect(
+      armaDaAcao('Arma (Rajada)', { ...acao, propriedades: undefined }).rajada,
+    ).toBeUndefined();
+  });
+
+  it('o esquema confere a rajada e o dano do Sonífero', () => {
+    const ok = (a: unknown) => esquemaAcaoDoItem.safeParse(a).success;
+    expect(ok({ ...acao, rajada: true })).toBe(true);
+    expect(ok({ ...acao, rajada: true, propriedades: [] })).toBe(false);
+    expect(ok({ ...acao, rajada: true, consomeCarga: false })).toBe(false);
+    const dardo = { ...acao, nome: 'Dardo', propriedades: ['sonifero'], dano: undefined };
+    expect(ok(dardo)).toBe(true);
+    expect(ok({ ...dardo, dano: 'RA' })).toBe(false);
+    expect(ok({ ...acao, dano: undefined })).toBe(false);
+  });
+
+  it('o dardo Sonífero acerta sem dano; quem erra, erra igual', () => {
+    const dardo = armaDaAcao('Disparador de dardos', {
+      tipo: 'atacar',
+      nome: 'Dardo',
+      pericia: 'pontaria',
+      alcance: 'curto',
+      propriedades: ['sonifero'],
+    });
+    expect(dardo.sonifero).toBe(true);
+    const rolagem = (total: number): RolagemDoAtaque => ({
+      total,
+      ra: total,
+      rb: 1,
+      veredito: 'pendente',
+      dados: [],
+    });
+    const acerto = resolverAtaque({
+      reacao: 'nenhuma',
+      arma: dardo,
+      ataque: rolagem(9),
+      defesa: null,
+    });
+    expect(acerto).toMatchObject({ acertou: true, sofre: 'alvo', dano: 0, calculo: null });
+    const erro = resolverAtaque({
+      reacao: 'nenhuma',
+      arma: dardo,
+      ataque: rolagem(3),
+      defesa: null,
+    });
+    expect(erro).toMatchObject({ acertou: false, dano: 0 });
+    expect(DT_DO_SONIFERO).toBe(10);
+  });
+
+  it('o catálogo traz as armas da tabela do Cap. 3, com os números do livro', () => {
+    const arma = (nome: string) => {
+      const item = ITENS_PRONTOS.find((i) => i.nome === nome);
+      if (!item) throw new Error(`sem ${nome}`);
+      return { item, armas: armasDosItens([{ id: 'x', ...item }]).slice(1) };
+    };
+    const besta = arma('Besta de caça / Balestra');
+    expect(besta.item).toMatchObject({ espacos: 2, cargas: { atual: 1, maxima: 1 } });
+    expect(besta.armas[0]).toMatchObject({
+      base: 'RA',
+      bonus: 3,
+      alcance: 'medio',
+      consomeCarga: true,
+    });
+    expect(arma('Fuzil de caça / Espingarda').armas[0]).toMatchObject({
+      bonus: 3,
+      alcance: 'medio',
+    });
+    const sub = arma('Submetralhadora');
+    expect(sub.item.espacos).toBe(1);
+    expect(sub.armas.map((a) => [a.nome, a.alcance, a.bonus, a.rajada ?? false])).toEqual([
+      ['Submetralhadora (Tiro)', 'curto', 3, false],
+      ['Submetralhadora (Rajada)', 'curto', 3, true],
+    ]);
+    const dardos = arma('Disparador de dardos');
+    expect(dardos.item).toMatchObject({
+      espacos: 1,
+      cargas: { atual: 5, maxima: 5, recarga: 'municao' },
+    });
+    expect(dardos.armas[0]).toMatchObject({ alcance: 'curto', sonifero: true, consomeCarga: true });
   });
 });

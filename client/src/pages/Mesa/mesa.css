@@ -2592,74 +2592,138 @@
   white-space: nowrap;
 }
 
-/* A HUD do turno (issue 236): no pé do mapa, ao centro, fora da coluna de ferramentas e do zoom. Com
-   ela, a legenda e os pedidos de passagem sobem uma linha. */
+/* A HUD do turno (issue 236): no pé do mapa, ao centro, fora da coluna de ferramentas e do zoom. Duas
+   faixas fixas: o cabeçalho (quem age, o que resta do turno e "Encerrar turno" à direita) e a barra de
+   ações. Borda neutra e translúcida, vidro escuro e sombra funda para descolar do mapa. Com ela, a
+   legenda e os pedidos de passagem sobem. */
 .hud-combate {
   position: absolute;
   bottom: 14px;
   left: 50%;
   z-index: 7;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 360px;
   max-width: calc(100% - 2 * (var(--barra-l) + 64px));
-  padding: 6px 8px 6px 12px;
+  padding: 8px 8px 8px 14px;
   transform: translateX(-50%);
-  border: 1px solid var(--gold-a50);
+  border: 1px solid var(--white-a16);
   border-radius: var(--r-lg);
-  background: var(--panel-glass);
-  backdrop-filter: blur(10px);
-  box-shadow: var(--shadow-md);
+  background: color-mix(in srgb, var(--panel) 84%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-lg), var(--shadow-md);
 }
 
 .hud-combate.compacta {
-  border-color: var(--line-2);
+  min-width: 0;
+  border-color: var(--white-a08);
 }
 
 .hud-linha {
-  flex-wrap: wrap;
   gap: 6px;
   align-items: center;
 }
 
+.hud-cabeca {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 36px;
+}
+
+.hud-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--t-xs);
+  color: var(--text);
+  white-space: nowrap;
+}
+
 .hud-nome {
-  margin-right: 4px;
-  white-space: nowrap;
+  margin-right: 2px;
+  font-size: var(--t-sm);
+  color: var(--text-forte);
 }
 
-.hud-pilula {
-  padding: 2px 8px;
-  border: 1px solid var(--line-2);
-  border-radius: 999px;
-  font-size: 12px;
-  white-space: nowrap;
+.hud-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
-.hud-pilula.gasta {
+.hud-ponto {
+  color: var(--green-hi);
+  font-size: 10px;
+}
+
+.hud-estado.gasta,
+.hud-estado.gasta .hud-ponto,
+.hud-sep {
   color: var(--muted);
-  text-decoration: line-through;
+}
+
+.hud-fim {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
+.hud-acoes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--white-a08);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.hud-acoes .btn {
+  flex: none;
+  white-space: nowrap;
+}
+
+.hud-acoes .btn.on {
+  border-color: var(--red);
+  background: var(--red-a18);
+  color: var(--text-forte);
 }
 
 .hud-divisor {
+  flex: none;
   width: 1px;
   height: 20px;
-  background: var(--line-2);
+  margin: 0 4px;
+  background: var(--white-a16);
 }
 
 .mesa-palco:has(.hud-combate) .mesa-legenda,
 .mesa-palco:has(.hud-combate) .mesa-pedidos-passagem {
-  bottom: 72px;
+  bottom: 120px;
 }
 
 @media (width <= 860px) {
   .hud-combate {
     bottom: calc(var(--barra-a) + 8px);
     left: 8px;
+    min-width: 0;
     max-width: none;
     width: calc(100% - 16px);
     transform: none;
   }
 
+  .hud-status {
+    flex-wrap: wrap;
+  }
+
   .mesa-palco:has(.hud-combate) .mesa-legenda,
   .mesa-palco:has(.hud-combate) .mesa-pedidos-passagem {
-    bottom: calc(var(--barra-a) + 72px);
+    bottom: calc(var(--barra-a) + 120px);
   }
 }
 

@@ -12,7 +12,7 @@ import {
   REDUCAO_ESCUDO_PASSIVA,
 } from './combate.ts';
 import type { Dado } from '../dados.ts';
-import type { Veredito } from './teste.ts';
+import type { ExtraDeTeste, Veredito } from './teste.ts';
 import {
   textoDosDadosDoItem,
   type AcaoDoItem,
@@ -46,6 +46,10 @@ export interface ArmaOp2 {
   itemId?: string;
   /** Atacar gasta uma carga do item (issue 240). */
   consomeCarga?: boolean;
+  /** Rajada da arma Automática (Cap. 3): +d6 no ataque. */
+  rajada?: true;
+  /** Sonífero (Cap. 3): não causa dano; quem perde faz Vigor DT 10 (dorme ou fica Exposto). */
+  sonifero?: true;
 }
 
 export const DESARMADO: ArmaOp2 = {
@@ -106,11 +110,25 @@ export function armaDoItem(item: ItemParaOCombate): ArmaOp2 | null {
 
 type AcaoDeAtacar = Extract<AcaoDoItem, { tipo: 'atacar' }>;
 
+/**
+ * A ação é a rajada da arma Automática. As fichas de antes da marca `rajada` (issue 240) tinham a
+ * ação "Rajada" automática que gasta carga: ela continua valendo como rajada.
+ */
+function ehRajada(acao: AcaoDeAtacar): boolean {
+  if (acao.rajada !== undefined) return acao.rajada;
+  return (
+    acao.nome.trim().toLowerCase() === 'rajada' &&
+    acao.consomeCarga === true &&
+    (acao.propriedades?.includes('automatica') ?? false)
+  );
+}
+
 /** A arma de uma ação de atacar do item. O schema garante o dano em RA/RB com bônus. */
 export function armaDaAcao(nome: string, acao: AcaoDeAtacar): ArmaOp2 {
-  // "RA+3", "RA-1" ou "RB": a base nas duas letras, o bônus no resto.
-  const base = acao.dano.startsWith('RB') ? 'RB' : 'RA';
-  const bonus = Number(acao.dano.slice(2) || 0);
+  // "RA+3", "RA-1" ou "RB": a base nas duas letras, o bônus no resto. O Sonífero não tem dano.
+  const dano = acao.dano ?? 'RA';
+  const base = dano.startsWith('RB') ? 'RB' : 'RA';
+  const bonus = Number(dano.slice(2) || 0);
   const alcance: AlcanceDaArma =
     acao.alcance === 'corpo-a-corpo' || acao.alcance === '2-quadrados' ? 'corpo' : acao.alcance;
   return {
@@ -120,7 +138,14 @@ export function armaDaAcao(nome: string, acao: AcaoDeAtacar): ArmaOp2 {
     alcance,
     quadrados: acao.alcance === '2-quadrados' ? 2 : 1,
     dispersa: acao.propriedades?.includes('dispersa') ?? false,
+    ...(ehRajada(acao) && { rajada: true }),
+    ...(acao.propriedades?.includes('sonifero') && { sonifero: true }),
   };
+}
+
+/** O dado a mais que a arma dá ao ataque: a rajada soma +d6 (Cap. 3, "Automática"). */
+export function extrasDaArma(arma: Pick<ArmaOp2, 'rajada'>): ExtraDeTeste[] {
+  return arma.rajada ? [{ tipo: 'd6', origem: 'Rajada' }] : [];
 }
 
 /**
@@ -361,8 +386,20 @@ function calcular(
   return { base, baseDe, bonusArma: arma.bonus, ...extras, total };
 }
 
-/** Resolve o ataque já rolado: quem acerta, quem sofre e quanto. */
+/**
+ * Resolve o ataque já rolado: quem acerta, quem sofre e quanto. O dardo Sonífero não causa dano
+ * (Cap. 3): quando acerta, o alvo é que faz o Vigor DT 10 (`DT_DO_SONIFERO`), à parte.
+ */
 export function resolverAtaque(e: EntradaDoAtaque): ResolucaoDoAtaque {
+  const r = resolverComDano(e);
+  if (e.arma.sonifero && r.sofre === 'alvo') return { ...r, calculo: null, dano: 0 };
+  return r;
+}
+
+/** O Vigor de quem o dardo Sonífero acertou (Cap. 3): falhou, dorme até o fim da cena; passou, Exposto por 1 rodada. */
+export const DT_DO_SONIFERO = 10;
+
+function resolverComDano(e: EntradaDoAtaque): ResolucaoDoAtaque {
   const escudo = e.escudoDoDefensor ?? false;
   const reducaoDoEscudo =
     e.reacao === 'bloquear' ? REDUCAO_ESCUDO_BLOQUEAR : escudo ? REDUCAO_ESCUDO_PASSIVA : 0;

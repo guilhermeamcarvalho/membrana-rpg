@@ -4,18 +4,22 @@
 //   - Depois: os dados de cada lado, quem venceu e por quê, o dano e se ele já entrou. Fica até o
 //     próximo ataque; o × fecha só nesta tela.
 import { useState } from 'react';
-import type {
-  ComandoDaMesa,
-  EstadoDoCombate,
-  RespostaDoComando,
-  UltimoAtaque,
+import {
+  DT_DO_SONIFERO,
+  type ComandoDaMesa,
+  type DadosInformados,
+  type EstadoDoCombate,
+  type ParticipanteDoCombate,
+  type RespostaDoComando,
+  type UltimoAtaque,
 } from '@membrana/shared';
-import { Button, cx, Icon, useToast } from '../ui/index.ts';
-import { ehMeu, formatarQuadrados } from './Ataque.tsx';
+import { Button, cx, Icon, Modal, useToast } from '../ui/index.ts';
+import { ehMeu, formatarQuadrados, PedirDados, useFonteDosDados } from './Ataque.tsx';
 import {
   desfechoDoAtaque,
   estadoDoDano,
   ladosDoAtaque,
+  textoDoSonifero,
   type LadoDoCartao,
 } from './resultadoDoAtaque.ts';
 import { textoDoCalculo } from './textosDoAtaque.ts';
@@ -35,7 +39,13 @@ export function CartaoDoAtaque(props: CartaoDoAtaqueProps) {
   const ataque = combate.ataque;
   if (ataque?.fase === 'reacao') return <AtaqueEmAndamento {...props} />;
   if (combate.ultimoAtaque) {
-    return <ResultadoDoAtaque key={combate.ultimoAtaque.ataqueId} ultimo={combate.ultimoAtaque} />;
+    return (
+      <ResultadoDoAtaque
+        key={combate.ultimoAtaque.ataqueId}
+        {...props}
+        ultimo={combate.ultimoAtaque}
+      />
+    );
   }
   return null;
 }
@@ -143,7 +153,139 @@ function Lado({ lado }: { lado: LadoDoCartao }) {
   );
 }
 
-function ResultadoDoAtaque({ ultimo }: { ultimo: UltimoAtaque }) {
+/**
+ * O dardo Sonífero acertou (Cap. 3): quem joga com o alvo rola o Vigor DT 10 (o mestre pelas
+ * ameaças); o mestre também marca o que foi rolado na mão.
+ */
+function VigorDoSonifero({
+  ultimo,
+  combate,
+  mestre,
+  meuId,
+  meuPersonagemId,
+  enviar,
+}: CartaoDoAtaqueProps & { ultimo: UltimoAtaque }) {
+  const avisos = useToast();
+  const [rolando, setRolando] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const alvo = combate.participantes.find((p) => p.id === ultimo.alvoId);
+  if (!alvo || !ultimo.sonifero || ultimo.sonifero.resistencia) return null;
+  const meu = ehMeu(alvo, meuId, meuPersonagemId);
+  const podeRolar = meu || (mestre && alvo.tipo !== 'jogador');
+
+  async function mandar(extra: { dados: DadosInformados } | { passou: boolean }) {
+    setEnviando(true);
+    const r = await enviar({ type: 'combat.soniferoResist', ataqueId: ultimo.ataqueId, ...extra });
+    setEnviando(false);
+    if (!r.ok) {
+      avisos.show({ type: 'err', title: 'Não deu para mandar o Vigor', text: r.motivo });
+      return;
+    }
+    setRolando(false);
+  }
+
+  return (
+    <div className="row cartao-ataque-acoes">
+      {podeRolar && (
+        <Button
+          size="sm"
+          variant={meu ? 'primary' : 'secondary'}
+          onClick={() => {
+            setRolando(true);
+          }}
+        >
+          Rolar Vigor
+        </Button>
+      )}
+      {mestre && (
+        <>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={enviando}
+            title="Rolado na mão: passou"
+            onClick={() => void mandar({ passou: true })}
+          >
+            Passou
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={enviando}
+            title="Rolado na mão: falhou"
+            onClick={() => void mandar({ passou: false })}
+          >
+            Falhou
+          </Button>
+        </>
+      )}
+      {!podeRolar && !mestre && (
+        <span className="small muted">Esperando o Vigor de {alvo.nome}…</span>
+      )}
+      {rolando && (
+        <ModalDoVigor
+          participante={alvo}
+          enviando={enviando}
+          aoEnviar={(dados) => void mandar({ dados })}
+          aoCancelar={() => {
+            setRolando(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** O modal de rolagem do Vigor, pela ficha ou pelo Escudo. */
+function ModalDoVigor({
+  participante,
+  enviando,
+  aoEnviar,
+  aoCancelar,
+}: {
+  participante: ParticipanteDoCombate;
+  enviando: boolean;
+  aoEnviar: (dados: DadosInformados) => void;
+  aoCancelar: () => void;
+}) {
+  const fonte = useFonteDosDados(participante, null);
+  if (fonte.tipo === 'carregando') return null;
+  if (fonte.tipo === 'nenhuma') {
+    return (
+      <Modal
+        open
+        title={`${participante.nome} · Vigor DT ${String(DT_DO_SONIFERO)}`}
+        onClose={aoCancelar}
+        footer={
+          <Button variant="primary" onClick={aoCancelar}>
+            Fechar
+          </Button>
+        }
+      >
+        <p className="small">
+          {participante.nome} não tem ficha para rolar: role na mão e marque Passou ou Falhou.
+        </p>
+      </Modal>
+    );
+  }
+  return (
+    <PedirDados
+      participante={participante}
+      fonte={fonte}
+      periciaId="vigor"
+      gastos={{}}
+      explicacao={textoDoSonifero(participante.nome, undefined)}
+      enviando={enviando}
+      aoEnviar={(dados) => {
+        aoEnviar(dados);
+      }}
+      aoCancelar={aoCancelar}
+    />
+  );
+}
+
+function ResultadoDoAtaque(props: CartaoDoAtaqueProps & { ultimo: UltimoAtaque }) {
+  const { ultimo } = props;
   const [fechado, setFechado] = useState(false);
   if (fechado) return null;
   const lados = ladosDoAtaque(ultimo);
@@ -193,6 +335,7 @@ function ResultadoDoAtaque({ ultimo }: { ultimo: UltimoAtaque }) {
           <span className="small muted">{textoDoCalculo(ultimo.calculo)}</span>
         )}
         {dano && <span className="small">{dano}</span>}
+        {ultimo.sonifero && <VigorDoSonifero {...props} />}
       </div>
     </section>
   );

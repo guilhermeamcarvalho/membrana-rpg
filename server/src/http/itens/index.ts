@@ -13,6 +13,8 @@ import {
   esquemaItemDoMestre,
   estruturaDoItem,
   ITENS_PRONTOS,
+  VERSAO_DO_CATALOGO,
+  VERSAO_DOS_ITENS_PRONTOS,
   type ItemDoMestre,
 } from '@membrana/shared';
 import type { Banco } from '../../db/index.ts';
@@ -54,27 +56,38 @@ function doDono(db: Banco, id: string, donoId: string): Linha {
   return linha;
 }
 
-/** Na primeira vez que a pessoa abre "Meus itens", o catálogo pronto vira itens dela. */
+/**
+ * Na primeira vez que a pessoa abre "Meus itens", o catálogo pronto vira itens dela. Quem já recebeu
+ * ganha só o que entrou no catálogo depois (VERSAO_DO_CATALOGO), uma vez: o que ela excluir não volta.
+ */
 function receberItensProntos(db: Banco, donoId: string) {
   db.transaction((tx) => {
     const dono = tx
-      .select({ recebidos: users.itensProntosRecebidos })
+      .select({ recebidos: users.itensProntosRecebidos, versao: users.catalogoDeItens })
       .from(users)
       .where(eq(users.id, donoId))
       .get();
-    if (!dono || dono.recebidos) return;
+    if (!dono || (dono.recebidos && dono.versao >= VERSAO_DO_CATALOGO)) return;
+    const novos = dono.recebidos
+      ? ITENS_PRONTOS.filter((item) => (VERSAO_DOS_ITENS_PRONTOS[item.nome] ?? 0) > dono.versao)
+      : ITENS_PRONTOS;
     // Um milissegundo entre eles: a lista sai na ordem do catálogo.
     const agora = Date.now();
-    tx.insert(gmItems)
-      .values(
-        ITENS_PRONTOS.map((item, i) => ({
-          ...paraLinha(esquemaItemDoMestre.parse(item)),
-          ownerId: donoId,
-          criadoEm: new Date(agora + i),
-        })),
-      )
+    if (novos.length > 0) {
+      tx.insert(gmItems)
+        .values(
+          novos.map((item, i) => ({
+            ...paraLinha(esquemaItemDoMestre.parse(item)),
+            ownerId: donoId,
+            criadoEm: new Date(agora + i),
+          })),
+        )
+        .run();
+    }
+    tx.update(users)
+      .set({ itensProntosRecebidos: true, catalogoDeItens: VERSAO_DO_CATALOGO })
+      .where(eq(users.id, donoId))
       .run();
-    tx.update(users).set({ itensProntosRecebidos: true }).where(eq(users.id, donoId)).run();
   });
 }
 

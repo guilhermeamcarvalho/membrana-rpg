@@ -115,4 +115,25 @@ describe('moldes de área no mapa', () => {
     eventos(m.mesa.aplicar(m.ana, { type: 'map.activate', mapaId: outro.id }));
     expect(m.mesa.estado.moldes).toEqual([]);
   });
+
+  it('um molde de linha salvo antes (o livro não traz linha) não volta ao mapa', () => {
+    const m = montar();
+    eventos(m.mesa.aplicar(m.bia, { type: 'template.place', molde: GRANADA }));
+    const linha = {
+      forma: 'linha',
+      origem: { x: 0, y: 0 },
+      direcao: 0,
+      comprimento: 6,
+      largura: 1,
+    };
+    const salvos = m.mesa.estado.moldes ?? [];
+    m.mesa.estado.moldes = [
+      ...salvos,
+      { id: 'mld_linha', autorId: m.bia.id, molde: linha as never },
+    ];
+    m.mesas.salvarTudo();
+    const depois = new Mesas(m.db);
+    depois.carregarSalvas();
+    expect(depois.existente(m.caso)?.estado.moldes).toEqual(salvos);
+  });
 });
