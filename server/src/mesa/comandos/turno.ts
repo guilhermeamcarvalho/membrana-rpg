@@ -9,6 +9,7 @@
 // As condições travam o turno com a automação ligada (#237): Agarrado não se move; Inconsciente não
 // age nem se move; Lento faz só um dos dois, a ação importante ou o movimento.
 import {
+  FOLGA_DO_MOVIMENTO,
   MOVIMENTO_POR_TURNO,
   podeConduzirMesa,
   TURNO_NOVO,
@@ -20,9 +21,6 @@ import {
 } from '@membrana/shared';
 import { automacaoLigada } from './condicoes.ts';
 import { Recusa, type Contexto } from './contexto.ts';
-
-/** Folga do movimento, em quadrados: o token solto no meio da casa não pode custar a jogada. */
-const FOLGA_DO_MOVIMENTO = 0.5;
 
 function combateAtivo(ctx: Contexto): EstadoDoCombate | null {
   const c = ctx.estado.combate;

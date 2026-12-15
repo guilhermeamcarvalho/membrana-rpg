@@ -381,6 +381,13 @@ export const ICONES = {
       <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
     </>
   ),
+  // Molde de área (issue 238): a borda tracejada da explosão em volta do ponto.
+  area: (
+    <>
+      <circle cx="12" cy="12" r="9" strokeDasharray="3 3" />
+      <circle cx="12" cy="12" r="2.5" />
+    </>
+  ),
   /** Capelo de formatura: aprender (o Tutorial). */
   capelo: (
     <>

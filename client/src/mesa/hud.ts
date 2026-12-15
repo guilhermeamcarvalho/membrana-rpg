@@ -1,7 +1,13 @@
 // A conta da HUD do turno (issue 236): quem ela conduz, quanto movimento sobra e qual participante está
 // sob a mira quando se clica no mapa. O servidor confere tudo de verdade; aqui é para mostrar.
 import {
+  alcanceDoAtaque,
+  armaDoGolpe,
+  FOLGA_DO_MOVIMENTO,
   MOVIMENTO_POR_TURNO,
+  travasDoTurno,
+  TURNO_NOVO,
+  type ArmaOp2,
   type EstadoDoCombate,
   type ParticipanteDoCombate,
   type Ponto,
@@ -9,6 +15,8 @@ import {
   type TurnoNoCombate,
 } from '@membrana/shared';
 import { ehMeu } from './Ataque.tsx';
+import type { ArmaDaMira } from './HudCombate.tsx';
+import { formatarMedicao, medirDistancia } from './medicao.ts';
 
 /**
  * O participante do combate cujo token está sob o clique: o mais perto, até meio token mais um
@@ -44,6 +52,51 @@ export function movimentoRestante(
   return Math.max(0, Math.round(MOVIMENTO_POR_TURNO - andou));
 }
 
+/** O halo do movimento no turno (issue 238): o token da vez, de onde ele começou a andar e até onde vai, em px. */
+export interface AlcanceDoMovimento {
+  tokenId: string;
+  inicio: Ponto;
+  raio: number;
+}
+
+/**
+ * Onde o token da vez pode chegar neste turno: um círculo de MOVIMENTO_POR_TURNO quadrados em volta de
+ * onde ele começou a andar (é o que o servidor confere). Some quando as condições não deixam andar,
+ * com a automação ligada, como no servidor: Agarrado e Inconsciente, ou Lento que já agiu.
+ */
+export function alcanceDoMovimento(
+  combate: EstadoDoCombate,
+  tokens: readonly TokenNaMesa[],
+  celula: number,
+): AlcanceDoMovimento | null {
+  const daVez = combate.participantes[combate.turnoIndex];
+  const token = tokens.find((t) => t.id === daVez?.tokenId);
+  if (!daVez || !token || celula <= 0) return null;
+  const turno = combate.turno ?? TURNO_NOVO;
+  if ((combate.modoAutomacao ?? 'assistido') !== 'manual') {
+    const travas = travasDoTurno(daVez.condicoes);
+    if (travas.semMovimento || (travas.lento && turno.acaoImportante)) return null;
+  }
+  return {
+    tokenId: token.id,
+    inicio: turno.inicio ?? { x: token.x, y: token.y },
+    raio: MOVIMENTO_POR_TURNO * celula,
+  };
+}
+
+/** A etiqueta do arrasto no turno: quantos quadrados já andou e se o destino passou do limite. */
+export function rotuloDoMovimento(
+  inicio: Ponto,
+  ponto: Ponto,
+  celula: number,
+): { texto: string; fora: boolean } {
+  const { quadrados } = medirDistancia(inicio, ponto, celula);
+  const fora = quadrados > MOVIMENTO_POR_TURNO + FOLGA_DO_MOVIMENTO;
+  const andou = (Math.round(quadrados * 10) / 10).toLocaleString('pt-BR');
+  const texto = `${andou} de ${String(MOVIMENTO_POR_TURNO)} quadrados`;
+  return { texto: fora ? `${texto} · longe demais` : texto, fora };
+}
+
 /**
  * Quem a HUD conduz: para o jogador, o próprio participante (na vez dele ou esperando); para o
  * mestre, a ameaça ou NPC da vez. Ninguém: a HUD não aparece.
@@ -75,4 +128,35 @@ export function ataquePeloToken(
   const alvo = combate.participantes.find((p) => p.tokenId === token.id);
   if (!alvo || alvo.id === conduz.participante.id) return null;
   return { atacanteId: conduz.participante.id, alvoId: alvo.id };
+}
+
+/**
+ * A arma que a mira usa, para desenhar o alcance (issue 238): a da ficha ou o golpe da ameaça. A
+ * descrita na hora e a "a escolher" (do menu do token) ainda não têm arma: a mira só mede.
+ */
+export function armaDaMira(arma: ArmaDaMira, participante: ParticipanteDoCombate): ArmaOp2 | null {
+  if (arma.tipo === 'arma') return participante.armas?.[arma.indice] ?? null;
+  if (arma.tipo === 'golpe') {
+    const golpe = participante.ficha?.golpes?.[arma.indice];
+    return golpe ? armaDoGolpe(golpe) : null;
+  }
+  return null;
+}
+
+/**
+ * A etiqueta da mira sobre o alvo: a distância em quadrados e metros e, com a arma conhecida, o
+ * aviso do alcance (a mesma conta que o servidor faz ao declarar o ataque).
+ */
+export function textoDaMira(
+  arma: ArmaOp2 | null,
+  distancia: number,
+): { texto: string; aviso: string | null; fora: boolean } {
+  const texto = formatarMedicao({ x: 0, y: 0 }, { x: distancia, y: 0 }, 1);
+  if (!arma) return { texto, aviso: null, fora: false };
+  const alcance = alcanceDoAtaque(arma, distancia);
+  if (!alcance.dentro) return { texto, aviso: 'Fora de alcance', fora: true };
+  if (alcance.metade) {
+    return { texto, aviso: 'Alcance médio: Dispersa causa metade do dano', fora: false };
+  }
+  return { texto, aviso: null, fora: false };
 }

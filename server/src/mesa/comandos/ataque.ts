@@ -113,13 +113,13 @@ function conferirGastos(
 }
 
 /** Quem pode agir pelo participante: o mestre, o dono do token ou o dono do personagem. */
-function controla(ctx: Contexto, p: ParticipanteDoCombate): boolean {
+export function controla(ctx: Contexto, p: ParticipanteDoCombate): boolean {
   if (ehMestre(ctx)) return true;
   if (p.donoId === ctx.quem.id) return true;
   return p.personagemId !== null && ctx.personagem(p.personagemId)?.donoId === ctx.quem.id;
 }
 
-function participante(combate: EstadoDoCombate, id: string): ParticipanteDoCombate {
+export function participante(combate: EstadoDoCombate, id: string): ParticipanteDoCombate {
   const p = combate.participantes.find((x) => x.id === id);
   if (!p) throw new Recusa('Participante não encontrado no combate.');
   return p;
@@ -174,7 +174,7 @@ function pelaRegra<T>(regra: () => T): T {
  * Confere, antes de gravar qualquer coisa, se vieram os dados e se os valores servem para os dados
  * do teste (a faixa de cada dado, o d8 da falha crítica). Devolve os dados conferidos.
  */
-function conferirDados(
+export function conferirDados(
   ctx: Contexto,
   p: ParticipanteDoCombate,
   periciaId: PericiaOp2,
@@ -220,7 +220,7 @@ function exigirQuePossaRolar(ctx: Contexto, p: ParticipanteDoCombate) {
  * que `test.report` faz (gasta e ganha Ímpeto, falha crítica, registro). Ameaça: os dados do Escudo,
  * sem gravar nada.
  */
-function rolar(
+export function rolar(
   ctx: Contexto,
   p: ParticipanteDoCombate,
   periciaId: PericiaOp2,
@@ -458,7 +458,7 @@ function resolver(
   ];
 }
 
-function exigirAutomacao(combate: EstadoDoCombate) {
+export function exigirAutomacao(combate: EstadoDoCombate) {
   if ((combate.modoAutomacao ?? 'assistido') === 'manual') {
     throw new Recusa('O combate está no modo manual: role e aplique o dano à mão.');
   }

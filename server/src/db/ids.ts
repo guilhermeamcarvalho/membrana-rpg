@@ -37,7 +37,11 @@ export type PrefixoDeId =
   /** Pedido do jogador para atravessar uma passagem (#230). */
   | 'ppd'
   /** Dano de fim de rodada esperando o mestre (#237). */
-  | 'dfr';
+  | 'dfr'
+  /** Molde de área no mapa (issue 238). */
+  | 'mld'
+  /** Efeito em área no combate (issue 238). */
+  | 'are';
 
 export function novoId(prefixo: PrefixoDeId): string {
   return `${prefixo}_${gerar()}`;

@@ -21,6 +21,7 @@ import {
   TAMANHO_MIN_TOKEN,
   type ComandoDaMesa,
   type MapaNaMesa,
+  type Ponto,
   type RespostaDoComando,
   type TokenNaMesa,
 } from '@membrana/shared';
@@ -34,6 +35,8 @@ import {
   tamanhoDoToken,
 } from './interacao.ts';
 import { useImagem } from './useImagem.ts';
+import { criarCanal, GuiaDoMovimento } from './camadas/Movimento.tsx';
+import type { AlcanceDoMovimento } from './hud.ts';
 import { COR_DA_SAUDE, type VidaNoToken } from './vidaNoToken.ts';
 
 export const raioDoToken = (token: TokenNaMesa, celula: number) =>
@@ -337,6 +340,8 @@ export interface CamadaDeTokensProps {
   bloqueado: boolean;
   selecionado: string | null;
   turnoTokenId?: string | null;
+  /** Até onde o token da vez anda neste turno (issue 238): halo para quem pode movê-lo. */
+  movimento?: AlcanceDoMovimento | null;
   /** PV e estado de cada token no combate (issue 234), como o espectador pode ver. */
   vidas?: ReadonlyMap<string, VidaNoToken>;
   aoSelecionar: (id: string) => void;
@@ -359,6 +364,7 @@ export function CamadaDeTokens({
   bloqueado,
   selecionado,
   turnoTokenId = null,
+  movimento = null,
   vidas,
   aoSelecionar,
   aoAbrir,
@@ -367,6 +373,9 @@ export function CamadaDeTokens({
   cancelarArrasto,
 }: CamadaDeTokensProps) {
   const [sobre, setSobre] = useState<string | null>(null);
+  // Onde está o token que eu arrasto agora, para o guia do movimento: vai por um canal, sem
+  // re-renderizar a camada (re-renderizar no meio do arrasto atrapalha o Konva).
+  const canalDoArrasto = useMemo(() => criarCanal<Ponto | null>(), []);
   const camada = useRef<Konva.Layer>(null);
   const alcas = useRef<Konva.Transformer>(null);
   const podeMandar = useMemo(() => criarLimitador(), []);
@@ -393,8 +402,22 @@ export function CamadaDeTokens({
   };
 
   if (tokens.length === 0) return null;
+  // O halo do movimento: só para quem pode mover o token da vez (o dono no turno dele, o mestre).
+  const tokenQueAnda = movimento ? tokens.find((t) => t.id === movimento.tokenId) : undefined;
+  const halo =
+    movimento && tokenQueAnda && podeArrastar(tokenQueAnda, meuId, mestre) ? movimento : null;
   return (
     <Layer ref={camada}>
+      {halo && tokenQueAnda && (
+        <GuiaDoMovimento
+          halo={halo}
+          raioDoToken={raioDoToken(tokenQueAnda, celula)}
+          celula={celula}
+          escala={escala}
+          deOutraPessoa={arrastando[halo.tokenId]}
+          canal={canalDoArrasto}
+        />
+      )}
       {tokens.map((token) => {
         const arrastavel = !bloqueado && podeArrastar(token, meuId, mestre);
         const voltar = (no: Konva.Node) => {
@@ -445,11 +468,15 @@ export function CamadaDeTokens({
                 setSobre(null);
               },
               onDragMove: (e: KonvaEventObject<DragEvent>) => {
+                if (movimento?.tokenId === token.id) {
+                  canalDoArrasto.enviar(e.target.position());
+                }
                 if (!podeMandar(performance.now())) return;
                 const ponto = dentroDoMapa(e.target.position(), mapa);
                 void enviar({ type: 'token.drag', tokenId: token.id, ...ponto });
               },
               onDragEnd: (e: KonvaEventObject<DragEvent>) => {
+                if (movimento?.tokenId === token.id) canalDoArrasto.enviar(null);
                 const no = e.target;
                 if (cancelarArrasto.current) {
                   cancelarArrasto.current = false;

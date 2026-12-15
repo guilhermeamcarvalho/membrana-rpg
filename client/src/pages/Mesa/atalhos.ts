@@ -55,6 +55,7 @@ export function atalhosDaMesa(mestre: boolean): SecaoDeAtalhos[] {
         um('Mover', 'V'),
         um('Medir distância', 'M'),
         um('Marcar ponto para todos', 'P'),
+        um('Molde de área', 'X'),
         ...ferramentas(false),
         // O C do jogador é a ficha; o do mestre, as Pistas.
         ...(mestre ? [] : [um('Minha ficha', 'C')]),

@@ -4,6 +4,7 @@ import { textoDosDadosDoItem } from '../../schemas/itens.ts';
 import {
   acertoAutomatico,
   alcanceDoAtaque,
+  aneisDoAlcance,
   alvoIndefeso,
   armaDaAcao,
   armaDoItem,
@@ -218,6 +219,30 @@ describe('reações e alcance', () => {
     expect(alcanceDoAtaque(espingarda, 5)).toEqual({ dentro: true, metade: false });
     expect(alcanceDoAtaque(espingarda, 12)).toEqual({ dentro: true, metade: true });
     expect(alcanceDoAtaque(espingarda, 21)).toEqual({ dentro: false, metade: true });
+  });
+
+  it('aneisDoAlcance desenha os limites que alcanceDoAtaque usa', () => {
+    expect(aneisDoAlcance(FACA)).toEqual([{ quadrados: 1.5, metade: false }]);
+    expect(aneisDoAlcance({ ...FACA, quadrados: 2 })).toEqual([{ quadrados: 2.5, metade: false }]);
+    expect(aneisDoAlcance(PISTOLA)).toEqual([{ quadrados: 6, metade: false }]);
+    expect(aneisDoAlcance({ ...PISTOLA, alcance: 'longo' })).toEqual([
+      { quadrados: 60, metade: false },
+    ]);
+    // Dispersa: dano cheio até o curto, metade até o médio.
+    expect(aneisDoAlcance({ ...PISTOLA, dispersa: true })).toEqual([
+      { quadrados: 6, metade: false },
+      { quadrados: 20, metade: true },
+    ]);
+    // Cada anel é exatamente a borda: dentro dele, alcanceDoAtaque diz que alcança.
+    for (const arma of [FACA, PISTOLA, { ...PISTOLA, dispersa: true }]) {
+      for (const anel of aneisDoAlcance(arma)) {
+        expect(alcanceDoAtaque(arma, anel.quadrados)).toEqual({
+          dentro: true,
+          metade: anel.metade,
+        });
+        expect(alcanceDoAtaque(arma, anel.quadrados + 0.01).metade || !anel.metade).toBe(true);
+      }
+    }
   });
 });
 

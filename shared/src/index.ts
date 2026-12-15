@@ -29,6 +29,7 @@ export * from './regras/dados.ts';
 export * from './regras/rolagem-livre.ts';
 export * from './regras/op2/index.ts';
 export * from './schemas/mesa.ts';
+export * from './mesa/area.ts';
 export * from './mesa/breu.ts';
 export * from './mesa/pistas.ts';
 export * from './mesa/pois.ts';

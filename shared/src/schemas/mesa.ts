@@ -89,6 +89,46 @@ const textoLongo = z.string().max(5000, { error: 'No máximo 5000 caracteres.' }
 export const esquemaPonto = z.object({ x: coordenada, y: coordenada }).strict();
 export type Ponto = z.infer<typeof esquemaPonto>;
 
+/* ---------- Molde de área (issue 238) ---------- */
+
+/** Até onde um molde vai, em quadrados: o maior alcance de tiro (longo, 60). */
+export const MAXIMO_DO_MOLDE = 60;
+const quadradosDoMolde = z
+  .number()
+  .positive({ error: 'O tamanho do molde precisa ser maior que zero.' })
+  .max(MAXIMO_DO_MOLDE, { error: `O molde vai até ${String(MAXIMO_DO_MOLDE)} quadrados.` });
+const direcaoDoMolde = z
+  .number()
+  .min(-Math.PI * 2)
+  .max(Math.PI * 2);
+
+/**
+ * A forma de uma área de efeito no mapa, em pixels do mapa (o ponto) e quadrados (o tamanho).
+ * Círculo: raio em volta de um ponto (explosivos: 3 quadrados). Cone: de um ponto para uma direção,
+ * com ANGULO_DO_CONE de abertura (o livro só dá o comprimento). Linha: faixa com largura.
+ */
+export const esquemaMoldeDeArea = z.discriminatedUnion('forma', [
+  z.object({ forma: z.literal('circulo'), centro: esquemaPonto, raio: quadradosDoMolde }).strict(),
+  z
+    .object({
+      forma: z.literal('cone'),
+      origem: esquemaPonto,
+      direcao: direcaoDoMolde,
+      comprimento: quadradosDoMolde,
+    })
+    .strict(),
+  z
+    .object({
+      forma: z.literal('linha'),
+      origem: esquemaPonto,
+      direcao: direcaoDoMolde,
+      comprimento: quadradosDoMolde,
+      largura: quadradosDoMolde,
+    })
+    .strict(),
+]);
+export type MoldeDeArea = z.infer<typeof esquemaMoldeDeArea>;
+
 /* ---------- Breu ---------- */
 
 export const esquemaFormaDoBreu = z.discriminatedUnion(
@@ -201,6 +241,15 @@ const nivelDaArea = nivelDaNevoa.refine((n) => n > 0, {
 });
 const mistAddArea = comando('mist.addArea', { forma: esquemaFormaDoBreu, nivel: nivelDaArea });
 const mistUpdateArea = comando('mist.updateArea', { areaId: id, nivel: nivelDaArea });
+
+/** Moldes de área no mapa (issue 238): qualquer um põe; tira quem pôs ou o mestre. */
+const templatePlace = comando('template.place', {
+  molde: esquemaMoldeDeArea,
+  nome: nomeCurto.optional(),
+});
+const templateUpdate = comando('template.update', { moldeId: id, molde: esquemaMoldeDeArea });
+/** Sem o id, o mestre limpa todos. */
+const templateRemove = comando('template.remove', { moldeId: id.optional() });
 const mistRemoveArea = comando('mist.removeArea', {
   /** Uma área só, ou `tudo` para limpar todas as áreas do mapa. */
   areaId: id.optional(),
@@ -678,6 +727,52 @@ const combatDeathSave = comando('combat.deathSave', {
 /** Um aliado passou em Medicina DT 10 ao lado de quem morre: o mestre estabiliza. */
 const combatStabilize = comando('combat.stabilize', { participanteId: id });
 
+/** Quantos alvos um efeito em área pega de uma vez. */
+export const ALVOS_DA_AREA = 30;
+/** No sucesso da resistência: metade do dano (explosivos) ou nada (o ritual que se evita). */
+export const SUCESSOS_DA_AREA = ['metade', 'nada'] as const;
+export type SucessoDaArea = (typeof SUCESSOS_DA_AREA)[number];
+
+/**
+ * Efeito em área (issue 238), só o mestre: os alvos (o molde sugere, o mestre ajusta), a
+ * resistência de todos (perícia e DT; sem perícia, todos sofrem cheio) e o dano, rolado na hora.
+ * Explosivos: Acrobacia DT 10, metade no sucesso. A proteção não reduz rituais, fogo e explosões
+ * (Cap. 3), então fica desligada a menos que o mestre ligue.
+ */
+const combatAreaDeclare = comando('combat.areaDeclare', {
+  nome: nomeCurto,
+  moldeId: id.optional(),
+  alvos: z
+    .array(z.object({ participanteId: id, fraco: z.boolean().optional() }).strict())
+    .min(1, { error: 'Escolha pelo menos um alvo.' })
+    .max(ALVOS_DA_AREA, { error: `No máximo ${String(ALVOS_DA_AREA)} alvos.` }),
+  periciaId: z.enum(IDS_DAS_PERICIAS_OP2).nullable(),
+  dt: z
+    .int({ error: 'A DT precisa ser um número inteiro.' })
+    .min(1, { error: 'A DT vai de 1 a 40.' })
+    .max(40, { error: 'A DT vai de 1 a 40.' }),
+  sucesso: z.enum(SUCESSOS_DA_AREA),
+  protecao: z.boolean(),
+  /** A expressão do dano ("3d6", "2d6+2"); sem ela, a área não causa dano (só o teste). */
+  dano: z.string().trim().min(1).max(40).optional(),
+});
+/** A resistência de um alvo: com os dados do modal; sem eles, só o mestre diz se passou. */
+const combatAreaResist = comando('combat.areaResist', {
+  areaId: id,
+  participanteId: id,
+  dados: esquemaDadosInformados.optional(),
+  passou: z.boolean().optional(),
+});
+/** Aplica o dano: de um alvo, ou de todos os que já resistiram (sem o participante). */
+const combatAreaApply = comando('combat.areaApply', { areaId: id, participanteId: id.optional() });
+/** Desfaz o dano aplicado num alvo. */
+const combatAreaUndo = comando('combat.areaUndo', { areaId: id, participanteId: id });
+/** Encerra a área; com `tirarMolde`, o molde dela sai do mapa (a granada; a fumaça fica). */
+const combatAreaClose = comando('combat.areaClose', {
+  areaId: id,
+  tirarMolde: z.boolean().optional(),
+});
+
 /** Arma descrita na hora pelo mestre (ameaça, NPC): a do jogador vem da ficha, pelo índice. */
 const esquemaArmaDoMestre = z
   .object({
@@ -819,6 +914,9 @@ export const esquemaComando = z.discriminatedUnion(
     darknessRemove,
     mistSet,
     mistAddArea,
+    templatePlace,
+    templateUpdate,
+    templateRemove,
     mistUpdateArea,
     mistRemoveArea,
     mapActivate,
@@ -876,6 +974,11 @@ export const esquemaComando = z.discriminatedUnion(
     combatUndoDamage,
     combatDeathSave,
     combatStabilize,
+    combatAreaDeclare,
+    combatAreaResist,
+    combatAreaApply,
+    combatAreaUndo,
+    combatAreaClose,
     combatSetMode,
     combatAttackDeclare,
     combatAttackReact,
@@ -1034,6 +1137,17 @@ export interface AreaDoBreu {
  * Uma área de névoa no mapa, com a densidade dela (1 a 100). Só visual, como a névoa da cena:
  * não esconde nada nem barra ninguém. É do mapa, como o breu, e todos a veem igual.
  */
+/** Quantos moldes de área o mapa guarda de uma vez. */
+export const MOLDES_NO_MAPA = 20;
+
+/** Um molde de área no mapa (issue 238): quem pôs, a forma e, opcional, o que ele é ("Fumaça"). */
+export interface MoldeNaMesa {
+  id: string;
+  autorId: string;
+  molde: MoldeDeArea;
+  nome?: string;
+}
+
 export interface AreaDeNevoa {
   id: string;
   forma: FormaDoBreu;
@@ -1272,6 +1386,41 @@ export interface ResolucaoNoCombate {
   execucao?: boolean;
 }
 
+/** Um alvo do efeito em área (issue 238). */
+export interface AlvoDaArea {
+  participanteId: string;
+  /** Fraco ao elemento: o dano dobra depois da proteção. */
+  fraco: boolean;
+  /** A resistência rolada; sem o campo, esperando. */
+  resistencia?: {
+    passou: boolean;
+    /** Nulo quando o mestre só disse se passou (rolado fora do app). */
+    total: number | null;
+    dados?: { tipo: Dado; valor: number; descartado: boolean }[];
+  };
+  /** O dano deste alvo, pela ordem do livro; aparece quando a resistência sai (ou sem teste). */
+  dano?: number;
+  /** Já entrou no PV: o ajuste, para desfazer (nulo quando o dano era 0). */
+  aplicado?: { ajusteId: string | null };
+}
+
+/** Um efeito em área em andamento no combate (issue 238): um por vez, até o mestre encerrar. */
+export interface EfeitoEmArea {
+  id: string;
+  nome: string;
+  /** O molde no mapa de onde a área veio, se veio de um. */
+  moldeId: string | null;
+  /** A perícia da resistência; nula: sem teste, todos sofrem o dano cheio. */
+  periciaId: PericiaOp2 | null;
+  /** A DT da resistência. Só o mestre vê. */
+  dt?: number;
+  sucesso: SucessoDaArea;
+  protecao: boolean;
+  /** O dano rolado na declaração; nulo quando a área não causa dano. */
+  dano: { expressao: string; total: number } | null;
+  alvos: AlvoDaArea[];
+}
+
 /** Um ajuste de PV/PD que ainda pode ser desfeito: guarda como o participante estava. */
 export interface AjusteDaVidaNoCombate {
   id: string;
@@ -1305,6 +1454,8 @@ export interface EstadoDoCombate {
   modoAutomacao?: ModoDeAutomacao;
   /** O ataque em andamento: um por vez. */
   ataque?: AtaqueNoCombate | null;
+  /** O efeito em área em andamento (issue 238): um por vez. */
+  area?: EfeitoEmArea | null;
   /** O desfecho do último ataque, para o cartão do resultado; sai quando outro é declarado. */
   ultimoAtaque?: UltimoAtaque | null;
   /**
@@ -1404,6 +1555,9 @@ export const TURNO_NOVO: TurnoNoCombate = { acaoImportante: false, inicio: null 
 /** Quanto o token anda num turno de combate, em quadrados da grade (Cap. 4, "Movimento"). */
 export const MOVIMENTO_POR_TURNO = 6;
 
+/** Folga do movimento, em quadrados: o token solto no meio da casa não pode custar a jogada. */
+export const FOLGA_DO_MOVIMENTO = 0.5;
+
 /** Quantos usos de itens a mesa lembra (para aplicar e desfazer). */
 export const USOS_DE_ITENS_GUARDADOS = 20;
 
@@ -1452,6 +1606,11 @@ export interface EstadoDaMesa {
   nevoa: number;
   /** Névoa por área, do mapa ativo (gravada no mapa, como o breu). */
   nevoaAreas: AreaDeNevoa[];
+  /**
+   * Moldes de área do mapa ativo (issue 238): fumaça, fogo, a área de um ritual. Vão com o estado
+   * da mesa e saem na troca de cena. Sem o campo (mesas salvas antes), nenhum.
+   */
+  moldes?: MoldeNaMesa[];
   salas: SalaNaMesa[];
   pois: PoiNaMesa[];
   /** As passagens do mapa ativo para outras cenas (#230). */
@@ -1636,6 +1795,8 @@ export interface VisaoDaMesa {
   breu: AreaDoBreu[];
   nevoa: number;
   nevoaAreas: AreaDeNevoa[];
+  /** Os moldes de área do mapa (issue 238): todos veem igual. */
+  moldes?: MoldeNaMesa[];
   pois: (PoiNaMesa | PoiParaJogador)[];
   passagens: (PassagemNaMesa | PassagemParaJogador)[];
   /** Pedidos para atravessar: o mestre vê todos; o jogador, só os dele. */
@@ -1687,6 +1848,8 @@ export type EventoDaMesaSemSeq =
   | { type: 'mist.changed'; nivel: number }
   /** O mestre desenhou, ajustou ou apagou uma área de névoa (a lista inteira, que é curta). */
   | { type: 'mist.areasChanged'; areas: AreaDeNevoa[] }
+  /** Os moldes de área do mapa mudaram (issue 238): todos veem igual. */
+  | { type: 'template.changed'; moldes: MoldeNaMesa[] }
   /** Troca de mapa: logo depois, cada um recebe um `mesa.estado` com o mapa novo inteiro. */
   | { type: 'map.activated'; mapa: MapaNaMesa | null }
   /** A grade do mapa ativo mudou. */

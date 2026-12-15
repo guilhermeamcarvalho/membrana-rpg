@@ -24,9 +24,11 @@ import Konva from 'konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { Stage } from 'react-konva';
 import type {
+  ArmaOp2,
   ComandoDaMesa,
   FormaDoBreu,
   MapaNaMesa,
+  MoldeNaMesa,
   RespostaDoComando,
   TokenNaMesa,
   VisaoDaMesa,
@@ -75,6 +77,11 @@ import {
 import { CamadaDeDesenhoDoBreu, type PincelDoBreu, type TracoDoBreu } from './Breu.tsx';
 import { NevoaNasAreas } from './NevoaDaMembrana.tsx';
 import { CamadaDeProps } from './Props.tsx';
+import { CamadaDaMira } from './camadas/Mira.tsx';
+import { criarCanal } from './camadas/Movimento.tsx';
+import { CamadaDasEtiquetasDosMoldes, CamadaDosMoldes } from './camadas/Moldes.tsx';
+import { moldeDoArrasto, type FormaDoMolde } from './moldes.ts';
+import { alcanceDoMovimento } from './hud.ts';
 import { CamadaDeTokens, raioDoToken } from './Tokens.tsx';
 import type { VidaNoToken } from './vidaNoToken.ts';
 
@@ -149,6 +156,15 @@ export interface PalcoProps {
   seguirAVez?: boolean;
   /** Liga e desliga o seguir a vez, pelo botão da barra de zoom. */
   aoAlternarSeguirAVez?: () => void;
+  /**
+   * Mirando um ataque (issue 238): quem ataca e a arma (nula: descrita na hora). O mapa desenha o
+   * alcance e, sob o ponteiro, a distância até o alvo.
+   */
+  mira?: { atacanteId: string; arma: ArmaOp2 | null } | null;
+  /** A forma que o modo Área desenha (issue 238). */
+  formaDoMolde?: FormaDoMolde;
+  /** Clique na etiqueta de um molde (de quem o pôs, ou do mestre). */
+  aoAbrirMolde?: (moldeId: string) => void;
 }
 
 /** O menu de contexto aberto: o que está sob o clique, o ponto do mapa e onde ele aparece. */
@@ -181,6 +197,7 @@ function doisToques(evento: TouchEvent, palco: HTMLElement): [Ponto, Ponto] | nu
 }
 
 const SEM_CENAS: Readonly<Record<string, string>> = {};
+const SEM_MOLDES: readonly MoldeNaMesa[] = [];
 
 /** Altura da barra do item, para ela ficar acima dele sem cobrir. */
 const ALTURA_DA_BARRA = 52;
@@ -221,6 +238,9 @@ export function Palco({
   aoMudarCamera,
   seguirAVez = false,
   aoAlternarSeguirAVez,
+  mira = null,
+  formaDoMolde = 'circulo',
+  aoAbrirMolde,
 }: PalcoProps) {
   const { mapa } = visao;
   const avisos = useToast();
@@ -235,6 +255,8 @@ export function Palco({
   const [arrastandoMapa, setArrastandoMapa] = useState(false);
   const [selecao, setSelecao] = useState<Selecao>(null);
   const [medicao, setMedicao] = useState<Medicao | null>(null);
+  // O ponteiro sobre o mapa, para a mira (issue 238): vai por canal, sem re-renderizar o palco.
+  const ponteiroDaMira = useMemo(() => criarCanal<Ponto | null>(), []);
   const [pulsos, setPulsos] = useState<PulsoNoMapa[]>([]);
   const [menu, setMenu] = useState<MenuAberto | null>(null);
   // Para onde a câmera desliza: o ponto puxado pelo mestre ou o token da vez no combate.
@@ -282,6 +304,9 @@ export function Palco({
   const modoAtivo: ModoDoPalco = escolhendo || desenhando ? 'mover' : modo;
   const medindo = modoAtivo === 'medir' && !espaco;
   const marcando = modoAtivo === 'marcar' && !espaco;
+  // O modo Área (issue 238) arrasta como a régua: do centro (ou da origem) até o tamanho.
+  const pondoMolde = modoAtivo === 'area' && !espaco;
+  const arrastaRegua = medindo || pondoMolde;
   const bloqueado = espaco || escolhendo || desenhando || modoAtivo !== 'mover';
 
   // Começou a desenhar o breu ou sala: a seleção sai (a barra do item ficaria no caminho).
@@ -599,7 +624,7 @@ export function Palco({
       setArrastandoMapa(true);
       return;
     }
-    if (medindo && e.evt.button === 0) {
+    if (arrastaRegua && e.evt.button === 0) {
       const ponto = e.target.getStage()?.getRelativePointerPosition();
       if (ponto) {
         const limitado = dentroDoMapa(ponto, mapa);
@@ -609,6 +634,7 @@ export function Palco({
   }
 
   function aoMoverMouse(e: KonvaEventObject<MouseEvent>) {
+    if (mira) ponteiroDaMira.enviar(e.target.getStage()?.getRelativePointerPosition() ?? null);
     const antes = ultimoPonto.current;
     if (antes) {
       const agora = { x: e.evt.clientX, y: e.evt.clientY };
@@ -616,14 +642,23 @@ export function Palco({
       setCamera((c) => c && arrastar(c, agora.x - antes.x, agora.y - antes.y));
       return;
     }
-    if (medindo && medicao) {
+    if (arrastaRegua && medicao) {
       const ponto = e.target.getStage()?.getRelativePointerPosition();
       if (ponto) setMedicao((m) => (m ? { ...m, destino: dentroDoMapa(ponto, mapa) } : null));
     }
   }
 
+  /** Soltou o arrasto do modo Área: o molde vai para o mapa de todos. */
+  function porMolde(arrasto: Medicao) {
+    const molde = moldeDoArrasto(formaDoMolde, arrasto.origem, arrasto.destino, mapa.grade.celula);
+    if (molde) void enviar({ type: 'template.place', molde }).then(resposta);
+  }
+
   function aoSoltarMouse(e: KonvaEventObject<MouseEvent>) {
-    if (medicao) setMedicao(null);
+    if (medicao) {
+      if (pondoMolde && e.evt.button === 0) porMolde(medicao);
+      setMedicao(null);
+    }
     const inicio = inicioDoDireito.current;
     inicioDoDireito.current = null;
     // Clique direito parado abre o menu; arrastado, só moveu a câmera.
@@ -684,7 +719,7 @@ export function Palco({
     else toqueLongo.current?.mover(dedo);
     if (e.type === 'touchstart' && e.evt.touches.length === 1) {
       comecouNoVazio.current = e.target === e.target.getStage();
-      if (medindo) {
+      if (arrastaRegua) {
         const palco = e.target.getStage();
         palco?.setPointersPositions(e.evt);
         const ponto = palco?.getRelativePointerPosition();
@@ -695,7 +730,7 @@ export function Palco({
         return;
       }
     }
-    if (e.type === 'touchmove' && e.evt.touches.length === 1 && medindo && medicao) {
+    if (e.type === 'touchmove' && e.evt.touches.length === 1 && arrastaRegua && medicao) {
       e.evt.preventDefault();
       const palco = e.target.getStage();
       palco?.setPointersPositions(e.evt);
@@ -724,7 +759,10 @@ export function Palco({
   function aoSoltarDedo(e: KonvaEventObject<TouchEvent>) {
     toqueLongo.current?.cancelar();
     if (e.evt.touches.length < 2) ultimosToques.current = null;
-    if (e.evt.touches.length === 0) setMedicao(null);
+    if (e.evt.touches.length === 0) {
+      if (medicao && pondoMolde) porMolde(medicao);
+      setMedicao(null);
+    }
   }
 
   function aoArrastarArquivo(e: DragEvent<HTMLDivElement>) {
@@ -755,7 +793,15 @@ export function Palco({
   }
 
   const medicaoVisivel = medindo ? medicao : null;
+  const moldeEmDesenho =
+    pondoMolde && medicao
+      ? moldeDoArrasto(formaDoMolde, medicao.origem, medicao.destino, mapa.grade.celula)
+      : null;
   const celula = mapa.grade.celula;
+  const combateAtivo = visao.combate?.ativo ? visao.combate : null;
+  // O halo de movimento do token da vez (issue 238); mirando, sai para não se confundir com o alcance da arma.
+  const movimento =
+    combateAtivo && !mira ? alcanceDoMovimento(combateAtivo, visao.tokens, celula) : null;
   const podeEditarToken =
     tokenEscolhido &&
     (mestre || (tokenEscolhido.donoId !== null && tokenEscolhido.donoId === meuId));
@@ -770,6 +816,7 @@ export function Palco({
       data-desenhando={(desenhando && !espaco) || undefined}
       data-medindo={medindo || undefined}
       data-marcando={marcando || undefined}
+      data-pondo-molde={pondoMolde || undefined}
       onDragOver={aoArrastarArquivo}
       onDrop={aoSoltarArquivo}
     >
@@ -858,6 +905,12 @@ export function Palco({
               void enviar({ type: 'portal.update', passagemId, ...dentroDoMapa(ponto, mapa) });
             }}
           />
+          <CamadaDosMoldes
+            moldes={visao.moldes ?? SEM_MOLDES}
+            emDesenho={moldeEmDesenho}
+            tokens={visao.tokens}
+            celula={celula}
+          />
           <CamadaDeTokens
             tokens={visao.tokens}
             mapa={mapa}
@@ -869,6 +922,7 @@ export function Palco({
             bloqueado={bloqueado}
             selecionado={selecao?.tipo === 'token' ? selecao.id : null}
             turnoTokenId={turnoTokenId}
+            movimento={movimento}
             {...(vidas && { vidas })}
             aoSelecionar={selecionarToken}
             {...(aoAbrirToken && { aoAbrir: aoAbrirToken })}
@@ -903,10 +957,31 @@ export function Palco({
               aoDesenhar={aoDesenharSala}
             />
           )}
+          <CamadaDasEtiquetasDosMoldes
+            moldes={visao.moldes ?? SEM_MOLDES}
+            emDesenho={moldeEmDesenho}
+            tokens={visao.tokens}
+            celula={celula}
+            escala={camera.escala}
+            meuId={meuId}
+            mestre={mestre}
+            aoAbrirMolde={bloqueado && !pondoMolde ? undefined : aoAbrirMolde}
+          />
           <CamadaDeMedicao medicao={medicaoVisivel} celula={celula} escala={camera.escala} />
           <CamadaDePulsos pulsos={pulsos} escala={camera.escala} nomes={nomes} />
+          {mira && combateAtivo && (
+            <CamadaDaMira
+              combate={combateAtivo}
+              tokens={visao.tokens}
+              celula={celula}
+              escala={camera.escala}
+              atacanteId={mira.atacanteId}
+              arma={mira.arma}
+              ponteiro={ponteiroDaMira}
+            />
+          )}
           <CamadaDoAtaque
-            combate={visao.combate?.ativo ? visao.combate : null}
+            combate={combateAtivo}
             tokens={visao.tokens}
             celula={celula}
             escala={camera.escala}
