@@ -121,7 +121,8 @@ export function prepararTeste(ficha: FichaOp2, pedido: PedidoDeTesteOp2): TesteP
     efeitos.push(textoDoUso(hab));
   }
 
-  // Os itens equipados dão dados a mais (Kit de perícia), se ainda couberem no teste.
+  // O item equipado dá um dado a mais (Kit de perícia), se ainda couber no teste. Só um item:
+  // bônus de itens não se somam (Cap. 3).
   for (const extra of bonusDosItens(atual.itens, pedido.periciaId)) {
     if (teste.extras.length >= MAX_DADOS_NO_TESTE - 2) break;
     teste = { ...teste, extras: [...teste.extras, extra] };
