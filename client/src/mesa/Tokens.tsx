@@ -53,25 +53,25 @@ function fonteDaInterface() {
 }
 
 export const PALETAS_DE_TOKEN = [
+  'laranja',
+  'amarelo',
+  'verde',
+  'ciano',
+  'azul',
+  'roxo',
   'rosa',
-  'cobre',
-  'oliva',
-  'musgo',
-  'menta',
-  'petroleo',
-  'cobalto',
-  'pervinca',
-  'ametista',
-  'orquidea',
 ] as const;
 
 export type PaletaDeToken = (typeof PALETAS_DE_TOKEN)[number];
 
 /** A cor de um token: o fundo do disco e o aro. Iguais enquanto houver cor livre. */
 export interface CorDoToken {
-  fundo: PaletaDeToken;
-  anel: PaletaDeToken;
+  fundo: PaletaDeToken | 'npc';
+  anel: PaletaDeToken | 'npc';
 }
+
+/** NPCs e ameaças usam todos a mesma cor; as cores únicas são só dos personagens. */
+export const COR_DE_NPC: CorDoToken = { fundo: 'npc', anel: 'npc' };
 
 function indiceDaChave(chave: string, total: number): number {
   let hash = 2166136261;
@@ -83,11 +83,10 @@ function indiceDaChave(chave: string, total: number): number {
 }
 
 /**
- * Dá a cada token da mesa uma cor que nenhum outro usa, igual para todo mundo que olha a mesa.
- * Cada token tem uma cor preferida (pelo personagem ou, no NPC, pelo próprio token) e, se ela já
- * foi tomada, pega a próxima livre. Personagens escolhem primeiro, para a cor deles não mudar
- * quando o mestre põe ou tira NPCs. Acabadas as cores puras, o fundo de uma vai com o aro de
- * outra: a combinação continua única.
+ * Dá a cada personagem da mesa uma cor que nenhum outro usa, igual para todo mundo que olha a
+ * mesa: a preferida dele (pelo id do personagem) ou, se já foi tomada, a próxima livre. Acabadas
+ * as cores puras, o fundo de uma vai com o aro de outra: a combinação continua única. NPCs e
+ * ameaças ficam todos com a cor padrão (COR_DE_NPC) e não tiram cor de ninguém.
  */
 export function coresDosTokens(
   tokens: readonly Pick<TokenNaMesa, 'id' | 'personagemId'>[],
@@ -106,16 +105,16 @@ export function coresDosTokens(
     }
   }
 
-  const ordem = [
-    ...tokens.filter((t) => t.personagemId !== null),
-    ...tokens.filter((t) => t.personagemId === null),
-  ];
   const usadas = new Set<number>();
   const resultado = new Map<string, CorDoToken>();
-  for (const token of ordem) {
+  for (const token of tokens) {
+    if (token.personagemId === null) {
+      resultado.set(token.id, COR_DE_NPC);
+      continue;
+    }
     // Primeiro as cores puras; só quando todas estão tomadas, as combinações.
     const faixa = usadas.size < total ? total : combinacoes.length;
-    let indice = indiceDaChave(token.personagemId ?? token.id, faixa);
+    let indice = indiceDaChave(token.personagemId, faixa);
     for (let tentativas = 0; usadas.has(indice) && tentativas < faixa; tentativas += 1) {
       indice = (indice + 1) % faixa;
     }
@@ -430,7 +429,7 @@ export function CamadaDeTokens({
             token={token}
             celula={celula}
             meu={token.donoId === meuId}
-            cor={corDe.get(token.id) ?? { fundo: 'rosa', anel: 'rosa' }}
+            cor={corDe.get(token.id) ?? COR_DE_NPC}
             selecionado={selecionado === token.id}
             comAlcas={comAlcas?.id === token.id}
             emFoco={sobre === token.id}

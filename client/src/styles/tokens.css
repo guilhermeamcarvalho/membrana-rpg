@@ -106,34 +106,33 @@
 
   /* Tokens no mapa: no estilo dos tokens do site (design/fonte/lm.css, .tok). Disco chapado com
      o fundo escuro da cor, fresta escura e aro na cor; o meu token troca o aro por --red-hi com
-     brilho. Cada token da mesa recebe uma cor que nenhum outro usa (Tokens.tsx). Sem vermelho nem
-     dourado aqui: vermelho é seleção e o meu token, dourado é mestre, turno e token oculto. Azul
-     e verde entram, mas longe do tom do PD e da barra de vida.
-     Um matiz por cor, a 30° ou mais um do outro na roda (OKLab), para nenhuma parecer outra. */
+     brilho. Cada personagem da mesa recebe uma cor que nenhum outro usa (Tokens.tsx), das cores
+     que todo mundo reconhece pelo nome ("sou o azul"). Sem vermelho nem dourado aqui: vermelho é
+     seleção e o meu token, dourado é mestre, turno e token oculto. Azul e verde entram, mas longe
+     do tom do PD e da barra de vida. Um matiz por cor, a 28° ou mais um do outro na roda (OKLab),
+     para nenhuma parecer outra. */
   --tok-sombra: rgba(0, 0, 0, 0.55);
   --tok-fresta: rgba(5, 4, 4, 0.92);
   --tok-hover: rgba(255, 255, 255, 0.35);
 
-  --tok-rosa-fundo: #44272c;
-  --tok-rosa-anel: #d896a0;
-  --tok-cobre-fundo: #422411;
-  --tok-cobre-anel: #ca865e;
-  --tok-oliva-fundo: #2c2a16;
-  --tok-oliva-anel: #8d885d;
-  --tok-musgo-fundo: #183413;
-  --tok-musgo-anel: #6dab63;
-  --tok-menta-fundo: #0e3d30;
-  --tok-menta-anel: #75d3b5;
-  --tok-petroleo-fundo: #132d32;
-  --tok-petroleo-anel: #59909a;
-  --tok-cobalto-fundo: #02304a;
-  --tok-cobalto-anel: #48a1db;
-  --tok-pervinca-fundo: #293250;
-  --tok-pervinca-anel: #a4bbff;
-  --tok-ametista-fundo: #2e233a;
-  --tok-ametista-anel: #927aad;
-  --tok-orquidea-fundo: #492641;
-  --tok-orquidea-anel: #eea0db;
+  --tok-laranja-fundo: #4a2300;
+  --tok-laranja-anel: #ff7a1a;
+  --tok-amarelo-fundo: #3d3500;
+  --tok-amarelo-anel: #f2ee3a;
+  --tok-verde-fundo: #0f3d14;
+  --tok-verde-anel: #3fcf4f;
+  --tok-ciano-fundo: #00393d;
+  --tok-ciano-anel: #2fd4e0;
+  --tok-azul-fundo: #0a2257;
+  --tok-azul-anel: #3d7dff;
+  --tok-roxo-fundo: #2d1257;
+  --tok-roxo-anel: #a35cff;
+  --tok-rosa-fundo: #4d1533;
+  --tok-rosa-anel: #ff6fb5;
+  /* NPC e ameaça: uma cor só, grafite com aro cinza neutro, sem matiz para não parecer a de
+     nenhum personagem. As cores acima ficam para os personagens. */
+  --tok-npc-fundo: #2a2a2a;
+  --tok-npc-anel: #9a9a9a;
 
   /* Papel e tinta: só mundo do jogo */
   --paper: #e7e3dc;

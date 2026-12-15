@@ -157,18 +157,7 @@ describe('paletas de tokens no mapa', () => {
     return expandirHex(achado[1]);
   }
 
-  const paletas = [
-    'rosa',
-    'cobre',
-    'oliva',
-    'musgo',
-    'menta',
-    'petroleo',
-    'cobalto',
-    'pervinca',
-    'ametista',
-    'orquidea',
-  ];
+  const paletas = ['laranja', 'amarelo', 'verde', 'ciano', 'azul', 'roxo', 'rosa'];
 
   it.each(paletas)('--white sobre --tok-%s-fundo passa 4,5:1', (paleta) => {
     expect(contraste(tokenRaiz('white'), tokenRaiz(`tok-${paleta}-fundo`))).toBeGreaterThanOrEqual(
@@ -232,6 +221,23 @@ describe('paletas de tokens no mapa', () => {
     }
   });
 
+  it('a cor padrão de NPC e ameaça é legível e não se confunde com a de nenhum personagem', () => {
+    expect(contraste(tokenRaiz('white'), tokenRaiz('tok-npc-fundo'))).toBeGreaterThanOrEqual(4.5);
+    expect(contraste(tokenRaiz('tok-npc-anel'), tokenRaiz('map-floor'))).toBeGreaterThanOrEqual(3);
+    for (const paleta of paletas) {
+      expect(
+        distancia(tokenRaiz('tok-npc-anel'), tokenRaiz(`tok-${paleta}-anel`)),
+        paleta,
+      ).toBeGreaterThanOrEqual(0.07);
+    }
+    for (const reservada of ['red-hi', 'gold', 'map-ouro']) {
+      expect(
+        distancia(tokenRaiz('tok-npc-anel'), tokenRaiz(reservada)),
+        reservada,
+      ).toBeGreaterThanOrEqual(0.12);
+    }
+  });
+
   it.each(paletas)(
     '--tok-%s-anel não se confunde com as cores que já dizem algo na mesa',
     (paleta) => {
@@ -254,7 +260,8 @@ describe('paletas de tokens no mapa', () => {
       ([, nome = '', hex = '']) => ({ nome, hex: expandirHex(hex.toLowerCase()) }),
     );
     const doToken = todas.filter((c) => c.nome.startsWith('tok-'));
-    expect(doToken).toHaveLength(paletas.length * 2);
+    // As paletas dos personagens e a cor padrão de NPC e ameaça.
+    expect(doToken).toHaveLength(paletas.length * 2 + 2);
     for (const cor of doToken) {
       expect(todas.filter((c) => c.hex === cor.hex).map((c) => c.nome)).toEqual([cor.nome]);
     }
