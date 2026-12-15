@@ -449,6 +449,10 @@ describe('munição e propriedades do Cap. 3', () => {
     // A "Rajada" das fichas de antes da marca continua valendo.
     expect(armaDaAcao('Fuzil (Rajada)', acao).rajada).toBe(true);
     expect(armaDaAcao('Fuzil (Rajada)', { ...acao, rajada: false }).rajada).toBeUndefined();
+    // Sem a Automática, a ação chamada Rajada é um tiro comum.
+    expect(
+      armaDaAcao('Arma (Rajada)', { ...acao, propriedades: undefined }).rajada,
+    ).toBeUndefined();
   });
 
   it('o esquema confere a rajada e o dano do Sonífero', () => {

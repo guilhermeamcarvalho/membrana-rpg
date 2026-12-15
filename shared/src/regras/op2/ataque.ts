@@ -110,7 +110,6 @@ export function armaDoItem(item: ItemParaOCombate): ArmaOp2 | null {
 
 type AcaoDeAtacar = Extract<AcaoDoItem, { tipo: 'atacar' }>;
 
-/** A arma de uma ação de atacar do item. O schema garante o dano em RA/RB com bônus. */
 /**
  * A ação é a rajada da arma Automática. As fichas de antes da marca `rajada` (issue 240) tinham a
  * ação "Rajada" automática que gasta carga: ela continua valendo como rajada.
@@ -124,6 +123,7 @@ function ehRajada(acao: AcaoDeAtacar): boolean {
   );
 }
 
+/** A arma de uma ação de atacar do item. O schema garante o dano em RA/RB com bônus. */
 export function armaDaAcao(nome: string, acao: AcaoDeAtacar): ArmaOp2 {
   // "RA+3", "RA-1" ou "RB": a base nas duas letras, o bônus no resto. O Sonífero não tem dano.
   const dano = acao.dano ?? 'RA';
