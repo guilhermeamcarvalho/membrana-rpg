@@ -2265,7 +2265,7 @@ describe('Arrombar com Luta (#197)', () => {
     return e;
   };
 
-  it('gaveta: duas tentativas com RA 3 abrem; cada uma custa 1 PV, sai com Luta e entra no registro', () => {
+  it('gaveta: duas tentativas com RA 3 abrem; cada uma custa 1 PV, sai com Atletismo e entra no registro', () => {
     const { m, poiId } = montarComGaveta();
     // Crime d4 não impede: arrombar não exige Crime.
     mudarFicha(m, m.davi, { pericias: { ...fichaDoDavi().pericias, crime: 'd4' } });
@@ -2274,7 +2274,7 @@ describe('Arrombar com Luta (#197)', () => {
     const primeira = eventos(m.mesa.aplicar(m.bia, arrombar));
     const teste = primeira.find((e) => e.type === 'test.resolved');
     expect(teste).toMatchObject({
-      registro: { periciaId: 'luta', resultado: { total: 6, ra: 3, veredito: 'sucesso' } },
+      registro: { periciaId: 'atletismo', resultado: { total: 6, ra: 3, veredito: 'sucesso' } },
     });
     expect(tranca(m)).toMatchObject({ progressoArrombar: 3, aberta: false, tentativasUsadas: 0 });
     expect(fichaSalva(m).pv).toBe(16);
@@ -2295,7 +2295,7 @@ describe('Arrombar com Luta (#197)', () => {
     expect(motivo(m.mesa.aplicar(m.bia, arrombar))).toBe('Esta tranca já está aberta.');
   });
 
-  it('a perícia pedida não conta: o comando nem a recebe, e o teste é de Luta', () => {
+  it('a perícia pedida não conta: o comando nem a recebe, e o teste é de Atletismo', () => {
     const { m, poiId } = montarComGaveta();
     const r = m.mesa.aplicar(m.bia, { type: 'poi.force', poiId, periciaId: 'crime' });
     expect(r.ok).toBe(false);
@@ -2323,13 +2323,13 @@ describe('Arrombar com Luta (#197)', () => {
     mudarFicha(m, m.davi, { pv: 0, ocupacao: 'Trabalhador braçal' });
     const evs = eventos(m.mesa.aplicar(m.bia, { type: 'poi.force', poiId }));
     const teste = evs.find((e) => e.type === 'test.resolved');
-    expect(teste).toMatchObject({ registro: { periciaId: 'luta', resultado: { total: 8 } } });
+    expect(teste).toMatchObject({ registro: { periciaId: 'atletismo', resultado: { total: 8 } } });
     expect(fichaSalva(m).pv).toBe(0);
     expect(tranca(m).progressoArrombar).toBe(3);
   });
 
   it('falhar não soma, mas o PV vai', () => {
-    // 0,2: Físico 2 e Luta 2, total 4 contra DT 6.
+    // 0,2: Físico 2 e Atletismo 2, total 4 contra DT 6.
     const m = montar({ sorteio: () => 0.2 });
     eventos(
       m.mesa.aplicar(m.ana, { type: 'poi.create', nome: 'Gaveta', x: 1, y: 1, desafio: GAVETA }),

@@ -274,7 +274,7 @@ describe('tentativas de destrancar por rodada (#196)', () => {
   });
 });
 
-describe('arrombar com Luta (#197)', () => {
+describe('arrombar com Atletismo (#197)', () => {
   const gaveta: ConfigDaTranca = {
     dados: { quantidade: 2, faces: 4 },
     tentativasMaximas: 6,

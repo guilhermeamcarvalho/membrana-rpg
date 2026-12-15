@@ -444,7 +444,7 @@ describe('CartaoPoi (issue 194)', () => {
     expect(screen.getByText('A próxima tentativa emperra a tranca.')).toBeTruthy();
   });
 
-  it('arrombar: botão com Luta e −1 PV, também na tranca emperrada (issue 197)', async () => {
+  it('arrombar: botão com Atletismo e −1 PV, também na tranca emperrada (issue 197)', async () => {
     const enviar = vi.fn().mockResolvedValue({ ok: true });
     const base = fichaDoDavi();
     const poi = poiExemplo({
@@ -471,7 +471,7 @@ describe('CartaoPoi (issue 194)', () => {
         />
       </ToastProvider>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Arrombar (Luta · −1 PV)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Arrombar (Atletismo · −1 PV)' }));
     await waitFor(() => {
       expect(enviar).toHaveBeenCalledWith({
         type: 'poi.force',
@@ -509,14 +509,14 @@ describe('CartaoPoi (issue 194)', () => {
     );
     const { rerender } = render(cartao({ ...fichaDoDavi(), pv: 0 }));
     expect(
-      screen.getByRole('button', { name: 'Arrombar (Luta · −1 PV)' }).hasAttribute('disabled'),
+      screen.getByRole('button', { name: 'Arrombar (Atletismo · −1 PV)' }).hasAttribute('disabled'),
     ).toBe(true);
     expect(screen.getByText('Sem PV para o esforço.')).toBeTruthy();
 
     rerender(cartao({ ...fichaDoDavi(), pv: 0, ocupacao: 'Trabalhador braçal' }));
     expect(
       screen
-        .getByRole('button', { name: 'Arrombar (Luta + d4 · sem PV)' })
+        .getByRole('button', { name: 'Arrombar (Atletismo + d4 · sem PV)' })
         .hasAttribute('disabled'),
     ).toBe(false);
   });
