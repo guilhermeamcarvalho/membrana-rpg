@@ -1,15 +1,19 @@
-// A HUD do turno (issue 236): a barra na base da mesa durante o combate. Para o jogador, o orçamento do
-// turno (Ação, Movimento, Reações), as armas da ficha, os rituais, o Ímpeto e "Encerrar turno";
-// fora da vez, só as reações. Para o mestre, na vez de uma ameaça, os golpes da ficha dela e
+// A HUD do turno (issue 236): o painel na base da mesa durante o combate, em duas faixas. Em cima,
+// quem age e o que resta do turno (Ação, Movimento, Reações), com "Encerrar turno" sempre à direita;
+// embaixo, os ataques (o desarmado por último) e, depois do divisor, os rituais e o Ímpeto. Fora
+// da vez, só a faixa de cima, com as reações. Para o mestre, na vez de uma ameaça, os golpes da ficha dela e
 // "Próximo turno". Clicar numa arma entra na mira: o próximo clique no mapa escolhe o alvo
 // (`participanteNoPonto`, ligado pela mesa ao palco) e abre o ataque já preenchido.
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
+  armaDoGolpe,
+  DESARMADO,
   maximoDaBarraDePerfil,
   MOVIMENTO_POR_TURNO,
   recursoDoPerfil,
   temImpeto,
   TURNO_NOVO,
+  type ArmaOp2,
   type ComandoDaMesa,
   type EstadoDoCombate,
   type FichaOp2,
@@ -18,7 +22,7 @@ import {
 } from '@membrana/shared';
 import { Button, cx, Icon, useToast } from '../ui/index.ts';
 import { ModalAtaque } from './Ataque.tsx';
-import { movimentoRestante, quemAHudConduz } from './hud.ts';
+import { dicaDaArma, iconeDaArma, movimentoRestante, nomesCurtos, quemAHudConduz } from './hud.ts';
 import { JanelaDeRituais } from './Rituais.tsx';
 
 /**
@@ -101,105 +105,145 @@ export function HudCombate({
     });
   }
 
-  const reacoes = <span className="hud-pilula">Reações {p.reacoes ?? 0}</span>;
+  // Os ataques: as armas da ficha (ou os golpes da ameaça), com o nome curto e a dica inteira; o
+  // desarmado vai por último, só o punho, para as armas de verdade virem antes.
+  const daFicha = armas
+    .map((arma, indice) => ({ arma, indice }))
+    .filter(({ arma }) => arma.nome !== DESARMADO.nome);
+  const desarmado = armas.findIndex((a) => a.nome === DESARMADO.nome);
+  const curtosDaFicha = nomesCurtos(daFicha.map(({ arma }) => arma.nome));
+  const golpesDaAmeaca = mestre ? golpes.map((g) => armaDoGolpe(g)) : [];
+  const curtosDosGolpes = nomesCurtos(golpesDaAmeaca.map((a) => a.nome));
 
-  const acoes = (
-    <>
-      {armas.map((a, i) => (
-        <Button
-          key={`${a.nome}-${String(i)}`}
-          size="sm"
-          variant="secondary"
-          icon={<Icon name="sword" size="sm" />}
-          aria-label={`Atacar com ${a.nome}`}
-          disabled={!podeAtacar}
-          onClick={() => {
-            mirar({ tipo: 'arma', indice: i });
-          }}
-        >
-          {a.nome}
-        </Button>
-      ))}
-      {mestre &&
-        golpes.map((g, i) => (
-          <Button
-            key={`${g.nome}-${String(i)}`}
-            size="sm"
-            variant="secondary"
-            icon={<Icon name="sword" size="sm" />}
-            aria-label={`Atacar com ${g.nome}`}
-            disabled={!podeAtacar}
-            onClick={() => {
-              mirar({ tipo: 'golpe', indice: i });
-            }}
-          >
-            {g.nome}
-          </Button>
-        ))}
-      {mestre && golpes.length === 0 && (
-        <Button
-          size="sm"
-          variant="secondary"
-          icon={<Icon name="sword" size="sm" />}
-          disabled={!podeAtacar}
-          onClick={() => {
-            mirar({ tipo: 'outra' });
-          }}
-        >
-          Atacar
-        </Button>
-      )}
-      {!mestre && ficha && ficha.rituais.length > 0 && p.personagemId && (
-        <Button
-          size="sm"
-          variant="secondary"
-          icon={<Icon name="wand" size="sm" />}
-          disabled={p.incapacitado}
-          onClick={() => {
-            setRituais(true);
-          }}
-        >
-          Rituais
-        </Button>
-      )}
-      {comImpeto && (
-        <button
-          type="button"
-          className={cx('chip', impeto && 'on')}
-          aria-pressed={impeto}
-          disabled={ficha.impeto < 1}
-          title="Liga o d4 no próximo ataque"
-          onClick={() => {
-            setImpeto((v) => !v);
-          }}
-        >
-          {recursoDoPerfil(ficha.perfil).nome} +d4 ({ficha.impeto}/{maximoDaBarraDePerfil(ficha)})
-        </button>
-      )}
-      <span className="hud-divisor" aria-hidden="true" />
-      {mestre ? (
-        <Button
-          size="sm"
-          variant="primary"
-          icon={<Icon name="next" size="sm" />}
-          onClick={() => void mandar({ type: 'combat.nextTurn' }, 'Não deu para avançar o turno')}
-        >
-          Próximo turno
-        </Button>
-      ) : (
-        <Button
-          size="sm"
-          variant="primary"
-          icon={<Icon name="flag" size="sm" />}
-          onClick={() =>
-            void mandar({ type: 'combat.finishTurn' }, 'Não deu para encerrar o turno')
-          }
-        >
-          Encerrar turno
-        </Button>
-      )}
-    </>
+  const botaoDeAtaque = (arma: ArmaOp2, curto: string, alvo: ArmaDaMira, chave: string) => (
+    <Button
+      key={chave}
+      size="sm"
+      variant="secondary"
+      icon={<Icon name={iconeDaArma(arma)} size="sm" />}
+      aria-label={`Atacar com ${arma.nome}`}
+      title={dicaDaArma(arma)}
+      disabled={!podeAtacar}
+      onClick={() => {
+        mirar(alvo);
+      }}
+    >
+      {curto}
+    </Button>
   );
+
+  const ataques = [
+    ...daFicha.map(({ arma, indice }, i) =>
+      botaoDeAtaque(
+        arma,
+        curtosDaFicha[i] ?? arma.nome,
+        { tipo: 'arma', indice },
+        `a${String(indice)}`,
+      ),
+    ),
+    ...golpesDaAmeaca.map((arma, i) =>
+      botaoDeAtaque(
+        arma,
+        curtosDosGolpes[i] ?? arma.nome,
+        { tipo: 'golpe', indice: i },
+        `g${String(i)}`,
+      ),
+    ),
+  ];
+  if (mestre && golpes.length === 0) {
+    ataques.push(
+      <Button
+        key="outra"
+        size="sm"
+        variant="secondary"
+        icon={<Icon name="target" size="sm" />}
+        disabled={!podeAtacar}
+        onClick={() => {
+          mirar({ tipo: 'outra' });
+        }}
+      >
+        Atacar
+      </Button>,
+    );
+  }
+  if (desarmado >= 0) {
+    ataques.push(
+      <Button
+        key="desarmado"
+        size="sm"
+        variant="secondary"
+        icon={<Icon name="punho" size="sm" />}
+        aria-label="Ataque desarmado"
+        title="Ataque desarmado · Corpo a corpo · RB"
+        disabled={!podeAtacar}
+        onClick={() => {
+          mirar({ tipo: 'arma', indice: desarmado });
+        }}
+      />,
+    );
+  }
+
+  const habilidades: ReactNode[] = [];
+  if (!mestre && ficha && ficha.rituais.length > 0 && p.personagemId) {
+    habilidades.push(
+      <Button
+        key="rituais"
+        size="sm"
+        variant="secondary"
+        icon={<Icon name="brilho" size="sm" />}
+        disabled={p.incapacitado}
+        onClick={() => {
+          setRituais(true);
+        }}
+      >
+        Rituais
+      </Button>,
+    );
+  }
+  if (comImpeto) {
+    habilidades.push(
+      <Button
+        key="impeto"
+        size="sm"
+        variant="secondary"
+        className={cx(impeto && 'on')}
+        aria-pressed={impeto}
+        disabled={ficha.impeto < 1}
+        title="Liga o d4 no próximo ataque"
+        onClick={() => {
+          setImpeto((v) => !v);
+        }}
+      >
+        {recursoDoPerfil(ficha.perfil).nome} +d4 ({ficha.impeto}/{maximoDaBarraDePerfil(ficha)})
+      </Button>,
+    );
+  }
+
+  // O cabeçalho: quem age e o que resta do turno, em texto leve (não são botões); ● ainda dá, ○ gasto.
+  const restante = movimentoRestante(turno, token, celula);
+  const estados = [
+    <b key="nome" className="hud-nome">
+      {p.nome}
+    </b>,
+  ];
+  if (!naVez) estados.push(<span key="espera">espere a sua vez</span>);
+  if (naVez && !mestre) {
+    estados.push(
+      <Estado key="acao" disponivel={!turno.acaoImportante}>
+        {turno.acaoImportante ? 'Ação usada' : 'Ação'}
+      </Estado>,
+      <Estado key="mov" disponivel={restante > 0}>
+        Movimento {restante}/{MOVIMENTO_POR_TURNO}
+      </Estado>,
+    );
+  }
+  if (!mestre) {
+    estados.push(
+      <span key="reacoes" className="hud-estado">
+        Reações {p.reacoes ?? 0}
+      </span>,
+    );
+  }
 
   return (
     <>
@@ -224,38 +268,70 @@ export function HudCombate({
             </Button>
           </div>
         ) : (
-          <div className="row hud-linha">
-            <b className="small hud-nome">{naVez ? p.nome : `${p.nome} · espere a sua vez`}</b>
-            {naVez && !mestre && (
-              <>
-                <span className={cx('hud-pilula', turno.acaoImportante && 'gasta')}>
-                  {turno.acaoImportante ? 'Ação usada' : 'Ação livre'}
-                </span>
-                <span className="hud-pilula">
-                  Movimento {movimentoRestante(turno, token, celula)}/{MOVIMENTO_POR_TURNO}
-                </span>
-              </>
+          <>
+            <div className="hud-cabeca">
+              <div className="hud-status">
+                {estados.flatMap((e, i) =>
+                  i === 0
+                    ? [e]
+                    : [
+                        <span key={`sep${String(i)}`} className="hud-sep" aria-hidden="true">
+                          ·
+                        </span>,
+                        e,
+                      ],
+                )}
+              </div>
+              {naVez && (
+                <div className="hud-fim">
+                  {celular && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-expanded={!recolhida}
+                      onClick={() => {
+                        setRecolhida((v) => !v);
+                      }}
+                    >
+                      {recolhida ? 'Ações' : 'Recolher'}
+                    </Button>
+                  )}
+                  {mestre ? (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      icon={<Icon name="next" size="sm" />}
+                      onClick={() =>
+                        void mandar({ type: 'combat.nextTurn' }, 'Não deu para avançar o turno')
+                      }
+                    >
+                      Próximo turno
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      icon={<Icon name="flag" size="sm" />}
+                      onClick={() =>
+                        void mandar({ type: 'combat.finishTurn' }, 'Não deu para encerrar o turno')
+                      }
+                    >
+                      Encerrar turno
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+            {naVez && !(celular && recolhida) && ataques.length + habilidades.length > 0 && (
+              <div className="hud-acoes" role="group" aria-label="Ações do turno">
+                {ataques}
+                {ataques.length > 0 && habilidades.length > 0 && (
+                  <span className="hud-divisor" aria-hidden="true" />
+                )}
+                {habilidades}
+              </div>
             )}
-            {!mestre && reacoes}
-            {naVez && celular && (
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-expanded={!recolhida}
-                onClick={() => {
-                  setRecolhida((v) => !v);
-                }}
-              >
-                {recolhida ? 'Ações' : 'Recolher'}
-              </Button>
-            )}
-            {naVez && !(celular && recolhida) && (
-              <>
-                <span className="hud-divisor" aria-hidden="true" />
-                {acoes}
-              </>
-            )}
-          </div>
+          </>
         )}
       </section>
 
@@ -293,5 +369,17 @@ export function HudCombate({
         />
       )}
     </>
+  );
+}
+
+/** Um item do orçamento do turno no cabeçalho: texto leve com o ponto do estado (● ainda dá, ○ gasto). */
+function Estado({ disponivel, children }: { disponivel: boolean; children: ReactNode }) {
+  return (
+    <span className={cx('hud-estado', !disponivel && 'gasta')}>
+      <span className="hud-ponto" aria-hidden="true">
+        {disponivel ? '●' : '○'}
+      </span>
+      {children}
+    </span>
   );
 }

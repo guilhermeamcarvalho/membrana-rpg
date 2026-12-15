@@ -8,16 +8,15 @@ describe('molde pelo arrasto (issue 238)', () => {
     ).toEqual({ forma: 'circulo', centro: { x: 100, y: 100 }, raio: 3 });
   });
 
-  it('cone e linha apontam para onde o arrasto foi', () => {
+  it('o cone aponta para onde o arrasto foi', () => {
     const cone = moldeDoArrasto('cone', { x: 0, y: 0 }, { x: 0, y: 300 }, 50);
     expect(cone).toMatchObject({ forma: 'cone', comprimento: 6 });
     expect(cone && 'direcao' in cone ? cone.direcao : null).toBeCloseTo(Math.PI / 2);
-    expect(moldeDoArrasto('linha', { x: 0, y: 0 }, { x: 200, y: 0 }, 50)).toEqual({
-      forma: 'linha',
+    expect(moldeDoArrasto('cone', { x: 0, y: 0 }, { x: 200, y: 0 }, 50)).toEqual({
+      forma: 'cone',
       origem: { x: 0, y: 0 },
       direcao: 0,
       comprimento: 4,
-      largura: 1,
     });
   });
 

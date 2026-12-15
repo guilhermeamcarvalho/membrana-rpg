@@ -11,6 +11,9 @@ import {
   DT_ATAQUE_BLOQUEADO,
   DT_COBERTURA_PARCIAL,
   DT_TESTE_DE_MORTE,
+  DT_DO_SONIFERO,
+  extrasDaArma,
+  type ExtraDeTeste,
   ehADistancia,
   ErroDeRegra,
   nomeDaPericia,
@@ -102,13 +105,24 @@ function testeDaRolagem(
   periciaId: PericiaOp2,
   gastos: ReturnType<typeof gastosDaRolagem>,
   penalidades: readonly PenalidadeDeCondicao[] = [],
+  extras: readonly ExtraDeTeste[] = [],
 ): TesteOp2 | null {
   if (fonte.tipo === 'escudo' && participante.ficha) {
-    return aplicarPenalidades(testeDeAmeaca(participante.ficha, periciaId, null), penalidades);
+    const teste = aplicarPenalidades(
+      testeDeAmeaca(participante.ficha, periciaId, null),
+      penalidades,
+    );
+    return { ...teste, extras: [...teste.extras, ...extras] };
   }
   if (fonte.tipo !== 'ficha') return null;
   try {
-    return prepararTeste(fonte.ficha, { periciaId, dt: null, ...gastos, penalidades }).teste;
+    return prepararTeste(fonte.ficha, {
+      periciaId,
+      dt: null,
+      ...gastos,
+      penalidades,
+      ...(extras.length > 0 && { extras }),
+    }).teste;
   } catch (erro) {
     if (erro instanceof ErroDeRegra) return null;
     throw erro;
@@ -164,6 +178,7 @@ export function PedirDados({
   gastos,
   explicacao,
   penalidades = [],
+  extras = [],
   mestre = false,
   enviando,
   aoEnviar,
@@ -176,6 +191,8 @@ export function PedirDados({
   explicacao: ReactNode;
   /** O que as condições tiram desta rolagem (issue 237). */
   penalidades?: readonly PenalidadeDeCondicao[];
+  /** Dados a mais da regra, como o +d6 da rajada. */
+  extras?: readonly ExtraDeTeste[];
   mestre?: boolean;
   enviando: boolean;
   /** Com as condições que o mestre deixou de fora. */
@@ -184,7 +201,7 @@ export function PedirDados({
 }) {
   const [ignoradas, setIgnoradas] = useState<string[]>([]);
   const valendo = penalidades.filter((p) => !ignoradas.includes(p.condicaoId));
-  const teste = testeDaRolagem(participante, fonte, periciaId, gastos, valendo);
+  const teste = testeDaRolagem(participante, fonte, periciaId, gastos, valendo, extras);
   if (!teste) return null;
   const ignorar = [...new Set(ignoradas)].filter((id) =>
     penalidades.some((p) => p.condicaoId === id),
@@ -214,9 +231,11 @@ export function PedirDados({
   );
 }
 
-/** "o dano é a RA + 1". */
+/** "o dano é a RA + 1"; o dardo Sonífero não fere, pede o Vigor do alvo. */
 const textoDoDano = (arma: ArmaOp2) =>
-  `o dano é a ${arma.base}${arma.bonus ? ` ${arma.bonus > 0 ? '+' : '−'} ${String(Math.abs(arma.bonus))}` : ''}`;
+  arma.sonifero
+    ? `não há dano: o alvo faz Vigor DT ${String(DT_DO_SONIFERO)} (falhou, dorme até o fim da cena; passou, fica Exposto por 1 rodada)`
+    : `o dano é a ${arma.base}${arma.bonus ? ` ${arma.bonus > 0 ? '+' : '−'} ${String(Math.abs(arma.bonus))}` : ''}${arma.rajada ? '. A rajada soma +d6 ao ataque e esvazia a arma' : ''}`;
 
 /**
  * O alvo que o ataque sugere: o da mira, se houver; senão o primeiro do outro lado (o jogador ataca
@@ -394,6 +413,7 @@ export function ModalAtaque({
         fonte={fonte}
         periciaId={periciaDoAtaque}
         gastos={gastosDaRolagem(ficha, periciaDoAtaque, armados)}
+        extras={extrasDaArma(arma)}
         explicacao={
           alvo
             ? `Ataque com ${arma.nome} contra ${alvo.nome}: ${nomeDaPericia(periciaDoAtaque)} contra a reação de ${alvo.nome} ou, sem reação, contra DT ${String(ehADistancia(arma) && cobertura ? DT_COBERTURA_PARCIAL : DT_ATAQUE_BLOQUEADO)}. Acertando, ${textoDoDano(arma)}.`

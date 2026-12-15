@@ -1,7 +1,7 @@
-// Os moldes de área no mapa (issue 238): o círculo da granada, o cone da mina, a linha do tiro. Todos
+// Os moldes de área no mapa (issue 238): o círculo da granada e o cone da mina, as formas do livro. Todos
 // veem; quem pôs (ou o mestre) clica na etiqueta para dar nome, resolver ou tirar. Os tokens que o
 // molde pega ganham um anel tracejado. O molde que está sendo arrastado aparece aqui também.
-import { Circle, Group, Label, Layer, Rect, Tag, Text, Wedge } from 'react-konva';
+import { Circle, Group, Label, Layer, Tag, Text, Wedge } from 'react-konva';
 import {
   alvosNaArea,
   ANGULO_DO_CONE,
@@ -30,28 +30,14 @@ function FormaDoMolde({ molde, celula }: { molde: MoldeDeArea; celula: number })
       <Circle x={molde.centro.x} y={molde.centro.y} radius={molde.raio * celula} {...estilo} />
     );
   }
-  if (molde.forma === 'cone') {
-    const abertura = ANGULO_DO_CONE * GRAUS;
-    return (
-      <Wedge
-        x={molde.origem.x}
-        y={molde.origem.y}
-        radius={molde.comprimento * celula}
-        angle={abertura}
-        rotation={molde.direcao * GRAUS - abertura / 2}
-        {...estilo}
-      />
-    );
-  }
-  const altura = molde.largura * celula;
+  const abertura = ANGULO_DO_CONE * GRAUS;
   return (
-    <Rect
+    <Wedge
       x={molde.origem.x}
       y={molde.origem.y}
-      width={molde.comprimento * celula}
-      height={altura}
-      offsetY={altura / 2}
-      rotation={molde.direcao * GRAUS}
+      radius={molde.comprimento * celula}
+      angle={abertura}
+      rotation={molde.direcao * GRAUS - abertura / 2}
       {...estilo}
     />
   );

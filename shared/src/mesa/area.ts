@@ -1,4 +1,4 @@
-// Quem um molde de área atinge (issue 238): círculo, cone e linha sobre os tokens do mapa. Um
+// Quem um molde de área atinge (issue 238): círculo e cone sobre os tokens do mapa. Um
 // token é atingido quando o corpo dele (um círculo do tamanho do token) invade a área; só encostar
 // na borda não conta, para o vizinho da casa de fora não entrar. Tudo em quadrados da grade.
 import type { MoldeDeArea, Ponto } from '../schemas/mesa.ts';
@@ -36,29 +36,18 @@ export function distanciaAoMolde(molde: MoldeDeArea, p: Ponto, celula: number): 
     x: o.x + Math.cos(angulo) * tamanho,
     y: o.y + Math.sin(angulo) * tamanho,
   });
-  if (molde.forma === 'cone') {
-    const r = Math.hypot(p.x - o.x, p.y - o.y);
-    const angulo = Math.atan2(p.y - o.y, p.x - o.x);
-    const meio = ANGULO_DO_CONE / 2;
-    if (r === 0 || diferencaDeAngulo(angulo, molde.direcao) <= meio) {
-      return Math.max(0, r - molde.comprimento);
-    }
-    // Fora da abertura: o mais perto é uma das bordas retas.
-    return Math.min(
-      distanciaAoSegmento(p, o, ponta(molde.direcao - meio, molde.comprimento)),
-      distanciaAoSegmento(p, o, ponta(molde.direcao + meio, molde.comprimento)),
-    );
+  // Cone.
+  const r = Math.hypot(p.x - o.x, p.y - o.y);
+  const angulo = Math.atan2(p.y - o.y, p.x - o.x);
+  const meio = ANGULO_DO_CONE / 2;
+  if (r === 0 || diferencaDeAngulo(angulo, molde.direcao) <= meio) {
+    return Math.max(0, r - molde.comprimento);
   }
-  // Linha: no referencial da faixa, `u` ao longo e `v` de lado.
-  const cos = Math.cos(molde.direcao);
-  const sin = Math.sin(molde.direcao);
-  const dx = p.x - o.x;
-  const dy = p.y - o.y;
-  const u = dx * cos + dy * sin;
-  const v = -dx * sin + dy * cos;
-  const fora = Math.max(0, -u, u - molde.comprimento);
-  const deLado = Math.max(0, Math.abs(v) - molde.largura / 2);
-  return Math.hypot(fora, deLado);
+  // Fora da abertura: o mais perto é uma das bordas retas.
+  return Math.min(
+    distanciaAoSegmento(p, o, ponta(molde.direcao - meio, molde.comprimento)),
+    distanciaAoSegmento(p, o, ponta(molde.direcao + meio, molde.comprimento)),
+  );
 }
 
 /**

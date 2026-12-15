@@ -1,5 +1,5 @@
-// Os moldes de área no palco (issue 238): o arrasto vira o molde (círculo: do centro ao raio; cone e
-// linha: da origem para onde aponta), em quadrados inteiros, e o texto que vai junto dele.
+// Os moldes de área no palco (issue 238): o arrasto vira o molde (círculo: do centro ao raio; cone:
+// da origem para onde aponta), em quadrados inteiros, e o texto que vai junto dele.
 import { MAXIMO_DO_MOLDE, type MoldeDeArea } from '@membrana/shared';
 import type { Ponto } from './camera.ts';
 import { METROS_POR_QUADRADO } from './medicao.ts';
@@ -9,11 +9,7 @@ export type FormaDoMolde = MoldeDeArea['forma'];
 export const NOMES_DAS_FORMAS: Record<FormaDoMolde, string> = {
   circulo: 'Círculo',
   cone: 'Cone',
-  linha: 'Linha',
 };
-
-/** A largura da linha, em quadrados: a de um corredor de tiro (o livro não traz linha). */
-export const LARGURA_DA_LINHA = 1;
 
 /**
  * O molde que o arrasto desenha, em quadrados inteiros (no mínimo 1, no máximo o do servidor). Nulo
@@ -31,8 +27,7 @@ export function moldeDoArrasto(
   const tamanho = Math.min(MAXIMO_DO_MOLDE, Math.max(1, Math.round(Math.hypot(dx, dy) / celula)));
   if (forma === 'circulo') return { forma, centro: origem, raio: tamanho };
   const direcao = dx === 0 && dy === 0 ? 0 : Math.atan2(dy, dx);
-  if (forma === 'cone') return { forma, origem, direcao, comprimento: tamanho };
-  return { forma, origem, direcao, comprimento: tamanho, largura: LARGURA_DA_LINHA };
+  return { forma, origem, direcao, comprimento: tamanho };
 }
 
 function numero(valor: number): string {
@@ -52,8 +47,8 @@ export function textoDoMolde(molde: MoldeDeArea): string {
 }
 
 /**
- * Onde fica a etiqueta do molde, em pixels: na borda de cima do círculo e na ponta do cone e da
- * linha. Longe do centro e da origem, onde costuma haver um token que a cobriria.
+ * Onde fica a etiqueta do molde, em pixels: na borda de cima do círculo e na ponta do cone.
+ * Longe do centro e da origem, onde costuma haver um token que a cobriria.
  */
 export function ancoraDoMolde(molde: MoldeDeArea, celula: number): Ponto {
   if (molde.forma === 'circulo') {

@@ -116,7 +116,7 @@ function montar(
 describe('HUD do jogador (issue 236)', () => {
   it('na vez: orçamento do turno, armas, rituais, Ímpeto e encerrar turno', () => {
     const { enviar, aoMirar, hud } = montar(combate(0));
-    expect(within(hud).getByText('Ação livre')).toBeTruthy();
+    expect(within(hud).getByText('Ação')).toBeTruthy();
     expect(within(hud).getByText('Movimento 6/6')).toBeTruthy();
     expect(within(hud).getByText('Reações 1')).toBeTruthy();
 
@@ -138,6 +138,59 @@ describe('HUD do jogador (issue 236)', () => {
     );
     expect(within(hud).getByText('Ação usada')).toBeTruthy();
     expect(within(hud).getByText('Movimento 6/6')).toBeTruthy();
+  });
+
+  it('duas faixas: o encerrar no cabeçalho; os ataques, com o desarmado por último, e as habilidades embaixo', () => {
+    const { aoMirar, hud } = montar(combate(0));
+    const acoes = within(hud).getByRole('group', { name: 'Ações do turno' });
+    expect(within(acoes).queryByRole('button', { name: 'Encerrar turno' })).toBeNull();
+    const nomes = within(acoes)
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('aria-label') ?? b.textContent);
+    expect(nomes).toEqual(['Atacar com Faca', 'Ataque desarmado', 'Rituais', 'Ímpeto +d4 (2/3)']);
+
+    fireEvent.click(within(acoes).getByRole('button', { name: 'Ataque desarmado' }));
+    expect(aoMirar).toHaveBeenCalledWith({
+      atacanteId: 'p_davi',
+      arma: { tipo: 'arma', indice: 0 },
+      impeto: false,
+    });
+  });
+
+  it('os botões de ataque mostram o nome curto e a dica com o nome inteiro, o alcance e o dano', () => {
+    const pistola = {
+      ...DESARMADO,
+      nome: 'Pistola / Revólver',
+      base: 'RA' as const,
+      bonus: 3,
+      alcance: 'curto' as const,
+    };
+    const tiro = { ...pistola, nome: 'Fuzil de assalto (Tiro)', alcance: 'medio' as const };
+    const rajada = { ...tiro, nome: 'Fuzil de assalto (Rajada)', rajada: true as const };
+    const davi = {
+      ...DAVI,
+      armas: [DESARMADO, { ...FACA, nome: 'Faca / Canivete (Leve)' }, pistola, tiro, rajada],
+    };
+    const { hud } = montar({ ...combate(0), participantes: [davi, ZUMBI] });
+    const faca = within(hud).getByRole('button', { name: 'Atacar com Faca / Canivete (Leve)' });
+    expect(faca.textContent).toBe('Faca');
+    expect(faca.getAttribute('title')).toBe('Faca / Canivete (Leve) · Corpo a corpo · RA+1');
+    expect(
+      within(hud).getByRole('button', { name: 'Atacar com Pistola / Revólver' }).textContent,
+    ).toBe('Pistola');
+    const botaoDaRajada = within(hud).getByRole('button', {
+      name: 'Atacar com Fuzil de assalto (Rajada)',
+    });
+    expect(botaoDaRajada.textContent).toBe('Fuzil · Rajada');
+    expect(botaoDaRajada.getAttribute('title')).toBe(
+      'Fuzil de assalto (Rajada) · Alcance médio · RA+3 · rajada +d6',
+    );
+  });
+
+  it('o orçamento do turno é texto, não botão', () => {
+    const { hud } = montar(combate(0));
+    expect(within(hud).getByText('Ação').closest('button')).toBeNull();
+    expect(within(hud).queryByRole('button', { name: /Movimento/ })).toBeNull();
   });
 
   it('os rituais abrem a janela de conjurar', () => {

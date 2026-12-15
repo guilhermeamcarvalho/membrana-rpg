@@ -21,6 +21,11 @@
 import {
   type ArmaOp2,
   type DadosInformados,
+  type ExtraDeTeste,
+  type TesteOp2,
+  comCondicao,
+  DT_DO_SONIFERO,
+  extrasDaArma,
   acertoAutomatico,
   alcanceDoAtaque,
   aplicarPenalidades,
@@ -64,6 +69,7 @@ import {
   vidaDoParticipante,
 } from './combate.ts';
 import {
+  automacaoLigada,
   conferirIgnorar,
   passarAVez,
   penalidadesDe,
@@ -80,7 +86,16 @@ const ehMestre = (ctx: Contexto) => podeConduzirMesa(ctx.quem, ctx.campanha);
 interface GastosDaRolagem {
   impeto?: boolean | undefined;
   habilidades?: string[] | undefined;
+  /** Dados que a arma dá ao ataque (o +d6 da rajada): não são gasto, vêm da regra. */
+  extras?: ExtraDeTeste[] | undefined;
 }
+
+/** Os dados a mais da regra, para o pedido do teste da ficha. */
+const comExtras = (g: GastosDaRolagem) => (g.extras?.length ? { extras: g.extras } : {});
+
+/** O teste da ameaça com os dados a mais da regra. */
+const comExtrasNoTeste = (teste: TesteOp2, g: GastosDaRolagem): TesteOp2 =>
+  g.extras?.length ? { ...teste, extras: [...teste.extras, ...g.extras] } : teste;
 
 const temGastos = (g: GastosDaRolagem) => g.impeto === true || (g.habilidades?.length ?? 0) > 0;
 
@@ -189,7 +204,7 @@ export function conferirDados(
     pelaRegra(() =>
       registrarTesteInformado(
         migrarFicha(noCaso.ficha),
-        { periciaId, dt: null, ...soOsGastos(gastos), ...comAs(penalidades) },
+        { periciaId, dt: null, ...soOsGastos(gastos), ...comExtras(gastos), ...comAs(penalidades) },
         relatoDos(dados),
       ),
     );
@@ -198,7 +213,10 @@ export function conferirDados(
   if (dados.falhaCritica) throw new Recusa('A ameaça não rola a tabela de falha crítica.');
   const ficha = p.ficha;
   if (ficha) {
-    const teste = aplicarPenalidades(testeDeAmeaca(ficha, periciaId, null), penalidades);
+    const teste = comExtrasNoTeste(
+      aplicarPenalidades(testeDeAmeaca(ficha, periciaId, null), penalidades),
+      gastos,
+    );
     pelaRegra(() => resolverTesteInformado(teste, dados.valores));
   }
   return dados;
@@ -233,7 +251,13 @@ export function rolar(
   if (p.personagemId && noCaso) {
     const personagemId = p.personagemId;
     const ficha = migrarFicha(noCaso.ficha);
-    const pedido = { periciaId, dt, ...soOsGastos(gastos), ...comAs(penalidades) };
+    const pedido = {
+      periciaId,
+      dt,
+      ...soOsGastos(gastos),
+      ...comExtras(gastos),
+      ...comAs(penalidades),
+    };
     const teste = pelaRegra(() => registrarTesteInformado(ficha, pedido, relatoDos(dados)));
     const registro = ctx.gravarTeste({
       personagemId,
@@ -254,7 +278,10 @@ export function rolar(
   // exigirQuePossaRolar já garantiu a ficha da ameaça.
   const ficha = p.ficha;
   if (!ficha) throw new Recusa(`${p.nome} não tem ficha para rolar.`);
-  const teste = aplicarPenalidades(testeDeAmeaca(ficha, periciaId, dt), penalidades);
+  const teste = comExtrasNoTeste(
+    aplicarPenalidades(testeDeAmeaca(ficha, periciaId, dt), penalidades),
+    gastos,
+  );
   const resultado = pelaRegra(() => resolverTesteInformado(teste, dados.valores));
   return { rolagem: rolagemDo(resultado, penalidades), eventos: [], testeId: null };
 }
@@ -339,7 +366,7 @@ function resolver(
     atacante,
     periciaDoAtaque,
     dtDoAtaque,
-    ataque,
+    { ...ataque, extras: extrasDaArma(ataque.arma) },
     dadosDoAtaque,
     ataque.penalidades ?? [],
   );
@@ -375,7 +402,10 @@ function resolver(
     automatico: ataque.automatico ?? false,
   });
   // A execução: acertar quem morria, com golpe corpo a corpo ou à queima-roupa, mata na hora.
-  const execucao = (ataque.execucao ?? false) && r.acertou && r.sofre === 'alvo';
+  const execucao =
+    (ataque.execucao ?? false) && !ataque.arma.sonifero && r.acertou && r.sofre === 'alvo';
+  // O dardo Sonífero que acerta não fere: o alvo faz o Vigor (combat.soniferoResist).
+  const sonifero = (ataque.arma.sonifero ?? false) && r.acertou && r.sofre === 'alvo';
   const sofreId = r.sofre === 'alvo' ? alvo.id : r.sofre === 'atacante' ? atacante.id : null;
   const sofreNome = r.sofre === 'alvo' ? alvo.nome : r.sofre === 'atacante' ? atacante.nome : null;
   const resolucao = {
@@ -405,6 +435,7 @@ function resolver(
     periciaDoAtaque: periciaDoAtaque === 'pontaria' ? 'pontaria' : 'luta',
     ...resolucao,
     sofreNome,
+    ...(sonifero && { sonifero: {} }),
   } satisfies Omit<UltimoAtaque, 'estado' | 'valorAplicado'>;
   const ultimo: UltimoAtaque =
     temDano && automatico
@@ -539,7 +570,14 @@ export const tratadoresDeAtaque: Tratadores = {
       ),
       ...penalidadesPeloAlvo(ctx, alvo, ehADistancia(arma), cmd.ignorarCondicoes),
     ];
-    const dados = conferirDados(ctx, atacante, periciaDoAtaque, gastos, cmd.dados, penalidades);
+    const dados = conferirDados(
+      ctx,
+      atacante,
+      periciaDoAtaque,
+      { ...gastos, extras: extrasDaArma(arma) },
+      cmd.dados,
+      penalidades,
+    );
     // A arma que gasta carga (Rajada) precisa de carga; ela sai no fim, quando nada mais recusa.
     const cargaDe =
       arma.consomeCarga && arma.itemId && atacante.personagemId
@@ -708,6 +746,48 @@ export const tratadoresDeAtaque: Tratadores = {
     // Passa como qualquer vez: o fim da rodada e o começo da vez seguinte (#237) vêm junto.
     eventos.push(...passarAVez(ctx, ctx.estado.combate ?? combate));
     return eventos;
+  },
+
+  'combat.soniferoResist'(ctx, cmd) {
+    const combate = exigirCombateAtivo(ctx);
+    const ultimo = combate.ultimoAtaque;
+    if (!ultimo || ultimo.ataqueId !== cmd.ataqueId || !ultimo.sonifero) {
+      throw new Recusa('Esse dardo não pede mais o Vigor.');
+    }
+    if (ultimo.sonifero.resistencia) throw new Recusa(`${ultimo.alvoNome} já fez o Vigor.`);
+    const alvo = comVidaDaFicha(ctx, participante(combate, ultimo.alvoId));
+    if (!controla(ctx, alvo)) throw new Recusa(`Quem rola é quem joga com ${alvo.nome}.`);
+
+    const eventos: EventoDaMesaSemSeq[] = [];
+    let resistencia: { passou: boolean; total: number | null };
+    if (cmd.dados) {
+      const dados = conferirDados(ctx, alvo, 'vigor', {}, cmd.dados);
+      const teste = rolar(ctx, alvo, 'vigor', DT_DO_SONIFERO, {}, dados);
+      eventos.push(...teste.eventos);
+      const v = teste.rolagem.veredito;
+      resistencia = { passou: v === 'sucesso' || v === 'critico', total: teste.rolagem.total };
+    } else {
+      // Sem os dados, só o mestre diz como foi (rolado fora do app).
+      if (cmd.passou === undefined || !ehMestre(ctx)) {
+        throw new Recusa(`Role o Vigor de ${alvo.nome} antes de mandar.`);
+      }
+      resistencia = { passou: cmd.passou, total: null };
+    }
+
+    // Falhou: dorme até o fim da cena (Inconsciente, até o mestre tirar). Passou: Exposto por 1
+    // rodada. No modo manual, as condições são etiquetas: o mestre põe à mão.
+    const atual = ctx.estado.combate ?? combate;
+    const condicao = resistencia.passou ? 'exposto' : 'inconsciente';
+    ctx.estado.combate = {
+      ...atual,
+      participantes: automacaoLigada(atual)
+        ? atual.participantes.map((p) =>
+            p.id === alvo.id ? comCondicao(p, condicao, atual.rodada) : p,
+          )
+        : atual.participantes,
+      ultimoAtaque: { ...ultimo, sonifero: { resistencia } },
+    };
+    return [...eventos, { type: 'combat.updated', combate: ctx.estado.combate }];
   },
 
   'combat.stabilize'(ctx, cmd) {

@@ -5,6 +5,7 @@ import { and, asc, desc, eq, inArray, isNull, max, ne, notInArray, or, sql } fro
 import {
   atributoDaPericia,
   esquemaFichaOp2,
+  esquemaMoldeDeArea,
   estadoVazioDaMesa,
   julgarTesteLivre,
   migrarFicha,
@@ -311,6 +312,10 @@ function semOMapa(salvo: Partial<EstadoDaMesa>): Partial<RestoDaMesa> {
   delete resto.passagens;
   delete resto.pistas;
   delete resto.comAlguem;
+  // Um molde de forma que saiu do app (a linha, que o livro não traz) não volta para o mapa.
+  if (resto.moldes) {
+    resto.moldes = resto.moldes.filter((m) => esquemaMoldeDeArea.safeParse(m.molde).success);
+  }
   return resto;
 }
 

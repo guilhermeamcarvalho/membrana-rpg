@@ -226,7 +226,9 @@ describe('itens no Escudo do mestre', () => {
     fireEvent.click(within(modal).getByLabelText('Tem cargas (usos, munição)'));
     fireEvent.change(within(modal).getByLabelText('Máximo'), { target: { value: '6' } });
     fireEvent.change(within(modal).getByLabelText('Agora'), { target: { value: '6' } });
-    fireEvent.change(within(modal).getByLabelText('Recarga'), { target: { value: 'municao' } });
+    fireEvent.change(within(modal).getByRole('combobox', { name: 'Recarga' }), {
+      target: { value: 'municao' },
+    });
     fireEvent.change(within(modal).getByLabelText('Proteção (redução de dano)'), {
       target: { value: '0' },
     });

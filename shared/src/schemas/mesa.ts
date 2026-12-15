@@ -105,7 +105,7 @@ const direcaoDoMolde = z
 /**
  * A forma de uma área de efeito no mapa, em pixels do mapa (o ponto) e quadrados (o tamanho).
  * Círculo: raio em volta de um ponto (explosivos: 3 quadrados). Cone: de um ponto para uma direção,
- * com ANGULO_DO_CONE de abertura (o livro só dá o comprimento). Linha: faixa com largura.
+ * com ANGULO_DO_CONE de abertura (o livro só dá o comprimento). Só as duas formas que o livro traz.
  */
 export const esquemaMoldeDeArea = z.discriminatedUnion('forma', [
   z.object({ forma: z.literal('circulo'), centro: esquemaPonto, raio: quadradosDoMolde }).strict(),
@@ -115,15 +115,6 @@ export const esquemaMoldeDeArea = z.discriminatedUnion('forma', [
       origem: esquemaPonto,
       direcao: direcaoDoMolde,
       comprimento: quadradosDoMolde,
-    })
-    .strict(),
-  z
-    .object({
-      forma: z.literal('linha'),
-      origem: esquemaPonto,
-      direcao: direcaoDoMolde,
-      comprimento: quadradosDoMolde,
-      largura: quadradosDoMolde,
     })
     .strict(),
 ]);
@@ -827,6 +818,15 @@ const combatAttackApply = comando('combat.attackApply', {
   valor: z.int().min(0).max(999).optional(),
 });
 const combatAttackCancel = comando('combat.attackCancel', { ataqueId: id });
+/**
+ * O Vigor DT 10 de quem o dardo Sonífero acertou (Cap. 3): com os dados do modal, ou, sem eles, o
+ * mestre diz se passou (rolado na mão).
+ */
+const combatSoniferoResist = comando('combat.soniferoResist', {
+  ataqueId: id,
+  dados: esquemaDadosInformados.optional(),
+  passou: z.boolean().optional(),
+});
 /** O mestre aplica um dano de fim de rodada sugerido (#237, modo assistido). */
 const combatOngoingApply = comando('combat.ongoingApply', { id });
 /** O mestre dispensa os danos de fim de rodada sugeridos (#237); com `id`, só aquele. */
@@ -984,6 +984,7 @@ export const esquemaComando = z.discriminatedUnion(
     combatAttackReact,
     combatAttackApply,
     combatAttackCancel,
+    combatSoniferoResist,
     combatOngoingApply,
     combatOngoingDismiss,
     ritualCast,
@@ -1503,6 +1504,11 @@ export interface UltimoAtaque extends ResolucaoNoCombate {
   sofreNome: string | null;
   estado: 'sem-dano' | 'esperando' | 'aplicado' | 'nao-aplicado' | 'descartado';
   valorAplicado?: number;
+  /**
+   * O dardo Sonífero acertou (Cap. 3): o alvo faz Vigor DT 10. Sem `resistencia`, esperando o
+   * teste; falhou, dorme (Inconsciente) até o fim da cena; passou, fica Exposto por 1 rodada.
+   */
+  sonifero?: { resistencia?: { passou: boolean; total: number | null } };
 }
 
 /** Uma iniciativa rolada: online (o servidor rolou os dois dados) ou informada (dados físicos). */

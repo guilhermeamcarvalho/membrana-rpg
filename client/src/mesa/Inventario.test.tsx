@@ -124,7 +124,7 @@ describe('aba Itens da mesa', () => {
     // Fora do combate, atacar não dá; o botão mostra o dano e o alcance.
     expect(
       within(acoesDe('Fuzil de assalto'))
-        .getByRole('button', { name: 'Rajada · RA+3 (Médio · 1 carga)' })
+        .getByRole('button', { name: 'Rajada · RA+3 (Médio · rajada +d6 · 1 carga)' })
         .hasAttribute('disabled'),
     ).toBe(true);
   });

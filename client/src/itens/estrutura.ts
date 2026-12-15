@@ -51,7 +51,7 @@ const nomeDaCondicao = (id: string) => CONDICOES_OP2.find((c) => c.id === id)?.n
 export function textoDaAcao(acao: AcaoDoItem): string {
   switch (acao.tipo) {
     case 'atacar':
-      return `${acao.nome} · ${acao.dano}, ${NOMES_DOS_ALCANCES[acao.alcance].toLowerCase()}`;
+      return `${acao.nome} · ${acao.dano ?? 'sem dano'}, ${NOMES_DOS_ALCANCES[acao.alcance].toLowerCase()}`;
     case 'curar':
       return acao.recurso === 'acordar'
         ? `${acao.nome} · acorda com 1 PV`
@@ -99,8 +99,13 @@ export function botaoDaAcao(acao: AcaoDoItem): { rotulo: string; detalhe: string
   switch (acao.tipo) {
     case 'atacar':
       return {
-        rotulo: `${acao.nome} · ${acao.dano}`,
-        detalhe: juntar(NOMES_DOS_ALCANCES[acao.alcance], carga),
+        rotulo: acao.dano ? `${acao.nome} · ${acao.dano}` : acao.nome,
+        detalhe: juntar(
+          NOMES_DOS_ALCANCES[acao.alcance],
+          acao.propriedades?.includes('sonifero') && 'Sonífero',
+          acao.rajada && 'rajada +d6',
+          carga,
+        ),
       };
     case 'curar':
       return {
