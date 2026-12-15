@@ -39,11 +39,36 @@ import { COR_DA_SAUDE, type VidaNoToken } from './vidaNoToken.ts';
 export const raioDoToken = (token: TokenNaMesa, celula: number) =>
   Math.max(4, (token.tamanho * celula) / 2 - 3);
 
-export type PaletaDeToken =
-  'rubi' | 'cobalto' | 'esmeralda' | 'ambar' | 'ametista' | 'cobre' | 'petroleo' | 'bronze';
+/** Como no site (box-shadow do .tok): fresta escura e aro colorido da mesma largura, por fora. */
+const aroDoToken = (raio: number) => Math.max(1.5, Math.min(2.5, raio * 0.1));
 
-const PALETAS_DE_ALIADO: readonly PaletaDeToken[] = ['cobalto', 'esmeralda', 'ambar', 'rubi'];
-const PALETAS_DE_NPC: readonly PaletaDeToken[] = ['cobre', 'petroleo', 'ametista', 'bronze'];
+/** A fonte da interface, lida do CSS (o Konva desenha fora dele). */
+function fonteDaInterface() {
+  return (
+    getComputedStyle(document.documentElement).getPropertyValue('--f-ui').trim() || 'sans-serif'
+  );
+}
+
+export const PALETAS_DE_TOKEN = [
+  'rosa',
+  'cobre',
+  'oliva',
+  'musgo',
+  'menta',
+  'petroleo',
+  'cobalto',
+  'pervinca',
+  'ametista',
+  'orquidea',
+] as const;
+
+export type PaletaDeToken = (typeof PALETAS_DE_TOKEN)[number];
+
+/** A cor de um token: o fundo do disco e o aro. Iguais enquanto houver cor livre. */
+export interface CorDoToken {
+  fundo: PaletaDeToken;
+  anel: PaletaDeToken;
+}
 
 function indiceDaChave(chave: string, total: number): number {
   let hash = 2166136261;
@@ -55,21 +80,47 @@ function indiceDaChave(chave: string, total: number): number {
 }
 
 /**
- * Escolhe uma paleta viva e determinística para cada token: o próprio jogador usa sempre rubi;
- * aliados e NPCs ganham tons distintos entre si sem mudar de cor entre sessões.
+ * Dá a cada token da mesa uma cor que nenhum outro usa, igual para todo mundo que olha a mesa.
+ * Cada token tem uma cor preferida (pelo personagem ou, no NPC, pelo próprio token) e, se ela já
+ * foi tomada, pega a próxima livre. Personagens escolhem primeiro, para a cor deles não mudar
+ * quando o mestre põe ou tira NPCs. Acabadas as cores puras, o fundo de uma vai com o aro de
+ * outra: a combinação continua única.
  */
-export function paletaDoToken(
-  token: Pick<TokenNaMesa, 'id' | 'nome' | 'personagemId'>,
-  meu: boolean,
-): PaletaDeToken {
-  if (meu) return 'rubi';
-  if (token.personagemId !== null) {
-    return (
-      PALETAS_DE_ALIADO[indiceDaChave(token.personagemId, PALETAS_DE_ALIADO.length)] ?? 'cobalto'
-    );
+export function coresDosTokens(
+  tokens: readonly Pick<TokenNaMesa, 'id' | 'personagemId'>[],
+): Map<string, CorDoToken> {
+  const total = PALETAS_DE_TOKEN.length;
+  const combinacoes: CorDoToken[] = [];
+  for (let i = 0; i < total; i += 1) {
+    const fundo = PALETAS_DE_TOKEN[i];
+    if (fundo) combinacoes.push({ fundo, anel: fundo });
   }
-  const chaveNpc = token.nome.trim().toLowerCase() || token.id;
-  return PALETAS_DE_NPC[indiceDaChave(chaveNpc, PALETAS_DE_NPC.length)] ?? 'cobre';
+  for (let passo = 1; passo < total; passo += 1) {
+    for (let i = 0; i < total; i += 1) {
+      const fundo = PALETAS_DE_TOKEN[i];
+      const anel = PALETAS_DE_TOKEN[(i + passo) % total];
+      if (fundo && anel) combinacoes.push({ fundo, anel });
+    }
+  }
+
+  const ordem = [
+    ...tokens.filter((t) => t.personagemId !== null),
+    ...tokens.filter((t) => t.personagemId === null),
+  ];
+  const usadas = new Set<number>();
+  const resultado = new Map<string, CorDoToken>();
+  for (const token of ordem) {
+    // Primeiro as cores puras; só quando todas estão tomadas, as combinações.
+    const faixa = usadas.size < total ? total : combinacoes.length;
+    let indice = indiceDaChave(token.personagemId ?? token.id, faixa);
+    for (let tentativas = 0; usadas.has(indice) && tentativas < faixa; tentativas += 1) {
+      indice = (indice + 1) % faixa;
+    }
+    usadas.add(indice);
+    const cor = combinacoes[indice % combinacoes.length];
+    if (cor) resultado.set(token.id, cor);
+  }
+  return resultado;
 }
 
 function TokenKonva({
@@ -84,8 +135,10 @@ function TokenKonva({
   arrastavel,
   eventos,
   vida,
+  cor,
 }: {
   vida?: VidaNoToken | undefined;
+  cor: CorDoToken;
   token: TokenNaMesa;
   celula: number;
   meu: boolean;
@@ -100,13 +153,12 @@ function TokenKonva({
   const imagem = useImagem(token.imagem);
   const c = cores();
   const raio = raioDoToken(token, celula);
-  const paleta = paletaDoToken(token, meu);
-  const claro = c[`tok-${paleta}-claro`];
-  const escuro = c[`tok-${paleta}-escuro`];
-  const anel = c[`tok-${paleta}-anel`];
+  const fundo = c[`tok-${cor.fundo}-fundo`];
+  const anel = meu ? c['red-hi'] : c[`tok-${cor.anel}-anel`];
   const lado = imagem ? Math.min(imagem.width, imagem.height) : 1;
   const escala = (raio * 2) / Math.max(1, lado);
-  const fonte = Math.max(8, raio * 0.6);
+  const fonte = Math.max(8, raio * 0.55);
+  const aro = aroDoToken(raio);
 
   return (
     <Group
@@ -118,15 +170,18 @@ function TokenKonva({
       {...eventos}
     >
       <Circle
-        y={Math.min(4, Math.max(1.5, raio * 0.12))}
-        radius={raio + 2}
+        y={Math.min(5, Math.max(1.5, raio * 0.14))}
+        radius={raio + aro * 2}
         fill={c['tok-sombra']}
+        shadowColor={c.black}
+        shadowBlur={Math.min(14, raio * 0.5)}
+        shadowOpacity={0.6}
         perfectDrawEnabled={false}
         listening={false}
       />
       {noTurno && (
         <Circle
-          radius={raio + 6}
+          radius={raio + aro * 2 + 4}
           fill={c['gold-a14']}
           stroke={c['map-ouro']}
           strokeWidth={3}
@@ -136,7 +191,7 @@ function TokenKonva({
       )}
       {emFoco && arrastavel && !selecionado && (
         <Circle
-          radius={raio + 3}
+          radius={raio + aro * 2 + 2}
           stroke={c['tok-hover']}
           strokeWidth={1.5}
           strokeScaleEnabled={false}
@@ -145,7 +200,7 @@ function TokenKonva({
       )}
       {selecionado && !comAlcas && (
         <Circle
-          radius={raio + 4}
+          radius={raio + aro * 2 + 3}
           stroke={c['red-hi']}
           strokeWidth={1.5}
           dash={[6, 4]}
@@ -153,11 +208,25 @@ function TokenKonva({
           listening={false}
         />
       )}
+      {/* Aro na cor do token (o meu, em --red-hi com brilho). Oculto: dourado tracejado. */}
       <Circle
-        radius={raio + 1.5}
-        stroke={c['tok-aro-escuro']}
-        strokeWidth={3}
-        strokeScaleEnabled={false}
+        radius={raio + aro * 1.5}
+        stroke={token.oculto ? c['map-ouro'] : anel}
+        strokeWidth={aro}
+        {...(token.oculto && { dash: [6, 4] })}
+        {...(meu &&
+          !token.oculto && {
+            shadowColor: c['red-hi-a70'],
+            shadowBlur: Math.min(18, raio * 0.7),
+            shadowOpacity: 1,
+          })}
+        perfectDrawEnabled={false}
+        listening={false}
+      />
+      <Circle
+        radius={raio + aro / 2}
+        stroke={c['tok-fresta']}
+        strokeWidth={aro}
         perfectDrawEnabled={false}
         listening={false}
       />
@@ -170,49 +239,9 @@ function TokenKonva({
               fillPatternScale: { x: escala, y: escala },
               fillPatternOffset: { x: imagem.width / 2, y: imagem.height / 2 },
             }
-          : {
-              fillRadialGradientStartPoint: { x: -raio * 0.32, y: -raio * 0.32 },
-              fillRadialGradientStartRadius: raio * 0.08,
-              fillRadialGradientEndPoint: { x: 0, y: 0 },
-              fillRadialGradientEndRadius: raio * 1.05,
-              fillRadialGradientColorStops: [0, claro, 1, escuro],
-            })}
-        stroke={anel}
-        strokeWidth={meu ? 3 : 2.5}
-        strokeScaleEnabled={false}
-        // Oculto: o mestre vê com o contorno dourado tracejado.
-        {...(token.oculto && { dash: [6, 4], stroke: c['map-ouro'] })}
+          : { fill: fundo })}
         perfectDrawEnabled={false}
       />
-      <Circle
-        radius={Math.max(1, raio - 1.2)}
-        fillLinearGradientStartPoint={{ x: -raio, y: -raio }}
-        fillLinearGradientEndPoint={{ x: raio, y: raio }}
-        fillLinearGradientColorStops={[
-          0,
-          c['tok-brilho-topo'],
-          0.45,
-          'transparent',
-          1,
-          c['tok-brilho-base'],
-        ]}
-        stroke={c['tok-brilho-aro']}
-        strokeWidth={1}
-        strokeScaleEnabled={false}
-        perfectDrawEnabled={false}
-        listening={false}
-      />
-      {!imagem && raio >= 14 && (
-        <Circle
-          radius={raio * 0.8}
-          stroke={c['tok-brilho-aro']}
-          strokeWidth={1}
-          opacity={0.6}
-          strokeScaleEnabled={false}
-          perfectDrawEnabled={false}
-          listening={false}
-        />
-      )}
       {!imagem && (
         <Text
           text={iniciais(token.nome)}
@@ -221,12 +250,9 @@ function TokenKonva({
           y={-fonte / 2}
           align="center"
           fontSize={fonte}
-          fontStyle="bold"
+          fontFamily={fonteDaInterface()}
+          fontStyle="900"
           fill={c.white}
-          shadowColor={c['black-a85']}
-          shadowBlur={3}
-          shadowOffsetY={1}
-          shadowOpacity={0.9}
           listening={false}
         />
       )}
@@ -249,7 +275,7 @@ function MarcaDaVida({ vida, raio }: { vida: VidaNoToken; raio: number }) {
     <>
       {vida.incapacitado && (
         <Circle
-          radius={raio + 3}
+          radius={raio + aroDoToken(raio) * 2 + 3}
           stroke={c['red-hi']}
           strokeWidth={2}
           dash={[4, 3]}
@@ -345,6 +371,7 @@ export function CamadaDeTokens({
   const alcas = useRef<Konva.Transformer>(null);
   const podeMandar = useMemo(() => criarLimitador(), []);
   const c = cores();
+  const corDe = useMemo(() => coresDosTokens(tokens), [tokens]);
   const celula = mapa.grade.celula;
   const emFoco = tokens.find((t) => t.id === sobre);
   const escolhido = tokens.find((t) => t.id === selecionado);
@@ -380,6 +407,7 @@ export function CamadaDeTokens({
             token={token}
             celula={celula}
             meu={token.donoId === meuId}
+            cor={corDe.get(token.id) ?? { fundo: 'rosa', anel: 'rosa' }}
             selecionado={selecionado === token.id}
             comAlcas={comAlcas?.id === token.id}
             emFoco={sobre === token.id}
