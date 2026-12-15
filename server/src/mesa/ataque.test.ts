@@ -617,7 +617,7 @@ describe('Ímpeto, habilidades e reações no ataque (#236)', () => {
     expect(m.fichaDaDavi().impeto).toBeLessThanOrEqual(1);
   });
 
-  it('cada reação conta para o alvo, sem limite, e zera quando chega a vez dele', () => {
+  it('uma reação por rodada: depois dela, o ataque vem sem reação até a rodada virar', () => {
     const m = montar();
     const atacar = () =>
       ok(
@@ -631,28 +631,40 @@ describe('Ímpeto, habilidades e reações no ataque (#236)', () => {
       );
     const reacoes = () =>
       m.mesa.estado.combate?.participantes.find((p) => p.id === 'p_davi')?.reacoes;
-    const reagir = (reacao: 'esquivar' | 'nenhuma') => {
-      const declarado = atacar();
-      const r = ok(
-        m.mesa.aplicar(m.bia, {
-          type: 'combat.attackReact',
-          ataqueId: ataqueId(declarado),
-          reacao,
-          ...(reacao === 'esquivar' && { dados: app(3, 3) }),
-        }),
-      );
-      const pendente = r.depois.combate?.ataque;
+    const cancelarPendente = () => {
+      const pendente = m.mesa.estado.combate?.ataque;
       if (pendente)
         ok(m.mesa.aplicar(m.ana, { type: 'combat.attackCancel', ataqueId: pendente.id }));
     };
-    reagir('esquivar');
-    reagir('esquivar');
-    reagir('nenhuma');
-    expect(reacoes()).toBe(2);
+
+    // A primeira esquiva gasta a reação da rodada.
+    const primeiro = atacar();
+    expect(primeiro.depois.combate?.ataque?.reacoes).toContain('esquivar');
+    ok(
+      m.mesa.aplicar(m.bia, {
+        type: 'combat.attackReact',
+        ataqueId: ataqueId(primeiro),
+        reacao: 'esquivar',
+        dados: app(3, 3),
+      }),
+    );
+    cancelarPendente();
+    expect(reacoes()).toBe(1);
+
+    // O segundo ataque na mesma rodada já vem sem reação: resolve contra DT 7, sem esperar o alvo.
+    atacar();
+    const pendente = m.mesa.estado.combate?.ataque;
+    expect(pendente?.reacoes).toEqual(['nenhuma']);
+    expect(pendente?.fase).toBe('resolvido');
+    cancelarPendente();
+    expect(reacoes()).toBe(1);
+
+    // A vez do Zumbi não devolve nada; a rodada nova devolve a reação.
     ok(m.mesa.aplicar(m.ana, { type: 'combat.nextTurn' }));
-    expect(reacoes()).toBe(2);
+    expect(reacoes()).toBe(1);
     ok(m.mesa.aplicar(m.ana, { type: 'combat.nextTurn' }));
     expect(reacoes()).toBeUndefined();
+    expect(atacar().depois.combate?.ataque?.reacoes).toContain('esquivar');
   });
 });
 
@@ -949,14 +961,9 @@ describe('o último ataque fica no combate, para o cartão do resultado', () => 
       estado: 'sem-dano',
     });
 
+    // O Zumbi já esquivou nesta rodada: o segundo ataque resolve na hora, sem reação.
     const outro = ok(mesa.aplicar(ana, { ...daviAtacaOZumbi, dados: app(8, 8) }));
-    ok(
-      mesa.aplicar(ana, {
-        type: 'combat.attackReact',
-        ataqueId: ataqueId(outro),
-        reacao: 'nenhuma',
-      }),
-    );
+    expect(outro.depois.combate?.ataque?.fase).toBe('resolvido');
     const descartado = ok(
       mesa.aplicar(ana, { type: 'combat.attackCancel', ataqueId: ataqueId(outro) }),
     );

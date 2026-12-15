@@ -332,14 +332,13 @@ export function comecarCombate(
   ];
 }
 
-/** Começa a vez do participante da vez: as reações dele voltam a contar do zero (#236). */
-function comecarVez(combate: EstadoDoCombate): EstadoDoCombate {
-  const daVez = combate.participantes[combate.turnoIndex];
-  if (daVez?.reacoes === undefined) return combate;
+/** A rodada virou: a reação de cada um volta (Cap. 4, "Começo do combate", 3). */
+function devolverReacoes(combate: EstadoDoCombate): EstadoDoCombate {
+  if (combate.participantes.every((p) => p.reacoes === undefined)) return combate;
   return {
     ...combate,
     participantes: combate.participantes.map((p) => {
-      if (p.id !== daVez.id) return p;
+      if (p.reacoes === undefined) return p;
       const zerado = { ...p };
       delete zerado.reacoes;
       return zerado;
@@ -349,8 +348,8 @@ function comecarVez(combate: EstadoDoCombate): EstadoDoCombate {
 
 /**
  * Avança para o próximo turno (pulando incapacitados se houver outros aptos). Turno novo,
- * orçamento novo: a ação importante e o movimento voltam (turno.ts), e as reações de quem
- * começa a vez também.
+ * orçamento novo: a ação importante e o movimento voltam (turno.ts); rodada nova, a reação de
+ * todos também.
  */
 export function avancarTurno(combate: EstadoDoCombate): {
   combate: EstadoDoCombate;
@@ -373,10 +372,8 @@ export function avancarTurno(combate: EstadoDoCombate): {
     if (!algumAtivo || !daVez || !perdeAVez(daVez)) break;
   }
 
-  return {
-    combate: comecarVez({ ...combate, rodada, turnoIndex: idx, turno: TURNO_NOVO }),
-    mudouRodada,
-  };
+  const seguinte: EstadoDoCombate = { ...combate, rodada, turnoIndex: idx, turno: TURNO_NOVO };
+  return { combate: mudouRodada ? devolverReacoes(seguinte) : seguinte, mudouRodada };
 }
 
 /** Volta para o turno anterior (decrementando rodada se passar do índice 0, mínimo 1). */

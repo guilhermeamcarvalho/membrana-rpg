@@ -1,7 +1,7 @@
 // A HUD do turno (issue 236): o painel na base da mesa durante o combate, em duas faixas. Em cima,
-// quem age e o que resta do turno (Ação, Movimento, Reações), com "Encerrar turno" sempre à direita;
+// quem age e o que resta do turno (Ação, Movimento, Reação: uma por rodada), com "Encerrar turno" sempre à direita;
 // embaixo, os ataques (o desarmado por último) e, depois do divisor, os rituais e o Ímpeto. Fora
-// da vez, só a faixa de cima, com as reações. Para o mestre, na vez de uma ameaça, os golpes da ficha dela e
+// da vez, só a faixa de cima, com a reação. Para o mestre, na vez de uma ameaça, os golpes da ficha dela e
 // "Próximo turno". Clicar numa arma entra na mira: o próximo clique no mapa escolhe o alvo
 // (`participanteNoPonto`, ligado pela mesa ao palco) e abre o ataque já preenchido.
 import { useState, type ReactNode } from 'react';
@@ -259,9 +259,9 @@ export function HudCombate({
   }
   if (!mestre) {
     estados.push(
-      <span key="reacoes" className="hud-estado">
-        Reações {p.reacoes ?? 0}
-      </span>,
+      <Estado key="reacao" disponivel={(p.reacoes ?? 0) === 0}>
+        {(p.reacoes ?? 0) === 0 ? 'Reação' : 'Reação usada'}
+      </Estado>,
     );
   }
 
