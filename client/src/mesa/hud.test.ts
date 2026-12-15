@@ -5,6 +5,7 @@ import {
   TURNO_NOVO,
   type ArmaOp2,
   type EstadoDoCombate,
+  type FichaOp2,
   type ParticipanteDoCombate,
   type TokenNaMesa,
 } from '@membrana/shared';
@@ -12,8 +13,10 @@ import {
   alcanceDoMovimento,
   armaDaMira,
   ataquePeloToken,
+  cargaDaArma,
   dicaDaArma,
   iconeDaArma,
+  motivoNaMira,
   movimentoRestante,
   nomesCurtos,
   participanteNoPonto,
@@ -102,17 +105,29 @@ describe('atacar pelo menu do token (issue 244)', () => {
     expect(ataquePeloToken(combate(0), zumbi, jogador)).toEqual({
       atacanteId: 'p_davi',
       alvoId: 'p_zumbi',
+      motivo: null,
     });
   });
 
-  it('fora da vez, com ataque em andamento, no modo manual ou no próprio token: não', () => {
-    expect(ataquePeloToken(combate(1), zumbi, jogador)).toBeNull();
-    expect(
-      ataquePeloToken({ ...combate(0), ataque: { id: 'a' } as never }, zumbi, jogador),
-    ).toBeNull();
-    expect(ataquePeloToken({ ...combate(0), modoAutomacao: 'manual' }, zumbi, jogador)).toBeNull();
+  it('quando não dá para atacar, o menu ainda oferece, com o motivo para avisar', () => {
+    const motivo = (c: EstadoDoCombate) => ataquePeloToken(c, zumbi, jogador)?.motivo;
+    expect(motivo(combate(1))).toBe('Só dá para atacar na sua vez.');
+    expect(motivo({ ...combate(0), ataque: { id: 'a' } as never })).toBe(
+      'Há um ataque esperando resolução: termine-o antes.',
+    );
+    expect(motivo({ ...combate(0), modoAutomacao: 'manual' })).toBe(
+      'O combate está no modo manual: role e aplique o dano à mão.',
+    );
+    expect(motivo({ ...combate(0), turno: { acaoImportante: true, inicio: null } })).toBe(
+      'Você já usou a ação importante deste turno. Mova-se ou encerre o turno.',
+    );
+  });
+
+  it('sem HUD, no próprio token ou num token fora do combate: o menu não oferece', () => {
     expect(ataquePeloToken(combate(0), token('tok_davi', 25), jogador)).toBeNull();
     expect(ataquePeloToken(combate(0), token('tok_solto', 300), jogador)).toBeNull();
+    const estranho = { mestre: false, meuId: 'usr_x', meuPersonagemId: null };
+    expect(ataquePeloToken(combate(0), zumbi, estranho)).toBeNull();
   });
 
   it('o mestre ataca pela ameaça da vez', () => {
@@ -120,7 +135,55 @@ describe('atacar pelo menu do token (issue 244)', () => {
     expect(ataquePeloToken(combate(1), token('tok_davi', 25), mestre)).toEqual({
       atacanteId: 'p_zumbi',
       alvoId: 'p_davi',
+      motivo: null,
     });
+  });
+});
+
+describe('o motivo ao escolher o alvo na mira', () => {
+  const fuzil: ArmaOp2 = {
+    nome: 'Fuzil (Rajada)',
+    base: 'RA',
+    bonus: 3,
+    alcance: 'medio',
+    quadrados: 1,
+    dispersa: false,
+    itemId: 'itm_fuzil',
+    consomeCarga: true,
+  };
+  const armado: ParticipanteDoCombate = { ...P, armas: [DESARMADO, fuzil] };
+  const ficha = (atual: number) =>
+    ({
+      itens: [{ id: 'itm_fuzil', nome: 'Fuzil de assalto', cargas: { atual, maxima: 1 } }],
+    }) as unknown as FichaOp2;
+  const c = { ...combate(0), participantes: [armado, ZUMBI] };
+  const tokens = [token('tok_davi', 25), token('tok_z', 225)];
+  const quem = { mestre: false, ficha: ficha(1) };
+
+  it('cargaDaArma lê a carga do item na ficha; arma que não gasta carga não tem', () => {
+    expect(cargaDaArma(fuzil, ficha(0))).toEqual({ nome: 'Fuzil de assalto', atual: 0 });
+    expect(cargaDaArma(DESARMADO, ficha(0))).toBeNull();
+    expect(cargaDaArma(fuzil, null)).toBeNull();
+    expect(cargaDaArma({ ...fuzil, itemId: 'itm_outro' }, ficha(0))).toBeNull();
+  });
+
+  it('dá para atacar: nulo; o desarmado longe e o fuzil sem carga dizem o porquê', () => {
+    const mira = (indice: number) =>
+      ({ atacanteId: 'p_davi', arma: { tipo: 'arma', indice } }) as const;
+    expect(motivoNaMira(c, tokens, 50, mira(1), ZUMBI, quem)).toBeNull();
+    expect(motivoNaMira(c, tokens, 50, mira(0), ZUMBI, quem)).toBe(
+      'Zumbi está fora do alcance de Desarmado (4 quadrados).',
+    );
+    expect(motivoNaMira(c, tokens, 50, mira(1), ZUMBI, { ...quem, ficha: ficha(0) })).toBe(
+      'Fuzil de assalto está sem carga: recarregue antes.',
+    );
+  });
+
+  it('sem o mapa ou sem os tokens, o alcance não é conferido; sem atacante, nada a dizer', () => {
+    const mira = { atacanteId: 'p_davi', arma: { tipo: 'arma', indice: 0 } } as const;
+    expect(motivoNaMira(c, [], 50, mira, ZUMBI, quem)).toBeNull();
+    expect(motivoNaMira(c, tokens, 0, mira, ZUMBI, quem)).toBeNull();
+    expect(motivoNaMira(c, tokens, 50, { ...mira, atacanteId: 'p_x' }, ZUMBI, quem)).toBeNull();
   });
 });
 

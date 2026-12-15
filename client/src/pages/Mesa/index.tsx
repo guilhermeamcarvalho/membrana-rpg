@@ -80,7 +80,7 @@ import { useFichaDoPersonagem } from '../../mesa/useFichaDoPersonagem.ts';
 import { useReacaoAoAtaque } from '../../mesa/useReacaoAoAtaque.ts';
 import { CartaoDoAtaque } from '../../mesa/CartaoDoAtaque.tsx';
 import { CartaoDaArea, ModalDoMolde, ModalResolverArea } from '../../mesa/Area.tsx';
-import { armaDaMira, ataquePeloToken, participanteNoPonto } from '../../mesa/hud.ts';
+import { armaDaMira, ataquePeloToken, motivoNaMira, participanteNoPonto } from '../../mesa/hud.ts';
 import { useDesfazer } from '../../mesa/useDesfazer.ts';
 import { vidaPorToken } from '../../mesa/vidaNoToken.ts';
 import { useAmeacasDoEscudo } from '../../mesa/ameacas.ts';
@@ -1443,7 +1443,26 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                                 comMapaPalco.mapa.grade.celula,
                                 miraAtiva.atacanteId,
                               );
-                              if (alvo) setMira({ ...miraAtiva, alvoId: alvo.id });
+                              if (!alvo) return;
+                              // Não dá para atacar esse alvo (fora do alcance, já morto, sem
+                              // carga…): avisa no canto e a mira continua, para escolher outro.
+                              const motivo = motivoNaMira(
+                                combate,
+                                comMapaPalco.tokens,
+                                comMapaPalco.mapa.grade.celula,
+                                miraAtiva,
+                                alvo,
+                                { mestre, ficha: minhaFicha },
+                              );
+                              if (motivo) {
+                                avisos.show({
+                                  type: 'warn',
+                                  title: 'Não dá para atacar',
+                                  text: motivo,
+                                });
+                                return;
+                              }
+                              setMira({ ...miraAtiva, alvoId: alvo.id });
                             }
                           : null
               }
@@ -1557,7 +1576,17 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               aoAtacarToken={(token) => {
                 const ataque =
                   combate && ataquePeloToken(combate, token, { mestre, meuId, meuPersonagemId });
-                if (ataque) setMira({ ...ataque, arma: { tipo: 'escolher' }, impeto: false });
+                if (!ataque) return;
+                if (ataque.motivo) {
+                  avisos.show({ type: 'warn', title: 'Não dá para atacar', text: ataque.motivo });
+                  return;
+                }
+                setMira({
+                  atacanteId: ataque.atacanteId,
+                  alvoId: ataque.alvoId,
+                  arma: { tipo: 'escolher' },
+                  impeto: false,
+                });
               }}
               {...(mestre && { aoTrazerGrupo: (ponto: Ponto) => void trazerGrupo(ponto) })}
               salaHoverId={aberta?.id === 'salas' ? salaHoverId : null}
