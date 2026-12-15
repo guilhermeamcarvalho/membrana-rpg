@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { DESARMADO, type ArmaOp2 } from '../regras/op2/ataque.ts';
+import type { EstadoDoCombate, ParticipanteDoCombate } from '../schemas/mesa.ts';
+import { motivoParaNaoAtacar } from './atacar.ts';
+
+const DAVI: ParticipanteDoCombate = {
+  id: 'p_davi',
+  tipo: 'jogador',
+  nome: 'Davi',
+  tokenId: 'tok_davi',
+  donoId: 'usr_bia',
+  personagemId: 'chr_davi',
+  iniciativa: 12,
+  oculto: false,
+  incapacitado: false,
+  condicoes: [],
+};
+const ZUMBI: ParticipanteDoCombate = {
+  ...DAVI,
+  id: 'p_zumbi',
+  tipo: 'npc',
+  nome: 'Zumbi',
+  tokenId: 'tok_z',
+  donoId: null,
+  personagemId: null,
+};
+const PISTOLA: ArmaOp2 = { ...DESARMADO, nome: 'Pistola', base: 'RA', bonus: 3, alcance: 'curto' };
+
+const combate = (extra: Partial<EstadoDoCombate> = {}): EstadoDoCombate => ({
+  ativo: true,
+  rodada: 1,
+  turnoIndex: 0,
+  participantes: [DAVI, ZUMBI],
+  turno: { acaoImportante: false, inicio: null },
+  ...extra,
+});
+
+const jogador = (extra: Partial<Parameters<typeof motivoParaNaoAtacar>[0]> = {}) =>
+  motivoParaNaoAtacar({ combate: combate(), atacante: DAVI, mestre: false, ...extra });
+
+describe('motivoParaNaoAtacar: o porquê antes de abrir o ataque', () => {
+  it('na vez, com a ação livre e o alvo ao alcance: dá para atacar', () => {
+    expect(jogador()).toBeNull();
+    expect(jogador({ alvo: ZUMBI, arma: PISTOLA, distancia: 4 })).toBeNull();
+    // Sem mapa (distância nula), o alcance não é conferido.
+    expect(jogador({ alvo: ZUMBI, arma: PISTOLA, distancia: null })).toBeNull();
+    expect(jogador({ carga: { nome: 'Fuzil', atual: 1 } })).toBeNull();
+  });
+
+  it('o combate trava: modo manual, ataque em andamento, atacante incapacitado', () => {
+    expect(jogador({ combate: combate({ modoAutomacao: 'manual' }) })).toBe(
+      'O combate está no modo manual: role e aplique o dano à mão.',
+    );
+    expect(
+      jogador({
+        combate: combate({ ataque: { id: 'atq' } as NonNullable<EstadoDoCombate['ataque']> }),
+      }),
+    ).toBe('Há um ataque esperando resolução: termine-o antes.');
+    expect(jogador({ atacante: { ...DAVI, incapacitado: true } })).toBe('Davi está incapacitado.');
+  });
+
+  it('o turno trava o jogador: fora da vez, ação já usada, Inconsciente, Lento que andou', () => {
+    expect(jogador({ combate: combate({ turnoIndex: 1 }) })).toBe('Só dá para atacar na sua vez.');
+    expect(jogador({ combate: combate({ turno: { acaoImportante: true, inicio: null } }) })).toBe(
+      'Você já usou a ação importante deste turno. Mova-se ou encerre o turno.',
+    );
+    expect(jogador({ atacante: { ...DAVI, condicoes: ['inconsciente'] } })).toBe(
+      'Davi está Inconsciente: não age.',
+    );
+    const andou = combate({ turno: { acaoImportante: false, inicio: { x: 0, y: 0 } } });
+    expect(jogador({ combate: andou, atacante: { ...DAVI, condicoes: ['lento'] } })).toBe(
+      'Lento: quem andou neste turno não usa a ação importante.',
+    );
+    // Lento que ainda não andou ataca.
+    expect(jogador({ atacante: { ...DAVI, condicoes: ['lento'] } })).toBeNull();
+  });
+
+  it('o mestre ataca pela ameaça sem esperar vez nem gastar a ação', () => {
+    const daVez = combate({ turnoIndex: 1, turno: { acaoImportante: true, inicio: null } });
+    expect(motivoParaNaoAtacar({ combate: daVez, atacante: ZUMBI, mestre: true })).toBeNull();
+  });
+
+  it('um participante sem personagem não gasta a ação importante', () => {
+    const semPersonagem = { ...DAVI, personagemId: null };
+    const usada = combate({
+      participantes: [semPersonagem, ZUMBI],
+      turno: { acaoImportante: true, inicio: null },
+    });
+    expect(jogador({ combate: usada, atacante: semPersonagem })).toBeNull();
+  });
+
+  it('o alvo trava: o próprio atacante ou já morto', () => {
+    expect(jogador({ alvo: DAVI })).toBe('Escolha outro alvo.');
+    expect(jogador({ alvo: { ...ZUMBI, morto: true } })).toBe('Zumbi já morreu.');
+  });
+
+  it('fora do alcance da arma, com a distância arredondada como o servidor', () => {
+    expect(jogador({ alvo: ZUMBI, arma: PISTOLA, distancia: 8.04 })).toBe(
+      'Zumbi está fora do alcance de Pistola (8 quadrados).',
+    );
+    expect(jogador({ alvo: ZUMBI, arma: DESARMADO, distancia: 3.25 })).toBe(
+      'Zumbi está fora do alcance de Desarmado (3,3 quadrados).',
+    );
+  });
+
+  it('a arma que gasta carga, sem carga', () => {
+    expect(jogador({ carga: { nome: 'Fuzil de assalto', atual: 0 } })).toBe(
+      'Fuzil de assalto está sem carga: recarregue antes.',
+    );
+  });
+});

@@ -6,10 +6,12 @@ import {
   DESARMADO,
   FOLGA_DO_MOVIMENTO,
   MOVIMENTO_POR_TURNO,
+  motivoParaNaoAtacar,
   travasDoTurno,
   TURNO_NOVO,
   type ArmaOp2,
   type EstadoDoCombate,
+  type FichaOp2,
   type ParticipanteDoCombate,
   type Ponto,
   type TokenNaMesa,
@@ -116,19 +118,65 @@ export function quemAHudConduz(
 
 /**
  * "Atacar este alvo" no menu do token (issue 244): quem a HUD conduz ataca o participante desse
- * token, se pode agora (na vez, sem ataque em andamento, fora do modo manual). Nulo: não oferece.
+ * token. Nulo (o menu não oferece): sem HUD, token fora do combate ou o próprio token. Com
+ * `motivo`, não dá para atacar agora (fora da vez, ação já usada…): o menu avisa em vez de abrir.
  */
 export function ataquePeloToken(
   combate: EstadoDoCombate,
   token: Pick<TokenNaMesa, 'id'>,
   quem: { mestre: boolean; meuId: string; meuPersonagemId: string | null },
-): { atacanteId: string; alvoId: string } | null {
+): { atacanteId: string; alvoId: string; motivo: string | null } | null {
   const conduz = quemAHudConduz(combate, quem);
-  if (!conduz?.naVez || conduz.participante.incapacitado) return null;
-  if (combate.ataque || combate.modoAutomacao === 'manual') return null;
+  if (!conduz) return null;
   const alvo = combate.participantes.find((p) => p.tokenId === token.id);
   if (!alvo || alvo.id === conduz.participante.id) return null;
-  return { atacanteId: conduz.participante.id, alvoId: alvo.id };
+  const motivo = motivoParaNaoAtacar({
+    combate,
+    atacante: conduz.participante,
+    mestre: quem.mestre,
+    alvo,
+  });
+  return { atacanteId: conduz.participante.id, alvoId: alvo.id, motivo };
+}
+
+/** O item de onde a arma tira carga (Rajada, dardos), lido da ficha; nulo se ela não gasta carga. */
+export function cargaDaArma(
+  arma: ArmaOp2 | null,
+  ficha: FichaOp2 | null,
+): { nome: string; atual: number } | null {
+  if (!arma?.consomeCarga || !arma.itemId || !ficha) return null;
+  const item = ficha.itens.find((i) => i.id === arma.itemId);
+  return item?.cargas ? { nome: item.nome, atual: item.cargas.atual } : null;
+}
+
+/**
+ * Clicou num alvo com a mira: dá para atacar? O motivo (fora do alcance, alvo morto, sem carga…)
+ * vira aviso e a mira continua, para escolher outro; `null` abre o ataque.
+ */
+export function motivoNaMira(
+  combate: EstadoDoCombate,
+  tokens: readonly TokenNaMesa[],
+  celula: number,
+  mira: { atacanteId: string; arma: ArmaDaMira },
+  alvo: ParticipanteDoCombate,
+  quem: { mestre: boolean; ficha: FichaOp2 | null },
+): string | null {
+  const atacante = combate.participantes.find((p) => p.id === mira.atacanteId);
+  if (!atacante) return null;
+  const arma = armaDaMira(mira.arma, atacante);
+  const de = tokens.find((t) => t.id === atacante.tokenId);
+  const para = tokens.find((t) => t.id === alvo.tokenId);
+  const distancia =
+    de && para && celula > 0 ? Math.hypot(para.x - de.x, para.y - de.y) / celula : null;
+  return motivoParaNaoAtacar({
+    combate,
+    atacante,
+    mestre: quem.mestre,
+    alvo,
+    arma,
+    distancia,
+    carga: cargaDaArma(arma, quem.ficha),
+  });
 }
 
 /**

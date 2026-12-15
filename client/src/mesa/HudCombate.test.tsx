@@ -206,14 +206,28 @@ describe('HUD do jogador (issue 236)', () => {
     expect(within(hud).queryByRole('button', { name: 'Encerrar turno' })).toBeNull();
   });
 
-  it('com um ataque em andamento, as armas esperam', () => {
-    const { hud } = montar(
+  it('com um ataque em andamento, as armas esperam: o clique avisa o porquê e não mira', async () => {
+    const { aoMirar, hud } = montar(
       combate(0, { ataque: { id: 'atq_1' } as NonNullable<EstadoDoCombate['ataque']> }),
     );
-    expect(within(hud).getByRole('button', { name: 'Atacar com Faca' })).toHaveProperty(
-      'disabled',
-      true,
-    );
+    const faca = within(hud).getByRole('button', { name: 'Atacar com Faca' });
+    expect(faca.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(faca);
+    expect(aoMirar).not.toHaveBeenCalled();
+    expect(await screen.findByText('Não dá para atacar')).toBeTruthy();
+    expect(screen.getByText('Há um ataque esperando resolução: termine-o antes.')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('com a ação importante já usada, o desarmado também avisa', async () => {
+    const { aoMirar, hud } = montar(combate(0, { turno: { acaoImportante: true, inicio: null } }));
+    fireEvent.click(within(hud).getByRole('button', { name: 'Ataque desarmado' }));
+    expect(aoMirar).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText(
+        'Você já usou a ação importante deste turno. Mova-se ou encerre o turno.',
+      ),
+    ).toBeTruthy();
   });
 
   it('mirando: a dica e o cancelar; com o alvo escolhido, abre o ataque já preenchido', () => {

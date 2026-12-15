@@ -9,6 +9,7 @@ import {
   armaDoGolpe,
   DESARMADO,
   maximoDaBarraDePerfil,
+  motivoParaNaoAtacar,
   MOVIMENTO_POR_TURNO,
   recursoDoPerfil,
   temImpeto,
@@ -22,7 +23,14 @@ import {
 } from '@membrana/shared';
 import { Button, cx, Icon, useToast } from '../ui/index.ts';
 import { ModalAtaque } from './Ataque.tsx';
-import { dicaDaArma, iconeDaArma, movimentoRestante, nomesCurtos, quemAHudConduz } from './hud.ts';
+import {
+  cargaDaArma,
+  dicaDaArma,
+  iconeDaArma,
+  movimentoRestante,
+  nomesCurtos,
+  quemAHudConduz,
+} from './hud.ts';
 import { JanelaDeRituais } from './Rituais.tsx';
 
 /**
@@ -83,8 +91,6 @@ export function HudCombate({
 
   const turno = combate.turno ?? TURNO_NOVO;
   const token = tokens.find((t) => t.id === p.tokenId);
-  const podeAtacar =
-    naVez && !p.incapacitado && !combate.ataque && combate.modoAutomacao !== 'manual';
   const comImpeto = !mestre && ficha !== null && temImpeto(ficha);
   const golpes = p.ficha?.golpes ?? [];
   const armas = mestre ? [] : (p.armas ?? []);
@@ -92,6 +98,20 @@ export function HudCombate({
   async function mandar(comando: ComandoDaMesa, titulo: string) {
     const r = await enviar(comando);
     if (!r.ok) avisos.show({ type: 'err', title: titulo, text: r.motivo });
+  }
+
+  // Quando não dá para atacar (fora da vez, ação já usada, sem carga…), o botão fica esmaecido e
+  // o clique avisa o porquê no canto, sem abrir a mira nem o ataque.
+  const motivoDe = (arma: ArmaOp2 | null) =>
+    motivoParaNaoAtacar({ combate, atacante: p, mestre, arma, carga: cargaDaArma(arma, ficha) });
+
+  function tentar(arma: ArmaOp2 | null, alvo: ArmaDaMira) {
+    const motivo = motivoDe(arma);
+    if (motivo) {
+      avisos.show({ type: 'warn', title: 'Não dá para atacar', text: motivo });
+      return;
+    }
+    mirar(alvo);
   }
 
   function mirar(arma: ArmaDaMira) {
@@ -123,9 +143,9 @@ export function HudCombate({
       icon={<Icon name={iconeDaArma(arma)} size="sm" />}
       aria-label={`Atacar com ${arma.nome}`}
       title={dicaDaArma(arma)}
-      disabled={!podeAtacar}
+      aria-disabled={motivoDe(arma) !== null || undefined}
       onClick={() => {
-        mirar(alvo);
+        tentar(arma, alvo);
       }}
     >
       {curto}
@@ -157,9 +177,9 @@ export function HudCombate({
         size="sm"
         variant="secondary"
         icon={<Icon name="target" size="sm" />}
-        disabled={!podeAtacar}
+        aria-disabled={motivoDe(null) !== null || undefined}
         onClick={() => {
-          mirar({ tipo: 'outra' });
+          tentar(null, { tipo: 'outra' });
         }}
       >
         Atacar
@@ -175,9 +195,9 @@ export function HudCombate({
         icon={<Icon name="punho" size="sm" />}
         aria-label="Ataque desarmado"
         title="Ataque desarmado · Corpo a corpo · RB"
-        disabled={!podeAtacar}
+        aria-disabled={motivoDe(DESARMADO) !== null || undefined}
         onClick={() => {
-          mirar({ tipo: 'arma', indice: desarmado });
+          tentar(DESARMADO, { tipo: 'arma', indice: desarmado });
         }}
       />,
     );
