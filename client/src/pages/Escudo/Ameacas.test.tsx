@@ -18,7 +18,6 @@ const FICHA_AMEACA: FichaDeAmeaca = {
   vigor: 'd8',
   disciplina: 'd6',
   pvMax: 24,
-  pdMax: 16,
   rd: 1,
   ataques: 'Garras (Luta · dano 6)',
 };

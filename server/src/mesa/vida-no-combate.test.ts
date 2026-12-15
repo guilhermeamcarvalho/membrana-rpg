@@ -56,6 +56,7 @@ function montar() {
       incapacitado: false,
       condicoes: [],
       ameacaId: 'blk_zumbi',
+      // Cliente antigo ainda manda PD de ameaça: o servidor descarta (NPCs não têm PD).
       pv: 12,
       pvMax: 12,
       pd: 4,
@@ -104,6 +105,25 @@ describe('PV e PD no combate', () => {
     const { mesa } = montar();
     const davi = mesa.estado.combate?.participantes.find((p) => p.id === 'p_davi');
     expect(davi).toMatchObject({ pv: 17, pvMax: 17, pd: 11, pdMax: 13 });
+  });
+
+  it('ameaça não tem PD (Cap. 8): o PD que vier some, e dano ou cura de PD é recusado', () => {
+    const { mesa, ana } = montar();
+    const zumbi = mesa.estado.combate?.participantes.find((p) => p.id === 'p_zumbi');
+    expect(zumbi).toMatchObject({ pv: 12, pvMax: 12 });
+    expect(zumbi).not.toHaveProperty('pd');
+    expect(zumbi).not.toHaveProperty('pdMax');
+    for (const type of ['combat.applyDamage', 'combat.applyHeal'] as const) {
+      expect(
+        motivo(mesa.aplicar(ana, { type, participanteId: 'p_zumbi', valor: 2, tipo: 'pd' })),
+      ).toMatch(/NPCs não têm PD.*Disciplina/);
+    }
+    // O PV segue valendo e o PD não volta depois do ajuste.
+    const r = ok(
+      mesa.aplicar(ana, { type: 'combat.applyDamage', participanteId: 'p_zumbi', valor: 2 }),
+    );
+    expect(participante(r, 'p_zumbi')).toMatchObject({ pv: 10 });
+    expect(participante(r, 'p_zumbi')).not.toHaveProperty('pd');
   });
 
   it('só o mestre aplica dano; ameaça desconta no combate, sem passar de 0', () => {

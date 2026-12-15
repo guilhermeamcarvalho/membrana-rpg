@@ -36,7 +36,6 @@ const PRESETS_PATAMAR: Record<'capanga' | 'tenente' | 'chefe', FichaDeAmeaca> = 
     vigor: 'd6',
     disciplina: 'd4',
     pvMax: 8,
-    pdMax: 0,
     rd: 0,
     ataques: 'Luta d6 · dano RA+1 ou RA+2 · Presença DT 5 (1 mental)',
   },
@@ -53,7 +52,6 @@ const PRESETS_PATAMAR: Record<'capanga' | 'tenente' | 'chefe', FichaDeAmeaca> = 
     vigor: 'd8',
     disciplina: 'd6',
     pvMax: 14,
-    pdMax: 0,
     rd: 1,
     ataques: 'Luta d8 · dano RA+2 · Presença DT 7 (2 mental)',
   },
@@ -70,7 +68,6 @@ const PRESETS_PATAMAR: Record<'capanga' | 'tenente' | 'chefe', FichaDeAmeaca> = 
     vigor: 'd10',
     disciplina: 'd10',
     pvMax: 22,
-    pdMax: 0,
     rd: 2,
     ataques: 'Luta d10 · dano RA+2 (alcance) · Presença DT 10 (d4 mental)',
   },
@@ -271,7 +268,7 @@ function CamposDeFicha({
         ))}
       </div>
 
-      <div className="g3">
+      <div className="g2">
         <Field label="PV máximo">
           <Input
             type="number"
@@ -280,17 +277,6 @@ function CamposDeFicha({
             value={ficha.pvMax}
             onChange={(e) => {
               aoMudar({ ...ficha, pvMax: Math.max(1, Number(e.target.value) || 1) });
-            }}
-          />
-        </Field>
-        <Field label="PD máximo">
-          <Input
-            type="number"
-            min={0}
-            max={999}
-            value={ficha.pdMax}
-            onChange={(e) => {
-              aoMudar({ ...ficha, pdMax: Math.max(0, Number(e.target.value) || 0) });
             }}
           />
         </Field>

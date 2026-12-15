@@ -30,7 +30,6 @@ const ZUMBI: FichaDeAmeaca = {
   luta: 'd10',
   pontaria: 'd4',
   pvMax: 12,
-  pdMax: 0,
   rd: 1,
 };
 

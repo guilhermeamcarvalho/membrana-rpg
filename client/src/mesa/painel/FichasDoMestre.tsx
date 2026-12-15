@@ -98,7 +98,7 @@ export function CartaoDeAmeaca({ ameaca }: { ameaca: AmeacaComFicha }) {
         Físico {ficha.fisico} · Mente {ficha.mente} · Emoção {ficha.emocao}
       </span>
       <span className="small muted">
-        PV {ficha.pvMax} · PD {ficha.pdMax}
+        PV {ficha.pvMax}
         {ficha.rd ? ` · Proteção ${String(ficha.rd)}` : ''}
       </span>
       <span className="small muted">{periciasDaAmeaca(ficha)}</span>

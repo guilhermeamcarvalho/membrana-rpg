@@ -83,7 +83,6 @@ export const FICHA_DO_VULTO: FichaDeAmeaca = {
   pontaria: 'd4',
   percepcao: 'd6',
   pvMax: 7,
-  pdMax: 4,
   ataques: 'Garras: Luta, Dano: RA+1',
   golpes: [{ nome: 'Garras', base: 'RA', bonus: 1, alcance: 'corpo', quadrados: 1 }],
   patamar: 'capanga',

@@ -259,8 +259,6 @@ export function proximoPasso(
             ameacaId: ctx.ameacaId,
             pv: ctx.fichaDoVulto.pvMax,
             pvMax: ctx.fichaDoVulto.pvMax,
-            pd: ctx.fichaDoVulto.pdMax,
-            pdMax: ctx.fichaDoVulto.pdMax,
             ficha: ctx.fichaDoVulto,
           },
         ],

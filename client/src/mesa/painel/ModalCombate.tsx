@@ -84,12 +84,11 @@ function montarLinhasIniciais(
       oculto: tokenCorrespondente.oculto,
       incapacitado: false,
       condicoes: [],
-      // PV e PD cheios no começo da luta: daqui em diante, a fonte é o combate (issue 234).
+      // PV cheio no começo da luta: daqui em diante, a fonte é o combate (issue 234). NPCs não
+      // têm PD (Cap. 8): quando um efeito pede PD, rolam Disciplina.
       ameacaId: a.id,
       pv: a.ficha.pvMax,
       pvMax: a.ficha.pvMax,
-      pd: a.ficha.pdMax,
-      pdMax: a.ficha.pdMax,
       ...(a.ficha.rd !== undefined && { protecao: a.ficha.rd }),
       // Os dados da ficha: o servidor rola os ataques e as reações dela (issue 235).
       ficha: a.ficha,

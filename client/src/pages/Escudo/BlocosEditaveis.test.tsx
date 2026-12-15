@@ -13,7 +13,6 @@ const FICHA: FichaDeAmeaca = {
   luta: 'd6',
   pontaria: 'd6',
   pvMax: 8,
-  pdMax: 0,
 };
 
 function abrirFichaDoZumbi(ficha: FichaDeAmeaca = FICHA) {
