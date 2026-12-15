@@ -7,7 +7,7 @@ export const METROS_POR_QUADRADO = 1.5;
 /** Quanto tempo um pulso de "marcar ponto" fica visível no mapa para todos. */
 export const DURACAO_DO_PULSO_MS = 2400;
 
-export type ModoDoPalco = 'mover' | 'medir' | 'marcar';
+export type ModoDoPalco = 'mover' | 'medir' | 'marcar' | 'area';
 
 export interface Medicao {
   origem: Ponto;

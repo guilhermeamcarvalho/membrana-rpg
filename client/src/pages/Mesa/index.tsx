@@ -29,6 +29,7 @@ import { CartaoPassagem } from '../../mesa/CartaoPassagem.tsx';
 import { CartaoPoi } from '../../mesa/CartaoPoi.tsx';
 import { PedidosDePassagem } from '../../mesa/PedidosDePassagem.tsx';
 import type { ModoDoPalco } from '../../mesa/medicao.ts';
+import { NOMES_DAS_FORMAS, type FormaDoMolde } from '../../mesa/moldes.ts';
 import { descreverNevoa, NevoaDaMembrana } from '../../mesa/NevoaDaMembrana.tsx';
 import type { PincelDoBreu } from '../../mesa/Breu.tsx';
 import type { PincelDaNevoa } from '../../mesa/painel/Nevoa.tsx';
@@ -78,7 +79,8 @@ import { HudCombate, type Mira } from '../../mesa/HudCombate.tsx';
 import { useFichaDoPersonagem } from '../../mesa/useFichaDoPersonagem.ts';
 import { useReacaoAoAtaque } from '../../mesa/useReacaoAoAtaque.ts';
 import { CartaoDoAtaque } from '../../mesa/CartaoDoAtaque.tsx';
-import { ataquePeloToken, participanteNoPonto } from '../../mesa/hud.ts';
+import { CartaoDaArea, ModalDoMolde, ModalResolverArea } from '../../mesa/Area.tsx';
+import { armaDaMira, ataquePeloToken, participanteNoPonto } from '../../mesa/hud.ts';
 import { useDesfazer } from '../../mesa/useDesfazer.ts';
 import { vidaPorToken } from '../../mesa/vidaNoToken.ts';
 import { useAmeacasDoEscudo } from '../../mesa/ameacas.ts';
@@ -265,6 +267,10 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const [poiAbertoId, setPoiAbertoId] = useState<string | null>(null);
   const [pistaAbertaId, setPistaAbertaId] = useState<string | null>(null);
   const [modo, setModo] = useState<ModoDoPalco>('mover');
+  // O modo Área (issue 238): a forma do molde e o molde aberto pela etiqueta no mapa.
+  const [formaDoMolde, setFormaDoMolde] = useState<FormaDoMolde>('circulo');
+  const [moldeAbertoId, setMoldeAbertoId] = useState<string | null>(null);
+  const [resolvendoMolde, setResolvendoMolde] = useState(false);
   const [pincel, setPincel] = useState<PincelDoBreu>({ modo: 'cobrir', forma: 'retangulo' });
   const [pincelDaNevoa, setPincelDaNevoa] = useState<PincelDaNevoa>({
     forma: 'retangulo',
@@ -540,11 +546,11 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
         return;
       }
       const tecla = e.key.toLowerCase();
-      if (temMapa && (tecla === 'v' || tecla === 'm' || tecla === 'p')) {
+      if (temMapa && (tecla === 'v' || tecla === 'm' || tecla === 'p' || tecla === 'x')) {
         setPainel((aberto) => (aberto === 'breu' || aberto === 'salas' ? null : aberto));
         setModo((agora) => {
           if (tecla === 'v') return 'mover';
-          const proximo: ModoDoPalco = tecla === 'm' ? 'medir' : 'marcar';
+          const proximo: ModoDoPalco = tecla === 'm' ? 'medir' : tecla === 'x' ? 'area' : 'marcar';
           return agora === proximo ? 'mover' : proximo;
         });
         return;
@@ -669,6 +675,10 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   }
 
   const combate = visao?.combate?.ativo ? visao.combate : null;
+  // Some sozinho se o molde sair do mapa (outra pessoa tirou, a cena mudou).
+  const moldeAberto = moldeAbertoId
+    ? (visao?.moldes?.find((m) => m.id === moldeAbertoId) ?? null)
+    : null;
   // A janela de reação: a barra do combate a mostra, o cartão do ataque a reabre.
   const reacaoAoAtaque = useReacaoAoAtaque();
   const participanteDaVez = combate ? (combate.participantes[combate.turnoIndex] ?? null) : null;
@@ -683,6 +693,14 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   );
   // A mira só vale enquanto é a vez de quem mira: o turno passou, ela some.
   const miraAtiva = mira && participanteDaVez?.id === mira.atacanteId ? mira : null;
+  // Escolhendo o alvo no mapa: o palco desenha o alcance da arma e a distância (issue 238).
+  const miraNoMapa = useMemo(() => {
+    if (!miraAtiva || miraAtiva.alvoId !== undefined || !participanteDaVez) return null;
+    return {
+      atacanteId: miraAtiva.atacanteId,
+      arma: armaDaMira(miraAtiva.arma, participanteDaVez),
+    };
+  }, [miraAtiva, participanteDaVez]);
   const acaoDoTurnoUsada = combate !== null && turnoAtual(combate).acaoImportante;
 
   const alvosVerComo = useMemo(
@@ -1520,6 +1538,12 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                 }
               }}
               seguirAVez={seguirAVez}
+              mira={miraNoMapa}
+              formaDoMolde={formaDoMolde}
+              aoAbrirMolde={(moldeId) => {
+                setResolvendoMolde(false);
+                setMoldeAbertoId(moldeId);
+              }}
               aoAlternarSeguirAVez={() => {
                 setSeguirAVez((ligado) => {
                   salvarSeguirAVez(!ligado);
@@ -1607,6 +1631,23 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                 <span>{modoAtual.texto}</span>
                 <span className="muted"> · Esc para sair</span>
               </span>
+              {modoEfetivo === 'area' && (
+                <span className="row mesa-formas" role="group" aria-label="Forma do molde">
+                  {(Object.keys(NOMES_DAS_FORMAS) as FormaDoMolde[]).map((forma) => (
+                    <Button
+                      key={forma}
+                      size="sm"
+                      variant={formaDoMolde === forma ? 'secondary' : 'ghost'}
+                      aria-pressed={formaDoMolde === forma}
+                      onClick={() => {
+                        setFormaDoMolde(forma);
+                      }}
+                    >
+                      {NOMES_DAS_FORMAS[forma]}
+                    </Button>
+                  ))}
+                </span>
+              )}
               <Button size="sm" variant="ghost" onClick={sairDoModo}>
                 Sair
               </Button>
@@ -1769,7 +1810,45 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
             />
           )}
 
-          {combate && (
+          {/* A área em andamento toma o lugar do cartão do ataque até o mestre encerrar. */}
+          {combate?.area && (
+            <CartaoDaArea
+              combate={combate}
+              mestre={mestre}
+              meuId={meuId}
+              meuPersonagemId={detalhe?.meuPersonagem?.id ?? null}
+              enviar={enviar}
+            />
+          )}
+          {moldeAberto && !resolvendoMolde && (
+            <ModalDoMolde
+              molde={moldeAberto}
+              mestre={mestre}
+              combate={combate}
+              enviar={enviar}
+              aoResolver={() => {
+                setResolvendoMolde(true);
+              }}
+              aoFechar={() => {
+                setMoldeAbertoId(null);
+              }}
+            />
+          )}
+          {moldeAberto && resolvendoMolde && mestre && combate && comMapa && (
+            <ModalResolverArea
+              molde={moldeAberto}
+              combate={combate}
+              tokens={comMapa.tokens}
+              celula={comMapa.mapa.grade.celula}
+              enviar={enviar}
+              aoFechar={() => {
+                setResolvendoMolde(false);
+                setMoldeAbertoId(null);
+              }}
+            />
+          )}
+
+          {combate && !combate.area && (
             <CartaoDoAtaque
               combate={combate}
               mestre={mestre}

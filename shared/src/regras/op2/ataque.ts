@@ -229,6 +229,23 @@ export function alcanceDoAtaque(
   return { dentro: distancia <= QUADRADOS_DO_ALCANCE[arma.alcance], metade: false };
 }
 
+/**
+ * Os anéis de alcance da arma, para a mira no mapa (issue 238): a borda até onde `alcanceDoAtaque`
+ * aceita, em quadrados. A Dispersa tem dois: dano cheio até o curto, metade até o médio.
+ */
+export function aneisDoAlcance(arma: ArmaOp2): { quadrados: number; metade: boolean }[] {
+  if (arma.alcance === 'corpo') {
+    return [{ quadrados: arma.quadrados + FOLGA_DO_CORPO_A_CORPO, metade: false }];
+  }
+  if (arma.dispersa) {
+    return [
+      { quadrados: QUADRADOS_DO_ALCANCE.curto, metade: false },
+      { quadrados: QUADRADOS_DO_ALCANCE.medio, metade: true },
+    ];
+  }
+  return [{ quadrados: QUADRADOS_DO_ALCANCE[arma.alcance], metade: false }];
+}
+
 /** O que importa de um teste rolado para resolver o ataque. */
 export interface RolagemDoAtaque {
   total: number;

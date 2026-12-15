@@ -41,10 +41,18 @@ export interface ContextoDaPaleta {
   acoes: AcoesDaPaleta;
 }
 
+const ICONES_DOS_MODOS = {
+  mover: 'hand',
+  medir: 'ruler',
+  marcar: 'target',
+  area: 'area',
+} as const;
+
 const MODOS: { modo: ModoDoPalco; titulo: string; tecla: string }[] = [
   { modo: 'mover', titulo: 'Mover', tecla: 'V' },
   { modo: 'medir', titulo: 'Medir distância', tecla: 'M' },
   { modo: 'marcar', titulo: 'Marcar um ponto para todos', tecla: 'P' },
+  { modo: 'area', titulo: 'Pôr molde de área', tecla: 'X' },
 ];
 
 export function comandosDaPaleta(c: ContextoDaPaleta): ItemDaPaleta[] {
@@ -59,7 +67,7 @@ export function comandosDaPaleta(c: ContextoDaPaleta): ItemDaPaleta[] {
         titulo: m.titulo,
         secao: 'Ferramentas',
         dica: m.tecla,
-        icone: m.modo === 'mover' ? 'hand' : m.modo === 'medir' ? 'ruler' : 'target',
+        icone: ICONES_DOS_MODOS[m.modo],
         executar: () => {
           acoes.trocarModo(m.modo);
         },

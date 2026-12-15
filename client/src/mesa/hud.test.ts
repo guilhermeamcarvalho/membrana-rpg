@@ -2,11 +2,21 @@ import { describe, expect, it } from 'vitest';
 import {
   MOVIMENTO_POR_TURNO,
   TURNO_NOVO,
+  type ArmaOp2,
   type EstadoDoCombate,
   type ParticipanteDoCombate,
   type TokenNaMesa,
 } from '@membrana/shared';
-import { ataquePeloToken, movimentoRestante, participanteNoPonto, quemAHudConduz } from './hud.ts';
+import {
+  alcanceDoMovimento,
+  armaDaMira,
+  ataquePeloToken,
+  movimentoRestante,
+  participanteNoPonto,
+  quemAHudConduz,
+  rotuloDoMovimento,
+  textoDaMira,
+} from './hud.ts';
 
 const P: ParticipanteDoCombate = {
   id: 'p_davi',
@@ -107,5 +117,101 @@ describe('atacar pelo menu do token (issue 244)', () => {
       atacanteId: 'p_zumbi',
       alvoId: 'p_davi',
     });
+  });
+});
+
+describe('halo de movimento no turno (issue 238)', () => {
+  const tokens = [token('tok_davi', 25), token('tok_z', 125)];
+
+  it('fica no token da vez, centrado onde ele começou a andar, com o movimento do turno', () => {
+    expect(alcanceDoMovimento(combate(), tokens, 50)).toEqual({
+      tokenId: 'tok_davi',
+      inicio: { x: 25, y: 25 },
+      raio: MOVIMENTO_POR_TURNO * 50,
+    });
+    const andou = { ...combate(), turno: { acaoImportante: false, inicio: { x: 0, y: 0 } } };
+    expect(alcanceDoMovimento(andou, tokens, 50)?.inicio).toEqual({ x: 0, y: 0 });
+    expect(alcanceDoMovimento(combate(1), tokens, 50)?.tokenId).toBe('tok_z');
+  });
+
+  it('some sem mapa, sem token da vez ou quando as condições não deixam andar', () => {
+    expect(alcanceDoMovimento(combate(), tokens, 0)).toBeNull();
+    expect(alcanceDoMovimento(combate(), [token('tok_z', 125)], 50)).toBeNull();
+    const agarrado = {
+      ...combate(),
+      participantes: [{ ...P, condicoes: ['agarrado'] }, ZUMBI],
+    };
+    expect(alcanceDoMovimento(agarrado, tokens, 50)).toBeNull();
+    const lentoQueAgiu = {
+      ...combate(),
+      participantes: [{ ...P, condicoes: ['lento'] }, ZUMBI],
+      turno: { acaoImportante: true, inicio: null },
+    };
+    expect(alcanceDoMovimento(lentoQueAgiu, tokens, 50)).toBeNull();
+    // No modo manual a mesa não trava nada: o halo volta.
+    expect(alcanceDoMovimento({ ...agarrado, modoAutomacao: 'manual' }, tokens, 50)).not.toBeNull();
+  });
+
+  it('o rótulo do arrasto conta os quadrados e avisa quando passa do limite', () => {
+    const inicio = { x: 0, y: 0 };
+    expect(rotuloDoMovimento(inicio, { x: 200, y: 0 }, 50)).toEqual({
+      texto: '4 de 6 quadrados',
+      fora: false,
+    });
+    // Meio quadrado de folga, como no servidor.
+    expect(rotuloDoMovimento(inicio, { x: 320, y: 0 }, 50).fora).toBe(false);
+    expect(rotuloDoMovimento(inicio, { x: 330, y: 0 }, 50)).toEqual({
+      texto: '6,6 de 6 quadrados · longe demais',
+      fora: true,
+    });
+  });
+});
+
+describe('mira no mapa (issue 238)', () => {
+  const pistola: ArmaOp2 = {
+    nome: 'Pistola',
+    base: 'RA',
+    bonus: 3,
+    alcance: 'curto',
+    quadrados: 1,
+    dispersa: false,
+  };
+  const comArmas: ParticipanteDoCombate = { ...P, armas: [pistola] };
+
+  it('armaDaMira acha a arma da ficha ou o golpe da ameaça; a descrita na hora não tem alcance', () => {
+    expect(armaDaMira({ tipo: 'arma', indice: 0 }, comArmas)).toEqual(pistola);
+    expect(armaDaMira({ tipo: 'arma', indice: 3 }, comArmas)).toBeNull();
+    const garras = {
+      nome: 'Garras',
+      base: 'RA',
+      bonus: 2,
+      alcance: 'corpo',
+      quadrados: 1,
+    } as const;
+    const zumbi = { ...ZUMBI, ficha: { golpes: [garras] } } as unknown as ParticipanteDoCombate;
+    expect(armaDaMira({ tipo: 'golpe', indice: 0 }, zumbi)).toMatchObject({
+      nome: 'Garras',
+      dispersa: false,
+    });
+    expect(armaDaMira({ tipo: 'outra' }, comArmas)).toBeNull();
+    expect(armaDaMira({ tipo: 'escolher' }, comArmas)).toBeNull();
+  });
+
+  it('textoDaMira diz a distância e avisa da metade da Dispersa e de fora de alcance', () => {
+    expect(textoDaMira(pistola, 4)).toEqual({
+      texto: '4 quadrados · 6 m',
+      aviso: null,
+      fora: false,
+    });
+    expect(textoDaMira(pistola, 8)).toEqual({
+      texto: '8 quadrados · 12 m',
+      aviso: 'Fora de alcance',
+      fora: true,
+    });
+    const espingarda = { ...pistola, nome: 'Espingarda', dispersa: true };
+    expect(textoDaMira(espingarda, 10).aviso).toBe('Alcance médio: Dispersa causa metade do dano');
+    expect(textoDaMira(espingarda, 10).fora).toBe(false);
+    // Sem arma conhecida (a descrita na hora), só a distância.
+    expect(textoDaMira(null, 1)).toEqual({ texto: '1 quadrado · 1,5 m', aviso: null, fora: false });
   });
 });

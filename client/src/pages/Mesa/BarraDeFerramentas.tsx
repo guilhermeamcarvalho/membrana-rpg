@@ -186,6 +186,24 @@ export function BarraDeFerramentas({
           <Icon name="target" />
           <span className="tbtn-rotulo">Marcar</span>
         </button>
+        {/* No celular, só Mover, Medir e Marcar (4.15): o molde é do computador. */}
+        {!celular && (
+          <button
+            type="button"
+            className={cx('tbtn', modoEfetivo === 'area' && 'on')}
+            aria-pressed={modoEfetivo === 'area'}
+            aria-label="Pôr molde de área"
+            title="Molde de área: círculo, cone ou linha, todos veem (tecla X)"
+            aria-keyshortcuts="x"
+            disabled={!temMapa}
+            onClick={() => {
+              trocarModo((agora) => (agora === 'area' ? 'mover' : 'area'));
+            }}
+          >
+            <Icon name="area" />
+            <span className="tbtn-rotulo">Área</span>
+          </button>
+        )}
         {ferramentasComuns.map((f) => (
           <button
             key={f.id}

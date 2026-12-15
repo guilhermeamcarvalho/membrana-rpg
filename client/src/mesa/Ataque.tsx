@@ -78,13 +78,13 @@ const NOMES_DO_ALCANCE = {
  * Com que o participante rola: a ficha do personagem (a do jogador, ou carregada para o mestre) ou
  * os dados do Escudo da ameaça. `carregando`: personagem cuja ficha ainda não chegou.
  */
-type FonteDosDados =
+export type FonteDosDados =
   | { tipo: 'ficha'; ficha: FichaOp2 }
   | { tipo: 'escudo' }
   | { tipo: 'carregando' }
   | { tipo: 'nenhuma' };
 
-function useFonteDosDados(
+export function useFonteDosDados(
   participante: ParticipanteDoCombate | undefined,
   ficha: FichaOp2 | null,
 ): FonteDosDados {
@@ -157,7 +157,7 @@ function PenalidadesDaRolagem({
 }
 
 /** O modal de rolagem de quem ataca ou reage: pela ficha (com a falha crítica) ou pelo Escudo. */
-function PedirDados({
+export function PedirDados({
   participante,
   fonte,
   periciaId,

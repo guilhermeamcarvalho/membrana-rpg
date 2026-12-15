@@ -260,6 +260,8 @@ export function aplicarEvento(mesa: MesaNoCliente, evento: EventoDaMesa): MesaNo
       return { ...mesa, seq, eventos, visao: { ...visao, nevoa: evento.nivel } };
     case 'mist.areasChanged':
       return { ...mesa, seq, eventos, visao: { ...visao, nevoaAreas: evento.areas } };
+    case 'template.changed':
+      return { ...mesa, seq, eventos, visao: { ...visao, moldes: evento.moldes } };
     case 'map.activated':
       // O mapa novo, com tudo o que está sobre ele, chega logo depois num `mesa.estado`.
       return { ...mesa, seq, eventos, ultimoPulso: null };

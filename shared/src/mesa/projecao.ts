@@ -12,6 +12,7 @@ import {
   type DesafioParaJogador,
   type EstadoDaCena,
   type EstadoDaMesa,
+  type EfeitoEmArea,
   type EstadoDoCombate,
   type EstadoDoDesafioParaJogador,
   type EventoDaMesa,
@@ -285,6 +286,19 @@ function desfechoParaJogador<
   return { ...desfecho, calculo: { ...desfecho.calculo, protecao: null } };
 }
 
+/** A área em andamento (issue 238): sem a DT (como no teste em grupo) e só com os alvos à vista. */
+function areaParaJogador(
+  area: EfeitoEmArea,
+  visiveis: readonly ParticipanteDoCombate[],
+): EfeitoEmArea {
+  const semDt: EfeitoEmArea = { ...area };
+  delete semDt.dt;
+  return {
+    ...semDt,
+    alvos: area.alvos.filter((a) => visiveis.some((p) => p.id === a.participanteId)),
+  };
+}
+
 function combatParaJogador(
   quem: Espectador,
   combate: EstadoDoCombate | null | undefined,
@@ -329,6 +343,8 @@ function combatParaJogador(
         },
       }),
     ...(ultimo && { ultimoAtaque: ultimo }),
+    // A área em andamento (issue 238): sem a DT (como no teste em grupo) e só com os alvos à vista.
+    ...(combate.area && { area: areaParaJogador(combate.area, visiveis) }),
     participantes: visiveis.map((p) => participanteParaJogador(quem, p)),
     turnoIndex,
   };
@@ -387,6 +403,7 @@ export function projetarEstado(quem: Espectador, estado: EstadoDaMesa): VisaoDaM
     breu: estado.breu,
     nevoa: estado.nevoa,
     nevoaAreas: estado.nevoaAreas,
+    moldes: estado.moldes ?? [],
     trilha: estado.trilha,
     cena: cenaPara(quem, estado.cena),
     usosDeItens: estado.usosDeItens ?? [],
@@ -525,6 +542,7 @@ function projetarParaJogador(
     case 'combat.ended':
     case 'mist.changed':
     case 'mist.areasChanged':
+    case 'template.changed':
     case 'board.pinged':
     case 'session.started':
     case 'session.ended':

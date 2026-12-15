@@ -50,5 +50,8 @@ export function modoAtivo(s: SituacaoDoPalco): ModoAtivo | null {
   }
   if (s.modo === 'medir') return { texto: 'Medindo distância', origem: 'modo' };
   if (s.modo === 'marcar') return { texto: 'Marcando ponto para todos', origem: 'modo' };
+  if (s.modo === 'area') {
+    return { texto: 'Molde de área', origem: 'modo' };
+  }
   return null;
 }
