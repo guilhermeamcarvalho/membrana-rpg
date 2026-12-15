@@ -657,6 +657,30 @@ describe('projetarRegistro (session_log)', () => {
     expect(projetarEventos(BIA, [evento], estado, estado)).toEqual([evento]);
   });
 
+  it('investigação generosa: o jogador sabe se o 1º examinar do ponto ainda sai de graça', () => {
+    const poi = {
+      id: 'poi_g',
+      salaId: null,
+      numero: 1,
+      nome: 'Mesa',
+      descricao: '',
+      x: 1,
+      y: 1,
+      pericias: [{ periciaId: 'pesquisa' as const }],
+      informacoes: [],
+      desafio: null,
+      contextoMestre: '',
+    } satisfies PoiNaMesa;
+    const antes: EstadoDaMesa = { ...estadoVazioDaMesa(), pois: [poi] };
+    expect(projetarEstado(BIA, antes).pois[0]).toMatchObject({ examinarGratis: true });
+    const depois: EstadoDaMesa = { ...antes, poisExaminados: ['poi_g'] };
+    expect(projetarEstado(BIA, depois).pois[0]).toMatchObject({ examinarGratis: false });
+    const evento = { type: 'poi.changed' as const, poiId: 'poi_g', poi, seq: 3 };
+    expect(projetarEventos(BIA, [evento], antes, depois)).toMatchObject([
+      { type: 'poi.changed', poi: { examinarGratis: false } },
+    ]);
+  });
+
   it('nenhuma DT de ponto de interesse chega ao jogador, nem na visão nem em poi.changed', () => {
     const poi = {
       id: 'poi_dt',

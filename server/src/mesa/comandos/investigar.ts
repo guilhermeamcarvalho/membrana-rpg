@@ -13,6 +13,7 @@ import {
   PERICIA_DO_ARROMBAR,
   periciasDoPoi,
   podeConduzirMesa,
+  examinarGratis,
   podeExaminar,
   sobBreu,
   testarPericia,
@@ -225,28 +226,32 @@ export const tratadoresDeInvestigacao: Tratadores = {
     const periciaId = resolverPericiaDaInvestigacao(periciaPedida, poi);
 
     // Livro v1.2 (Cap. 4): Examinar exige perícia em d6+, gasta 1 PD (ou Faro 1×/cena) e revela
-    // sem rolar dados todas as informações da perícia escolhida com DT <= face do dado.
+    // sem rolar dados todas as informações da perícia escolhida com DT <= face do dado. O primeiro
+    // examinar de cada ponto sai de graça (investigação generosa, Cap. 7).
     if (modo === 'examinar') {
-      const exame = podeExaminar(ficha, periciaId);
+      const exame = podeExaminar(ficha, periciaId, {
+        gratis: examinarGratis(ctx.estado, poi.id),
+      });
       if (!exame.pode) throw new Recusa(exame.motivo);
-      if (exame.usaFaro) {
+      if (exame.gratis) {
+        ctx.estado.poisExaminados = [...(ctx.estado.poisExaminados ?? []), poi.id];
+      } else if (exame.usaFaro) {
         ctx.marcarUsadaNaCena?.(personagemId, ID_FARO);
       } else {
         ctx.ajustarRecurso?.(personagemId, 'pd', -1);
       }
       const novas = revelarPorTotal(poi, periciaId, exame.limiteDt);
+      // O ponto muda se revelou algo ou se gastou o examinar grátis (o jogador precisa saber).
+      if (novas.length > 0 || exame.gratis) saida.push({ type: 'poi.changed', poiId: poi.id, poi });
       if (novas.length > 0) {
-        saida.push(
-          { type: 'poi.changed', poiId: poi.id, poi },
-          {
-            type: 'poi.infoRevealed',
-            poiId: poi.id,
-            personagemIds: [personagemId],
-            infoIds: novas.map((n) => n.id),
-            autorId: ctx.quem.id,
-            texto: `${poi.nome}: ${novas.map((n) => n.texto).join(' · ')}`,
-          },
-        );
+        saida.push({
+          type: 'poi.infoRevealed',
+          poiId: poi.id,
+          personagemIds: [personagemId],
+          infoIds: novas.map((n) => n.id),
+          autorId: ctx.quem.id,
+          texto: `${poi.nome}: ${novas.map((n) => n.texto).join(' · ')}`,
+        });
       }
       saida.push({
         type: 'character.changed',

@@ -1235,6 +1235,8 @@ export interface PoiParaJogador {
   desafio: DesafioParaJogador | null;
   estadoDesafio?: EstadoDoDesafioParaJogador | null;
   tudoDescoberto: boolean;
+  /** Investigação generosa: o primeiro examinar neste ponto ainda sai de graça (sem PD). */
+  examinarGratis?: boolean;
 }
 
 /** Pista no mapa (Fase 3). */
@@ -1651,6 +1653,11 @@ export interface EstadoDaMesa {
   pedidosDePassagem?: PedidoDePassagem[];
   /** A iniciativa sendo rolada antes do combate; nula fora dela. */
   iniciativa?: IniciativaEmAndamento | null;
+  /**
+   * Investigação generosa (Cap. 7, regra opcional): os pontos de interesse cujo primeiro examinar
+   * já saiu de graça neste caso. Ausente em mesas antigas.
+   */
+  poisExaminados?: string[];
 }
 
 /** As ações de investigação que valem uma vez por cena com sucesso (livro v1.2, p. 25). */

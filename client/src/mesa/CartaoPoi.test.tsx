@@ -147,6 +147,29 @@ describe('CartaoPoi (issue 194)', () => {
     );
   });
 
+  it('investigação generosa: o 1º examinar do ponto sai de graça, mesmo com 0 PD', () => {
+    const davi = fichaDoDavi();
+    render(
+      <ToastProvider>
+        <CartaoPoi
+          poi={poiExemplo({ periciasEsgotadas: [], examinarGratis: true })}
+          papel="jogador"
+          meuPersonagemId="chr_davi"
+          ficha={{ ...davi, pd: 0, pericias: { ...davi.pericias, pesquisa: 'd6' } }}
+          novasInfoIds={[]}
+          enviar={vi.fn().mockResolvedValue({ ok: true })}
+          aoFechar={vi.fn()}
+        />
+      </ToastProvider>,
+    );
+    expect(screen.getByRole('button', { name: /Examinar/ }).hasAttribute('disabled')).toBe(false);
+    expect(
+      screen.getByText(
+        /Pesquisa \(d6\) · libera até DT 6 sem rolar \(1º examinar do ponto: 0 PD\)/,
+      ),
+    ).toBeTruthy();
+  });
+
   it('Examinar desabilita com perícia d4 ou 0 PD e libera com Faro do Investigador (v1.2)', () => {
     const enviar = vi.fn().mockResolvedValue({ ok: true });
     const davi = fichaDoDavi();

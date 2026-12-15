@@ -164,8 +164,12 @@ export function CartaoPoi({
   const dadoDa = (id: string): Dado | null =>
     fichaAtiva && ehPericiaOp2(id) ? dadoEfetivo(fichaAtiva, id) : null;
   const dadoEscolhido = dadoDa(periciaAtiva);
+  // Investigação generosa: o primeiro examinar do ponto sai de graça (o servidor diz qual).
+  const gratis = 'examinarGratis' in poi && poi.examinarGratis;
   const exame =
-    fichaAtiva && ehPericiaOp2(periciaAtiva) ? podeExaminar(fichaAtiva, periciaAtiva) : null;
+    fichaAtiva && ehPericiaOp2(periciaAtiva)
+      ? podeExaminar(fichaAtiva, periciaAtiva, { gratis })
+      : null;
   const esgotada = periciaEsgotada(poi, periciaAtiva);
 
   const gruposDescobertos = agruparDescobertas(poi);
@@ -452,9 +456,11 @@ export function CartaoPoi({
                 </div>
                 {esgotada && (
                   <div className="cartao-poi-aviso small" role="status">
-                    {exame?.pode && exame.usaFaro
-                      ? 'Nada mais a descobrir com esta perícia — examinar ainda gastará seu Faro sem revelar nada.'
-                      : 'Nada mais a descobrir com esta perícia — examinar ainda custa 1 PD sem revelar nada.'}
+                    {exame?.pode && exame.gratis
+                      ? 'Nada mais a descobrir com esta perícia — examinar gastará o examinar grátis do ponto sem revelar nada.'
+                      : exame?.pode && exame.usaFaro
+                        ? 'Nada mais a descobrir com esta perícia — examinar ainda gastará seu Faro sem revelar nada.'
+                        : 'Nada mais a descobrir com esta perícia — examinar ainda custa 1 PD sem revelar nada.'}
                   </div>
                 )}
                 {mensagemRetorno && !esgotada && (
@@ -533,7 +539,7 @@ export function CartaoPoi({
                     : exame && !exame.pode
                       ? exame.motivo
                       : exame
-                        ? `${periciaNome} (${exame.dado}) · libera até DT ${String(exame.limiteDt)} sem rolar (${exame.usaFaro ? 'Faro: 0 PD' : '−1 PD'})`
+                        ? `${periciaNome} (${exame.dado}) · libera até DT ${String(exame.limiteDt)} sem rolar (${exame.gratis ? '1º examinar do ponto: 0 PD' : exame.usaFaro ? 'Faro: 0 PD' : '−1 PD'})`
                         : `${periciaNome} · libera até a face do dado sem rolar (−1 PD, exige d6+)`}
                 </span>
               </button>
