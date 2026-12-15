@@ -479,7 +479,6 @@ describe('o modal de rolagem no ataque', () => {
     luta: 'd10',
     pontaria: 'd4',
     pvMax: 12,
-    pdMax: 0,
     rd: 1,
   };
   const COM_FICHA_DO_ZUMBI: EstadoDoCombate = {

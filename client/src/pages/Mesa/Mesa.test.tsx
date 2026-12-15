@@ -1291,7 +1291,6 @@ describe('layout recolhível, painel do jogador e quem está na mesa', () => {
                 luta: 'd6',
                 pontaria: 'd4',
                 pvMax: 8,
-                pdMax: 4,
                 patamar: 'capanga',
               },
             },
@@ -1388,7 +1387,6 @@ describe('layout recolhível, painel do jogador e quem está na mesa', () => {
                   luta: 'd6',
                   pontaria: 'd4',
                   pvMax: 10,
-                  pdMax: 6,
                   patamar: 'capanga',
                 },
               },
@@ -2573,7 +2571,6 @@ describe('gaveta sobre a mesa, seguir a vez e Modo Foco (issue 246)', () => {
           luta: 'd6',
           pontaria: 'd4',
           pvMax: 8,
-          pdMax: 4,
         },
       },
     ],
@@ -2676,7 +2673,7 @@ describe('gaveta sobre a mesa, seguir a vez e Modo Foco (issue 246)', () => {
     expect(within(escudo).getByText('PV 8/8')).toBeDefined();
     fireEvent.click(within(escudo).getByRole('button', { name: 'Ficha completa' }));
     const ameaca = await screen.findByRole('complementary', { name: 'Zumbi' });
-    expect(within(ameaca).getByText('PV 8 · PD 4')).toBeDefined();
+    expect(within(ameaca).getByText('PV 8')).toBeDefined();
     fireEvent.click(within(ameaca).getByRole('button', { name: 'Voltar ao Escudo' }));
     expect(await screen.findByRole('complementary', { name: 'Escudo' })).toBeDefined();
 

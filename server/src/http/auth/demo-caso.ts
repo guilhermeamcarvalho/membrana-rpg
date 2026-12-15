@@ -281,7 +281,6 @@ function notasDoEscudo(): ReturnType<typeof modeloPadraoDoEscudo> {
           pontaria: 'd4',
           percepcao: 'd6',
           pvMax: 7,
-          pdMax: 4,
           ataques: 'Faca: Luta, Dano: RA+1',
           patamar: 'capanga',
         },
@@ -299,7 +298,6 @@ function notasDoEscudo(): ReturnType<typeof modeloPadraoDoEscudo> {
           pontaria: 'd6',
           vigor: 'd8',
           pvMax: 14,
-          pdMax: 8,
           rd: 1,
           ataques:
             'Chave inglesa: Luta, Dano: RA+2 · Faísca da mesa: Pontaria, alcance curto, Dano: RA+2',
@@ -320,7 +318,6 @@ function notasDoEscudo(): ReturnType<typeof modeloPadraoDoEscudo> {
           percepcao: 'd8',
           disciplina: 'd10',
           pvMax: 22,
-          pdMax: 16,
           rd: 2,
           ataques:
             'Garras de estática: Luta, Dano: RA+3 · Grito na frequência: alcance médio, Dano: RA+2, Dispersa',

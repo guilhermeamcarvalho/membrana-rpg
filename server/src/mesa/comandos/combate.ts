@@ -58,7 +58,7 @@ function ordenarPorIniciativa(lista: ParticipanteDoCombate[]): ParticipanteDoCom
  * ameaça), fica com o que veio.
  */
 export function comVidaDaFicha(ctx: Contexto, p: ParticipanteDoCombate): ParticipanteDoCombate {
-  if (!p.personagemId) return p;
+  if (!p.personagemId) return p.tipo === 'npc' ? semPd(p) : p;
   const alvo = ctx.fichaNoCaso(p.personagemId);
   if (!alvo) return p;
   const ficha = migrarFicha(alvo.ficha);
@@ -90,9 +90,24 @@ function ajustarParticipante(
   return aplicarNaVida(ctx, participanteId, campo, delta, origem);
 }
 
-/** A vida do participante como as regras de `vida.ts` leem. Sem PV e PD no combate, recusa. */
+/**
+ * NPCs não têm PD (Cap. 8, "Como ler uma ficha"): quando um efeito pede PD, eles fazem Disciplina.
+ * O PD que vier (de uma ficha antiga, de um cliente antigo) sai.
+ */
+function semPd(p: ParticipanteDoCombate): ParticipanteDoCombate {
+  if (p.pd === undefined && p.pdMax === undefined) return p;
+  const sem = { ...p };
+  delete sem.pd;
+  delete sem.pdMax;
+  return sem;
+}
+
+/** A vida do participante como as regras de `vida.ts` leem. Sem PV (ou PD, no personagem), recusa. */
 export function vidaDoParticipante(p: ParticipanteDoCombate): VidaNoCombate {
-  const { pv, pvMax, pd, pdMax } = p;
+  const { pv, pvMax } = p;
+  // O NPC não tem PD: para as regras, fica em 0 de 0 (nunca Perturbado).
+  const pd = p.tipo === 'npc' ? 0 : p.pd;
+  const pdMax = p.tipo === 'npc' ? 0 : p.pdMax;
   if (pv === undefined || pvMax === undefined || pd === undefined || pdMax === undefined) {
     throw new Recusa(`${p.nome} não tem PV e PD no combate.`);
   }
@@ -131,7 +146,8 @@ function comCampos(p: ParticipanteDoCombate, campos: CamposDaVida): Participante
   if (campos.esgotamentoNaCena === undefined) delete novo.esgotamentoNaCena;
   if (campos.morrendo === undefined) delete novo.morrendo;
   if (campos.morto === undefined) delete novo.morto;
-  return novo;
+  // O NPC não tem PD: o 0 que as regras usam não vira campo dele.
+  return p.tipo === 'npc' ? semPd(novo) : novo;
 }
 
 /**
@@ -236,6 +252,9 @@ export function aplicarNaVida(
   if (!achado) throw new Recusa('Participante não encontrado no combate.');
   const p = comVidaDaFicha(ctx, achado);
   if (p.morto) throw new Recusa(`${p.nome} morreu.`);
+  if (campo === 'pd' && p.tipo === 'npc') {
+    throw new Recusa(`NPCs não têm PD: quando um efeito pede PD, ${p.nome} faz Disciplina.`);
+  }
   // Com a automação ligada, qualquer cura estanca o Sangrando (#237).
   const r = ajustarVida(vidaDoParticipante(p), campo, delta, {
     estancaSangramento: automacaoLigada(atual),

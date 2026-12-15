@@ -15,7 +15,7 @@ export interface FichaDeAmeaca {
   vigor?: Dado | undefined;
   disciplina?: Dado | undefined;
   pvMax: number;
-  pdMax: number;
+  /** NPCs não têm PD (Cap. 8): quando um efeito pede PD, rolam Disciplina. */
   rd?: number | undefined;
   /** Texto livre: o que não cabe num golpe (dano mental, alvos duplos, efeitos). */
   ataques?: string | undefined;
@@ -101,7 +101,6 @@ export const esquemaFichaDeAmeaca = z.object({
   vigor: esquemaDado.optional(),
   disciplina: esquemaDado.optional(),
   pvMax: z.number().int().min(1).max(999),
-  pdMax: z.number().int().min(0).max(999),
   rd: z.number().int().min(0).max(99).optional(),
   ataques: z.string().max(1000).optional(),
   golpes: z.array(esquemaGolpeDaAmeaca).max(6).optional(),

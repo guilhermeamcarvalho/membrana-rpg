@@ -25,7 +25,6 @@ const FICHA_ZUMBI: FichaDeAmeaca = {
   luta: 'd8',
   pontaria: 'd4',
   pvMax: 8,
-  pdMax: 0,
   golpes: [GARRAS],
 };
 
