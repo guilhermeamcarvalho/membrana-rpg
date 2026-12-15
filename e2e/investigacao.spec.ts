@@ -162,17 +162,21 @@ test('jornada de investigação e tranca: mestre e jogador, sem sorte e sem vaza
     // Até aqui, a informação de DT 10 não pode ter chegado ao jogador.
     expect(trafego.join('\n')).not.toContain(INFO_PERCEPCAO_10);
 
-    //    Examinar com Percepção (d6): custa 1 PD e revela sem rolar só a informação de DT 6.
+    //    Examinar com Percepção (d6): é o 1º examinar do ponto, então sai de graça (investigação
+    //    generosa, Cap. 7), e revela sem rolar só a informação de DT 6.
     await expect(pericia('Percepção')).toHaveText('Percepção · d6');
     await pericia('Percepção').click();
     const antesDoExame = await recursosDaFicha(page.request, personagemId);
+    await expect(
+      cartao.getByRole('button', { name: /^Examinar.*1º examinar do ponto: 0 PD/ }),
+    ).toBeVisible();
     await cartao.getByRole('button', { name: /^Examinar/ }).click();
     const descobertasPercepcao = cartao.locator('[aria-label="Descobertas de Percepção"]');
     await expect(descobertasPercepcao.getByText(INFO_PERCEPCAO_6)).toBeVisible();
     await expect(cartao.getByText(INFO_PERCEPCAO_10)).toHaveCount(0);
     await expect
       .poll(async () => (await recursosDaFicha(page.request, personagemId)).pd)
-      .toBe(antesDoExame.pd - 1);
+      .toBe(antesDoExame.pd);
 
     // 6. Investigar com Percepção: Mente 5 + Percepção 5 = 10, alcança a DT 10, de graça.
     const antesDeInvestigar = await recursosDaFicha(page.request, personagemId);
