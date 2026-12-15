@@ -3,7 +3,7 @@
 // aplica e grava, a aba Itens mostra o mesmo cálculo.
 import type { ItemDaFicha } from '../../schemas/ficha-op2.ts';
 import type { AcaoDoItem, DadoDoItem } from '../../schemas/itens.ts';
-import { ErroDeRegra, type Dado } from '../dados.ts';
+import { ErroDeRegra, faces, type Dado } from '../dados.ts';
 import { nomeDaPericia, type PericiaOp2 } from './pericias.ts';
 import type { ExtraDeTeste } from './teste.ts';
 
@@ -65,11 +65,19 @@ export function passivosAtivos(itens: readonly Item[]): PassivosAtivos {
 export const penalidadeDosItens = (itens: readonly Item[], periciaId: PericiaOp2): number =>
   passivosAtivos(itens).penalidades[periciaId] ?? 0;
 
-/** Os dados a mais que os itens equipados dão a um teste da perícia. */
-export const bonusDosItens = (itens: readonly Item[], periciaId: PericiaOp2): ExtraDeTeste[] =>
-  passivosAtivos(itens)
-    .bonus.filter((b) => b.periciaId === periciaId)
-    .map((b) => ({ tipo: b.dado, origem: b.origem }));
+/**
+ * O dado a mais que os itens equipados dão a um teste da perícia. "Bônus de itens não se somam:
+ * num mesmo teste, só um item dá bônus" (Cap. 3, "Itens gerais"): vale o maior dado; no empate,
+ * o primeiro item da lista. Vazio quando nenhum item ajuda.
+ */
+export function bonusDosItens(itens: readonly Item[], periciaId: PericiaOp2): ExtraDeTeste[] {
+  let melhor: BonusDeItem | null = null;
+  for (const b of passivosAtivos(itens).bonus) {
+    if (b.periciaId !== periciaId) continue;
+    if (!melhor || faces(b.dado) > faces(melhor.dado)) melhor = b;
+  }
+  return melhor ? [{ tipo: melhor.dado, origem: melhor.origem }] : [];
+}
 
 /** Os passivos numa lista curta, para o topo da aba Itens: "Proteção 2", "Furtividade −1". */
 export function textoDosPassivos(ativos: PassivosAtivos): string[] {

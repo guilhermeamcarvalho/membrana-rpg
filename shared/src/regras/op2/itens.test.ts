@@ -103,6 +103,28 @@ describe('passivos dos itens equipados', () => {
     });
     expect(cheio.teste.extras.map((e) => e.origem)).toEqual(['A', 'B']);
   });
+
+  it('bônus de itens não se somam: só o maior dado entra; no empate, o primeiro item', () => {
+    const maleta: ItemDaFicha = {
+      ...KIT,
+      id: 'maleta',
+      nome: 'Maleta de cirurgião',
+      passivo: { bonusPericia: { periciaId: 'medicina', dado: 'd6' } },
+    };
+    const outroKit: ItemDaFicha = { ...KIT, id: 'kit2', nome: 'Kit de campanha' };
+    expect(bonusDosItens([KIT, maleta], 'medicina')).toEqual([
+      { tipo: 'd6', origem: 'Maleta de cirurgião' },
+    ]);
+    expect(bonusDosItens([KIT, outroKit], 'medicina')).toEqual([
+      { tipo: 'd4', origem: 'Kit médico' },
+    ]);
+
+    const teste = prepararTeste(
+      { ...fichaDoDavi(), itens: [KIT, maleta, outroKit] },
+      { periciaId: 'medicina', dt: 7 },
+    );
+    expect(teste.teste.extras).toEqual([{ tipo: 'd6', origem: 'Maleta de cirurgião' }]);
+  });
 });
 
 describe('ações e cargas', () => {
