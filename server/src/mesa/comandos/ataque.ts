@@ -44,6 +44,7 @@ import {
   periciaDaReacao,
   podeConduzirMesa,
   prepararTeste,
+  penalidadeDoNaoLetal,
   reacoesPossiveis,
   registrarTesteInformado,
   type RelatoDeTesteOp2,
@@ -296,12 +297,12 @@ function aplicarDano(
   sofreId: string,
   valor: number,
   origem: string,
-  execucao: boolean,
+  opcoes: { execucao: boolean; naoLetal: boolean },
 ): { aplicado: boolean; eventos: EventoDaMesaSemSeq[] } {
   try {
     return {
       aplicado: true,
-      eventos: aplicarNaVida(ctx, sofreId, 'pv', -Math.max(1, valor), origem, { execucao }),
+      eventos: aplicarNaVida(ctx, sofreId, 'pv', -Math.max(1, valor), origem, opcoes),
     };
   } catch (erro) {
     if (erro instanceof Recusa) return { aplicado: false, eventos: [] };
@@ -406,6 +407,8 @@ function resolver(
     (ataque.execucao ?? false) && !ataque.arma.sonifero && r.acertou && r.sofre === 'alvo';
   // O dardo Sonífero que acerta não fere: o alvo faz o Vigor (combat.soniferoResist).
   const sonifero = (ataque.arma.sonifero ?? false) && r.acertou && r.sofre === 'alvo';
+  // O dano não letal é o do golpe de quem ataca: o revide do alvo fere normalmente.
+  const naoLetal = (ataque.naoLetal ?? false) && r.sofre === 'alvo';
   const sofreId = r.sofre === 'alvo' ? alvo.id : r.sofre === 'atacante' ? atacante.id : null;
   const sofreNome = r.sofre === 'alvo' ? alvo.nome : r.sofre === 'atacante' ? atacante.nome : null;
   const resolucao = {
@@ -419,6 +422,7 @@ function resolver(
     dano: r.dano,
     ...(ataque.automatico && { automatico: true }),
     ...(execucao && { execucao: true }),
+    ...(naoLetal && { naoLetal: true }),
   };
 
   const automatico = (combate.modoAutomacao ?? 'assistido') === 'automatico';
@@ -450,13 +454,10 @@ function resolver(
   let aplicado = false;
   const depois: EventoDaMesaSemSeq[] = [];
   if (temDano && automatico) {
-    const feito = aplicarDano(
-      ctx,
-      sofreId,
-      r.dano,
-      `${atacante.nome} · ${ataque.arma.nome}`,
+    const feito = aplicarDano(ctx, sofreId, r.dano, `${atacante.nome} · ${ataque.arma.nome}`, {
       execucao,
-    );
+      naoLetal,
+    });
     aplicado = feito.aplicado;
     depois.push(...feito.eventos);
     // Sem PV no combate (ou já em 0), o automático não aplica: o cartão diz.
@@ -569,6 +570,7 @@ export const tratadoresDeAtaque: Tratadores = {
         cmd.ignorarCondicoes,
       ),
       ...penalidadesPeloAlvo(ctx, alvo, ehADistancia(arma), cmd.ignorarCondicoes),
+      ...(cmd.naoLetal ? penalidadeDoNaoLetal(arma, cmd.ignorarCondicoes) : []),
     ];
     const dados = conferirDados(
       ctx,
@@ -592,7 +594,9 @@ export const tratadoresDeAtaque: Tratadores = {
 
     // Alvo indefeso no corpo a corpo ou à queima-roupa: sem DT; em quem morre, é a execução.
     const automatico = acertoAutomatico(arma, distancia, alvoIndefeso(alvo));
-    const execucao = automatico && alvo.tipo === 'jogador' && alvo.morrendo !== undefined;
+    // Quem só quer derrubar não executa: o dano não letal nunca passa de 0 PV.
+    const execucao =
+      !cmd.naoLetal && automatico && alvo.tipo === 'jogador' && alvo.morrendo !== undefined;
     const ataque: AtaqueNoCombate = {
       id: novoId('atq'),
       atacanteId: atacante.id,
@@ -615,6 +619,7 @@ export const tratadoresDeAtaque: Tratadores = {
       ...(penalidades.length > 0 && { penalidades }),
       ...(automatico && { automatico: true }),
       ...(execucao && { execucao: true }),
+      ...(cmd.naoLetal && { naoLetal: true }),
       fase: 'reacao',
     };
     const carga = () =>
@@ -692,6 +697,7 @@ export const tratadoresDeAtaque: Tratadores = {
     };
     const sofreId = resolucao?.sofreId;
     const execucao = resolucao?.execucao ?? false;
+    const naoLetal = resolucao?.naoLetal ?? false;
     if (!sofreId || (valor <= 0 && !execucao)) {
       return [{ type: 'combat.updated', combate: ctx.estado.combate }];
     }
@@ -703,7 +709,7 @@ export const tratadoresDeAtaque: Tratadores = {
       'pv',
       -Math.max(1, valor),
       `${atacante.nome} · ${ataque.arma.nome}`,
-      { execucao },
+      { execucao, naoLetal },
     );
   },
 

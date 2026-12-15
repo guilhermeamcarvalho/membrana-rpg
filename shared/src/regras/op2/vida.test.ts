@@ -150,6 +150,41 @@ describe('vida no combate (OP2 v1.2, Cap. 4)', () => {
   });
 });
 
+describe('dano não letal: só derrubar (v1.2, Cap. 4)', () => {
+  it('o personagem a 0 PV fica Inconsciente, sem morrer nem testes de Vigor', () => {
+    const r = ajustarVida(jogador({ pv: 3 }), 'pv', -8, { naoLetal: true });
+    expect(r.vida).toMatchObject({ pv: 0, incapacitado: true, condicoes: ['inconsciente'] });
+    expect(r.vida.morrendo).toBeUndefined();
+    expect(r.efeitos).toEqual(['desmaiou']);
+    // A cura acorda o personagem.
+    expect(ajustarVida(r.vida, 'pv', 2).efeitos).toEqual(['acordou']);
+    // Dano letal em quem desmaiou: começa a morrer, com 1 falha.
+    expect(ajustarVida(r.vida, 'pv', -2).vida.morrendo).toEqual({ sucessos: 0, falhas: 1 });
+  });
+
+  it('o NPC a 0 PV desmaia em vez de morrer; cura não o acorda; dano letal o mata', () => {
+    const r = ajustarVida(npc({ pv: 3 }), 'pv', -5, { naoLetal: true });
+    expect(r.vida).toMatchObject({ pv: 0, incapacitado: true, condicoes: ['inconsciente'] });
+    expect(r.vida.morto).toBeUndefined();
+    expect(r.efeitos).toEqual(['desmaiou']);
+
+    const curado = ajustarVida(r.vida, 'pv', 4);
+    expect(curado.vida).toMatchObject({ pv: 4, incapacitado: true });
+
+    const letal = ajustarVida(r.vida, 'pv', -1);
+    expect(letal.vida).toMatchObject({ morto: true, incapacitado: true });
+    expect(letal.efeitos).toEqual(['morreu']);
+  });
+
+  it('nunca deixa os PV abaixo de 0: em quem já está a 0, não faz nada', () => {
+    const caido = jogador({ pv: 0, incapacitado: true, condicoes: ['inconsciente'] });
+    const r = ajustarVida(caido, 'pv', -3, { naoLetal: true });
+    expect(r).toMatchObject({ vida: caido, aplicado: 0, efeitos: [] });
+    // Acima de 0, desconta como sempre.
+    expect(ajustarVida(npc(), 'pv', -3, { naoLetal: true }).vida.pv).toBe(7);
+  });
+});
+
 describe('0 PV dos personagens: lutando pela vida (v1.2, Cap. 4)', () => {
   const caindo = () => ajustarVida(jogador({ pv: 3 }), 'pv', -5).vida;
 

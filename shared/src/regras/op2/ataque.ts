@@ -12,6 +12,7 @@ import {
   REDUCAO_ESCUDO_PASSIVA,
 } from './combate.ts';
 import type { Dado } from '../dados.ts';
+import type { PenalidadeDeCondicao } from './condicoes-no-combate.ts';
 import type { ExtraDeTeste, Veredito } from './teste.ts';
 import {
   textoDosDadosDoItem,
@@ -292,6 +293,21 @@ export interface RolagemDoAtaque {
  */
 export const alvoIndefeso = (alvo: { incapacitado: boolean; condicoes: readonly string[] }) =>
   alvo.incapacitado || alvo.condicoes.includes('inconsciente');
+
+/** O id da penalidade de "só derrubar", para o mestre poder deixá-la de fora como as condições. */
+export const ID_NAO_LETAL = 'nao-letal';
+
+/**
+ * Dano não letal (Cap. 4): "Antes de atacar, diga que quer só derrubar. Com armas, o ataque sofre
+ * −1 passo; desarmado, não." Desarmado é o golpe que causa só a RB.
+ */
+export function penalidadeDoNaoLetal(
+  arma: Pick<ArmaOp2, 'base'>,
+  ignorar: readonly string[] = [],
+): PenalidadeDeCondicao[] {
+  if (arma.base === 'RB' || ignorar.includes(ID_NAO_LETAL)) return [];
+  return [{ condicaoId: ID_NAO_LETAL, nome: 'Só derrubar', passos: -1, dado: 'pericia' }];
+}
 
 /** Tiro à queima-roupa: o alvo está ao seu lado (vizinho, inclusive na diagonal). */
 export const aQueimaRoupa = (distancia: number | null) =>
