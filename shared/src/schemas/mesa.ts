@@ -480,7 +480,7 @@ const portalUnlock = comando('portal.unlock', {
     .min(1)
     .max(6),
 });
-/** Arrombar a passagem: teste de Luta contra a DT da tranca, somando o RA até a PA. */
+/** Arrombar a passagem: teste de Atletismo contra a DT da tranca, somando o RA até a PA. */
 const portalForce = comando('portal.force', { passagemId: id, personagemId: id.optional() });
 
 // Pistas (Fase 3).
@@ -565,7 +565,7 @@ const poiUnlock = comando('poi.unlock', {
     .min(1)
     .max(6),
 });
-/** Arrombar (#197): teste de Luta contra a DT da tranca, somando o RA até a PA. */
+/** Arrombar (#197): teste de Atletismo contra a DT da tranca, somando o RA até a PA. */
 const poiForce = comando('poi.force', { poiId: id, personagemId: id.optional() });
 
 const volume = z.number().min(0).max(1, { error: 'O volume vai de 0 a 1.' });

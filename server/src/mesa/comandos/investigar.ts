@@ -174,7 +174,7 @@ export const tratadoresDeInvestigacao: Tratadores = {
         poi.estadoDesafio && !ehEstadoDaTranca(poi.estadoDesafio)
           ? poi.estadoDesafio
           : criarEstadoDoDesafio(tipoDeDesafio(desafioSimples?.tipo));
-      // Arrombar é sempre com Luta (casa, #197), qualquer que seja a perícia pedida ou a do ponto.
+      // Arrombar é sempre com Atletismo (Cap. 4), qualquer que seja a perícia pedida ou a do ponto.
       const periciaId =
         desafioAtual.tipo === 'arrombar'
           ? PERICIA_DO_ARROMBAR

@@ -1,7 +1,7 @@
 // A tranca do ponto de interesse no cartão (issue 196): o minijogo do Destrancar. O jogador coloca um
 // número por dado (sem rolar), e a fechadura responde, número a número, "tic" (baixo), "toc" (alto)
 // ou "click" (exato). O histórico de palpites é de todos na mesa, e o mestre vê o mesmo.
-// Arrombar (issue 197): teste de Luta que custa 1 PV e soma o RA; funciona também com a tranca emperrada.
+// Arrombar (issue 197): teste de Atletismo que custa 1 PV e soma o RA; funciona também com a tranca emperrada.
 // A passagem entre cenas (issue 230) usa a mesma fechadura.
 import { useState } from 'react';
 import {
@@ -193,7 +193,7 @@ function ArrombarDoJogador({
   return (
     <div className="col fechadura-arrombar" style={{ gap: 4 }}>
       <Button size="sm" variant="secondary" disabled={enviando || semPv} onClick={aoArrombar}>
-        {forcaBruta ? 'Arrombar (Luta + d4 · sem PV)' : 'Arrombar (Luta · −1 PV)'}
+        {forcaBruta ? 'Arrombar (Atletismo + d4 · sem PV)' : 'Arrombar (Atletismo · −1 PV)'}
       </Button>
       {semPv ? (
         <span className="small muted">Sem PV para o esforço.</span>

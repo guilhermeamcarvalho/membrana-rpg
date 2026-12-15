@@ -316,7 +316,8 @@ export function sortearNovaSenhaDaTranca(
 }
 
 /** A perícia do Arrombar na mesa (casa: o livro, p. 26, usa Atletismo). */
-export const PERICIA_DO_ARROMBAR = 'luta' as const;
+/** Arrombar (Cap. 4): "Gaste 1 PV pelo esforço e faça Atletismo contra a DT do objeto". */
+export const PERICIA_DO_ARROMBAR = 'atletismo' as const;
 
 export interface ResultadoDoArrombar {
   estado: EstadoDaTranca;

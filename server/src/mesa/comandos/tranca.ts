@@ -1,6 +1,6 @@
 // A tranca do ponto de interesse e da passagem entre cenas (issue 230). Do mestre (#195): sortear
 // senha de novo, abrir com a chave e reiniciar. Do jogador: Destrancar, adivinhando a senha número
-// a número (#196), e Arrombar, com teste de Luta somando o RA até a PA (#197).
+// a número (#196), e Arrombar, com teste de Atletismo somando o RA até a PA (#197).
 import {
   abrirTrancaComChave,
   criarEstadoDaTranca,
@@ -99,7 +99,7 @@ export function destrancar(
   return saida;
 }
 
-/** Arrombar: teste de Luta contra a DT da tranca; o RA de cada sucesso soma até a PA. */
+/** Arrombar: teste de Atletismo contra a DT da tranca; o RA de cada sucesso soma até a PA. */
 export function arrombar(
   ctx: Contexto,
   dono: DonoDaTranca,
@@ -120,8 +120,8 @@ export function arrombar(
   // No combate, arrombar é a ação importante (Cap. 4, "Ações"); fora dele, é livre.
   const saida: EventoDaMesaSemSeq[] = gastarAcaoImportante(ctx, personagemId);
 
-  // Casa: o livro (p. 26) usa Atletismo; na mesa, sempre Luta. O PV sai da ficha que o teste
-  // grava, junto com o Ímpeto e a falha crítica.
+  // Atletismo (Cap. 4, "Arrombar"). O PV sai da ficha que o teste grava, junto com o Ímpeto e
+  // a falha crítica.
   const teste = testarPericia(
     forcaBruta ? ficha : { ...ficha, pv: ficha.pv - 1 },
     {
