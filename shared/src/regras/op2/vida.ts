@@ -53,7 +53,9 @@ export type EfeitoDaVida =
   /** 3 falhas, ou um golpe de propósito em quem morria. */
   | 'morreu'
   /** Uma cura tirou o Sangrando (#237). */
-  | 'estancou';
+  | 'estancou'
+  /** Chegou a 0 PV por dano não letal: Inconsciente, sem morrer (Cap. 4, "Dano não letal"). */
+  | 'desmaiou';
 
 export interface AjusteDaVida<T extends VidaNoCombate> {
   vida: T;
@@ -116,6 +118,11 @@ export interface OpcoesDoAjuste {
   execucao?: boolean;
   /** A automação do combate está ligada: qualquer cura de PV tira o Sangrando (#237). */
   estancaSangramento?: boolean;
+  /**
+   * Dano não letal (Cap. 4): nunca deixa os PV abaixo de 0; quem chega a 0 fica Inconsciente, sem
+   * testes de Vigor (personagem) e sem morrer (NPC). Em quem já está a 0 PV, não faz nada.
+   */
+  naoLetal?: boolean;
 }
 
 /** Soma `delta` ao PV ou PD (entre 0 e o máximo) e aplica as condições automáticas. */
@@ -127,8 +134,17 @@ export function ajustarVida<T extends VidaNoCombate>(
 ): AjusteDaVida<T> {
   // Quem morreu não muda mais.
   if (alvo.morto) return { vida: alvo, aplicado: 0, efeitos: [], pedeEsgotamento: false };
+  const dano = campo === 'pv' && delta < 0;
+  // Dano não letal em quem já está a 0 PV: nada (ele nunca leva os PV abaixo de 0).
+  if (dano && opcoes.naoLetal && alvo.pv === 0) {
+    return { vida: alvo, aplicado: 0, efeitos: [], pedeEsgotamento: false };
+  }
+  // NPC desmaiado por dano não letal: o dano letal mata na hora (Cap. 4, "0 PV de NPCs").
+  if (dano && alvo.tipo === 'npc' && alvo.pv === 0) {
+    return { vida: morrer(alvo), aplicado: 0, efeitos: ['morreu'], pedeEsgotamento: false };
+  }
   // Dano em quem já está a 0 PV: 1 falha (estabilizado volta a morrer), ou a execução.
-  if (campo === 'pv' && delta < 0 && caidoVivo(alvo)) {
+  if (dano && caidoVivo(alvo)) {
     if (opcoes.execucao) {
       return { vida: morrer(alvo), aplicado: 0, efeitos: ['morreu'], pedeEsgotamento: false };
     }
@@ -143,7 +159,12 @@ export function ajustarVida<T extends VidaNoCombate>(
   let pedeEsgotamento = false;
 
   if (campo === 'pv') {
-    if (antes > 0 && depois === 0 && alvo.tipo === 'npc') {
+    if (antes > 0 && depois === 0 && opcoes.naoLetal) {
+      // Só derrubar: Inconsciente até o fim da cena, sem morrer (o NPC não acorda com cura).
+      vida.incapacitado = true;
+      vida.condicoes = com(vida.condicoes, 'inconsciente');
+      efeitos.push('desmaiou');
+    } else if (antes > 0 && depois === 0 && alvo.tipo === 'npc') {
       // NPC e ameaça não ficam morrendo: com dano letal, morrem na hora (Cap. 4, "0 PV de NPCs").
       vida.incapacitado = true;
       vida.morto = true;

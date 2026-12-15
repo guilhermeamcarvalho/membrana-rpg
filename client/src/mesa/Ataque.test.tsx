@@ -82,6 +82,35 @@ function comToast(ui: React.ReactNode) {
 }
 
 describe('janela de atacar', () => {
+  it('só derrubar: a arma perde 1 passo e o ataque vai não letal', async () => {
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    comToast(
+      <ModalAtaque
+        open
+        onClose={vi.fn()}
+        combate={COMBATE}
+        atacanteId="p_davi"
+        mestre={false}
+        tokens={[token('tok_davi', 25), token('tok_z', 75)]}
+        celula={50}
+        enviar={enviar}
+        ficha={DAVI}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Só derrubar (não letal, −1 passo)'));
+    fireEvent.click(screen.getByRole('button', { name: 'Atacar' }));
+    expect(screen.getByText(/não letal: a 0 PV, o alvo fica Inconsciente/)).toBeTruthy();
+    expect(screen.getByText(/Só derrubar: −1 passo/)).toBeTruthy();
+    // Luta d8 desce para d6.
+    informar('Valor do d8 de Físico', '8');
+    informar('Valor do d6 de Luta', '6');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalled();
+    });
+    expect(enviar.mock.calls[0]?.[0]).toMatchObject({ arma: 1, naoLetal: true });
+  });
+
   it('escolhe a arma da ficha, mostra a distância e manda o ataque', async () => {
     const enviar = vi.fn().mockResolvedValue({ ok: true });
     const fechar = vi.fn();

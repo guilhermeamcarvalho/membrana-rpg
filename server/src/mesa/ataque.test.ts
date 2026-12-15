@@ -916,6 +916,59 @@ describe('o último ataque fica no combate, para o cartão do resultado', () => 
     expect(outro.depois.combate?.ultimoAtaque ?? null).toBeNull();
   });
 
+  it('só derrubar: −1 passo com arma e, a 0 PV, Inconsciente sem morrer (Cap. 4)', () => {
+    const { mesa, ana, bia } = montar('automatico');
+    const garras = { nome: 'Garras', base: 'RA', bonus: 2, alcance: 'corpo' } as const;
+    const declarar = (dados: ReturnType<typeof app>) =>
+      mesa.aplicar(ana, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'p_zumbi',
+        alvoId: 'p_davi',
+        arma: garras,
+        bonusDano: 40,
+        naoLetal: true,
+        dados,
+      });
+    // Luta d10 vira d8: o 10 não cabe mais.
+    expect(declarar(app(8, 10)).ok).toBe(false);
+    const declarado = ok(declarar(app(8, 8)));
+    expect(mesa.estado.combate?.ataque?.penalidades).toEqual([
+      { condicaoId: 'nao-letal', nome: 'Só derrubar', passos: -1, dado: 'pericia' },
+    ]);
+    const reagiu = ok(
+      mesa.aplicar(bia, {
+        type: 'combat.attackReact',
+        ataqueId: ataqueId(declarado),
+        reacao: 'nenhuma',
+      }),
+    );
+    expect(reagiu.depois.combate?.ultimoAtaque).toMatchObject({
+      naoLetal: true,
+      estado: 'aplicado',
+    });
+    const davi = mesa.estado.combate?.participantes.find((p) => p.id === 'p_davi');
+    expect(davi).toMatchObject({ pv: 0, incapacitado: true });
+    expect(davi?.condicoes).toContain('inconsciente');
+    expect(davi?.morrendo).toBeUndefined();
+    expect(davi?.morto).toBeFalsy();
+  });
+
+  it('só derrubar desarmado não perde passo', () => {
+    const { mesa, ana } = montar('automatico');
+    ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'p_zumbi',
+        alvoId: 'p_davi',
+        arma: { nome: 'Soco', base: 'RB', bonus: 0, alcance: 'corpo' },
+        naoLetal: true,
+        dados: app(8, 10),
+      }),
+    );
+    expect(mesa.estado.combate?.ataque?.penalidades).toBeUndefined();
+    expect(mesa.estado.combate?.ataque?.naoLetal).toBe(true);
+  });
+
   it('automático: o dano entra e o cartão já diz "aplicado"', () => {
     const { mesa, ana, bia } = montar('automatico');
     const declarado = ok(

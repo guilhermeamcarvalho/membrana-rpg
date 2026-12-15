@@ -15,6 +15,7 @@ import {
   NOMES_DAS_REACOES,
   periciaDaReacao,
   protecaoDosItens,
+  penalidadeDoNaoLetal,
   reacoesPossiveis,
   resolverAtaque,
   type ArmaOp2,
@@ -538,5 +539,15 @@ describe('munição e propriedades do Cap. 3', () => {
       cargas: { atual: 5, maxima: 5, recarga: 'municao' },
     });
     expect(dardos.armas[0]).toMatchObject({ alcance: 'curto', sonifero: true, consomeCarga: true });
+  });
+});
+
+describe('dano não letal (Cap. 4)', () => {
+  it('com arma, −1 passo na perícia; desarmado (RB), nada; o mestre pode deixar de fora', () => {
+    expect(penalidadeDoNaoLetal({ base: 'RA' })).toEqual([
+      { condicaoId: 'nao-letal', nome: 'Só derrubar', passos: -1, dado: 'pericia' },
+    ]);
+    expect(penalidadeDoNaoLetal({ base: 'RB' })).toEqual([]);
+    expect(penalidadeDoNaoLetal({ base: 'RA' }, ['nao-letal'])).toEqual([]);
   });
 });

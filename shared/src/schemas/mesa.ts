@@ -795,6 +795,8 @@ const combatAttackDeclare = comando('combat.attackDeclare', {
   bonusDano: z.int().min(-20).max(40).optional(),
   fracoAoElemento: z.boolean().optional(),
   cobertura: z.boolean().optional(),
+  /** Só derrubar (Cap. 4, "Dano não letal"): −1 passo com arma; a 0 PV, Inconsciente. */
+  naoLetal: z.boolean().optional(),
   ...gastosDaRolagem,
 });
 const combatAttackReact = comando('combat.attackReact', {
@@ -1366,6 +1368,8 @@ export interface AtaqueNoCombate {
   automatico?: boolean;
   /** Golpe em personagem que morre (corpo a corpo ou queima-roupa): acertando, mata na hora. */
   execucao?: boolean;
+  /** Só derrubar: o dano no alvo é não letal (Cap. 4). */
+  naoLetal?: boolean;
   fase: 'reacao' | 'resolvido';
   /** Na fase `resolvido`: o que saiu, esperando "Aplicar". */
   resolucao?: ResolucaoNoCombate;
@@ -1385,6 +1389,8 @@ export interface ResolucaoNoCombate {
   automatico?: boolean;
   /** Acertou quem morria com um golpe de propósito: morre na hora. */
   execucao?: boolean;
+  /** O dano no alvo é não letal (só derrubar): a 0 PV, Inconsciente em vez de morrer. */
+  naoLetal?: boolean;
 }
 
 /** Um alvo do efeito em área (issue 238). */

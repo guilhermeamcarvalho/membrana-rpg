@@ -238,6 +238,7 @@ const EFEITO_DO_AJUSTE: Record<EfeitoDaVida, string> = {
   estabilizou: 'se estabilizou',
   morreu: 'morreu',
   estancou: 'parou de sangrar',
+  desmaiou: 'desmaiou (dano não letal)',
 };
 
 const MOTIVO_DA_MUDANCA: Record<MudancaDeCondicao['motivo'], string> = {

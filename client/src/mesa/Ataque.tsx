@@ -18,6 +18,7 @@ import {
   ErroDeRegra,
   nomeDaPericia,
   NOMES_DAS_REACOES,
+  penalidadeDoNaoLetal,
   penalidadesContraOAlvo,
   penalidadesDasCondicoes,
   periciaDaReacao,
@@ -358,6 +359,7 @@ export function ModalAtaque({
   const [bonusDano, setBonusDano] = useState('0');
   const [fraco, setFraco] = useState(false);
   const [cobertura, setCobertura] = useState(false);
+  const [naoLetal, setNaoLetal] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [pedindoDados, setPedindoDados] = useState(false);
   const fonte = useFonteDosDados(atacante, ficha);
@@ -381,6 +383,8 @@ export function ModalAtaque({
   const penalidades = [
     ...penalidadesDasCondicoes(atacante.condicoes, { periciaId: periciaDoAtaque, ataque: true }),
     ...(alvo ? penalidadesContraOAlvo(alvo.condicoes, { aDistancia: ehADistancia(arma) }) : []),
+    // Só derrubar com arma: −1 passo (Cap. 4, "Dano não letal").
+    ...(naoLetal ? penalidadeDoNaoLetal(arma) : []),
   ];
 
   async function atacar(dados?: DadosInformados, ignorar: string[] = []) {
@@ -394,6 +398,7 @@ export function ModalAtaque({
       ...(bonus !== 0 && { bonusDano: bonus }),
       ...(fraco && { fracoAoElemento: true }),
       ...(cobertura && ehADistancia(arma) && { cobertura: true }),
+      ...(naoLetal && { naoLetal: true }),
       ...gastosDaRolagem(ficha, periciaDoAtaque, armados),
       ...(ignorar.length > 0 && { ignorarCondicoes: ignorar }),
       ...(dados && { dados }),
@@ -416,7 +421,7 @@ export function ModalAtaque({
         extras={extrasDaArma(arma)}
         explicacao={
           alvo
-            ? `Ataque com ${arma.nome} contra ${alvo.nome}: ${nomeDaPericia(periciaDoAtaque)} contra a reação de ${alvo.nome} ou, sem reação, contra DT ${String(ehADistancia(arma) && cobertura ? DT_COBERTURA_PARCIAL : DT_ATAQUE_BLOQUEADO)}. Acertando, ${textoDoDano(arma)}.`
+            ? `Ataque com ${arma.nome} contra ${alvo.nome}: ${nomeDaPericia(periciaDoAtaque)} contra a reação de ${alvo.nome} ou, sem reação, contra DT ${String(ehADistancia(arma) && cobertura ? DT_COBERTURA_PARCIAL : DT_ATAQUE_BLOQUEADO)}. Acertando, ${textoDoDano(arma)}${naoLetal ? ', não letal: a 0 PV, o alvo fica Inconsciente' : ''}.`
             : ''
         }
         penalidades={penalidades}
@@ -587,6 +592,15 @@ export function ModalAtaque({
             checked={fraco}
             onChange={(e) => {
               setFraco(e.target.checked);
+            }}
+          />
+          <Checkbox
+            label={
+              arma.base === 'RB' ? 'Só derrubar (não letal)' : 'Só derrubar (não letal, −1 passo)'
+            }
+            checked={naoLetal}
+            onChange={(e) => {
+              setNaoLetal(e.target.checked);
             }}
           />
           {ehADistancia(arma) && (
