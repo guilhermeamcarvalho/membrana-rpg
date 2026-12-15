@@ -1221,16 +1221,28 @@ describe('salas e pontos de interesse (#82, #83)', () => {
     ).pd;
     expect(pdAposInv).toBe(pdAntes);
 
-    // 2. Bia Examina (sem rolar): gasta 1 PD mesmo quando nada abaixo da face do dado está pendente.
-    const ex = eventos(
-      m.mesa.aplicar(m.bia, {
-        type: 'poi.investigate',
-        poiId,
-        modo: 'examinar',
-        periciaId: 'percepcao',
-      }),
-    );
+    // 2. Bia Examina (sem rolar). O 1º examinar do ponto sai de graça (investigação generosa); o
+    // seguinte gasta 1 PD mesmo quando nada abaixo da face do dado está pendente.
+    const examinar = () =>
+      eventos(
+        m.mesa.aplicar(m.bia, {
+          type: 'poi.investigate',
+          poiId,
+          modo: 'examinar',
+          periciaId: 'percepcao',
+        }),
+      );
+    const ex = examinar();
     expect(ex.some((e) => e.type === 'test.resolved')).toBe(false);
+    expect(ex.some((e) => e.type === 'poi.changed')).toBe(true);
+    expect(m.mesa.estado.poisExaminados).toEqual([poiId]);
+    const pdGratis = (
+      m.db.select().from(characters).where(eq(characters.id, m.davi)).get()?.ficha as {
+        pd: number;
+      }
+    ).pd;
+    expect(pdGratis).toBe(pdAntes);
+    examinar();
     const pdDepois = (
       m.db.select().from(characters).where(eq(characters.id, m.davi)).get()?.ficha as {
         pd: number;
@@ -1357,7 +1369,7 @@ describe('salas e pontos de interesse (#82, #83)', () => {
       ),
     ).toBe('Examinar exige a perícia em d6 ou mais.');
 
-    // Examinar Pesquisa d6 -> libera apenas pesq_6 e gasta 1 PD (5 -> 4).
+    // Examinar Pesquisa d6 -> libera apenas pesq_6; é o 1º examinar do ponto: grátis (fica 5).
     const exPesq = eventos(
       m.mesa.aplicar(m.bia, {
         type: 'poi.investigate',
@@ -1376,9 +1388,9 @@ describe('salas e pontos de interesse (#82, #83)', () => {
           pd: number;
         }
       ).pd,
-    ).toBe(4);
+    ).toBe(5);
 
-    // Examinar Percepção d8 -> libera perc_6 e perc_8 (não pesq_8 nem perc_10) e gasta 1 PD (4 -> 3).
+    // Examinar Percepção d8 -> libera perc_6 e perc_8 (não pesq_8 nem perc_10) e gasta 1 PD (5 -> 4).
     eventos(
       m.mesa.aplicar(m.bia, {
         type: 'poi.investigate',
@@ -1396,7 +1408,7 @@ describe('salas e pontos de interesse (#82, #83)', () => {
           pd: number;
         }
       ).pd,
-    ).toBe(3);
+    ).toBe(4);
 
     // 2. Investigar (grátis, rolando) com total alto (mente d8=8 + percepcao d8=8 = 16) libera perc_10 e perc_12, nunca pesq_8, sem gastar PD.
     const invPerc = eventos(
@@ -1417,7 +1429,7 @@ describe('salas e pontos de interesse (#82, #83)', () => {
           pd: number;
         }
       ).pd,
-    ).toBe(3);
+    ).toBe(4);
 
     // 3. Investigar Percepção já esgotada (mesmo com rolagem máxima / crítico): falha, sem perder PD, aviso e sem esperar DT.
     const invEsgotada = eventos(
@@ -1437,7 +1449,7 @@ describe('salas e pontos de interesse (#82, #83)', () => {
           pd: number;
         }
       ).pd,
-    ).toBe(3);
+    ).toBe(4);
 
     // 4. Com 0 PD: Técnico não pode Examinar; Investigador usa Faro 1×/cena (2×/cena especializado) sem gastar PD.
     atualizarFicha(m.db, m.davi, { pd: 0 });

@@ -331,6 +331,7 @@ function restoDe(estado: EstadoDaMesa): RestoDaMesa {
     cena,
     pedidosDePassagem,
     moldes,
+    poisExaminados,
   } = estado;
   // A cena (RF-34) só vai quando existe: mesas sem Recapitular nem Compartilhar ficam como antes.
   return {
@@ -344,6 +345,8 @@ function restoDe(estado: EstadoDaMesa): RestoDaMesa {
     ...(pedidosDePassagem && pedidosDePassagem.length > 0 && { pedidosDePassagem }),
     // Os moldes de área (issue 238) só vão quando há algum.
     ...(moldes && moldes.length > 0 && { moldes }),
+    // Investigação generosa: os pontos que já tiveram o examinar grátis no caso.
+    ...(poisExaminados && poisExaminados.length > 0 && { poisExaminados }),
   };
 }
 

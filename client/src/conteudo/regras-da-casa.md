@@ -81,7 +81,7 @@ categoria: Mesa
 resumo: investigação generosa, trocas na criação e ficha em branco
 etiquetas: Criação; Opcionais
 
-- **Investigação generosa:** o **primeiro examinar** em cada ponto de interesse não custa PD.
+- **Investigação generosa:** o **primeiro examinar** em cada ponto de interesse não custa PD (vale o primeiro de qualquer personagem; o Faro fica guardado para os seguintes). O cartão do ponto mostra "1º examinar do ponto: 0 PD" enquanto ele estiver disponível.
 - **Troca 1-por-1 na criação:** um personagem pode trocar 1 passo de atributo por 1 passo de perícia (ou vice-versa) uma única vez na criação.
 - **Ajuste PV/PD (±2):** pode deslocar até 2 pontos entre PV e PD mantendo a soma (28 no nível 1; 30 no nível 2).
 - **Ficha em branco:** permite editar atributos e perícias livremente (d4 a d12), mostrando avisos dourados sem bloquear o salvamento.

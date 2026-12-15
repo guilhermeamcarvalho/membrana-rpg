@@ -5,6 +5,7 @@
 import { sobBreu } from './breu.ts';
 import type { Papel } from '../permissoes.ts';
 import { ehEstadoDaTranca } from '../regras/op2/desafios.ts';
+import { examinarGratis } from '../regras/op2/investigacao.ts';
 import { estadoDeSaude } from '../regras/op2/vida.ts';
 import { registroParaJogador, type RegistroDeTeste } from '../schemas/teste-op2.ts';
 import {
@@ -94,7 +95,10 @@ export function poiVisivel(quem: Espectador, poi: PoiNaMesa, estado: Pick<Estado
  * Ponto de interesse para o jogador: sem contextoMestre, sem DT nenhuma e com informações ocultas
  * como tarjas.
  */
-export function poiParaJogador(poi: PoiNaMesa): PoiParaJogador {
+export function poiParaJogador(
+  poi: PoiNaMesa,
+  estado?: Pick<EstadoDaMesa, 'poisExaminados'>,
+): PoiParaJogador {
   const periciasEsgotadas = poi.pericias
     .filter(
       ({ periciaId }) => !poi.informacoes.some((i) => !i.descoberta && i.periciaId === periciaId),
@@ -141,6 +145,7 @@ export function poiParaJogador(poi: PoiNaMesa): PoiParaJogador {
     ...(estadoDesafio !== undefined && { estadoDesafio }),
     tudoDescoberto:
       poi.informacoes.length > 0 && poi.informacoes.every((info) => info.descoberta === true),
+    ...(estado && { examinarGratis: examinarGratis(estado, poi.id) }),
   };
 }
 
@@ -432,7 +437,9 @@ export function projetarEstado(quem: Espectador, estado: EstadoDaMesa): VisaoDaM
     combate: combatParaJogador(quem, estado.combate, estado),
     tokens: estado.tokens.filter((t) => tokenVisivel(quem, t, estado)),
     props: estado.props.filter((p) => propVisivel(quem, p, estado)),
-    pois: estado.pois.filter((p) => poiVisivel(quem, p, estado)).map(poiParaJogador),
+    pois: estado.pois
+      .filter((p) => poiVisivel(quem, p, estado))
+      .map((p) => poiParaJogador(p, estado)),
     passagens: estado.passagens
       .filter((p) => passagemVisivel(quem, p, estado))
       .map(passagemParaJogador),
@@ -703,7 +710,7 @@ function projetarParaJogador(
       ).map(({ id, item }) => ({
         type: 'poi.changed' as const,
         poiId: id,
-        poi: item ? poiParaJogador(item) : null,
+        poi: item ? poiParaJogador(item, depois) : null,
         seq: evento.seq,
       }));
       const passagens = quemMudouDeVista(
@@ -728,7 +735,7 @@ function projetarParaJogador(
       // vira null; nunca esteve à vista, nem chega.
       const agora = depois.pois.find((p) => p.id === evento.poiId);
       if (agora && poiVisivel(quem, agora, depois)) {
-        return [{ ...evento, poi: poiParaJogador(agora) }];
+        return [{ ...evento, poi: poiParaJogador(agora, depois) }];
       }
       const via = antes.pois.find((p) => p.id === evento.poiId);
       if (via && poiVisivel(quem, via, antes)) return [{ ...evento, poi: null }];
