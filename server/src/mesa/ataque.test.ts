@@ -55,6 +55,7 @@ function montar(
     ocupacao,
     itens = [],
     extra = {},
+    zumbi = ZUMBI,
   }: {
     modoDados?: 'virtual' | 'fisico';
     ocupacao?: string;
@@ -62,6 +63,8 @@ function montar(
     itens?: Record<string, unknown>[];
     /** Campos da ficha trocados (caminho, nível, PD). */
     extra?: Record<string, unknown>;
+    /** A ficha do zumbi no Escudo. */
+    zumbi?: FichaDeAmeaca;
   } = {},
 ) {
   const { db, sqlite } = bancoDeTeste();
@@ -125,7 +128,7 @@ function montar(
       pd: 0,
       pdMax: 0,
       protecao: 1,
-      ficha: ZUMBI,
+      ficha: zumbi,
     },
   ];
   const inicio = mesa.aplicar(pessoas.ana, {
@@ -320,6 +323,52 @@ describe('fluxo de ataque', () => {
       }),
     );
     expect(resolvido(errou.eventos)).toMatchObject({ acertou: false, dt: 8 });
+  });
+
+  it('afinidade (Cap. 6): o zumbi de Morte dobra o dano em quem tem afinidade com Sangue', () => {
+    const { mesa, ana, bia, fichaDaDavi } = montar('automatico', {
+      extra: { nex: 3, afinidade: 'sangue' },
+      zumbi: { ...ZUMBI, elemento: 'morte' },
+    });
+    const declarado = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'p_zumbi',
+        alvoId: 'p_davi',
+        arma: { nome: 'Garras', base: 'RA', bonus: 2, alcance: 'corpo' },
+        dados: app(8, 10),
+      }),
+    );
+    expect(declarado.depois.combate?.ataque?.fracoAoElemento).toBe(true);
+    const r = resolvido(
+      ok(
+        mesa.aplicar(bia, {
+          type: 'combat.attackReact',
+          ataqueId: ataqueId(declarado),
+          reacao: 'bloquear',
+        }),
+      ).eventos,
+    );
+    // (RA 10 + 2 − colete 2 − bloqueio 3) × 2 = 14.
+    expect(r).toMatchObject({ acertou: true, dano: 14 });
+    expect(fichaDaDavi().pv).toBe(3);
+  });
+
+  it('afinidade sem fraqueza: o elemento que não vence o seu não dobra', () => {
+    const { mesa, ana } = montar('automatico', {
+      extra: { nex: 3, afinidade: 'energia' },
+      zumbi: { ...ZUMBI, elemento: 'morte' },
+    });
+    const declarado = ok(
+      mesa.aplicar(ana, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'p_zumbi',
+        alvoId: 'p_davi',
+        arma: { nome: 'Garras', base: 'RA', bonus: 2, alcance: 'corpo' },
+        dados: app(8, 10),
+      }),
+    );
+    expect(declarado.depois.combate?.ataque?.fracoAoElemento).toBe(false);
   });
 
   it('revidar: o zumbi vence e fere a Davi com a RB, menos a proteção dela', () => {

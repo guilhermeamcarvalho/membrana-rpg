@@ -136,6 +136,19 @@ export const rotas: FastifyPluginAsync = (app) => {
     ) {
       throw new ErroDaApi(403, 'SO_O_MESTRE', 'Só o mestre do caso desfaz a morte do personagem.');
     }
+    // A afinidade é permanente (Cap. 6): escolhida, só o mestre do caso troca ou tira.
+    const afinidadeAntes = (linha.personagem.ficha as { afinidade?: unknown }).afinidade ?? null;
+    if (
+      afinidadeAntes !== null &&
+      ficha.afinidade !== afinidadeAntes &&
+      !ehMestreDoPersonagem(app.db, usuarioLogado(request), linha)
+    ) {
+      throw new ErroDaApi(
+        403,
+        'AFINIDADE_PERMANENTE',
+        'A afinidade é permanente: só o mestre do caso troca.',
+      );
+    }
 
     app.db
       .update(characters)

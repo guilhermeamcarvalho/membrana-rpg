@@ -18,6 +18,7 @@ import type { Dado } from '../dados.ts';
 import type { PenalidadeDeCondicao } from './condicoes-no-combate.ts';
 import type { ExtraDeTeste, Veredito } from './teste.ts';
 import { comSobrecarga } from './vida.ts';
+import type { ElementoOp2 } from './paranormal.ts';
 import {
   textoDosDadosDoItem,
   type AcaoDoItem,
@@ -77,6 +78,8 @@ export interface ArmaOp2 {
   pesada?: true;
   /** Mira (Cap. 3): "se você não se mover na rodada, a ação menor de mirar dá +1 passo em Pontaria". */
   mira?: true;
+  /** O elemento do dano (arma amaldiçoada): quem tem afinidade vencida por ele sofre o dobro. */
+  elemento?: ElementoOp2;
 }
 
 export const DESARMADO: ArmaOp2 = {
@@ -174,6 +177,7 @@ export function armaDaAcao(nome: string, acao: AcaoDeAtacar): ArmaOp2 {
     ...(acao.propriedades?.includes('precisa') && { precisa: true }),
     ...(acao.propriedades?.includes('pesada') && { pesada: true }),
     ...(acao.propriedades?.includes('mira') && { mira: true }),
+    ...(acao.elemento && { elemento: acao.elemento as ElementoOp2 }),
   };
 }
 

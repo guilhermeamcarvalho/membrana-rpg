@@ -409,6 +409,24 @@ describe('PUT /api/personagens/:id', () => {
     expect(eventos).toEqual([]);
   });
 
+  it('a afinidade é permanente: o dono escolhe uma vez; só o mestre troca (Cap. 6)', async () => {
+    const { a, ana, bia, davi } = await mesaPronta();
+    const comNex = { ...fichaDoDavi(), nex: 3 };
+    expect((await editar(a, bia, davi.id, comNex)).statusCode).toBe(200);
+    const sangue = { ...comNex, afinidade: 'sangue' as const };
+    expect((await editar(a, bia, davi.id, sangue)).statusCode).toBe(200);
+    // Mexer no resto da ficha, com a mesma afinidade, segue livre.
+    expect((await editar(a, bia, davi.id, { ...sangue, pv: 7 })).statusCode).toBe(200);
+
+    const r = await editar(a, bia, davi.id, { ...sangue, afinidade: 'morte' });
+    expect(r.statusCode).toBe(403);
+    expect(r.json()).toMatchObject({ erro: { codigo: 'AFINIDADE_PERMANENTE' } });
+
+    const doMestre = await editar(a, ana, davi.id, { ...sangue, afinidade: null });
+    expect(doMestre.statusCode).toBe(200);
+    expect(doMestre.json<{ personagem: Personagem }>().personagem.ficha.afinidade).toBeNull();
+  });
+
   it('a morte do personagem só o mestre desfaz (403 para o dono)', async () => {
     const { a, ana, bia, davi } = await mesaPronta();
     const morta = { ...fichaDoDavi(), pv: 0, morto: true };

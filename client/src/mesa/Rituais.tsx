@@ -64,6 +64,12 @@ function notasDaConjuracao(c: ConjuracaoDoRitual): string[] {
       'Seu kit de componentes não diz o elemento: escolha na ficha (por ora, vale para todos).',
     );
   }
+  if (c.afinidade === 'mesma') {
+    notas.push(`−1 PD e sem kit: afinidade com ${nomeDoElementoDoRitual(c.ritual)}.`);
+  }
+  if (c.afinidade === 'vencida') {
+    notas.push(`+1 PD: ${nomeDoElementoDoRitual(c.ritual)} vence a sua afinidade.`);
+  }
   if (c.sobrecarga) notas.push('+1 PD: Sobrecarga (esgotamento mental).');
   return notas;
 }

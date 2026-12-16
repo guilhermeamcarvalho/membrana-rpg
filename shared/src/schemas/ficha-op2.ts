@@ -3,7 +3,13 @@
 // protótipo) é recusado, em vez de ir parar no banco sem ninguém ver.
 import { z } from 'zod';
 import { esquemaDado } from '../sistemas.ts';
-import { camposDaEstruturaDoItem, esquemaDadoDoItem, MAX_DADOS_DO_ITEM } from './itens.ts';
+import {
+  camposDaEstruturaDoItem,
+  ELEMENTOS_DOS_COMPONENTES,
+  esquemaDadoDoItem,
+  MAX_DADOS_DO_ITEM,
+} from './itens.ts';
+import { NEX_DA_AFINIDADE } from '../regras/op2/afinidade.ts';
 import { NIVEL_MAXIMO } from './campanha.ts';
 import { caminhosDoPerfil, IDS_DOS_CAMINHOS_DE_PERFIL } from '../regras/op2/evolucao.ts';
 import { RITUAIS_OP2 } from '../regras/op2/paranormal.ts';
@@ -144,6 +150,16 @@ export const esquemaFichaOp2 = z
      */
     esgotamento: z.int().min(1).max(12).nullable().default(null),
     /**
+     * A afinidade com um elemento (Cap. 6): com NEX 3+, permanente. Rituais dele custam 1 PD a menos
+     * e não pedem kit; os do elemento que vence o seu custam +1, e o dano dele dobra.
+     */
+    afinidade: z
+      .enum(ELEMENTOS_DOS_COMPONENTES, {
+        error: 'A afinidade é com Sangue, Morte, Conhecimento ou Energia.',
+      })
+      .nullable()
+      .default(null),
+    /**
      * Os rituais que o personagem conhece (#236), pelo id dos 28 do livro (Cap. 6). O limite (a face
      * do dado de Mente) e o NEX de cada círculo ficam com a tela da ficha e com o conjurar.
      */
@@ -168,6 +184,13 @@ export const esquemaFichaOp2 = z
         code: 'custom',
         path: ['ganhosEmPv'],
         message: 'Os níveis com +2 em PV não podem passar dos níveis acima do 1.',
+      });
+    }
+    if (f.afinidade !== null && f.nex < NEX_DA_AFINIDADE) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['afinidade'],
+        message: `A afinidade vem com NEX ${String(NEX_DA_AFINIDADE)}.`,
       });
     }
     if (f.pv > f.pvMax) {

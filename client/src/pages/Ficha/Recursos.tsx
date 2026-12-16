@@ -5,6 +5,8 @@ import { useState } from 'react';
 import {
   ATRIBUTOS_OP2,
   CUSTO_DA_ACAO_EXTRA,
+  ELEMENTOS_OP2,
+  elementoQueVence,
   IMPETO_MAXIMO,
   PERICIAS_OP2,
   custoEspecialDaBarra,
@@ -438,6 +440,51 @@ export function CartoesDeHabilidade({
       </Card>
     );
   });
+}
+
+const nomeDoElemento = (id: string) => ELEMENTOS_OP2.find((e) => e.id === id)?.nome ?? id;
+
+/** A afinidade com um elemento (Cap. 6): os benefícios, os custos e o +1 passo em Ocultismo. */
+export function CartaoDaAfinidade({
+  ficha,
+  armada,
+  podeMudar,
+  aoArmar,
+}: {
+  ficha: FichaOp2;
+  armada: boolean;
+  podeMudar: boolean;
+  aoArmar: (armada: boolean) => void;
+}) {
+  if (ficha.afinidade === null) return null;
+  const nome = nomeDoElemento(ficha.afinidade);
+  const vence = elementoQueVence(ficha.afinidade);
+  return (
+    <Card pad className="col" style={{ gap: 10 }} aria-label="Afinidade">
+      <div className="row between">
+        <span className="lab">Afinidade</span>
+        <Chip>{nome}</Chip>
+      </div>
+      <p className="small muted">
+        Rituais de {nome}: −1 PD (mínimo 1) e sem componentes. Criaturas de {nome} hesitam na 1ª
+        rodada.
+        {vence &&
+          ` Rituais de ${nomeDoElemento(vence)}: +1 PD; o dano de ${nomeDoElemento(vence)} dobra.`}
+      </p>
+      {podeMudar && (
+        <Button
+          size="sm"
+          aria-pressed={armada}
+          icon={<Icon name={armada ? 'check' : 'plus'} size="sm" />}
+          onClick={() => {
+            aoArmar(!armada);
+          }}
+        >
+          {armada ? 'Afinidade no próximo Ocultismo' : '+1 passo em Ocultismo sobre ' + nome}
+        </Button>
+      )}
+    </Card>
+  );
 }
 
 /** Os rituais que o personagem conhece (issue 236): o uso, o efeito e a forma ampliada, do livro. */

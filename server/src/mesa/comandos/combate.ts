@@ -82,6 +82,8 @@ export function comVidaDaFicha(ctx: Contexto, p: ParticipanteDoCombate): Partici
     escudo,
     // Lida a cada vez: se a ocupação mudar no meio do combate, a Patrulha acompanha.
     patrulha: temHabilidade(ficha, PATRULHA) || undefined,
+    // A afinidade (Cap. 6): o dano do elemento que vence o dela dobra.
+    afinidade: ficha.afinidade ?? undefined,
     // Arma Pesada empunhada (equipada): −1 passo na esquiva (Cap. 3).
     armaPesada: empunhaArmaPesada(ficha.itens) || undefined,
     // A carga limita o movimento no turno (Cap. 3); o servidor confere pela ficha na hora.

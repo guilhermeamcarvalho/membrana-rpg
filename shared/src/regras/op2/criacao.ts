@@ -493,6 +493,7 @@ export function fichaNova({
     marcas: [],
     morto: false,
     esgotamento: null,
+    afinidade: null,
     rituais: [],
     itens: [],
     anotacoes: '',

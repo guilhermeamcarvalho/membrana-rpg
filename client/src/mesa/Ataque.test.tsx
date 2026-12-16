@@ -823,3 +823,68 @@ describe('Precisa, Mira e Pesada (Cap. 3) no ataque', () => {
     expect(screen.getByLabelText('Valor do d4 de Acrobacia')).toBeTruthy();
   });
 });
+
+describe('afinidade do alvo no ataque (Cap. 6)', () => {
+  const ZUMBI_DE_SANGUE = {
+    fisico: 'd8',
+    mente: 'd4',
+    emocao: 'd4',
+    acrobacia: 'd4',
+    luta: 'd10',
+    pontaria: 'd4',
+    pvMax: 12,
+    elemento: 'sangue',
+  } as const;
+  const combateCom = (afinidade: 'sangue' | 'conhecimento', rodada = 1): EstadoDoCombate => ({
+    ...COMBATE,
+    rodada,
+    turnoIndex: 1,
+    participantes: [
+      { ...BASE, afinidade },
+      {
+        ...BASE,
+        id: 'p_zumbi',
+        tipo: 'npc',
+        nome: 'Zumbi',
+        tokenId: 'tok_z',
+        donoId: null,
+        personagemId: null,
+        ficha: ZUMBI_DE_SANGUE,
+      },
+    ],
+  });
+  const abrirAtaque = (combate: EstadoDoCombate) => {
+    comToast(
+      <ModalAtaque
+        open
+        onClose={vi.fn()}
+        combate={combate}
+        atacanteId="p_zumbi"
+        mestre
+        tokens={[token('tok_davi', 25), token('tok_z', 75)]}
+        celula={50}
+        enviar={vi.fn().mockResolvedValue({ ok: true })}
+      />,
+    );
+  };
+
+  it('a criatura do elemento da afinidade hesita na 1ª rodada: o mestre é avisado', () => {
+    abrirAtaque(combateCom('sangue'));
+    expect(screen.getByRole('note').textContent).toContain(
+      'Davi tem afinidade com Sangue: na 1ª rodada',
+    );
+    cleanup();
+    abrirAtaque(combateCom('sangue', 2));
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  it('o elemento que vence a afinidade marca o alvo fraco sozinho', () => {
+    abrirAtaque(combateCom('conhecimento'));
+    const fraco = screen.getByLabelText<HTMLInputElement>(
+      'Alvo fraco ao elemento (dobra · afinidade)',
+    );
+    expect(fraco.checked).toBe(true);
+    expect(fraco.disabled).toBe(true);
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+});

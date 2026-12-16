@@ -21,9 +21,16 @@ export interface Armados {
   impeto: boolean;
   /** Ids das habilidades ligadas para o próximo teste. */
   habilidades: readonly string[];
+  /** +1 passo em Ocultismo para entender o elemento da afinidade (Cap. 6). */
+  afinidade?: boolean;
 }
 
 export const NADA_ARMADO: Armados = { impeto: false, habilidades: [] };
+
+/** O passo da afinidade vai neste teste: armado, em Ocultismo, e a ficha tem afinidade. */
+export function comAfinidade(ficha: FichaOp2, periciaId: PericiaOp2, armados: Armados): boolean {
+  return armados.afinidade === true && periciaId === 'ocultismo' && ficha.afinidade !== null;
+}
 
 /** Dá para usar agora: não foi usada nesta cena (se for de uma vez por cena) e há PV e PD. */
 export function habilidadeDisponivel(ficha: FichaOp2, hab: Habilidade): boolean {
@@ -80,14 +87,15 @@ export interface OpcoesDaPrevia {
 
 /** A prévia do teste de uma perícia: os dados que vão rolar, já com a cena, a Ajuda e os bônus. */
 export function previaDoTeste(ficha: FichaOp2, periciaId: PericiaOp2, opcoes: OpcoesDaPrevia) {
-  const teste = montarTeste(ficha, periciaId, { dt: opcoes.dt, ajuda: opcoes.ajuda });
+  const afinidade = comAfinidade(ficha, periciaId, opcoes.armados);
+  const teste = montarTeste(ficha, periciaId, { dt: opcoes.dt, ajuda: opcoes.ajuda, afinidade });
   const bonus = bonusDaPericia(ficha, periciaId, opcoes.armados);
   const armados = bonus.filter((b) => b.armado);
   const descricao = `Testar ${nomeDaPericia(periciaId)}: ${emLista([
     `${teste.atributo} de atributo`,
     `${teste.pericia} de perícia`,
     ...armados.map((b) => `${b.tipo} de ${b.origem}`),
-  ])}`;
+  ])}${afinidade ? ' (+1 passo da afinidade)' : ''}`;
   const pedido: PedidoDeTeste = {
     periciaId,
     ...(typeof opcoes.dt === 'number' && { dt: opcoes.dt }),
@@ -96,6 +104,7 @@ export function previaDoTeste(ficha: FichaOp2, periciaId: PericiaOp2, opcoes: Op
     ...(armados.some((b) => b.habilidade) && {
       habilidades: armados.flatMap((b) => (b.habilidade ? [b.habilidade] : [])),
     }),
+    ...(afinidade && { afinidade: true }),
   };
   return { teste, bonus, armados, descricao, pedido };
 }
@@ -106,5 +115,11 @@ export function previaDoTeste(ficha: FichaOp2, periciaId: PericiaOp2, opcoes: Op
  */
 export function depoisDoTeste(armados: Armados, pedido: PedidoDeTeste): Armados {
   const usadas = pedido.habilidades ?? [];
-  return { impeto: false, habilidades: armados.habilidades.filter((h) => !usadas.includes(h)) };
+  return {
+    impeto: false,
+    habilidades: armados.habilidades.filter((h) => !usadas.includes(h)),
+    ...(armados.afinidade !== undefined && {
+      afinidade: armados.afinidade && !pedido.afinidade,
+    }),
+  };
 }

@@ -6,11 +6,14 @@
 // - Medo: sem componentes (o conjurador é o componente); depois de conjurar, Disciplina DT 10, e
 //   quem falha sofre d6 de dano mental.
 // - Sobrecarga (Esgotamento mental 10, Cap. 4): o ritual custa +1 PD.
+// - Afinidade (Cap. 6): o ritual do elemento custa 1 PD a menos (mínimo 1) e não pede kit; o do
+//   elemento que vence o seu custa +1 PD.
 // Na mesa: conjurar paga o custo e gasta a ação; o teste e o efeito estão em efeitos-dos-rituais.ts.
 import type { FichaOp2 } from '../../schemas/ficha-op2.ts';
 import { ErroDeRegra, faces } from '../dados.ts';
 import { ELEMENTOS_OP2, RITUAIS_OP2, type RitualOp2 } from './paranormal.ts';
 import { comSobrecarga } from './vida.ts';
+import { afinidadeNoRitual, type AfinidadeNoRitual } from './afinidade.ts';
 
 /** O NEX que cada círculo exige. */
 export const NEX_DO_CIRCULO: Record<RitualOp2['circulo'], number> = { 1: 1, 2: 2, 3: 4, 4: 6 };
@@ -69,8 +72,17 @@ const ehKitAntigo = (nome: string) =>
  * O kit de componentes do ritual (Cap. 6, "Componentes"): cada elemento tem o seu. O Medo não tem
  * componentes; o ritual de qualquer elemento (Amaldiçoar arma) aceita o kit de qualquer um.
  */
-export function kitDoRitual(ficha: Pick<FichaOp2, 'itens'>, ritual: RitualOp2): KitDoRitual {
-  if (ritual.elemento === 'medo') return { semKit: false, kitSemElemento: false };
+export function kitDoRitual(
+  ficha: Pick<FichaOp2, 'itens'> & Partial<Pick<FichaOp2, 'afinidade'>>,
+  ritual: RitualOp2,
+): KitDoRitual {
+  // O Medo não tem componentes; com afinidade, o ritual do elemento não precisa deles.
+  if (
+    ritual.elemento === 'medo' ||
+    afinidadeNoRitual(ficha.afinidade, ritual.elemento) === 'mesma'
+  ) {
+    return { semKit: false, kitSemElemento: false };
+  }
   const doElemento = ficha.itens.some(
     (item) =>
       item.componentes !== undefined &&
@@ -98,6 +110,8 @@ export interface ConjuracaoDoRitual {
   sobrecarga: boolean;
   /** Ritual de Medo: depois, Disciplina DT 10. */
   medo: boolean;
+  /** Da afinidade (−1 PD) ou do elemento que vence o dela (+1 PD); nulo sem efeito. */
+  afinidade: AfinidadeNoRitual;
 }
 
 /**
@@ -125,7 +139,11 @@ export function prepararConjuracao(
     }
   }
   const { semKit, kitSemElemento } = kitDoRitual(ficha, ritual);
-  const semSobrecarga = ritual.custoPd + (ampliado ? forma.pd : 0) + (semKit ? 1 : 0);
+  const afinidade = afinidadeNoRitual(ficha.afinidade, ritual.elemento);
+  const base = ritual.custoPd + (ampliado ? forma.pd : 0);
+  const comAfinidade =
+    afinidade === 'mesma' ? Math.max(1, base - 1) : afinidade === 'vencida' ? base + 1 : base;
+  const semSobrecarga = comAfinidade + (semKit ? 1 : 0);
   const custo = comSobrecarga(ficha, semSobrecarga);
   const sobrecarga = custo > semSobrecarga;
   if (ficha.pd < custo) {
@@ -142,5 +160,6 @@ export function prepararConjuracao(
     kitSemElemento,
     sobrecarga,
     medo: ritual.elemento === 'medo',
+    afinidade,
   };
 }

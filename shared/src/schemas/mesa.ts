@@ -21,6 +21,7 @@ import type {
 } from '../regras/op2/condicoes-no-combate.ts';
 import type { TipoDeAcaoDoItem } from './itens.ts';
 import type { Dado } from '../regras/dados.ts';
+import type { ElementoOp2 } from '../regras/op2/paranormal.ts';
 import type {
   ArmaOp2,
   BonusDoGolpe,
@@ -1374,6 +1375,8 @@ export interface ParticipanteDoCombate {
   armas?: ArmaOp2[];
   /** Personagem: carrega escudo (Bloquear; 1 de proteção passiva). */
   escudo?: boolean;
+  /** A afinidade do personagem (Cap. 6), lida da ficha: a fraqueza e a hesitação. Só o mestre. */
+  afinidade?: ElementoOp2 | undefined;
   /** Personagem Policial: Patrulha, tiros contra ele precisam de DT 8 (Cap. 1). Todos veem. */
   patrulha?: boolean | undefined;
   /** Personagem empunhando arma Pesada: −1 passo na esquiva (Cap. 3). Só o mestre e o dono. */

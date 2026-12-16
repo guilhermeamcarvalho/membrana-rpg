@@ -22,6 +22,7 @@ import {
   type ArmaOp2,
   bonusDoGolpe,
   custoDoDisparoLetal,
+  fracoPelaAfinidade,
   dadosDeDanoDoAtaque,
   dadosDeDanoPedidos,
   type DadosInformados,
@@ -707,7 +708,10 @@ export const tratadoresDeAtaque: Tratadores = {
       distancia: distancia === null ? null : Math.round(distancia * 10) / 10,
       metade: alcance?.metade ?? false,
       bonusDano: cmd.bonusDano ?? 0,
-      fracoAoElemento: cmd.fracoAoElemento ?? false,
+      // Fraco pela afinidade (Cap. 6): o elemento da arma ou da criatura vence o do alvo.
+      fracoAoElemento:
+        (cmd.fracoAoElemento ?? false) ||
+        fracoPelaAfinidade(alvo.afinidade, arma.elemento ?? atacante.ficha?.elemento),
       cobertura: cmd.cobertura ?? false,
       reacoes: reacoesPossiveis({
         aDistancia: ehADistancia(arma),

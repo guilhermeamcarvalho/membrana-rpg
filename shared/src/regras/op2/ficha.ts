@@ -3,6 +3,7 @@ import type { FichaOp2 } from '../../schemas/ficha-op2.ts';
 import { faces, type Dado } from '../dados.ts';
 import { idDoTexto } from './modificadores.ts';
 import { dadoEfetivo, mudarPasso } from './passos.ts';
+import { PASSOS_DA_AFINIDADE } from './afinidade.ts';
 import { atributoDaPericia, type AtributoOp2, type PericiaOp2 } from './pericias.ts';
 import type { TesteOp2 } from './teste.ts';
 
@@ -78,18 +79,21 @@ export interface OpcoesDoTeste {
   ajuda?: PassosDaAjuda | null | undefined;
   /** Outro atributo que o da perícia, quando a regra manda (o ritual: Emoção + Ocultismo). */
   atributo?: AtributoOp2 | undefined;
+  /** Ocultismo sobre o elemento da afinidade: +1 passo na perícia (Cap. 6). */
+  afinidade?: boolean | undefined;
 }
 
 /** O teste de uma perícia da ficha, já com os modificadores da cena aplicados. */
 export function montarTeste(
   ficha: FichaOp2,
   periciaId: PericiaOp2,
-  { dt = null, ajuda = null, atributo }: OpcoesDoTeste = {},
+  { dt = null, ajuda = null, atributo, afinidade = false }: OpcoesDoTeste = {},
 ): TesteOp2 {
   const pericia = dadoEfetivo(ficha, periciaId);
+  const passos = (ajuda ?? 0) + (afinidade ? PASSOS_DA_AFINIDADE : 0);
   return {
     atributo: dadoEfetivo(ficha, atributo ?? atributoDaPericia(periciaId)),
-    pericia: ajuda ? mudarPasso(pericia, ajuda) : pericia,
+    pericia: passos > 0 ? mudarPasso(pericia, passos) : pericia,
     extras: [],
     dt,
     periciaId,

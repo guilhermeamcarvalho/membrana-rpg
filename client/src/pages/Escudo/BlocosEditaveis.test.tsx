@@ -69,3 +69,22 @@ describe('golpes da ameaça no Escudo (issue 236)', () => {
     expect(golpesSalvos(aoMudar)).toEqual([]);
   });
 });
+
+describe('elemento da ameaça (Cap. 6 e 8)', () => {
+  const fichaSalva = (aoMudar: { mock: { calls: BlocoDoEscudo[][][] } }) =>
+    aoMudar.mock.calls.at(-1)?.[0]?.[0]?.ficha;
+
+  it('escolhe o elemento, o patamar o mantém, e "Nenhum" tira', () => {
+    const { aoMudar, janela } = abrirFichaDoZumbi();
+    fireEvent.change(within(janela).getByLabelText('Elemento'), { target: { value: 'morte' } });
+    fireEvent.click(within(janela).getByRole('button', { name: 'Tenente' }));
+    fireEvent.click(within(janela).getByRole('button', { name: 'Salvar ficha' }));
+    expect(fichaSalva(aoMudar)).toMatchObject({ patamar: 'tenente', elemento: 'morte' });
+
+    cleanup();
+    const outra = abrirFichaDoZumbi({ ...FICHA, elemento: 'morte' });
+    fireEvent.change(within(outra.janela).getByLabelText('Elemento'), { target: { value: '' } });
+    fireEvent.click(within(outra.janela).getByRole('button', { name: 'Salvar ficha' }));
+    expect(fichaSalva(outra.aoMudar)).toEqual(FICHA);
+  });
+});

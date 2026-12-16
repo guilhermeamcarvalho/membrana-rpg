@@ -300,6 +300,35 @@ describe('o teste do ritual e o efeito (Cap. 6)', () => {
     expect(zumbi?.condicoes).toContain('exposto');
   });
 
+  it('afinidade (Cap. 6): a do elemento custa 1 PD sem kit; a vencida pela Energia fica fraca na área', () => {
+    const mesma = montarCombate({ nex: 3, afinidade: 'energia' });
+    ok(
+      mesma.mesa.aplicar(mesma.bia, {
+        ...ELETROCUSSAO,
+        dados: app(...mesma.dados.map(() => 2)),
+        alvos: [{ participanteId: 'p_zumbi' }],
+      }),
+    );
+    expect(mesma.fichaDaDavi().pd).toBe(fichaDoDavi().pd - 1);
+    expect(mesma.mesa.estado.combate?.area?.alvos).toMatchObject([
+      { participanteId: 'p_zumbi', fraco: false },
+    ]);
+
+    const vencida = montarCombate({ nex: 3, afinidade: 'morte' });
+    const r = ok(
+      vencida.mesa.aplicar(vencida.bia, {
+        ...ELETROCUSSAO,
+        dados: app(...vencida.dados.map(() => 2)),
+        alvos: [{ participanteId: 'p_davi' }],
+      }),
+    );
+    expect(r.depois.combate?.area?.alvos).toMatchObject([
+      { participanteId: 'p_davi', fraco: true },
+    ]);
+    // 1 do círculo, +1 da Energia que vence a Morte, +1 sem o kit.
+    expect(vencida.fichaDaDavi().pd).toBe(fichaDoDavi().pd - 3);
+  });
+
   it('sucesso crítico: a DT sobe +3', () => {
     // Emoção d6 e Ocultismo d6: dois 6 são o crítico.
     const m = montarCombate({ pericias: { ...fichaDoDavi().pericias, ocultismo: 'd6' } });

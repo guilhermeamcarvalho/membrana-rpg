@@ -46,7 +46,12 @@ import {
   type RespostaDoComando,
   type TesteOp2,
   type TokenNaMesa,
+  ELEMENTOS_OP2,
+  fracoPelaAfinidade,
+  hesitaPelaAfinidade,
 } from '@membrana/shared';
+
+const nomeDoElementoOp2 = (id: string) => ELEMENTOS_OP2.find((e) => e.id === id)?.nome ?? id;
 import {
   Button,
   Checkbox,
@@ -391,6 +396,11 @@ export function ModalAtaque({
   const alvo = alvos.find((p) => p.id === alvoId);
   const distancia = alvo ? distanciaEntre(atacante, alvo, tokens, celula) : null;
   const alcance = distancia === null ? null : alcanceDoAtaque(arma, distancia);
+  // A afinidade do alvo (Cap. 6; só o mestre a vê): o dano do elemento que a vence dobra, e as
+  // criaturas do mesmo elemento hesitam na 1ª rodada.
+  const elementoDoAtaque = arma.elemento ?? atacante.ficha?.elemento;
+  const fracoPelaAfinidadeDoAlvo = fracoPelaAfinidade(alvo?.afinidade, elementoDoAtaque);
+  const hesita = hesitaPelaAfinidade(alvo?.afinidade, atacante.ficha?.elemento, combate.rodada);
   const bonus = Number(bonusDano);
   const bonusValido = Number.isInteger(bonus) && bonus >= -20 && bonus <= 40;
 
@@ -533,6 +543,12 @@ export function ModalAtaque({
             })}
           </Select>
         </Field>
+        {hesita && alvo?.afinidade && (
+          <p className="small muted" role="note">
+            {alvo.nome} tem afinidade com {nomeDoElementoOp2(alvo.afinidade)}: na 1ª rodada, as
+            criaturas desse elemento não o atacam se houver outro alvo (Cap. 6).
+          </p>
+        )}
 
         <Field label="Arma">
           <Select
@@ -624,8 +640,13 @@ export function ModalAtaque({
             />
           </Field>
           <Checkbox
-            label="Alvo fraco ao elemento (dobra)"
-            checked={fraco}
+            label={
+              fracoPelaAfinidadeDoAlvo
+                ? 'Alvo fraco ao elemento (dobra · afinidade)'
+                : 'Alvo fraco ao elemento (dobra)'
+            }
+            checked={fraco || fracoPelaAfinidadeDoAlvo}
+            disabled={fracoPelaAfinidadeDoAlvo}
             onChange={(e) => {
               setFraco(e.target.checked);
             }}

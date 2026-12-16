@@ -52,6 +52,18 @@ export interface PedidoDeTesteOp2 {
   penalidades?: readonly PenalidadeDeCondicao[] | undefined;
   /** Outro atributo que o da perícia (o teste do ritual: Emoção + Ocultismo). */
   atributo?: AtributoOp2 | undefined;
+  /** Ocultismo sobre o elemento da afinidade: +1 passo (Cap. 6). */
+  afinidade?: boolean | undefined;
+}
+
+/** O passo da afinidade vale só em Ocultismo, e só para quem tem afinidade (Cap. 6). */
+function conferirAfinidade(ficha: FichaOp2, periciaId: PericiaOp2) {
+  if (!ficha.afinidade) {
+    throw new ErroDeRegra('afinidade', `${ficha.nome} não tem afinidade com um elemento.`);
+  }
+  if (periciaId !== 'ocultismo') {
+    throw new ErroDeRegra('afinidade', 'O passo da afinidade vale só em Ocultismo.');
+  }
 }
 
 /** O efeito da falha crítica, com o d4 da perda quando houve. */
@@ -92,13 +104,16 @@ export interface TestePreparado {
  * pedir no modo físico; o resto do teste sai de `testarPericia` e `registrarTesteInformado`.
  */
 export function prepararTeste(ficha: FichaOp2, pedido: PedidoDeTesteOp2): TestePreparado {
+  if (pedido.afinidade) conferirAfinidade(ficha, pedido.periciaId);
   let atual = ficha;
   let teste = montarTeste(ficha, pedido.periciaId, {
     ...(pedido.dt !== undefined && { dt: pedido.dt }),
     ajuda: pedido.ajuda ?? null,
     atributo: pedido.atributo,
+    afinidade: pedido.afinidade,
   });
   const efeitos: string[] = [];
+  if (pedido.afinidade) efeitos.push('Afinidade: +1 passo em Ocultismo.');
 
   if (pedido.penalidades?.length) {
     teste = aplicarPenalidades(teste, pedido.penalidades);

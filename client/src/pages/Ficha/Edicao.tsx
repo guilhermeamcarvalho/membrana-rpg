@@ -6,7 +6,11 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   ATRIBUTOS_OP2,
   DADOS,
+  ELEMENTOS_DOS_COMPONENTES,
+  ELEMENTOS_OP2,
   MARCAS_OP2,
+  NEX_DA_AFINIDADE,
+  type ElementoDosComponentes,
   OCUPACOES_OP2,
   PERFIS_OP2,
   PERICIAS_OP2,
@@ -364,6 +368,8 @@ export interface EdicaoProps {
   lateral?: ReactNode;
   /** A regra do caso: sem ela, os dados físicos ficam de fora (RF-83). */
   permitirFisico?: boolean;
+  /** O mestre do caso: troca a afinidade já escolhida (a do jogador é permanente). */
+  mestre?: boolean;
 }
 
 const SEM_ERROS: Record<string, string> = {};
@@ -387,6 +393,7 @@ export function EdicaoDaFicha({
   aoSalvar,
   lateral,
   permitirFisico = true,
+  mestre = false,
 }: EdicaoProps) {
   const [salvo] = useState(() => paraForm(inicial));
   const [f, setF] = useState<FormDaFicha>(salvo);
@@ -638,6 +645,34 @@ export function EdicaoDaFicha({
                   ))}
                 </ul>
               )}
+              <Field
+                label="Afinidade"
+                error={erro('afinidade')}
+                help={
+                  salvo.afinidade !== null && !mestre
+                    ? 'Permanente (Cap. 6): só o mestre do caso troca.'
+                    : `Com NEX ${String(NEX_DA_AFINIDADE)}+, num interlúdio. Rituais do elemento: −1 PD e sem kit; os do elemento que vence o seu, +1 PD, e o dano dele dobra.`
+                }
+              >
+                <Select
+                  value={f.afinidade ?? ''}
+                  disabled={
+                    (salvo.afinidade !== null && !mestre) ||
+                    (f.afinidade === null && !(numero(f.nex) >= NEX_DA_AFINIDADE))
+                  }
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    mudar({ afinidade: id === '' ? null : (id as ElementoDosComponentes) });
+                  }}
+                >
+                  <option value="">Nenhuma</option>
+                  {ELEMENTOS_DOS_COMPONENTES.map((id) => (
+                    <option key={id} value={id}>
+                      {ELEMENTOS_OP2.find((e) => e.id === id)?.nome ?? id}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
               <fieldset className="col ficha-marcas">
                 <legend className="flabel">Marcas permanentes</legend>
                 {MARCAS_OP2.map((m) => (

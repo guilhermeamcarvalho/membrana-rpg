@@ -457,4 +457,19 @@ describe('Medo, kit do elemento e Sobrecarga (Cap. 4 e 6)', () => {
     });
     expect(screen.getByText(/Seu kit de componentes não diz o elemento/)).toBeTruthy();
   });
+
+  it('afinidade (Cap. 6): −1 PD e sem kit no elemento; +1 PD no que vence o seu', () => {
+    abrir({ ...fichaDoDavi(), nex: 3, pd: 10, afinidade: 'energia', rituais: ['luz'] });
+    expect(screen.getByText('−1 PD e sem kit: afinidade com Energia.')).toBeTruthy();
+    expect(screen.queryByText(/sem o kit de/)).toBeNull();
+    cleanup();
+    abrir({
+      ...fichaDoDavi(),
+      nex: 3,
+      pd: 10,
+      afinidade: 'energia',
+      rituais: ['compreensao-paranormal'],
+    });
+    expect(screen.getByText('+1 PD: Conhecimento vence a sua afinidade.')).toBeTruthy();
+  });
 });

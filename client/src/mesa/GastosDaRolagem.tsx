@@ -3,6 +3,7 @@
 // quem confere de verdade é o servidor.
 import {
   ehHabilidadePassiva,
+  ELEMENTOS_OP2,
   habilidadesDaFicha,
   maximoDaBarraDePerfil,
   recursoDoPerfil,
@@ -28,7 +29,11 @@ export function ChipsDeGastos({
   const habilidades = habilidadesDaFicha(ficha).filter(
     (h) => !pericias || h.pericias.some((p) => pericias.includes(p)),
   );
-  if (!temImpeto(ficha) && habilidades.length === 0) return null;
+  const afinidade =
+    ficha.afinidade !== null && (!pericias || pericias.includes('ocultismo'))
+      ? (ELEMENTOS_OP2.find((e) => e.id === ficha.afinidade)?.nome ?? ficha.afinidade)
+      : null;
+  if (!temImpeto(ficha) && habilidades.length === 0 && afinidade === null) return null;
   return (
     <div className="row wrapx prontos-categorias">
       {temImpeto(ficha) && (
@@ -74,6 +79,20 @@ export function ChipsDeGastos({
           </button>
         );
       })}
+      {afinidade !== null && (
+        <button
+          key="afinidade"
+          type="button"
+          className={cx('chip', armados.afinidade && 'on')}
+          aria-pressed={armados.afinidade === true}
+          title="Ocultismo para entender coisas do elemento (Cap. 6)"
+          onClick={() => {
+            aoMudar({ ...armados, afinidade: !armados.afinidade });
+          }}
+        >
+          Afinidade ({afinidade}) +1 passo
+        </button>
+      )}
     </div>
   );
 }

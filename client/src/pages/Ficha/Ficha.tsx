@@ -51,6 +51,7 @@ import { mensagemDe, useFichaAoVivo } from './gravacao.ts';
 import { Pericias } from './Pericias.tsx';
 import {
   Atributos,
+  CartaoDaAfinidade,
   CartaoDoImpeto,
   CartaoDosRituais,
   CartoesDeHabilidade,
@@ -311,6 +312,7 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
         contexto={etiquetas}
         rotuloDeSalvar="Salvar ficha"
         permitirFisico={caso?.dadosFisicos !== false}
+        mestre={caso?.papel === 'mestre'}
         salvando={envio.salvando}
         errosDoServidor={envio.erros}
         falha={envio.falha}
@@ -460,6 +462,14 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
                     ? [...a.habilidades.filter((h) => h !== id), id]
                     : a.habilidades.filter((h) => h !== id),
                 }));
+              }}
+            />
+            <CartaoDaAfinidade
+              ficha={ficha}
+              armada={armados.afinidade === true}
+              podeMudar={podeMudar}
+              aoArmar={(afinidade) => {
+                setArmados((a) => ({ ...a, afinidade }));
               }}
             />
             <CartaoDosRituais ficha={ficha} />

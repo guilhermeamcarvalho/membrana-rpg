@@ -11,6 +11,8 @@
 import {
   calcularDano,
   comCondicao,
+  fracoPelaAfinidade,
+  type ElementoOp2,
   ErroDeRegra,
   podeConduzirMesa,
   rolarExpressao,
@@ -109,6 +111,8 @@ export interface PedidoDeArea {
   dano?: string | undefined;
   condicaoNaFalha?: string | undefined;
   aviso?: string | undefined;
+  /** O elemento do dano (o do ritual): quem tem afinidade vencida por ele é fraco (Cap. 6). */
+  elemento?: ElementoOp2 | undefined;
 }
 
 /**
@@ -162,7 +166,12 @@ export function abrirArea(ctx: Contexto, pedido: PedidoDeArea): EventoDaMesaSemS
     dano,
     alvos: pedido.alvos.map((a) => ({
       participanteId: a.participanteId,
-      fraco: a.fraco ?? false,
+      fraco:
+        (a.fraco ?? false) ||
+        fracoPelaAfinidade(
+          comVidaDaFicha(ctx, participante(combate, a.participanteId)).afinidade,
+          pedido.elemento,
+        ),
     })),
     ...(pedido.condicaoNaFalha && { condicaoNaFalha: pedido.condicaoNaFalha }),
     ...(pedido.aviso && { aviso: pedido.aviso }),

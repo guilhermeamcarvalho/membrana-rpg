@@ -15,6 +15,7 @@ export * from './evolucao.ts';
 export * from './paranormal.ts';
 export * from './rituais.ts';
 export * from './efeitos-dos-rituais.ts';
+export * from './afinidade.ts';
 export * from './exemplos.ts';
 export * from './acoes-da-cena.ts';
 export * from './investigacao.ts';

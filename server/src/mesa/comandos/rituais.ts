@@ -406,5 +406,6 @@ function areaDoRitual(
     // Sem a automação, a condição fica com o mestre (areaResist confere).
     condicaoNaFalha: efeito.condicao,
     aviso: efeito.aviso,
+    elemento: efeito.elemento,
   });
 }

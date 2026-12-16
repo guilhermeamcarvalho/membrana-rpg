@@ -359,3 +359,62 @@ describe('Esgotamento mental na ficha (Cap. 4)', () => {
     expect(screen.queryByText(/Esgotamento mental \(d12/)).toBeNull();
   });
 });
+
+describe('Afinidade (Cap. 6)', () => {
+  const ficaComAfinidade = (davi = personagem()) =>
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, { personagem: davi }),
+      'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe() }),
+      'PUT /api/personagens/chr_davi': (c: Chamada) =>
+        json(200, {
+          personagem: {
+            ...davi,
+            ficha: (c.corpo as { ficha: FichaOp2 }).ficha,
+            atualizadoEm: '2026-11-24T12:00:00.000Z',
+          },
+        }),
+    });
+
+  it('só com NEX 3; escolhida, aparece no topo e o cartão arma +1 passo em Ocultismo', async () => {
+    const chamadas = ficaComAfinidade();
+    abrir('/personagens/chr_davi/ficha');
+    await editarDavi();
+    const afinidade = screen.getByLabelText<HTMLSelectElement>('Afinidade');
+    expect(afinidade.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('NEX'), { target: { value: '3' } });
+    expect(afinidade.disabled).toBe(false);
+    fireEvent.change(afinidade, { target: { value: 'sangue' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar ficha' }));
+    await waitFor(() => {
+      expect(chamadas.find((c) => c.metodo === 'PUT')?.corpo).toMatchObject({
+        ficha: { nex: 3, afinidade: 'sangue' },
+      });
+    });
+    expect(await screen.findByText('Afinidade: Sangue')).toBeDefined();
+    const cartao = screen.getByLabelText('Afinidade');
+    expect(within(cartao).getByText(/Rituais de Morte: \+1 PD/)).toBeDefined();
+    const armar = within(cartao).getByRole('button', {
+      name: '+1 passo em Ocultismo sobre Sangue',
+    });
+    fireEvent.click(armar);
+    expect(armar.getAttribute('aria-pressed')).toBe('true');
+    expect(armar.textContent).toContain('Afinidade no próximo Ocultismo');
+  });
+
+  it('permanente: o jogador não troca; o mestre troca', async () => {
+    const comAfinidade = personagem({}, { nex: 3, afinidade: 'morte' });
+    ficaComAfinidade(comAfinidade);
+    abrir('/personagens/chr_davi/ficha');
+    await editarDavi();
+    expect(screen.getByLabelText<HTMLSelectElement>('Afinidade').disabled).toBe(true);
+    expect(screen.getByText('Permanente (Cap. 6): só o mestre do caso troca.')).toBeDefined();
+    cleanup();
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, { personagem: comAfinidade }),
+      'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe({ papel: 'mestre' }) }),
+    });
+    abrir('/personagens/chr_davi/ficha');
+    await editarDavi();
+    expect(screen.getByLabelText<HTMLSelectElement>('Afinidade').disabled).toBe(false);
+  });
+});
