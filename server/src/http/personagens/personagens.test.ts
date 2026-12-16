@@ -139,6 +139,31 @@ describe('POST /api/personagens', () => {
     expect(a.db.select().from(characters).all()).toEqual([]);
   });
 
+  it('mais de 4 itens vestidos equipados volta 422 (Cap. 3)', async () => {
+    const { a } = await montar();
+    const bia = pessoaLogada(a, 'Bia');
+    const roupa = (id: string) => ({
+      id,
+      nome: id,
+      descricao: '',
+      espacos: 0,
+      vestido: true,
+      equipado: true,
+    });
+
+    const { resposta } = await criarPersonagem(a, bia, {
+      ficha: { ...fichaDoDavi(), itens: ['a', 'b', 'c', 'd', 'e'].map(roupa) },
+    });
+
+    expect(resposta.statusCode).toBe(422);
+    expect(resposta.json()).toMatchObject({
+      erro: {
+        codigo: 'FICHA_INVALIDA',
+        campos: { 'ficha.itens': 'No máximo 4 itens vestidos ao mesmo tempo.' },
+      },
+    });
+  });
+
   it('regra entre campos (PV acima do máximo) também aponta o campo', async () => {
     const { a } = await montar();
     const bia = pessoaLogada(a, 'Bia');

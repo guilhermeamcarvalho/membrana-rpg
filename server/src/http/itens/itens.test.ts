@@ -170,6 +170,7 @@ describe('itens do mestre (/api/me/itens)', () => {
     const a = await montar();
     const ana = pessoaLogada(a, 'Ana');
     const estrutura = {
+      vestido: true,
       cargas: { atual: 2, maxima: 3, recarga: 'cena' },
       passivo: { protecao: 1 },
       acoes: [
@@ -187,11 +188,16 @@ describe('itens do mestre (/api/me/itens)', () => {
     expect(criado.statusCode).toBe(201);
     const { item } = criado.json<{ item: ItemDoMestre }>();
     expect(item.acoes?.[0]).toMatchObject({ dano: 'RA+2' });
-    expect(item).toMatchObject({ cargas: estrutura.cargas, maldicao: estrutura.maldicao });
+    expect(item).toMatchObject({
+      vestido: true,
+      cargas: estrutura.cargas,
+      maldicao: estrutura.maldicao,
+    });
 
     const lista = await a.inject({ method: 'GET', url: '/api/me/itens', cookies: ana.cookies });
     const relido = lista.json<{ itens: ItemDoMestre[] }>().itens.find((i) => i.id === item.id);
     expect(relido?.acoes).toHaveLength(2);
+    expect(relido?.vestido).toBe(true);
 
     const ruim = await a.inject({
       method: 'PUT',
@@ -210,6 +216,7 @@ describe('itens do mestre (/api/me/itens)', () => {
     const semEstrutura = limpo.json<{ item: ItemDoMestre }>().item;
     expect(semEstrutura.acoes).toBeUndefined();
     expect(semEstrutura.cargas).toBeUndefined();
+    expect(semEstrutura.vestido).toBeUndefined();
   });
 
   it('itens prontos recebidos antes da estrutura ganham a do catálogo; os outros ficam vazios', async () => {

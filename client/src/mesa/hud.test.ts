@@ -24,6 +24,7 @@ import {
   rotuloDoMovimento,
   textoDaMira,
 } from './hud.ts';
+import { quadradosDoTurno, resumoDoTurno } from './turno.ts';
 
 const P: ParticipanteDoCombate = {
   id: 'p_davi',
@@ -195,10 +196,35 @@ describe('halo de movimento no turno (issue 238)', () => {
       tokenId: 'tok_davi',
       inicio: { x: 25, y: 25 },
       raio: MOVIMENTO_POR_TURNO * 50,
+      quadrados: MOVIMENTO_POR_TURNO,
     });
     const andou = { ...combate(), turno: { acaoImportante: false, inicio: { x: 0, y: 0 } } };
     expect(alcanceDoMovimento(andou, tokens, 50)?.inicio).toEqual({ x: 0, y: 0 });
     expect(alcanceDoMovimento(combate(1), tokens, 50)?.tokenId).toBe('tok_z');
+  });
+
+  it('a carga encolhe o halo (Cap. 3): sobrecarregado, 4 quadrados; acima do dobro, some', () => {
+    const comCarga = (carga: 'sobrecarregado' | 'imobilizado', modo?: 'manual') => ({
+      ...combate(),
+      ...(modo && { modoAutomacao: modo }),
+      participantes: [{ ...P, carga }, ZUMBI],
+    });
+    expect(alcanceDoMovimento(comCarga('sobrecarregado'), tokens, 50)).toMatchObject({
+      raio: 200,
+      quadrados: 4,
+    });
+    expect(alcanceDoMovimento(comCarga('imobilizado'), tokens, 50)).toBeNull();
+    // No modo Manual, a mesa não confere: o movimento é o de sempre.
+    expect(alcanceDoMovimento(comCarga('imobilizado', 'manual'), tokens, 50)?.quadrados).toBe(
+      MOVIMENTO_POR_TURNO,
+    );
+    expect(rotuloDoMovimento({ x: 0, y: 0 }, { x: 250, y: 0 }, 50, 4)).toEqual({
+      texto: '5 de 4 quadrados · longe demais',
+      fora: true,
+    });
+    expect(movimentoRestante(TURNO_NOVO, token('tok_davi', 25), 50, 4)).toBe(4);
+    expect(quadradosDoTurno(combate(), undefined)).toBe(MOVIMENTO_POR_TURNO);
+    expect(resumoDoTurno(TURNO_NOVO, 4)).toBe('Ação importante livre · anda até 4 quadrados');
   });
 
   it('some sem mapa, sem token da vez ou quando as condições não deixam andar', () => {

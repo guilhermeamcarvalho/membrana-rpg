@@ -257,6 +257,8 @@ function participanteParaJogador(
     ...(p.morto && { morto: true }),
     // A DT 8 da Patrulha vale para quem atira, como a DT 7 do tiro: todos veem.
     ...(p.patrulha && { patrulha: true }),
+    // Quanto o token anda é visível no mapa: todos veem.
+    ...(p.carga && { carga: p.carga }),
   };
   if (ehDoEspectador(quem, p)) {
     return {

@@ -6,7 +6,11 @@ import { useId, useState, type SyntheticEvent } from 'react';
 import {
   espacosDeItens,
   espacosOcupados,
+  estadoDaCarga,
+  MAX_VESTIDOS,
   nomeDaPericia,
+  textoDaCarga,
+  vestidosEquipados,
   type FichaOp2,
   type ItemDaFicha,
   type RegistroDeTeste,
@@ -85,6 +89,9 @@ function Itens({
   const { confirmar, janela } = useConfirmacao();
   const espacos = espacosDeItens(ficha.atributos);
   const ocupados = espacosOcupados(ficha.itens);
+  // Sobrecarga (Cap. 3): −1 passo em Físico e anda até 4; acima do dobro, não sai do lugar.
+  const aviso = textoDaCarga(estadoDaCarga(ficha));
+  const vestidos = vestidosEquipados(ficha.itens);
 
   function adicionar(e: SyntheticEvent) {
     e.preventDefault();
@@ -113,10 +120,15 @@ function Itens({
         </span>
       </div>
       <Meter value={ocupados} max={espacos} label="Espaços de itens ocupados" />
-      {ocupados > espacos && (
-        <span className="ficha-aviso">
+      {aviso && (
+        <span className="ficha-aviso" role="status">
           <Icon name="alert" size="sm" />
-          Passa do limite do Físico ({espacos} espaços). Dá para carregar assim; o mestre decide.
+          {aviso} Limite do Físico: {espacos} espaços.
+        </span>
+      )}
+      {vestidos > 0 && (
+        <span className="small muted">
+          Vestidos: {vestidos} de {MAX_VESTIDOS}
         </span>
       )}
       {janela}
@@ -169,6 +181,7 @@ function Itens({
       {editando && (
         <EdicaoDoItem
           item={editando}
+          vestidosDosOutros={vestidosEquipados(ficha.itens.filter((i) => i.id !== editando.id))}
           aoFechar={() => {
             setEditando(null);
           }}

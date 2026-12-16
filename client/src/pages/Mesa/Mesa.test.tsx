@@ -1828,7 +1828,11 @@ describe('inventário na mesa (#90)', () => {
     expect(await screen.findByText('Lanterna tática')).toBeDefined();
     expect(screen.getByText('10 / 9 espaços')).toBeDefined();
     expect(screen.getByRole('meter', { name: 'Espaços de itens ocupados' })).toBeDefined();
-    expect(screen.getByText(/Inventário acima do limite \(10 de 9 espaços\)/)).toBeDefined();
+    expect(
+      screen.getByText(
+        /Sobrecarregado: −1 passo em Físico; anda até 4 quadrados\. \(10 de 9 espaços\.\)/,
+      ),
+    ).toBeDefined();
   });
 
   it('aba Pistas mostra filtros Todas, Minhas e Do grupo e filtra corretamente', async () => {

@@ -3,6 +3,7 @@
 import type { AlvoDePasso, FichaOp2, ModificadorTemporario } from '../../schemas/ficha-op2.ts';
 import { DADOS } from '../../sistemas.ts';
 import type { Dado } from '../dados.ts';
+import { estaSobrecarregado, PASSOS_DA_SOBRECARGA } from './carga.ts';
 import { penalidadeDosItens } from './itens.ts';
 import { IDS_DOS_ATRIBUTOS_OP2, type AtributoOp2 } from './pericias.ts';
 
@@ -23,15 +24,20 @@ const ehAtributo = (alvo: AlvoDePasso): alvo is AtributoOp2 =>
   (IDS_DOS_ATRIBUTOS_OP2 as readonly string[]).includes(alvo);
 
 /**
- * O dado de um atributo ou perícia já com os modificadores da cena aplicados e, nas perícias, as
- * penalidades dos itens equipados (Colete leve: Furtividade −1).
+ * O dado de um atributo ou perícia já com os modificadores da cena aplicados; nas perícias, as
+ * penalidades dos itens equipados (Colete leve: Furtividade −1); no Físico, a sobrecarga (Cap. 3:
+ * "−1 passo em testes de Físico").
  */
 export function dadoEfetivo(ficha: FichaOp2, alvo: AlvoDePasso): Dado {
   const base = ehAtributo(alvo) ? ficha.atributos[alvo] : ficha.pericias[alvo];
   const passos = ficha.modificadores
     .filter((m) => m.alvo === alvo)
     .reduce((soma, m) => soma + m.passos, 0);
-  const penalidade = ehAtributo(alvo) ? 0 : penalidadeDosItens(ficha.itens, alvo);
+  const penalidade = !ehAtributo(alvo)
+    ? penalidadeDosItens(ficha.itens, alvo)
+    : alvo === 'fisico' && estaSobrecarregado(ficha)
+      ? PASSOS_DA_SOBRECARGA
+      : 0;
   return mudarPasso(base, passos - penalidade);
 }
 

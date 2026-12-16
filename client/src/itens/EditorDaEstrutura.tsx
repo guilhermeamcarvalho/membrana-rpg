@@ -7,6 +7,7 @@ import {
   CONDICOES_OP2,
   DADOS,
   ELEMENTOS_OP2,
+  itemVestido,
   MAX_ACOES_DO_ITEM,
   NOMES_DAS_PROPRIEDADES,
   NOMES_DAS_RECARGAS,
@@ -967,38 +968,50 @@ export function EditorDaEstrutura({
   // Abre sozinho quando o item já tem estrutura ou quando há erro dentro dela.
   const temErro = Object.keys(erros).some((c) => /^(acoes|cargas|passivo|maldicao)\b/.test(c));
   return (
-    <details className="item-estrutura" open={total > 0 || temErro}>
-      <summary className="lab">Ações, cargas e efeitos{total > 0 && ` (${String(total)})`}</summary>
-      <div className="col item-estrutura-corpo">
-        <Acoes
-          acoes={valor.acoes ?? []}
-          erros={erros}
-          aoMudar={(acoes) => {
-            aoMudar(acoes.length > 0 ? { ...valor, acoes } : sem(valor, 'acoes'));
-          }}
-        />
-        <Cargas
-          cargas={valor.cargas}
-          erros={erros}
-          aoMudar={(cargas) => {
-            aoMudar(cargas ? { ...valor, cargas } : sem(valor, 'cargas'));
-          }}
-        />
-        <Passivo
-          passivo={valor.passivo ?? {}}
-          erros={erros}
-          aoMudar={(passivo) => {
-            aoMudar({ ...valor, passivo });
-          }}
-        />
-        <Maldicao
-          maldicao={valor.maldicao}
-          erros={erros}
-          aoMudar={(maldicao) => {
-            aoMudar(maldicao ? { ...valor, maldicao } : sem(valor, 'maldicao'));
-          }}
-        />
-      </div>
-    </details>
+    <>
+      {/* Vestido ou empunhado (Cap. 3): só 4 vestidos dão benefício ao mesmo tempo. */}
+      <Checkbox
+        label="Vestido (roupa, proteção, óculos): conta no limite de 4 vestidos"
+        checked={itemVestido(valor)}
+        onChange={(e) => {
+          aoMudar({ ...valor, vestido: e.target.checked });
+        }}
+      />
+      <details className="item-estrutura" open={total > 0 || temErro}>
+        <summary className="lab">
+          Ações, cargas e efeitos{total > 0 && ` (${String(total)})`}
+        </summary>
+        <div className="col item-estrutura-corpo">
+          <Acoes
+            acoes={valor.acoes ?? []}
+            erros={erros}
+            aoMudar={(acoes) => {
+              aoMudar(acoes.length > 0 ? { ...valor, acoes } : sem(valor, 'acoes'));
+            }}
+          />
+          <Cargas
+            cargas={valor.cargas}
+            erros={erros}
+            aoMudar={(cargas) => {
+              aoMudar(cargas ? { ...valor, cargas } : sem(valor, 'cargas'));
+            }}
+          />
+          <Passivo
+            passivo={valor.passivo ?? {}}
+            erros={erros}
+            aoMudar={(passivo) => {
+              aoMudar({ ...valor, passivo });
+            }}
+          />
+          <Maldicao
+            maldicao={valor.maldicao}
+            erros={erros}
+            aoMudar={(maldicao) => {
+              aoMudar(maldicao ? { ...valor, maldicao } : sem(valor, 'maldicao'));
+            }}
+          />
+        </div>
+      </details>
+    </>
   );
 }

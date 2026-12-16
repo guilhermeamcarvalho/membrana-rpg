@@ -50,7 +50,7 @@ export function GuiaDoMovimento({
   useEffect(() => canal.ouvir(setMeu), [canal]);
   const c = cores();
   const onde = meu ?? deOutraPessoa;
-  const rotulo = onde ? rotuloDoMovimento(halo.inicio, onde, celula) : null;
+  const rotulo = onde ? rotuloDoMovimento(halo.inicio, onde, celula, halo.quadrados) : null;
   const linha = rotulo?.fora ? c['red-hi'] : c['map-alcance-linha'];
 
   return (

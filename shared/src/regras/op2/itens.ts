@@ -4,11 +4,15 @@
 import type { ItemDaFicha } from '../../schemas/ficha-op2.ts';
 import type { AcaoDoItem, DadoDoItem } from '../../schemas/itens.ts';
 import { ErroDeRegra, faces, type Dado } from '../dados.ts';
+import { itemVestido, MAX_VESTIDOS } from './carga.ts';
 import { nomeDaPericia, type PericiaOp2 } from './pericias.ts';
 import type { ExtraDeTeste } from './teste.ts';
 
 /** O que estas regras leem de um item. */
-type Item = Pick<ItemDaFicha, 'nome' | 'equipado' | 'passivo' | 'acoes' | 'dados' | 'cargas'>;
+type Item = Pick<
+  ItemDaFicha,
+  'nome' | 'equipado' | 'vestido' | 'passivo' | 'acoes' | 'dados' | 'cargas'
+>;
 
 /** Vestido ou empunhado: só assim o passivo do item vale. */
 export const itemEquipado = (item: Pick<ItemDaFicha, 'equipado'>): boolean =>
@@ -34,7 +38,10 @@ export interface PassivosAtivos {
   itens: string[];
 }
 
-/** Os efeitos passivos dos itens equipados, já combinados. */
+/**
+ * Os efeitos passivos dos itens equipados, já combinados. Dos vestidos, só os 4 primeiros contam
+ * ("o benefício de no máximo 4 itens vestidos ao mesmo tempo", Cap. 3).
+ */
 export function passivosAtivos(itens: readonly Item[]): PassivosAtivos {
   const ativos: PassivosAtivos = {
     protecao: 0,
@@ -44,9 +51,12 @@ export function passivosAtivos(itens: readonly Item[]): PassivosAtivos {
     penalidades: {},
     itens: [],
   };
+  let vestidos = 0;
   for (const item of itens) {
     const passivo = item.passivo;
-    if (!passivo || !itemEquipado(item)) continue;
+    if (!itemEquipado(item)) continue;
+    if (itemVestido(item) && ++vestidos > MAX_VESTIDOS) continue;
+    if (!passivo) continue;
     ativos.itens.push(item.nome);
     ativos.protecao = Math.max(ativos.protecao, passivo.protecao ?? 0);
     ativos.escudo ||= passivo.escudo ?? false;

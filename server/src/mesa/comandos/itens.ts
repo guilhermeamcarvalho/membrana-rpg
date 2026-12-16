@@ -18,6 +18,9 @@ import {
   ErroDeRegra,
   gastarCarga,
   itemEquipado,
+  itemVestido,
+  MAX_VESTIDOS,
+  vestidosEquipados,
   migrarFicha,
   nomeDaPericia,
   podeConduzirMesa,
@@ -367,6 +370,16 @@ export const tratadoresDeItens: Tratadores = {
     const personagemId = resolverPersonagemId(ctx, cmd.personagemId);
     const { item } = lerItem(ctx, personagemId, cmd.itemId);
     const equipado = !itemEquipado(item);
+    // Só 4 itens vestidos ao mesmo tempo (Cap. 3): o 5º é recusado.
+    if (
+      equipado &&
+      itemVestido(item) &&
+      vestidosEquipados(fichaDe(ctx, personagemId).itens) >= MAX_VESTIDOS
+    ) {
+      throw new Recusa(
+        `Você já veste ${String(MAX_VESTIDOS)} itens: tire um antes de vestir ${item.nome}.`,
+      );
+    }
     trocarItem(ctx, personagemId, item.id, (i) => ({ ...i, equipado }));
     const eventos: EventoDaMesaSemSeq[] = [fichaMudou(ctx, personagemId)];
     // No combate, a proteção e as armas do participante seguem a ficha.
