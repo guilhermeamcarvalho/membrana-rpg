@@ -52,3 +52,23 @@ describe('edição do item: vestido (Cap. 3)', () => {
     expect(aoSalvar).toHaveBeenCalledWith(expect.objectContaining({ equipado: true }));
   });
 });
+
+describe('edição do item: kit de componentes (Cap. 6)', () => {
+  const KIT: ItemDaFicha = {
+    id: 'kit',
+    nome: 'Kit de componentes ritualísticos',
+    descricao: '',
+    espacos: 1,
+  };
+
+  it('o kit antigo ganha o elemento; voltar a "não é kit" tira a marca', () => {
+    const aoSalvar = abrir(0, KIT);
+    const kit = screen.getByLabelText('Kit de componentes');
+    fireEvent.change(kit, { target: { value: 'sangue' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar item' }));
+    expect(aoSalvar).toHaveBeenLastCalledWith(expect.objectContaining({ componentes: 'sangue' }));
+    fireEvent.change(kit, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar item' }));
+    expect(aoSalvar.mock.lastCall?.[0]).not.toHaveProperty('componentes');
+  });
+});

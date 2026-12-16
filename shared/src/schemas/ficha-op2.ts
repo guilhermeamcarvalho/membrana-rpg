@@ -139,6 +139,11 @@ export const esquemaFichaOp2 = z
      */
     morto: z.boolean().default(false),
     /**
+     * O Esgotamento mental (d12) rolado ao ficar Perturbado (Cap. 4): vale enquanto o PD estiver
+     * abaixo da metade (`esgotamentoAtivo`); a Sobrecarga (10) encarece habilidades e rituais.
+     */
+    esgotamento: z.int().min(1).max(12).nullable().default(null),
+    /**
      * Os rituais que o personagem conhece (#236), pelo id dos 28 do livro (Cap. 6). O limite (a face
      * do dado de Mente) e o NEX de cada círculo ficam com a tela da ficha e com o conjurar.
      */

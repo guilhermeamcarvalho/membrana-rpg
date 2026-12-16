@@ -32,6 +32,7 @@ export function estruturaLimpa(e: EstruturaDoItem): EstruturaDoItem {
     ...(passivo && { passivo }),
     ...(e.acoes?.length ? { acoes: e.acoes } : {}),
     ...(e.maldicao && { maldicao: e.maldicao }),
+    ...(e.componentes && { componentes: e.componentes }),
   };
 }
 

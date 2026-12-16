@@ -115,13 +115,17 @@ describe('itens do mestre (/api/me/itens)', () => {
         itens: ItemDoMestre[];
       }>().itens;
     const primeira = await listar();
-    // Como ficou quem recebeu a versão 0: sem as armas que entraram depois.
+    // Como ficou quem recebeu a versão 0: sem as armas e os kits que entraram depois.
     const novas = ITENS_PRONTOS.filter((i) => (VERSAO_DOS_ITENS_PRONTOS[i.nome] ?? 0) > 0);
     expect(novas.map((i) => i.nome)).toEqual([
       'Besta de caça / Balestra',
       'Fuzil de caça / Espingarda',
       'Submetralhadora',
       'Disparador de dardos',
+      'Kit de componentes (Sangue)',
+      'Kit de componentes (Morte)',
+      'Kit de componentes (Conhecimento)',
+      'Kit de componentes (Energia)',
     ]);
     for (const item of primeira.filter((i) => novas.some((n) => n.nome === i.nome))) {
       await a.inject({ method: 'DELETE', url: `/api/me/itens/${item.id}`, cookies: ana.cookies });

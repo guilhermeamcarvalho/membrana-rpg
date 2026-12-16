@@ -7,7 +7,7 @@ import {
   alcanceDoAtaque,
   aplicarPenalidades,
   armaDoGolpe,
-  CUSTO_DO_DISPARO_LETAL,
+  custoDoDisparoLetal,
   dadosDeDanoDoAtaque,
   DESARMADO,
   dtDoAtaque,
@@ -400,11 +400,12 @@ export function ModalAtaque({
   const andou = daVez && (combate.turno ?? TURNO_NOVO).inicio !== null;
   const mirando = mirar && comMira && !andou;
   const comDisparoLetal = temDisparoLetal(fichaDoAtacante);
-  const semPdParaODisparo = (fichaDoAtacante?.pd ?? 0) < CUSTO_DO_DISPARO_LETAL;
+  const custoDoDisparo = custoDoDisparoLetal(fichaDoAtacante);
+  const semPdParaODisparo = (fichaDoAtacante?.pd ?? 0) < custoDoDisparo;
   const letal = mirando && disparoLetal && comDisparoLetal && !semPdParaODisparo;
   const dadosDeDano = dadosDeDanoDoAtaque(arma, { disparoLetal: letal });
   const textoDaMira = mirando
-    ? `. Mirou: +1 passo em Pontaria e não anda mais neste turno${temMiraDeElite(fichaDoAtacante) ? '; Mira de elite: +1 de dano' : ''}${letal ? '; Disparo letal: 1 PD, +d6 de dano' : ''}`
+    ? `. Mirou: +1 passo em Pontaria e não anda mais neste turno${temMiraDeElite(fichaDoAtacante) ? '; Mira de elite: +1 de dano' : ''}${letal ? `; Disparo letal: ${String(custoDoDisparo)} PD, +d6 de dano` : ''}`
     : '';
   const textoDaPrecisa = arma.precisa
     ? '. Arma Precisa: se o ataque for crítico, soma +d6 ao dano (o d6 só é pedido nesse caso)'
@@ -659,7 +660,7 @@ export function ModalAtaque({
           )}
           {mirando && comDisparoLetal && (
             <Checkbox
-              label={`Disparo letal (${String(CUSTO_DO_DISPARO_LETAL)} PD · +d6 de dano)`}
+              label={`Disparo letal (${String(custoDoDisparo)} PD · +d6 de dano)`}
               checked={letal}
               disabled={semPdParaODisparo}
               onChange={(e) => {

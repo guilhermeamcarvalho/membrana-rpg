@@ -335,3 +335,27 @@ describe('funções da edição', () => {
     expect(daForm(f).idade).toBeNull();
   });
 });
+
+describe('Esgotamento mental na ficha (Cap. 4)', () => {
+  it('com o PD abaixo da metade, a ficha mostra o d12 que vale; acima, nada', async () => {
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, {
+        personagem: personagem({}, { pd: 4, pdMax: 13, esgotamento: 10 }),
+      }),
+      'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe() }),
+    });
+    abrir('/personagens/chr_davi/ficha');
+    expect(await screen.findByText('Sobrecarga')).toBeDefined();
+    expect(screen.getByText(/Vale até o PD voltar à metade/)).toBeDefined();
+    cleanup();
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, {
+        personagem: personagem({}, { pd: 10, pdMax: 13, esgotamento: 10 }),
+      }),
+      'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe() }),
+    });
+    abrir('/personagens/chr_davi/ficha');
+    await screen.findByRole('button', { name: 'Editar ficha' });
+    expect(screen.queryByText(/Esgotamento mental \(d12/)).toBeNull();
+  });
+});

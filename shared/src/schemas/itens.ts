@@ -129,6 +129,13 @@ export const NOMES_DAS_RECARGAS: Record<RecargaDoItem, string> = {
 
 const IDS_DOS_ELEMENTOS = ELEMENTOS_OP2.map((e) => e.id) as [string, ...string[]];
 
+/**
+ * Os elementos que têm kit de componentes (Cap. 6, "Conjurar"): o Medo não tem, o conjurador é o
+ * componente.
+ */
+export const ELEMENTOS_DOS_COMPONENTES = ['sangue', 'morte', 'conhecimento', 'energia'] as const;
+export type ElementoDosComponentes = (typeof ELEMENTOS_DOS_COMPONENTES)[number];
+
 const PADRAO_DO_DANO_DE_ARMA = /^(RA|RB)([+-]\d{1,2})?$/;
 
 const nomeDaAcao = z.string().trim().min(1, { error: 'Dê um nome à ação.' }).max(40);
@@ -322,6 +329,10 @@ export const camposDaEstruturaDoItem = {
   passivo: esquemaPassivoDoItem.optional(),
   acoes: acoesDoItem.optional(),
   maldicao: esquemaMaldicaoDoItem.optional(),
+  /** É o kit de componentes deste elemento: sem ele, o ritual do elemento custa +1 PD (Cap. 6). */
+  componentes: z
+    .enum(ELEMENTOS_DOS_COMPONENTES, { error: 'Esse elemento não tem kit.' })
+    .optional(),
 };
 
 export interface EstruturaDoItem {
@@ -330,6 +341,7 @@ export interface EstruturaDoItem {
   passivo?: PassivoDoItem | undefined;
   acoes?: AcaoDoItem[] | undefined;
   maldicao?: MaldicaoDoItem | undefined;
+  componentes?: ElementoDosComponentes | undefined;
 }
 
 /** Só a estrutura de um item, sem os campos vazios (para copiar de um item para outro). */
@@ -340,6 +352,7 @@ export function estruturaDoItem(item: EstruturaDoItem): EstruturaDoItem {
     ...(item.passivo && { passivo: item.passivo }),
     ...(item.acoes && item.acoes.length > 0 && { acoes: item.acoes }),
     ...(item.maldicao && { maldicao: item.maldicao }),
+    ...(item.componentes && { componentes: item.componentes }),
   };
 }
 

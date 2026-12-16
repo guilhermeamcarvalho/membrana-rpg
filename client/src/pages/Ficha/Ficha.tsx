@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import {
+  esgotamentoAtivo,
   gastarBarraEspecial,
   gastarImpetoNaAcaoExtra,
   gastarImpetoNoAtributo,
@@ -121,6 +122,7 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
   const vivo = useFichaAoVivo(inicial, falhar);
   const { personagem } = vivo;
   const { ficha } = personagem;
+  const esgotamento = esgotamentoAtivo(ficha);
 
   // Sem DT até o mestre escolher: ela nunca entra sozinha.
   const [dt, setDt] = useState<number | null>(null);
@@ -413,6 +415,13 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
           >
             {primeiroNome(ficha.nome) || ficha.nome} morreu em combate e não entra mais em combates.{' '}
             {caso?.papel === 'mestre' ? 'Se foi engano, desfaça.' : 'Só o mestre desfaz.'}
+          </Banner>
+        )}
+
+        {esgotamento && (
+          <Banner tone="warn">
+            Esgotamento mental (d12 = {esgotamento.d12}): <b>{esgotamento.nome}</b> ·{' '}
+            {esgotamento.efeito} Vale até o PD voltar à metade.
           </Banner>
         )}
 

@@ -180,15 +180,15 @@ const ZUMBI: FichaDeAmeaca = {
 };
 
 /** Davi (NEX 2) com os rituais de efeito, no combate com o Zumbi; todo dado sai no máximo. */
-function montarCombate(ocultismo?: FichaOp2['pericias']['ocultismo']) {
+function montarCombate(mudar: Partial<FichaOp2> = {}) {
   const { db, sqlite } = bancoDeTeste();
   const pessoas = casoDeTeste({ db });
   mapaDeTeste({ db }, pessoas.caso, { ativo: true });
   const ficha = {
     ...fichaDoDavi(),
     nex: 2,
-    ...(ocultismo && { pericias: { ...fichaDoDavi().pericias, ocultismo } }),
     rituais: ['eletrocussao', 'cicatrizacao', 'transfusao-vital', 'compreensao-paranormal'],
+    ...mudar,
   };
   db.update(characters).set({ ficha }).where(eq(characters.id, pessoas.davi)).run();
   const sorteio: Rng = () => 0.999;
@@ -302,7 +302,7 @@ describe('o teste do ritual e o efeito (Cap. 6)', () => {
 
   it('sucesso crítico: a DT sobe +3', () => {
     // Emoção d6 e Ocultismo d6: dois 6 são o crítico.
-    const m = montarCombate('d6');
+    const m = montarCombate({ pericias: { ...fichaDoDavi().pericias, ocultismo: 'd6' } });
     const valores = m.dados.map(() => 6);
     const r = ok(
       m.mesa.aplicar(m.bia, {
@@ -485,5 +485,72 @@ describe('o teste do ritual e o efeito (Cap. 6)', () => {
     const r = ok(m.mesa.aplicar(m.bia, { ...ELETROCUSSAO, dados: app(...dados.map(() => 1)) }));
     expect(doRitual(r)).toMatchObject({ teste: { falhaCritica: true } });
     expect(r.depois.combate ?? null).toBeNull();
+  });
+});
+
+describe('Medo, kit do elemento e Sobrecarga (Cap. 4 e 6)', () => {
+  const CINERARIA = { type: 'ritual.cast', ritualId: 'cineraria' } as const;
+
+  it('Medo: sem kit, pede a Disciplina DT 10; quem falha sofre d6 de dano mental', () => {
+    const m = montarCombate({ nex: 5, rituais: ['cineraria'] });
+    expect(motivo(m.mesa.aplicar(m.bia, CINERARIA))).toBe(
+      'Ritual de Medo: role a Disciplina DT 10 antes de conjurar.',
+    );
+    // Emoção d6 + Disciplina d6: 2 e 2 é 4, abaixo de 10.
+    const r = ok(m.mesa.aplicar(m.bia, { ...CINERARIA, disciplina: app(2, 2) }));
+    expect(r.eventos.find((e) => e.type === 'test.resolved')).toMatchObject({
+      registro: { periciaId: 'disciplina' },
+    });
+    expect(doRitual(r)).toMatchObject({
+      custo: 1,
+      semKit: false,
+      medo: { total: 4, passou: false, dano: 6 },
+    });
+    expect(m.fichaDaDavi().pd).toBe(fichaDoDavi().pd - 1 - 6);
+  });
+
+  it('Medo: quem passa na Disciplina não sofre nada', () => {
+    const m = montarCombate({ nex: 5, rituais: ['cineraria'] });
+    const r = ok(m.mesa.aplicar(m.bia, { ...CINERARIA, disciplina: app(5, 6) }));
+    expect(doRitual(r)).toMatchObject({ medo: { total: 11, passou: true } });
+    expect(m.fichaDaDavi().pd).toBe(fichaDoDavi().pd - 1);
+  });
+
+  it('dado errado na Disciplina recusa sem gastar nada', () => {
+    const m = montarCombate({ nex: 5, rituais: ['cineraria'] });
+    expect(motivo(m.mesa.aplicar(m.bia, { ...CINERARIA, disciplina: app(2) }))).toMatch(/valores/);
+    expect(m.fichaDaDavi().pd).toBe(fichaDoDavi().pd);
+  });
+
+  it('o d12 do esgotamento fica na ficha ao ficar Perturbado e sai ao se recompor', () => {
+    const m = montarCombate();
+    // PD 11 de 13: cai para 5, abaixo da metade.
+    ok(
+      m.mesa.aplicar(m.ana, {
+        type: 'combat.applyDamage',
+        participanteId: 'p_davi',
+        valor: 6,
+        tipo: 'pd',
+      }),
+    );
+    expect(m.fichaDaDavi().esgotamento).toBe(12);
+    ok(
+      m.mesa.aplicar(m.ana, {
+        type: 'combat.applyHeal',
+        participanteId: 'p_davi',
+        valor: 4,
+        tipo: 'pd',
+      }),
+    );
+    expect(m.fichaDaDavi().esgotamento).toBeNull();
+  });
+
+  it('com a Sobrecarga, o ritual custa +1 PD e o registro diz por quê', () => {
+    const m = montarCombate({ pd: 5, esgotamento: 10 });
+    const r = ok(
+      m.mesa.aplicar(m.bia, { type: 'ritual.cast', ritualId: 'compreensao-paranormal' }),
+    );
+    expect(doRitual(r)).toMatchObject({ custo: 3, sobrecarga: true });
+    expect(m.fichaDaDavi().pd).toBe(2);
   });
 });

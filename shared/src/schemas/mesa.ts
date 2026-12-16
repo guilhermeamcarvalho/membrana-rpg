@@ -829,6 +829,8 @@ const ritualCast = comando('ritual.cast', {
   ampliado: z.boolean().optional(),
   /** O teste do ritual (Emoção + Ocultismo), do modal de rolagem. */
   dados: esquemaDadosInformados.optional(),
+  /** Ritual de Medo: a Disciplina DT 10 de depois de conjurar (Cap. 6). */
+  disciplina: esquemaDadosInformados.optional(),
   /** No combate: os alvos do ritual, com quem é fraco ao elemento dele. */
   alvos: z
     .array(z.object({ participanteId: id, fraco: z.boolean().optional() }).strict())
@@ -2104,6 +2106,10 @@ export type EventoDaMesaSemSeq =
       alvos?: string[];
       /** A cura que saiu (Cicatrização, Transfusão vital). */
       cura?: number;
+      /** Pagou +1 PD pela Sobrecarga (Esgotamento mental 10). */
+      sobrecarga?: true;
+      /** Ritual de Medo: a Disciplina DT 10 e o dano mental de quem falhou. */
+      medo?: { total: number; passou: boolean; dano?: number };
     }
   /** O mestre escolheu o que saiu errado na falha crítica de um ritual (Cap. 6). */
   | {

@@ -435,6 +435,24 @@ describe('Registro (Acontecimentos)', () => {
       // O jogador recebe só o total.
       { ...base, ritualId: 'luz', ritualNome: 'Luz', teste: { total: 5 }, seq: 4 },
       {
+        ...base,
+        ritualId: 'cineraria',
+        ritualNome: 'Cinerária',
+        custo: 3,
+        semKit: false,
+        sobrecarga: true,
+        medo: { total: 4, passou: false, dano: 5 },
+        seq: 6,
+      },
+      {
+        ...base,
+        ritualId: 'cineraria',
+        ritualNome: 'Cinerária',
+        semKit: false,
+        medo: { total: 11, passou: true },
+        seq: 7,
+      },
+      {
         type: 'ritual.mishap',
         personagemNome: 'Davi Rocha',
         ritualNome: 'Descarnar',
@@ -453,6 +471,11 @@ describe('Registro (Acontecimentos)', () => {
     expect(screen.getByText('7 PV · em Zumbi')).toBeDefined();
     expect(screen.getByText('teste 3 · falha crítica: o ritual sai errado')).toBeDefined();
     expect(screen.getByText('teste 5')).toBeDefined();
+    expect(screen.getByText('Disciplina 4: falhou, 5 de dano mental')).toBeDefined();
+    expect(screen.getByText('Disciplina 11: passou')).toBeDefined();
+    expect(screen.getAllByText(/conjurou/).map((e) => e.textContent)).toContain(
+      'Davi Rocha conjurou Cinerária · −3 PD (Sobrecarga)',
+    );
     expect(screen.getByText(/saiu errado:/).textContent).toBe(
       'Descarnar de Davi Rocha saiu errado: Davi sofre 4 de dano mental.',
     );

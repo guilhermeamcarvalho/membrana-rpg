@@ -239,6 +239,11 @@ export function detalheDoRitual(
     else if (t.dt !== undefined)
       partes.push(`DT ${String(t.dt)}${t.critico ? ' (crítico, +3)' : ''}`);
   }
+  if (item.medo) {
+    partes.push(
+      `Disciplina ${String(item.medo.total)}: ${item.medo.passou ? 'passou' : `falhou, ${String(item.medo.dano ?? 0)} de dano mental`}`,
+    );
+  }
   if (item.cura !== undefined) partes.push(`${String(item.cura)} PV`);
   if (item.alvos?.length) partes.push(`em ${item.alvos.join(', ')}`);
   return partes.join(' · ');
@@ -715,6 +720,7 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
                           <b>{item.personagemNome}</b> conjurou <b>{item.ritualNome}</b>
                           {item.ampliado ? ' (ampliado)' : ''} · −{item.custo} PD
                           {item.semKit ? ' (sem o kit)' : ''}
+                          {item.sobrecarga ? ' (Sobrecarga)' : ''}
                         </span>
                         {hora && <span className="registro-hora">{hora}</span>}
                       </div>

@@ -4,15 +4,18 @@
 // O ritual que o alvo resiste pede o teste (Emoção + Ocultismo, Cap. 6) e, no combate, os alvos
 // que quem conjura escolhe, marcando quem é fraco ao elemento; a cura e a transfusão vão para quem
 // quem conjura escolhe, sem teste. Os outros rituais só pagam o custo: o mestre narra o efeito.
+// O ritual de Medo não pede kit e, depois, pede a Disciplina DT 10 (falhou: d6 de dano mental).
 import { useState } from 'react';
 import {
   ALVOS_DA_AREA,
   ATRIBUTO_DO_RITUAL,
+  DT_DA_DISCIPLINA_DO_MEDO,
   efeitoDoRitual,
   ELEMENTOS_OP2,
   ErroDeRegra,
   formaAmpliada,
   nomeDaPericia,
+  nomeDoElementoDoRitual,
   PERICIA_DO_RITUAL,
   pedidoDoRitual,
   penalidadesDasCondicoes,
@@ -20,6 +23,8 @@ import {
   prepararTeste,
   ritualPorId,
   type ComandoDaMesa,
+  type ConjuracaoDoRitual,
+  type ContextoDaRolagem,
   type DadosInformados,
   type EfeitoDoRitual,
   type EstadoDoCombate,
@@ -30,16 +35,37 @@ import {
 } from '@membrana/shared';
 import { Button, Checkbox, Input, Modal, ModalDaRolagem, Select, useToast } from '../ui/index.ts';
 
-type Conferida = { custo: number; recusa: null } | { custo: null; recusa: string };
+type Conferida =
+  | { custo: number; recusa: null; conjuracao: ConjuracaoDoRitual }
+  | { custo: null; recusa: string; conjuracao: null };
 
 /** O custo de conjurar agora, ou o motivo de não dar (sem PD, sem NEX). */
 function conferir(ficha: FichaOp2, ritualId: string, ampliado: boolean): Conferida {
   try {
-    return { custo: prepararConjuracao(ficha, ritualId, { ampliado }).custo, recusa: null };
+    const conjuracao = prepararConjuracao(ficha, ritualId, { ampliado });
+    return { custo: conjuracao.custo, recusa: null, conjuracao };
   } catch (erro) {
-    if (erro instanceof ErroDeRegra) return { custo: null, recusa: erro.message };
+    if (erro instanceof ErroDeRegra) return { custo: null, recusa: erro.message, conjuracao: null };
     throw erro;
   }
+}
+
+/** O que mexe no custo e no depois: o kit do elemento, a Sobrecarga e o Medo. */
+function notasDaConjuracao(c: ConjuracaoDoRitual): string[] {
+  const notas: string[] = [];
+  if (c.medo) {
+    notas.push(
+      `Medo: sem componentes. Depois, Disciplina DT ${String(DT_DA_DISCIPLINA_DO_MEDO)}; falhou, d6 de dano mental.`,
+    );
+  }
+  if (c.semKit) notas.push(`+1 PD: sem o kit de ${nomeDoElementoDoRitual(c.ritual)}.`);
+  if (c.kitSemElemento) {
+    notas.push(
+      'Seu kit de componentes não diz o elemento: escolha na ficha (por ora, vale para todos).',
+    );
+  }
+  if (c.sobrecarga) notas.push('+1 PD: Sobrecarga (esgotamento mental).');
+  return notas;
 }
 
 /** O ritual escolhido, esperando os alvos (e o teste). */
@@ -47,19 +73,26 @@ interface Escolha {
   ritual: RitualOp2;
   ampliado: boolean;
   custo: number;
-  efeito: EfeitoDoRitual;
+  /** Nulo: só o Medo pede rolagem (a Disciplina). */
+  efeito: EfeitoDoRitual | null;
+  medo: boolean;
 }
+
+type Rolagem = 'ritual' | 'disciplina';
 
 const nomeDoElemento = (id: string) => ELEMENTOS_OP2.find((e) => e.id === id)?.nome ?? id;
 
 /** Os passos que as condições de quem conjura tiram do teste, como o servidor vai tirar. */
-function penalidadesDoRitual(combate: EstadoDoCombate | null, eu: ParticipanteDoCombate | null) {
+function penalidadesNoTeste(
+  combate: EstadoDoCombate | null,
+  eu: ParticipanteDoCombate | null,
+  contexto: ContextoDaRolagem,
+) {
   if (!combate || !eu || (combate.modoAutomacao ?? 'assistido') === 'manual') return [];
-  return penalidadesDasCondicoes(eu.condicoes, {
-    periciaId: PERICIA_DO_RITUAL,
-    atributo: ATRIBUTO_DO_RITUAL,
-  });
+  return penalidadesDasCondicoes(eu.condicoes, contexto);
 }
+
+type ExtraDoRitual = Partial<Extract<ComandoDaMesa, { type: 'ritual.cast' }>>;
 
 export function JanelaDeRituais({
   open,
@@ -80,7 +113,9 @@ export function JanelaDeRituais({
   const avisos = useToast();
   const [enviando, setEnviando] = useState<string | null>(null);
   const [escolha, setEscolha] = useState<Escolha | null>(null);
-  const [rolando, setRolando] = useState(false);
+  const [rolando, setRolando] = useState<Rolagem | null>(null);
+  // O teste do ritual já rolado, esperando a Disciplina do Medo.
+  const [jaRolado, setJaRolado] = useState<ExtraDoRitual>({});
   const [erro, setErro] = useState<string | null>(null);
   const [alvos, setAlvos] = useState<Record<string, { fraco: boolean }>>({});
   const [curado, setCurado] = useState<string>('');
@@ -97,7 +132,7 @@ export function JanelaDeRituais({
     ritual: RitualOp2,
     ampliado: boolean,
     custo: number,
-    extra: Partial<Extract<ComandoDaMesa, { type: 'ritual.cast' }>> = {},
+    extra: ExtraDoRitual = {},
   ) {
     setEnviando(ritual.id);
     const r = await enviar({
@@ -121,23 +156,38 @@ export function JanelaDeRituais({
     onClose();
   }
 
-  function conjurar(ritual: RitualOp2, ampliado: boolean, custo: number) {
+  function conjurar(ritual: RitualOp2, ampliado: boolean, conjuracao: ConjuracaoDoRitual) {
+    const { custo, medo } = conjuracao;
     const efeito = efeitoDoRitual(ritual.id, ampliado);
-    // Sem efeito na mesa, ou cura fora do combate: só paga (a cura sai rolada no registro).
+    setErro(null);
+    setJaRolado({});
+    // Sem efeito na mesa, ou cura fora do combate: só paga (a cura sai rolada no registro); o Medo
+    // ainda pede a Disciplina.
     if (!efeito || (!ativo && efeito.tipo !== 'resistencia')) {
-      void mandar(ritual, ampliado, custo);
+      if (medo) {
+        setEscolha({ ritual, ampliado, custo, efeito: null, medo });
+        setRolando('disciplina');
+      } else void mandar(ritual, ampliado, custo);
       return;
     }
     setAlvos({});
     setCurado(eu?.id ?? '');
     setTransfusao({});
-    setErro(null);
-    setEscolha({ ritual, ampliado, custo, efeito });
+    setEscolha({ ritual, ampliado, custo, efeito, medo });
   }
 
-  if (escolha && rolando) {
-    const { ritual, ampliado, custo } = escolha;
-    const penalidades = penalidadesDoRitual(ativo, eu);
+  function cancelarRolagem() {
+    setRolando(null);
+    // Sem alvos a escolher, volta para a lista.
+    if (!escolha?.efeito) setEscolha(null);
+  }
+
+  if (escolha && rolando === 'ritual') {
+    const { ritual, ampliado, custo, medo } = escolha;
+    const penalidades = penalidadesNoTeste(ativo, eu, {
+      periciaId: PERICIA_DO_RITUAL,
+      atributo: ATRIBUTO_DO_RITUAL,
+    });
     const { teste } = prepararTeste(ficha, pedidoDoRitual({ penalidades }));
     const escolhidos = Object.entries(alvos).map(([participanteId, a]) => ({
       participanteId,
@@ -152,23 +202,46 @@ export function JanelaDeRituais({
         enviando={enviando !== null}
         erro={erro}
         aoEnviar={(dados: DadosInformados) => {
-          void mandar(ritual, ampliado, custo, {
-            dados,
-            ...(escolhidos.length > 0 && { alvos: escolhidos }),
-          });
+          const extra = { dados, ...(escolhidos.length > 0 && { alvos: escolhidos }) };
+          if (medo) {
+            setJaRolado(extra);
+            setRolando('disciplina');
+          } else void mandar(ritual, ampliado, custo, extra);
         }}
-        aoCancelar={() => {
-          setRolando(false);
+        aoCancelar={cancelarRolagem}
+      />
+    );
+  }
+
+  if (escolha && rolando === 'disciplina') {
+    const { ritual, ampliado, custo } = escolha;
+    const penalidades = penalidadesNoTeste(ativo, eu, { periciaId: 'disciplina' });
+    const { teste } = prepararTeste(ficha, {
+      periciaId: 'disciplina',
+      dt: DT_DA_DISCIPLINA_DO_MEDO,
+      penalidades,
+    });
+    return (
+      <ModalDaRolagem
+        titulo={`${ficha.nome} · Disciplina (${ritual.nome})`}
+        explicacao={`Ritual de Medo: o conjurador é o componente. Disciplina DT ${String(DT_DA_DISCIPLINA_DO_MEDO)}; se falhar, sofre d6 de dano mental.`}
+        teste={teste}
+        pedeFalhaCritica
+        enviando={enviando !== null}
+        erro={erro}
+        aoEnviar={(disciplina: DadosInformados) => {
+          void mandar(ritual, ampliado, custo, { ...jaRolado, disciplina });
         }}
+        aoCancelar={cancelarRolagem}
       />
     );
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={escolha ? escolha.ritual.nome : 'Rituais'}>
-      {escolha ? (
+    <Modal open={open} onClose={onClose} title={escolha?.efeito ? escolha.ritual.nome : 'Rituais'}>
+      {escolha?.efeito ? (
         <AlvosDoRitual
-          escolha={escolha}
+          escolha={{ ...escolha, efeito: escolha.efeito }}
           noCombate={ativo !== null}
           outros={outros}
           eu={eu}
@@ -184,7 +257,7 @@ export function JanelaDeRituais({
           }}
           aoRolar={() => {
             setErro(null);
-            setRolando(true);
+            setRolando('ritual');
           }}
           aoConjurar={(extra) => {
             void mandar(escolha.ritual, escolha.ampliado, escolha.custo, extra);
@@ -218,7 +291,7 @@ export function JanelaDeRituais({
                         title={ampliada.recusa ?? `${String(ampliada.custo)} PD`}
                         disabled={ampliada.recusa !== null || enviando !== null}
                         onClick={() => {
-                          if (ampliada.custo !== null) conjurar(ritual, true, ampliada.custo);
+                          if (ampliada.conjuracao) conjurar(ritual, true, ampliada.conjuracao);
                         }}
                       >
                         Ampliado
@@ -231,7 +304,7 @@ export function JanelaDeRituais({
                       loading={enviando === ritual.id}
                       disabled={normal.recusa !== null || enviando !== null}
                       onClick={() => {
-                        if (normal.custo !== null) conjurar(ritual, false, normal.custo);
+                        if (normal.conjuracao) conjurar(ritual, false, normal.conjuracao);
                       }}
                     >
                       Conjurar
@@ -239,6 +312,12 @@ export function JanelaDeRituais({
                   </div>
                 </div>
                 <span className="small muted">{ritual.efeito}</span>
+                {normal.conjuracao &&
+                  notasDaConjuracao(normal.conjuracao).map((nota) => (
+                    <span key={nota} className="small">
+                      {nota}
+                    </span>
+                  ))}
                 {normal.recusa && <span className="small red">{normal.recusa}</span>}
               </div>
             );
@@ -268,7 +347,7 @@ function AlvosDoRitual({
   aoRolar,
   aoConjurar,
 }: {
-  escolha: Escolha;
+  escolha: Escolha & { efeito: EfeitoDoRitual };
   noCombate: boolean;
   outros: readonly ParticipanteDoCombate[];
   eu: ParticipanteDoCombate | null;

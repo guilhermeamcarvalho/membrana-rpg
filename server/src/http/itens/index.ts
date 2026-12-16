@@ -41,8 +41,11 @@ function paraApi(linha: Linha): ItemDoMestre {
 
 /** Separa o que vai em colunas próprias do que vai no JSON da estrutura. */
 function paraLinha(dados: ReturnType<typeof esquemaItemDoMestre.parse>) {
-  const { vestido, cargas, passivo, acoes, maldicao, ...resto } = dados;
-  return { ...resto, estrutura: estruturaDoItem({ vestido, cargas, passivo, acoes, maldicao }) };
+  const { vestido, cargas, passivo, acoes, maldicao, componentes, ...resto } = dados;
+  return {
+    ...resto,
+    estrutura: estruturaDoItem({ vestido, cargas, passivo, acoes, maldicao, componentes }),
+  };
 }
 
 /** O item, se for de quem pede; senão, 404. */

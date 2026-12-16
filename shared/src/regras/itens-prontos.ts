@@ -14,9 +14,10 @@ export interface ItemPronto extends EstruturaDoItem {
 
 /**
  * A versão do catálogo: sobe quando entram itens novos, para os mestres que já receberam a lista
- * ganharem só os novos. 1: as armas da tabela do Cap. 3 que faltavam.
+ * ganharem só os novos. 1: as armas da tabela do Cap. 3 que faltavam. 2: um kit de componentes
+ * por elemento (Cap. 6).
  */
-export const VERSAO_DO_CATALOGO = 1;
+export const VERSAO_DO_CATALOGO = 2;
 
 /** Em que versão do catálogo cada item entrou, pelo nome; os que não estão aqui, desde o começo. */
 export const VERSAO_DOS_ITENS_PRONTOS: Readonly<Record<string, number>> = {
@@ -24,6 +25,10 @@ export const VERSAO_DOS_ITENS_PRONTOS: Readonly<Record<string, number>> = {
   'Fuzil de caça / Espingarda': 1,
   Submetralhadora: 1,
   'Disparador de dardos': 1,
+  'Kit de componentes (Sangue)': 2,
+  'Kit de componentes (Morte)': 2,
+  'Kit de componentes (Conhecimento)': 2,
+  'Kit de componentes (Energia)': 2,
 };
 
 export const ITENS_PRONTOS: readonly ItemPronto[] = [
@@ -566,12 +571,40 @@ export const ITENS_PRONTOS: readonly ItemPronto[] = [
 
   // Ocultismo e itens amaldiçoados (Cap. 6, pp. 42, 46–47)
   {
-    nome: 'Kit de componentes ritualísticos',
+    nome: 'Kit de componentes (Sangue)',
     categoria: 'Ocultismo',
     espacos: 1,
     descricao:
-      'Cat. 0 · Velas, ossos, cobre ou giz de um elemento. Sem o kit do elemento (e sem afinidade), o ritual custa +1 PD.',
+      'Cat. 0 · Velas, ossos, cobre ou giz preparados para Sangue. Sem o kit do elemento (e sem afinidade), o ritual de Sangue custa +1 PD.',
     dados: [],
+    componentes: 'sangue',
+  },
+  {
+    nome: 'Kit de componentes (Morte)',
+    categoria: 'Ocultismo',
+    espacos: 1,
+    descricao:
+      'Cat. 0 · Velas, ossos, cobre ou giz preparados para Morte. Sem o kit do elemento (e sem afinidade), o ritual de Morte custa +1 PD.',
+    dados: [],
+    componentes: 'morte',
+  },
+  {
+    nome: 'Kit de componentes (Conhecimento)',
+    categoria: 'Ocultismo',
+    espacos: 1,
+    descricao:
+      'Cat. 0 · Velas, ossos, cobre ou giz preparados para Conhecimento. Sem o kit do elemento (e sem afinidade), o ritual de Conhecimento custa +1 PD.',
+    dados: [],
+    componentes: 'conhecimento',
+  },
+  {
+    nome: 'Kit de componentes (Energia)',
+    categoria: 'Ocultismo',
+    espacos: 1,
+    descricao:
+      'Cat. 0 · Velas, ossos, cobre ou giz preparados para Energia. Sem o kit do elemento (e sem afinidade), o ritual de Energia custa +1 PD.',
+    dados: [],
+    componentes: 'energia',
   },
   {
     nome: 'Faca sedenta (Amaldiçoado · Sangue)',

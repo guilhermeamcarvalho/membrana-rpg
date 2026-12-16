@@ -17,6 +17,7 @@ import { itemVestido, MAX_VESTIDOS } from './carga.ts';
 import type { Dado } from '../dados.ts';
 import type { PenalidadeDeCondicao } from './condicoes-no-combate.ts';
 import type { ExtraDeTeste, Veredito } from './teste.ts';
+import { comSobrecarga } from './vida.ts';
 import {
   textoDosDadosDoItem,
   type AcaoDoItem,
@@ -197,6 +198,10 @@ export const temDisparoLetal = (ficha: FichaDoAtirador | null): boolean =>
 
 /** O PD que o Disparo letal custa. */
 export const CUSTO_DO_DISPARO_LETAL = 1;
+
+/** O Disparo letal com a Sobrecarga (Esgotamento mental 10): +1 PD, como toda habilidade. */
+export const custoDoDisparoLetal = (ficha: FichaOp2 | null): number =>
+  ficha ? comSobrecarga(ficha, CUSTO_DO_DISPARO_LETAL) : CUSTO_DO_DISPARO_LETAL;
 
 /** Dá para mirar com a arma: ela tem Mira, ou é de tiro nas mãos de quem tem Mira de elite. */
 export const podeMirar = (

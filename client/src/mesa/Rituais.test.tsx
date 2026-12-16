@@ -361,3 +361,100 @@ describe('o ritual que saiu errado (Cap. 6)', () => {
     expect(screen.queryByRole('button', { name: 'Atinge um aliado' })).toBeNull();
   });
 });
+
+describe('Medo, kit do elemento e Sobrecarga (Cap. 4 e 6)', () => {
+  it('Medo: sem kit; depois de conjurar, rola a Disciplina DT 10 e manda junto', async () => {
+    const { enviar } = abrir({ ...fichaDoDavi(), nex: 5, pd: 10, rituais: ['cineraria'] });
+    expect(screen.getByText(/Medo: sem componentes\. Depois, Disciplina DT 10/)).toBeTruthy();
+    expect(screen.queryByText(/sem o kit/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Conjurar Cinerária' }));
+    expect(screen.getByText(/Ritual de Medo: o conjurador é o componente/)).toBeTruthy();
+    informarTodos('2');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalled();
+    });
+    expect(enviar.mock.calls[0]?.[0]).toMatchObject({
+      type: 'ritual.cast',
+      ritualId: 'cineraria',
+      disciplina: { valores: [2, 2] },
+    });
+  });
+
+  it('Medo com teste: o do ritual primeiro, depois a Disciplina; cancelar volta', async () => {
+    // Nenhum ritual de Medo pede resistência no livro: a Eletrocussão faz as vezes, com o elemento trocado.
+    const original = RITUAIS_OP2.find((r) => r.id === 'eletrocussao');
+    if (!original) throw new Error('sem Eletrocussão');
+    const elemento = original.elemento;
+    Object.assign(original, { elemento: 'medo' });
+    try {
+      const { enviar } = abrirNoCombate({
+        ...fichaDoDavi(),
+        nex: 5,
+        pd: 10,
+        rituais: ['eletrocussao'],
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Conjurar Eletrocussão' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Rolar o teste' }));
+      informarTodos('2');
+      fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+      expect(screen.getByText(/Ritual de Medo: o conjurador é o componente/)).toBeTruthy();
+      expect(enviar).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Cancelar · nada é enviado' }));
+      // Volta para os alvos.
+      expect(screen.getByRole('button', { name: 'Rolar o teste' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Rolar o teste' }));
+      informarTodos('2');
+      fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+      informarTodos('3');
+      fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+      await waitFor(() => {
+        expect(enviar).toHaveBeenCalled();
+      });
+      expect(enviar.mock.calls[0]?.[0]).toMatchObject({
+        dados: { valores: [2, 2] },
+        disciplina: { valores: [3, 3] },
+      });
+    } finally {
+      Object.assign(original, { elemento });
+    }
+  });
+
+  it('cancelar a Disciplina de um ritual sem alvos volta para a lista', () => {
+    abrir({ ...fichaDoDavi(), nex: 5, pd: 10, rituais: ['cineraria'] });
+    fireEvent.click(screen.getByRole('button', { name: 'Conjurar Cinerária' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar · nada é enviado' }));
+    expect(screen.getByRole('button', { name: 'Conjurar Cinerária' })).toBeTruthy();
+  });
+
+  it('avisa o kit de outro elemento, o kit antigo sem elemento e a Sobrecarga', () => {
+    abrir({
+      ...fichaDoDavi(),
+      nex: 1,
+      pd: 3,
+      pdMax: 10,
+      esgotamento: 10,
+      rituais: ['luz'],
+      itens: [
+        {
+          id: 'k',
+          nome: 'Kit de componentes (Sangue)',
+          descricao: '',
+          espacos: 1,
+          componentes: 'sangue',
+        },
+      ],
+    });
+    expect(screen.getByText('+1 PD: sem o kit de Energia.')).toBeTruthy();
+    expect(screen.getByText('+1 PD: Sobrecarga (esgotamento mental).')).toBeTruthy();
+    cleanup();
+    abrir({
+      ...fichaDoDavi(),
+      nex: 1,
+      pd: 10,
+      rituais: ['luz'],
+      itens: [{ id: 'k', nome: 'Kit de componentes ritualísticos', descricao: '', espacos: 1 }],
+    });
+    expect(screen.getByText(/Seu kit de componentes não diz o elemento/)).toBeTruthy();
+  });
+});

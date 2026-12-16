@@ -9,8 +9,12 @@
 // - Falha crítica: o PD já foi gasto e o ritual sai errado; o mestre escolhe (`ritual.mishap`):
 //   atinge um aliado, quem conjurou sofre d6 de dano mental, ou chama a atenção do Outro Lado.
 // - Cura (Cicatrização) e Transfusão vital: sem teste, em quem aceita.
+// - Medo: sem componentes; depois de conjurar, Disciplina DT 10, e quem falha sofre d6 de dano
+//   mental. Com a Sobrecarga (Esgotamento mental 10), o ritual custa +1 PD.
 // Os outros rituais só pagam o custo: o efeito o mestre narra.
 import {
+  DANO_MENTAL_DO_MEDO,
+  DT_DA_DISCIPLINA_DO_MEDO,
   dtDoRitual,
   efeitoDoRitual,
   ErroDeRegra,
@@ -18,16 +22,20 @@ import {
   pedidoDoRitual,
   prepararConjuracao,
   registrarTesteDoRitual,
+  registrarTesteInformado,
   rolarExpressao,
   ATRIBUTO_DO_RITUAL,
   PERICIA_DO_RITUAL,
+  type AtributoOp2,
   type DadosInformados,
   type EfeitoDoRitual,
   type EventoDaMesaSemSeq,
   type FichaOp2,
   type ParticipanteDoCombate,
+  type PericiaOp2,
   type RitualDeResistencia,
   type RitualOp2,
+  type TesteDaFicha,
 } from '@membrana/shared';
 import { abrirArea } from './area.ts';
 import { exigirAutomacao } from './ataque.ts';
@@ -46,16 +54,20 @@ function pelaRegra<T>(regra: () => T): T {
   }
 }
 
-/** Uma cura que não pega (o alvo já está cheio) não desfaz o ritual: só não muda nada. */
-function curar(ctx: Contexto, participanteId: string, pv: number, origem: string) {
+/** Um ajuste da vida que não pega (já em 0, já cheio) não desfaz o ritual: só não muda nada. */
+function talvez(ajuste: () => EventoDaMesaSemSeq[]): EventoDaMesaSemSeq[] {
   try {
-    return aplicarNaVida(ctx, participanteId, 'pv', pv, origem);
+    return ajuste();
   } catch (erro) {
     // aplicarNaVida recusa antes de gravar qualquer coisa.
     if (erro instanceof Recusa) return [];
     throw erro;
   }
 }
+
+/** Uma cura que não pega (o alvo já está cheio) não desfaz o ritual: só não muda nada. */
+const curar = (ctx: Contexto, participanteId: string, pv: number, origem: string) =>
+  talvez(() => aplicarNaVida(ctx, participanteId, 'pv', pv, origem));
 
 /** Rola uma expressão do ritual (dano, cura, o d6 do erro) à vista de todos. */
 function rolarDoRitual(ctx: Contexto, expressao: string) {
@@ -76,6 +88,7 @@ const textoDoEfeito = (ritual: RitualOp2, ampliado: boolean) =>
 
 interface PedidoDoRitual {
   dados?: DadosInformados | undefined;
+  disciplina?: DadosInformados | undefined;
   alvos?: readonly { participanteId: string; fraco?: boolean | undefined }[] | undefined;
   transfusao?: readonly { participanteId: string; pv: number }[] | undefined;
 }
@@ -87,9 +100,13 @@ function conferirAlvos(
   conjurador: ParticipanteDoCombate | null,
   ficha: FichaOp2,
   cmd: PedidoDoRitual,
+  medo: boolean,
 ): void {
   if (efeito?.tipo === 'resistencia' && !cmd.dados) {
     throw new Recusa('Role o teste do ritual (Emoção + Ocultismo) antes de conjurar.');
+  }
+  if (medo && !cmd.disciplina) {
+    throw new Recusa('Ritual de Medo: role a Disciplina DT 10 antes de conjurar.');
   }
   if (!conjurador) return;
   const combate = exigirCombateAtivo(ctx);
@@ -150,36 +167,70 @@ export const tratadoresDeRituais: Tratadores = {
     const { ritual, custo } = conjuracao;
     const efeito = efeitoDoRitual(ritual.id, conjuracao.ampliado);
     const conjurador = participanteDoPersonagem(ctx, personagemId);
-    conferirAlvos(ctx, efeito, conjurador, ficha, cmd);
+    conferirAlvos(ctx, efeito, conjurador, ficha, cmd, conjuracao.medo);
 
     // Conjurar é a ação importante (Cap. 4, "Ações"); fora do combate, é livre.
     const saida: EventoDaMesaSemSeq[] = gastarAcaoImportante(ctx, personagemId);
     const origem = `Ritual: ${ritual.nome}`;
 
-    // O teste vem antes do PD: ele grava a ficha inteira, e o PD sai depois, por diferença.
-    let teste: { total: number; dt: number; critico: boolean; falhaCritica: boolean } | null = null;
+    // Os testes vêm antes do PD: cada um grava a ficha inteira, e o PD sai depois, por diferença.
+    // Os dois são calculados antes de gravar qualquer um: dado errado recusa sem gastar nada.
+    let fichaAtual = ficha;
+    let doRitual: TesteDaFicha | null = null;
     if (efeito?.tipo === 'resistencia' && cmd.dados) {
       const dados = cmd.dados;
       const penalidades = penalidadesDe(ctx, conjurador, {
         periciaId: PERICIA_DO_RITUAL,
         atributo: ATRIBUTO_DO_RITUAL,
       });
-      const resultado = pelaRegra(() =>
-        registrarTesteDoRitual(ficha, pedidoDoRitual({ penalidades }), dados.valores),
+      doRitual = pelaRegra(() =>
+        registrarTesteDoRitual(fichaAtual, pedidoDoRitual({ penalidades }), dados.valores),
       );
+      fichaAtual = doRitual.ficha;
+    }
+    // Medo (Cap. 6): depois de conjurar, Disciplina DT 10.
+    let doMedo: TesteDaFicha | null = null;
+    if (conjuracao.medo && cmd.disciplina) {
+      const dados = cmd.disciplina;
+      const penalidades = penalidadesDe(ctx, conjurador, { periciaId: 'disciplina' });
+      doMedo = pelaRegra(() =>
+        registrarTesteInformado(
+          fichaAtual,
+          {
+            periciaId: 'disciplina',
+            dt: DT_DA_DISCIPLINA_DO_MEDO,
+            ...(penalidades.length > 0 && { penalidades }),
+          },
+          {
+            resultado: { modo: 'dados', valores: dados.valores },
+            ...(dados.falhaCritica && { falhaCritica: dados.falhaCritica }),
+          },
+        ),
+      );
+    }
+    const gravar = (
+      resultado: TesteDaFicha,
+      dados: DadosInformados,
+      periciaId: PericiaOp2,
+      atributo?: AtributoOp2,
+    ) => {
       const registro = ctx.gravarTeste({
         personagemId,
         autorId: ctx.quem.id,
         origem: dados.origem === 'mao' ? 'fisico' : 'virtual',
-        periciaId: PERICIA_DO_RITUAL,
-        atributo: ATRIBUTO_DO_RITUAL,
+        periciaId,
+        ...(atributo && { atributo }),
         teste: resultado,
       });
       saida.push(
         { type: 'test.resolved', registro },
         { type: 'character.changed', campanhaId: ctx.campanha.id, personagemId, removido: false },
       );
-      const { veredito, total } = resultado.resultado;
+    };
+    let teste: { total: number; dt: number; critico: boolean; falhaCritica: boolean } | null = null;
+    if (doRitual && cmd.dados) {
+      gravar(doRitual, cmd.dados, PERICIA_DO_RITUAL, ATRIBUTO_DO_RITUAL);
+      const { veredito, total } = doRitual.resultado;
       teste = {
         total,
         dt: dtDoRitual(total, veredito === 'critico'),
@@ -187,6 +238,7 @@ export const tratadoresDeRituais: Tratadores = {
         falhaCritica: veredito === 'falhaCritica',
       };
     }
+    if (doMedo && cmd.disciplina) gravar(doMedo, cmd.disciplina, 'disciplina');
 
     if (conjurador) {
       saida.push(...aplicarNaVida(ctx, conjurador.id, 'pd', -custo, origem));
@@ -198,6 +250,25 @@ export const tratadoresDeRituais: Tratadores = {
         personagemId,
         removido: false,
       });
+    }
+
+    // Medo: quem falhou na Disciplina sofre d6 de dano mental, depois de pagar o PD.
+    let medo: { total: number; passou: boolean; dano?: number } | null = null;
+    if (doMedo) {
+      const { veredito, total } = doMedo.resultado;
+      const passou = veredito === 'sucesso' || veredito === 'critico';
+      medo = { total, passou };
+      if (!passou) {
+        const rolagem = rolarDoRitual(ctx, DANO_MENTAL_DO_MEDO);
+        saida.push(rolagem.evento);
+        medo.dano = rolagem.total;
+        const dano = `Medo: ${ritual.nome}`;
+        if (conjurador)
+          saida.push(
+            ...talvez(() => aplicarNaVida(ctx, conjurador.id, 'pd', -rolagem.total, dano)),
+          );
+        else ctx.ajustarRecurso?.(personagemId, 'pd', -rolagem.total);
+      }
     }
 
     const alvos: string[] = [];
@@ -258,6 +329,8 @@ export const tratadoresDeRituais: Tratadores = {
       ...(teste && { teste }),
       ...(alvos.length > 0 && { alvos }),
       ...(cura !== null && { cura }),
+      ...(conjuracao.sobrecarga && { sobrecarga: true as const }),
+      ...(medo && { medo }),
     });
     return saida;
   },

@@ -21,7 +21,7 @@
 import {
   type ArmaOp2,
   bonusDoGolpe,
-  CUSTO_DO_DISPARO_LETAL,
+  custoDoDisparoLetal,
   dadosDeDanoDoAtaque,
   dadosDeDanoPedidos,
   type DadosInformados,
@@ -336,8 +336,8 @@ function conferirMira(
     if (!temDisparoLetal(ficha)) {
       throw new Recusa('Disparo letal é do caminho Atirador de elite, a partir do nível 7.');
     }
-    if ((ficha?.pd ?? 0) < CUSTO_DO_DISPARO_LETAL) {
-      throw new Recusa(`O Disparo letal custa ${String(CUSTO_DO_DISPARO_LETAL)} PD.`);
+    if ((ficha?.pd ?? 0) < custoDoDisparoLetal(ficha)) {
+      throw new Recusa(`O Disparo letal custa ${String(custoDoDisparoLetal(ficha))} PD.`);
     }
   }
   return { mirou, disparoLetal, ficha };
@@ -688,9 +688,9 @@ export const tratadoresDeAtaque: Tratadores = {
       !mestre && atacante.personagemId ? gastarAcaoDoTeste(ctx, atacante.personagemId) : [];
     // Quem mirou na própria vez não se move mais nela (turno.ts).
     const daMira = mira.mirou ? marcarMira(ctx, atacante.id) : [];
-    // O Disparo letal custa 1 PD, pago ao declarar.
+    // O Disparo letal custa 1 PD (+1 com a Sobrecarga), pago ao declarar.
     const doDisparo = mira.disparoLetal
-      ? aplicarNaVida(ctx, atacante.id, 'pd', -CUSTO_DO_DISPARO_LETAL, 'Disparo letal')
+      ? aplicarNaVida(ctx, atacante.id, 'pd', -custoDoDisparoLetal(mira.ficha), 'Disparo letal')
       : [];
     const combate = ctx.estado.combate ?? inicio;
 

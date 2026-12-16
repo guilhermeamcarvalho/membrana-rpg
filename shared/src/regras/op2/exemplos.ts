@@ -52,6 +52,7 @@ export function fichaDoDavi(): FichaOp2 {
     caminho: null,
     marcas: [],
     morto: false,
+    esgotamento: null,
     rituais: [],
     itens: [
       {

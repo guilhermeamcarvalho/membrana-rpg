@@ -218,6 +218,7 @@ export function gravarNaVida(
   if (p.personagemId && ctx.fichaNoCaso(p.personagemId) && (r.aplicado !== 0 || mudouAMorte)) {
     if (r.aplicado !== 0) ctx.ajustarRecurso?.(p.personagemId, campo, r.aplicado);
     if (mudouAMorte) gravarMorteNaFicha(ctx, p.personagemId, r.vida.morto ?? false);
+    gravarEsgotamentoNaFicha(ctx, p.personagemId, esgotamento?.d12, r.efeitos);
     eventos.push({
       type: 'character.changed',
       campanhaId: ctx.campanha.id,
@@ -226,6 +227,23 @@ export function gravarNaVida(
     });
   }
   return eventos;
+}
+
+/**
+ * O Esgotamento mental fica na ficha (Cap. 4: "vale até os PD voltarem acima da metade"): o d12
+ * rolado ao ficar Perturbado entra; ao se recompor, sai.
+ */
+function gravarEsgotamentoNaFicha(
+  ctx: Contexto,
+  personagemId: string,
+  d12: number | undefined,
+  efeitos: readonly string[],
+) {
+  if (d12 !== undefined)
+    ctx.mudarFicha?.(personagemId, (ficha) => ({ ...ficha, esgotamento: d12 }));
+  else if (efeitos.includes('recomposto')) {
+    ctx.mudarFicha?.(personagemId, (ficha) => ({ ...ficha, esgotamento: null }));
+  }
 }
 
 /** A morte vai para a ficha: fica depois do combate e barra os próximos (só o mestre desfaz). */
