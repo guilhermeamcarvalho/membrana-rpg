@@ -8,8 +8,7 @@ import {
   aplicarPenalidades,
   armaDoGolpe,
   DESARMADO,
-  DT_ATAQUE_BLOQUEADO,
-  DT_COBERTURA_PARCIAL,
+  dtDoAtaque,
   DT_TESTE_DE_MORTE,
   DT_DO_SONIFERO,
   extrasDaArma,
@@ -421,7 +420,7 @@ export function ModalAtaque({
         extras={extrasDaArma(arma)}
         explicacao={
           alvo
-            ? `Ataque com ${arma.nome} contra ${alvo.nome}: ${nomeDaPericia(periciaDoAtaque)} contra a reação de ${alvo.nome} ou, sem reação, contra DT ${String(ehADistancia(arma) && cobertura ? DT_COBERTURA_PARCIAL : DT_ATAQUE_BLOQUEADO)}. Acertando, ${textoDoDano(arma)}${naoLetal ? ', não letal: a 0 PV, o alvo fica Inconsciente' : ''}.`
+            ? `Ataque com ${arma.nome} contra ${alvo.nome}: ${nomeDaPericia(periciaDoAtaque)} contra a reação de ${alvo.nome} ou, sem reação, contra DT ${String(dtDoAtaque(arma, { cobertura, patrulha: alvo.patrulha ?? false }))}${ehADistancia(arma) && alvo.patrulha && !cobertura ? ` (Patrulha de ${alvo.nome})` : ''}. Acertando, ${textoDoDano(arma)}${naoLetal ? ', não letal: a 0 PV, o alvo fica Inconsciente' : ''}.`
             : ''
         }
         penalidades={penalidades}

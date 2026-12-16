@@ -50,7 +50,7 @@ const ZUMBI: FichaDeAmeaca = {
 
 function montar(
   modo?: 'manual' | 'assistido' | 'automatico',
-  { modoDados = 'virtual' }: { modoDados?: 'virtual' | 'fisico' } = {},
+  { modoDados = 'virtual', ocupacao }: { modoDados?: 'virtual' | 'fisico'; ocupacao?: string } = {},
 ) {
   const { db, sqlite } = bancoDeTeste();
   const pessoas = casoDeTeste({ db });
@@ -58,6 +58,7 @@ function montar(
   // A Davi leva uma faca, um escudo e um colete (os textos como o catálogo grava na ficha).
   const ficha = {
     ...fichaDoDavi(),
+    ...(ocupacao !== undefined && { ocupacao }),
     modoDados,
     itens: [
       { id: 'faca', nome: 'Faca', descricao: 'Cat. 0 · Corpo a corpo · Dano: RA+1', espacos: 1 },
@@ -274,6 +275,37 @@ describe('fluxo de ataque', () => {
     expect(fichaDaDavi().pv).toBe(10);
     expect(reagiu.depois.combate?.ataque).toBeNull();
     expect(reagiu.eventos.map((e) => e.type)).toContain('combat.vitalsChanged');
+  });
+
+  it('Patrulha (Policial, Cap. 1): o tiro contra a Davi precisa de DT 8, e todos veem', () => {
+    const { mesa, ana, bia, caio } = montar('automatico', { ocupacao: 'Policial' });
+    const participanteDavi = mesa.estado.combate?.participantes.find((p) => p.id === 'p_davi');
+    expect(participanteDavi?.patrulha).toBe(true);
+    const visaoCaio = projetarEstado(
+      { id: caio.id, papel: 'jogador', personagemId: null },
+      mesa.estado,
+    );
+    expect(visaoCaio.combate?.participantes.find((p) => p.id === 'p_davi')?.patrulha).toBe(true);
+
+    // Pontaria do zumbi: 4 e 3 = 7. Contra qualquer outro seria acerto; contra a Davi, não.
+    const tiro = (dados: number[]) =>
+      ok(
+        mesa.aplicar(ana, {
+          type: 'combat.attackDeclare',
+          atacanteId: 'p_zumbi',
+          alvoId: 'p_davi',
+          arma: { nome: 'Pistola', base: 'RA', bonus: 3, alcance: 'curto' },
+          dados: app(...dados),
+        }),
+      );
+    const errou = ok(
+      mesa.aplicar(bia, {
+        type: 'combat.attackReact',
+        ataqueId: ataqueId(tiro([4, 3])),
+        reacao: 'nenhuma',
+      }),
+    );
+    expect(resolvido(errou.eventos)).toMatchObject({ acertou: false, dt: 8 });
   });
 
   it('revidar: o zumbi vence e fere a Davi com a RB, menos a proteção dela', () => {

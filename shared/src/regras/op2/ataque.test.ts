@@ -11,6 +11,7 @@ import {
   armasDosItens,
   DESARMADO,
   DT_DO_SONIFERO,
+  dtDoAtaque,
   extrasDaArma,
   NOMES_DAS_REACOES,
   periciaDaReacao,
@@ -347,6 +348,36 @@ describe('resolver o ataque', () => {
     });
     expect(r.dano).toBe(8);
     expect(r.calculo).toMatchObject({ metade: true, fracoAoElemento: true, total: 8 });
+  });
+
+  it('Patrulha (Policial, Cap. 1): tiros contra ele precisam de DT 8; o corpo a corpo segue 7', () => {
+    expect(dtDoAtaque(PISTOLA)).toBe(7);
+    expect(dtDoAtaque(PISTOLA, { patrulha: true })).toBe(8);
+    expect(dtDoAtaque(PISTOLA, { cobertura: true, patrulha: true })).toBe(10);
+    expect(dtDoAtaque(FACA, { patrulha: true })).toBe(7);
+
+    const tiro = { reacao: 'nenhuma' as const, arma: PISTOLA, defesa: null, patrulhaDoAlvo: true };
+    expect(resolverAtaque({ ...tiro, ataque: rolagem(7, 4, 3) })).toMatchObject({
+      acertou: false,
+      dt: 8,
+    });
+    expect(resolverAtaque({ ...tiro, ataque: rolagem(8, 5, 3) })).toMatchObject({
+      acertou: true,
+      dt: 8,
+    });
+    // Bloquear um tiro com escudo: o tiro ainda vai contra a DT 8.
+    expect(resolverAtaque({ ...tiro, reacao: 'bloquear', ataque: rolagem(7, 4, 3) }).acertou).toBe(
+      false,
+    );
+    expect(
+      resolverAtaque({
+        reacao: 'nenhuma',
+        arma: FACA,
+        defesa: null,
+        patrulhaDoAlvo: true,
+        ataque: rolagem(7, 4, 3),
+      }),
+    ).toMatchObject({ acertou: true, dt: 7 });
   });
 
   it('Esquivar: o maior total vence; o empate é da defesa; crítico vence o comum', () => {

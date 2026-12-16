@@ -36,8 +36,7 @@ import {
   DT_TESTE_DE_MORTE,
   estabilizar,
   DESARMADO,
-  DT_ATAQUE_BLOQUEADO,
-  DT_COBERTURA_PARCIAL,
+  dtDoAtaque,
   ehADistancia,
   ErroDeRegra,
   migrarFicha,
@@ -357,16 +356,17 @@ function resolver(
     testeDaDefesa = d.testeId;
     eventos.push(...d.eventos);
   }
-  const dtDoAtaque = defesa
+  const dtDoTeste = defesa
     ? defesa.total + 1
-    : ehADistancia(ataque.arma) && ataque.cobertura
-      ? DT_COBERTURA_PARCIAL
-      : DT_ATAQUE_BLOQUEADO;
+    : dtDoAtaque(ataque.arma, {
+        cobertura: ataque.cobertura,
+        patrulha: alvo.patrulha ?? false,
+      });
   const a = rolar(
     ctx,
     atacante,
     periciaDoAtaque,
-    dtDoAtaque,
+    dtDoTeste,
     { ...ataque, extras: extrasDaArma(ataque.arma) },
     dadosDoAtaque,
     ataque.penalidades ?? [],
@@ -397,6 +397,7 @@ function resolver(
     bonusDano: ataque.bonusDano,
     fracoAoElemento: ataque.fracoAoElemento,
     cobertura: ataque.cobertura,
+    patrulhaDoAlvo: alvo.patrulha ?? false,
     protecaoDoDefensor: alvo.protecao ?? 0,
     escudoDoDefensor: alvo.escudo ?? false,
     protecaoDoAtacante: atacante.protecao ?? 0,

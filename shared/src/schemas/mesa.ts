@@ -1337,6 +1337,8 @@ export interface ParticipanteDoCombate {
   armas?: ArmaOp2[];
   /** Personagem: carrega escudo (Bloquear; 1 de proteção passiva). */
   escudo?: boolean;
+  /** Personagem Policial: Patrulha, tiros contra ele precisam de DT 8 (Cap. 1). Todos veem. */
+  patrulha?: boolean | undefined;
   /**
    * Reações usadas nesta rodada (#236). Uma por rodada (Cap. 4, "Turno"): com 1, o próximo ataque
    * vem sem reação. Volta quando a rodada vira. Sem o campo, nenhuma.

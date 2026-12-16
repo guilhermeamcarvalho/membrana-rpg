@@ -1,7 +1,8 @@
 // Ataque, reação e dano · Livro de Regras da Mesa v1.2 (Cap. 4, "Combate"; resumo em
 // docs/regras-do-jogo.md). Corpo a corpo: Luta contra a reação do alvo (Esquivar com Acrobacia ou
 // Revidar com Luta) ou contra DT 7 (sem reação, ou Bloqueando com escudo). À distância: Pontaria
-// contra DT 7 (10 com cobertura parcial), sem esquiva nem revide; Bloquear ainda vale. O dano segue
+// contra DT 7 (8 contra quem tem Patrulha; 10 com cobertura parcial), sem esquiva nem revide;
+// Bloquear ainda vale. O dano segue
 // a ordem oficial de `calcularDano`. Alvo indefeso (dormindo, amarrado, desmaiado): corpo a corpo ou
 // tiro à queima-roupa (alvo ao seu lado) acerta sem DT, com dano igual à soma dos dois dados do
 // teste + bônus da arma; um tiro de mais longe continua contra DT 7.
@@ -29,6 +30,22 @@ export const QUADRADOS_DO_ALCANCE = { curto: 6, medio: 20, longo: 60 } as const;
 
 /** DT do tiro com o alvo em cobertura parcial. */
 export const DT_COBERTURA_PARCIAL = 10;
+
+/** Patrulha (Policial, Cap. 1): "tiros contra você precisam de DT 8 em vez de 7". */
+export const DT_DO_TIRO_CONTRA_PATRULHA = 8;
+
+/**
+ * A DT do ataque quando não há teste oposto (sem reação, ou Bloqueando): corpo a corpo, 7; tiro,
+ * 7, ou 8 contra quem tem Patrulha; com cobertura parcial, a DT do tiro sobe para 10.
+ */
+export function dtDoAtaque(
+  arma: Pick<ArmaOp2, 'alcance'>,
+  { cobertura = false, patrulha = false }: { cobertura?: boolean; patrulha?: boolean } = {},
+): number {
+  if (!ehADistancia(arma)) return DT_ATAQUE_BLOQUEADO;
+  if (cobertura) return DT_COBERTURA_PARCIAL;
+  return patrulha ? DT_DO_TIRO_CONTRA_PATRULHA : DT_ATAQUE_BLOQUEADO;
+}
 
 /** Folga, em quadrados, para o vizinho na diagonal (≈1,41) contar como colado. */
 const FOLGA_DO_CORPO_A_CORPO = 0.5;
@@ -353,6 +370,8 @@ export interface EntradaDoAtaque {
   fracoAoElemento?: boolean;
   /** Tiro contra alvo em cobertura parcial: DT 10. */
   cobertura?: boolean;
+  /** O alvo tem Patrulha (Policial): tiro contra DT 8. */
+  patrulhaDoAlvo?: boolean;
   protecaoDoDefensor?: number;
   escudoDoDefensor?: boolean;
   protecaoDoAtacante?: number;
@@ -456,7 +475,10 @@ function resolverComDano(e: EntradaDoAtaque): ResolucaoDoAtaque {
     return { acertou: false, sofre: null, dt: null, calculo: null, dano: 0 };
   }
 
-  const dt = ehADistancia(e.arma) && e.cobertura ? DT_COBERTURA_PARCIAL : DT_ATAQUE_BLOQUEADO;
+  const dt = dtDoAtaque(e.arma, {
+    cobertura: e.cobertura ?? false,
+    patrulha: e.patrulhaDoAlvo ?? false,
+  });
   const acertou =
     e.ataque.veredito !== 'falhaCritica' && (ehCritico(e.ataque) || e.ataque.total >= dt);
   if (!acertou) return { acertou: false, sofre: null, dt, calculo: null, dano: 0 };
