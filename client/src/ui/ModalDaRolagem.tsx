@@ -46,7 +46,16 @@ const RESUMO_DO_D8: Partial<Record<number, string>> = {
 export interface DadoDaRolagem {
   tipo: Dado;
   rotulo: string;
-  papel: 'atributo' | 'pericia' | 'bonus';
+  /** `dano`: rolado junto, mas fora do teste; só entra no cálculo do dano. */
+  papel: 'atributo' | 'pericia' | 'bonus' | 'dano';
+}
+
+/** Um dado de dano rolado junto com o teste (Precisa, Disparo letal). */
+export interface DadoDeDanoDaRolagem {
+  tipo: Dado;
+  origem: string;
+  /** Só conta num sucesso crítico (Precisa). */
+  soNoCritico?: boolean;
 }
 
 /** Os dados de um teste com os nomes que a pessoa vê: "Físico", "Luta", "Ímpeto". */
@@ -94,6 +103,8 @@ export interface ModalDaRolagemProps {
   teste: TesteOp2;
   /** Personagem: a falha crítica pede o d8 da tabela. Ameaça: não. */
   pedeFalhaCritica: boolean;
+  /** Dados de dano rolados junto (Precisa, Disparo letal): vão em `dano`, fora do teste. */
+  dadosDeDano?: readonly DadoDeDanoDaRolagem[];
   enviando?: boolean;
   /** O servidor recusou: o modal fica aberto com o motivo. */
   erro?: string | null;
@@ -107,13 +118,24 @@ export function ModalDaRolagem({
   explicacao,
   teste,
   pedeFalhaCritica,
+  dadosDeDano = [],
   enviando = false,
   erro = null,
   aoEnviar,
   aoCancelar,
 }: ModalDaRolagemProps) {
   const idBase = useId();
-  const dados = dadosDaRolagem(teste);
+  const doTeste = dadosDaRolagem(teste);
+  // Os dados de dano vêm depois dos do teste, na mesma lista; o teste usa só os primeiros.
+  const dados: DadoDaRolagem[] = [
+    ...doTeste,
+    ...dadosDeDano.map((d) => ({
+      tipo: d.tipo,
+      papel: 'dano' as const,
+      rotulo: `Dano · ${d.origem}${d.soNoCritico ? ' (só no crítico)' : ''}`,
+    })),
+  ];
+  const nDoTeste = doTeste.length;
   const [valores, setValores] = useState<string[]>(() => dados.map(() => ''));
   const [origem, setOrigem] = useState<OrigemDosDados>('mao');
   const [d8, setD8] = useState<number | null>(null);
@@ -144,7 +166,15 @@ export function ModalDaRolagem({
   const erros = valores.map((texto, i) => erroDoValor(texto, dados[i]));
   const erroDosValores = erros.find((e) => e !== null) ?? null;
   const prontos = valores.every((t) => t.trim() !== '') && !erroDosValores;
-  const resultado = prontos ? resolverTesteInformado(teste, valores.map(Number)) : null;
+
+  /** Os números da lista separados: os do teste em `valores`, os de dano em `dano`. */
+  const separar = (numeros: readonly number[]) => ({
+    valores: numeros.slice(0, nDoTeste),
+    ...(dadosDeDano.length > 0 && { dano: numeros.slice(nDoTeste) }),
+  });
+  const resultado = prontos
+    ? resolverTesteInformado(teste, valores.slice(0, nDoTeste).map(Number))
+    : null;
   const pedeFalha = pedeFalhaCritica && resultado?.veredito === 'falhaCritica';
 
   const d4Valido = (() => {
@@ -159,7 +189,7 @@ export function ModalDaRolagem({
   /** Os valores digitados (ou rolados e conferidos) com o d8 escolhido. */
   function montar(origemFinal: OrigemDosDados): DadosInformados {
     return {
-      valores: valores.map(Number),
+      ...separar(valores.map(Number)),
       origem: origemFinal,
       ...(pedeFalha &&
         d8 !== null && {
@@ -194,10 +224,10 @@ export function ModalDaRolagem({
     setOrigem('app');
     setD8(null);
     setD4('');
-    const r = resolverTesteInformado(teste, rolados);
+    const r = resolverTesteInformado(teste, rolados.slice(0, nDoTeste));
     // Na falha crítica, o envio espera o passo 2.
     if (pedeFalhaCritica && r.veredito === 'falhaCritica') return;
-    setRolado({ valores: rolados, origem: 'app' });
+    setRolado({ ...separar(rolados), origem: 'app' });
   }
 
   function rolarFalha() {
@@ -208,7 +238,7 @@ export function ModalDaRolagem({
     setD4(pedeD4(novoD8) ? String(novoD4) : '');
     // Tudo veio do app só se os dados do teste também vieram.
     setRolado({
-      valores: valores.map(Number),
+      ...separar(valores.map(Number)),
       origem,
       falhaCritica: pedeD4(novoD8) ? { d8: novoD8, d4: novoD4 } : { d8: novoD8 },
     });
@@ -302,7 +332,7 @@ export function ModalDaRolagem({
                     'dz lg',
                     d.tipo,
                     d.papel === 'pericia' && 'w',
-                    d.papel === 'bonus' && 'y',
+                    (d.papel === 'bonus' || d.papel === 'dano') && 'y',
                   )}
                   aria-hidden="true"
                 >

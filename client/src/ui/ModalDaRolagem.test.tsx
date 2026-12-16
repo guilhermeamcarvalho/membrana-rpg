@@ -173,4 +173,26 @@ describe('modal de rolagem', () => {
     expect(aoCancelar).toHaveBeenCalled();
     expect(aoEnviar).not.toHaveBeenCalled();
   });
+
+  it('os dados de dano (Precisa) rolam junto, mas ficam fora do teste e vão em "dano"', () => {
+    const dadosDeDano = [{ tipo: 'd6' as const, origem: 'Precisa', soNoCritico: true }];
+    const { aoEnviar } = abrir({ dadosDeDano });
+    informar('Valor do d8 de Físico', '7');
+    informar('Valor do d8 de Luta', '3');
+    informar('Valor do d6 de Dano · Precisa (só no crítico)', '9');
+    expect(screen.getByRole('alert').textContent).toMatch(/O d6 vai de 1 a 6/);
+    informar('Valor do d6 de Dano · Precisa (só no crítico)', '6');
+    // O d6 de dano não entra no total do teste.
+    expect(screen.getByRole('status').textContent).toMatch(/RA 7 · RB 3.*Total 10/);
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+    expect(aoEnviar).toHaveBeenCalledWith({ valores: [7, 3], dano: [6], origem: 'mao' });
+  });
+
+  it('rolados no app, os dados de dano também vão em "dano"', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    const { aoEnviar } = abrir({ dadosDeDano: [{ tipo: 'd6', origem: 'Disparo letal' }] });
+    fireEvent.click(screen.getByRole('button', { name: 'Rolar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar resultado' }));
+    expect(aoEnviar).toHaveBeenCalledWith({ valores: [8, 8], dano: [6], origem: 'app' });
+  });
 });

@@ -683,3 +683,131 @@ describe('o alvo que o ataque sugere', () => {
     expect(screen.getByRole('button', { name: 'Atacar' })).toHaveProperty('disabled', true);
   });
 });
+
+describe('Precisa, Mira e Pesada (Cap. 3) no ataque', () => {
+  const RIFLE = {
+    ...FACA,
+    nome: 'Rifle',
+    bonus: 4,
+    alcance: 'longo' as const,
+    mira: true as const,
+  };
+  const ESPADA = { ...FACA, nome: 'Espada', precisa: true as const };
+  const comArmas = (
+    armas: NonNullable<ParticipanteDoCombate['armas']>,
+    turno?: EstadoDoCombate['turno'],
+  ): EstadoDoCombate => ({
+    ...COMBATE,
+    ...(turno && { turno }),
+    participantes: COMBATE.participantes.map((p) => (p.id === 'p_davi' ? { ...p, armas } : p)),
+  });
+  const atacar = (combate: EstadoDoCombate, enviar = vi.fn(), ficha = DAVI) => {
+    comToast(
+      <ModalAtaque
+        open
+        onClose={vi.fn()}
+        combate={combate}
+        atacanteId="p_davi"
+        mestre={false}
+        tokens={[token('tok_davi', 25), token('tok_z', 75)]}
+        celula={50}
+        enviar={enviar}
+        ficha={ficha}
+        armaInicial={1}
+      />,
+    );
+    return enviar;
+  };
+
+  it('mirar: +1 passo em Pontaria, e o comando leva a mira', async () => {
+    const enviar = atacar(comArmas([DESARMADO, RIFLE]), vi.fn().mockResolvedValue({ ok: true }));
+    fireEvent.click(screen.getByLabelText('Mirar antes (ação menor · +1 passo em Pontaria)'));
+    // Davi não é Atirador de elite: nada de Disparo letal.
+    expect(screen.queryByLabelText(/Disparo letal/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Atacar' }));
+    expect(screen.getByText(/Mirou: \+1 passo em Pontaria e não anda mais/)).toBeTruthy();
+    // Pontaria d6 sobe para d8.
+    informar('Valor do d8 de Físico', '8');
+    informar('Valor do d8 de Pontaria', '7');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalled();
+    });
+    expect(enviar.mock.calls[0]?.[0]).toMatchObject({ arma: 1, mirar: true });
+  });
+
+  it('quem já andou no turno não mira; sem arma com Mira, nem aparece', () => {
+    atacar(comArmas([DESARMADO, RIFLE], { acaoImportante: false, inicio: { x: 0, y: 0 } }));
+    expect(screen.getByLabelText('Mirar antes (ação menor · +1 passo em Pontaria)')).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(screen.getByText(/Já andou neste turno/)).toBeTruthy();
+    cleanup();
+    atacar(comArmas([DESARMADO, FACA]));
+    expect(screen.queryByLabelText(/Mirar antes/)).toBeNull();
+  });
+
+  it('Atirador de elite nível 7: mirar abre o Disparo letal, com o d6 de dano', async () => {
+    const atirador = {
+      ...DAVI,
+      perfil: 'vigilante' as const,
+      caminho: 'atirador-de-elite' as const,
+      nivel: 7,
+    };
+    const pistola = { ...FACA, nome: 'Pistola', bonus: 3, alcance: 'curto' as const };
+    const enviar = atacar(
+      comArmas([DESARMADO, pistola]),
+      vi.fn().mockResolvedValue({ ok: true }),
+      atirador,
+    );
+    fireEvent.click(screen.getByLabelText('Mirar antes (ação menor · +1 passo em Pontaria)'));
+    fireEvent.click(screen.getByLabelText('Disparo letal (1 PD · +d6 de dano)'));
+    fireEvent.click(screen.getByRole('button', { name: 'Atacar' }));
+    expect(
+      screen.getByText(/Mira de elite: \+1 de dano; Disparo letal: 1 PD, \+d6 de dano/),
+    ).toBeTruthy();
+    informar('Valor do d8 de Físico', '8');
+    informar('Valor do d8 de Pontaria', '7');
+    informar('Valor do d6 de Dano · Disparo letal', '4');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalled();
+    });
+    expect(enviar.mock.calls[0]?.[0]).toMatchObject({
+      mirar: true,
+      disparoLetal: true,
+      dados: { valores: [8, 7], dano: [4], origem: 'mao' },
+    });
+  });
+
+  it('Precisa: o d6 de dano vem no modal, valendo só no crítico', () => {
+    atacar(comArmas([DESARMADO, ESPADA]));
+    fireEvent.click(screen.getByRole('button', { name: 'Atacar' }));
+    expect(screen.getByText(/Precisa: role também o d6 de dano/)).toBeTruthy();
+    expect(screen.getByLabelText('Valor do d6 de Dano · Precisa (só no crítico)')).toBeTruthy();
+  });
+
+  it('Pesada empunhada: a esquiva perde 1 passo', () => {
+    const combate: EstadoDoCombate = {
+      ...COMBATE,
+      participantes: COMBATE.participantes.map((p) =>
+        p.id === 'p_davi' ? { ...p, armaPesada: true } : p,
+      ),
+    };
+    comToast(
+      <JanelaDeReacao
+        open
+        onClose={vi.fn()}
+        combate={combate}
+        ataque={ATAQUE}
+        enviar={vi.fn()}
+        ficha={DAVI}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Esquivar/ }));
+    expect(screen.getByText('Arma pesada: −1 passo.')).toBeTruthy();
+    // Acrobacia d6 desce para d4.
+    expect(screen.getByLabelText('Valor do d4 de Acrobacia')).toBeTruthy();
+  });
+});

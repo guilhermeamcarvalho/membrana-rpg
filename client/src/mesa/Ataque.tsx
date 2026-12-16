@@ -7,6 +7,8 @@ import {
   alcanceDoAtaque,
   aplicarPenalidades,
   armaDoGolpe,
+  CUSTO_DO_DISPARO_LETAL,
+  dadosDeDanoDoAtaque,
   DESARMADO,
   dtDoAtaque,
   DT_TESTE_DE_MORTE,
@@ -19,10 +21,16 @@ import {
   NOMES_DAS_REACOES,
   penalidadeDoNaoLetal,
   penalidadesContraOAlvo,
+  PASSO_DA_MIRA,
+  penalidadesDaArmaNaReacao,
   penalidadesDasCondicoes,
   periciaDaReacao,
+  podeMirar,
   prepararTeste,
+  temDisparoLetal,
+  temMiraDeElite,
   testeDeAmeaca,
+  TURNO_NOVO,
   textoDaPenalidade,
   type ArmaOp2,
   type AtaqueNoCombate,
@@ -49,6 +57,7 @@ import {
   ModalDaRolagem,
   Select,
   useToast,
+  type DadoDeDanoDaRolagem,
 } from '../ui/index.ts';
 import { NADA_ARMADO, type Armados } from '../pages/Ficha/extras.ts';
 import { ChipsDeGastos, gastosDaRolagem } from './GastosDaRolagem.tsx';
@@ -179,6 +188,7 @@ export function PedirDados({
   explicacao,
   penalidades = [],
   extras = [],
+  dadosDeDano = [],
   mestre = false,
   enviando,
   aoEnviar,
@@ -193,6 +203,8 @@ export function PedirDados({
   penalidades?: readonly PenalidadeDeCondicao[];
   /** Dados a mais da regra, como o +d6 da rajada. */
   extras?: readonly ExtraDeTeste[];
+  /** Dados de dano rolados junto, fora do teste (Precisa, Disparo letal). */
+  dadosDeDano?: readonly DadoDeDanoDaRolagem[];
   mestre?: boolean;
   enviando: boolean;
   /** Com as condições que o mestre deixou de fora. */
@@ -222,6 +234,7 @@ export function PedirDados({
       }
       teste={teste}
       pedeFalhaCritica={fonte.tipo === 'ficha'}
+      dadosDeDano={dadosDeDano}
       enviando={enviando}
       aoEnviar={(dados) => {
         aoEnviar(dados, ignorar);
@@ -359,9 +372,12 @@ export function ModalAtaque({
   const [fraco, setFraco] = useState(false);
   const [cobertura, setCobertura] = useState(false);
   const [naoLetal, setNaoLetal] = useState(false);
+  const [mirar, setMirar] = useState(false);
+  const [disparoLetal, setDisparoLetal] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [pedindoDados, setPedindoDados] = useState(false);
   const fonte = useFonteDosDados(atacante, ficha);
+  const fichaDoAtacante = fonte.tipo === 'ficha' ? fonte.ficha : null;
 
   if (!atacante) return null;
   const golpe = escolha.startsWith('g') ? golpes[Number(escolha.slice(1))] : undefined;
@@ -378,12 +394,29 @@ export function ModalAtaque({
   const bonus = Number(bonusDano);
   const bonusValido = Number.isInteger(bonus) && bonus >= -20 && bonus <= 40;
 
+  // Mira (Cap. 3): ação menor antes do tiro, só para quem ainda não andou no turno.
+  const comMira = podeMirar(arma, fichaDoAtacante);
+  const daVez = combate.participantes[combate.turnoIndex]?.id === atacante.id;
+  const andou = daVez && (combate.turno ?? TURNO_NOVO).inicio !== null;
+  const mirando = mirar && comMira && !andou;
+  const comDisparoLetal = temDisparoLetal(fichaDoAtacante);
+  const semPdParaODisparo = (fichaDoAtacante?.pd ?? 0) < CUSTO_DO_DISPARO_LETAL;
+  const letal = mirando && disparoLetal && comDisparoLetal && !semPdParaODisparo;
+  const dadosDeDano = dadosDeDanoDoAtaque(arma, { disparoLetal: letal });
+  const textoDaMira = mirando
+    ? `. Mirou: +1 passo em Pontaria e não anda mais neste turno${temMiraDeElite(fichaDoAtacante) ? '; Mira de elite: +1 de dano' : ''}${letal ? '; Disparo letal: 1 PD, +d6 de dano' : ''}`
+    : '';
+  const textoDaPrecisa = arma.precisa
+    ? '. Precisa: role também o d6 de dano; ele só soma se o ataque for crítico'
+    : '';
+
   // As condições de quem ataca e o alvo Caído sob tiro tiram passos (issue 237).
   const penalidades = [
     ...penalidadesDasCondicoes(atacante.condicoes, { periciaId: periciaDoAtaque, ataque: true }),
     ...(alvo ? penalidadesContraOAlvo(alvo.condicoes, { aDistancia: ehADistancia(arma) }) : []),
     // Só derrubar com arma: −1 passo (Cap. 4, "Dano não letal").
     ...(naoLetal ? penalidadeDoNaoLetal(arma) : []),
+    ...(mirando ? [PASSO_DA_MIRA] : []),
   ];
 
   async function atacar(dados?: DadosInformados, ignorar: string[] = []) {
@@ -398,6 +431,8 @@ export function ModalAtaque({
       ...(fraco && { fracoAoElemento: true }),
       ...(cobertura && ehADistancia(arma) && { cobertura: true }),
       ...(naoLetal && { naoLetal: true }),
+      ...(mirando && { mirar: true }),
+      ...(letal && { disparoLetal: true }),
       ...gastosDaRolagem(ficha, periciaDoAtaque, armados),
       ...(ignorar.length > 0 && { ignorarCondicoes: ignorar }),
       ...(dados && { dados }),
@@ -418,9 +453,10 @@ export function ModalAtaque({
         periciaId={periciaDoAtaque}
         gastos={gastosDaRolagem(ficha, periciaDoAtaque, armados)}
         extras={extrasDaArma(arma)}
+        dadosDeDano={dadosDeDano}
         explicacao={
           alvo
-            ? `Ataque com ${arma.nome} contra ${alvo.nome}: ${nomeDaPericia(periciaDoAtaque)} contra a reação de ${alvo.nome} ou, sem reação, contra DT ${String(dtDoAtaque(arma, { cobertura, patrulha: alvo.patrulha ?? false }))}${ehADistancia(arma) && alvo.patrulha && !cobertura ? ` (Patrulha de ${alvo.nome})` : ''}. Acertando, ${textoDoDano(arma)}${naoLetal ? ', não letal: a 0 PV, o alvo fica Inconsciente' : ''}.`
+            ? `Ataque com ${arma.nome} contra ${alvo.nome}: ${nomeDaPericia(periciaDoAtaque)} contra a reação de ${alvo.nome} ou, sem reação, contra DT ${String(dtDoAtaque(arma, { cobertura, patrulha: alvo.patrulha ?? false }))}${ehADistancia(arma) && alvo.patrulha && !cobertura ? ` (Patrulha de ${alvo.nome})` : ''}. Acertando, ${textoDoDano(arma)}${naoLetal ? ', não letal: a 0 PV, o alvo fica Inconsciente' : ''}${textoDaPrecisa}${textoDaMira}.`
             : ''
         }
         penalidades={penalidades}
@@ -611,7 +647,30 @@ export function ModalAtaque({
               }}
             />
           )}
+          {comMira && (
+            <Checkbox
+              label="Mirar antes (ação menor · +1 passo em Pontaria)"
+              checked={mirando}
+              disabled={andou}
+              onChange={(e) => {
+                setMirar(e.target.checked);
+              }}
+            />
+          )}
+          {mirando && comDisparoLetal && (
+            <Checkbox
+              label={`Disparo letal (${String(CUSTO_DO_DISPARO_LETAL)} PD · +d6 de dano)`}
+              checked={letal}
+              disabled={semPdParaODisparo}
+              onChange={(e) => {
+                setDisparoLetal(e.target.checked);
+              }}
+            />
+          )}
         </div>
+        {comMira && andou && (
+          <p className="small muted">Já andou neste turno: quem mira fica parado na rodada.</p>
+        )}
         {ficha && (
           <ChipsDeGastos
             ficha={ficha}
@@ -690,10 +749,14 @@ export function JanelaDeReacao({
             ? `Revide contra o ataque de ${atacante} (${ataque.arma.nome}): Luta contra Luta. Quem tiver o maior total fere o outro; o empate é seu.`
             : `Esquiva contra o ataque de ${atacante} (${ataque.arma.nome}): o ataque precisa passar o seu total de Acrobacia; o empate é seu.`
         }
-        penalidades={penalidadesDasCondicoes(quemReage.condicoes, {
-          periciaId: periciaPedida,
-          esquiva: pedindoDados === 'esquivar',
-        })}
+        penalidades={[
+          ...penalidadesDasCondicoes(quemReage.condicoes, {
+            periciaId: periciaPedida,
+            esquiva: pedindoDados === 'esquivar',
+          }),
+          // Arma pesada empunhada: −1 passo na esquiva (Cap. 3, "Pesada").
+          ...penalidadesDaArmaNaReacao(quemReage, pedindoDados),
+        ]}
         mestre={mestre}
         enviando={enviando !== null}
         aoEnviar={(dados, ignorar) => void reagir(pedindoDados, dados, ignorar)}

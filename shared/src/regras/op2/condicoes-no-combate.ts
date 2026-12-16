@@ -208,9 +208,9 @@ export function aplicarPenalidades(
   };
 }
 
-/** "Caído: −1 passo." — a linha do resultado. */
+/** "Caído: −1 passo." — a linha do resultado. Um passo a mais (Mirou) sai com "+". */
 export const textoDaPenalidade = (p: PenalidadeDeCondicao) =>
-  `${p.nome}: −${String(-p.passos)} ${p.passos === -1 ? 'passo' : 'passos'}.`;
+  `${p.nome}: ${p.passos > 0 ? '+' : '−'}${String(Math.abs(p.passos))} ${Math.abs(p.passos) === 1 ? 'passo' : 'passos'}.`;
 
 /** O que as condições travam no turno de quem joga (o mestre nunca é barrado). */
 export function travasDoTurno(condicoes: readonly string[]) {

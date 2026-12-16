@@ -9,19 +9,29 @@ import {
   armaDaAcao,
   armaDoItem,
   armasDosItens,
+  bonusDoGolpe,
+  dadosDeDanoDoAtaque,
   DESARMADO,
   DT_DO_SONIFERO,
   dtDoAtaque,
+  empunhaArmaPesada,
   extrasDaArma,
   NOMES_DAS_REACOES,
+  PASSO_DA_MIRA,
+  PENALIDADE_DA_ARMA_PESADA,
+  penalidadesDaArmaNaReacao,
   periciaDaReacao,
+  podeMirar,
   protecaoDosItens,
   penalidadeDoNaoLetal,
   reacoesPossiveis,
   resolverAtaque,
+  temDisparoLetal,
+  temMiraDeElite,
   type ArmaOp2,
   type RolagemDoAtaque,
 } from './ataque.ts';
+import { textoDaPenalidade } from './condicoes-no-combate.ts';
 
 /** Como o item chegava à ficha antes da estrutura: a descrição com os dados escritos no fim. */
 function naFicha(nome: string) {
@@ -599,5 +609,122 @@ describe('dano não letal (Cap. 4)', () => {
     ]);
     expect(penalidadeDoNaoLetal({ base: 'RB' })).toEqual([]);
     expect(penalidadeDoNaoLetal({ base: 'RA' }, ['nao-letal'])).toEqual([]);
+  });
+});
+
+describe('Precisa, Pesada e Mira (Cap. 3) e o Atirador de elite (Cap. 5)', () => {
+  const atirador = (nivel: number) => ({ caminho: 'atirador-de-elite', nivel }) as const;
+
+  it('lê as propriedades das ações do catálogo e do texto dos itens antigos', () => {
+    const [, espada, marreta, rifle] = armasDosItens([
+      pronto('Espada / Katana (De guerra)'),
+      pronto('Marreta / Montante (Pesada)'),
+      pronto('Rifle de precisão'),
+    ]);
+    expect(espada).toMatchObject({ precisa: true });
+    expect(marreta).toMatchObject({ pesada: true });
+    expect(rifle).toMatchObject({ mira: true });
+    expect(
+      armaDoItem({
+        nome: 'Lâmina velha',
+        descricao: 'Dano: RA+1 · Corpo a corpo · Precisa, Pesada',
+      }),
+    ).toMatchObject({ precisa: true, pesada: true });
+    expect(armaDoItem({ nome: 'Luneta', descricao: 'Dano: RA+4 · Longo · Mira' })).toMatchObject({
+      mira: true,
+    });
+    expect(
+      armaDoItem({ nome: 'Faca', descricao: 'Dano: RA+1 · Corpo a corpo' }),
+    ).not.toHaveProperty('precisa');
+  });
+
+  it('mira quem tem arma com Mira; com Mira de elite (nível 4), qualquer tiro', () => {
+    expect(podeMirar({ alcance: 'longo', mira: true }, null)).toBe(true);
+    expect(podeMirar(PISTOLA, null)).toBe(false);
+    expect(podeMirar(PISTOLA, atirador(3))).toBe(false);
+    expect(podeMirar(PISTOLA, atirador(4))).toBe(true);
+    expect(podeMirar(FACA, atirador(10))).toBe(false);
+    expect(temMiraDeElite({ caminho: 'sentinela', nivel: 10 })).toBe(false);
+    expect(temDisparoLetal(atirador(6))).toBe(false);
+    expect(temDisparoLetal(atirador(7))).toBe(true);
+    expect(temDisparoLetal(null)).toBe(false);
+    expect(textoDaPenalidade(PASSO_DA_MIRA)).toBe('Mirou: +1 passo.');
+  });
+
+  it('os dados de dano: o d6 da Precisa (só no crítico) e o do Disparo letal, nessa ordem', () => {
+    expect(dadosDeDanoDoAtaque(FACA)).toEqual([]);
+    expect(dadosDeDanoDoAtaque({ precisa: true }, { disparoLetal: true })).toEqual([
+      { tipo: 'd6', origem: 'Precisa', soNoCritico: true },
+      { tipo: 'd6', origem: 'Disparo letal' },
+    ]);
+    const dados = dadosDeDanoDoAtaque({ precisa: true }, { disparoLetal: true });
+    expect(bonusDoGolpe(dados, [5, 2], { miraDeElite: true })).toEqual([
+      { origem: 'Precisa', valor: 5, soNoCritico: true },
+      { origem: 'Disparo letal', valor: 2 },
+      { origem: 'Mira de elite', valor: 1 },
+    ]);
+    expect(bonusDoGolpe(dados, [])).toEqual([
+      { origem: 'Precisa', valor: 0, soNoCritico: true },
+      { origem: 'Disparo letal', valor: 0 },
+    ]);
+  });
+
+  it('o d6 da Precisa só soma no crítico; os outros bônus do golpe, em todo acerto', () => {
+    const ESPADA: ArmaOp2 = { ...FACA, nome: 'Espada', precisa: true };
+    const golpe = bonusDoGolpe(dadosDeDanoDoAtaque(ESPADA), [4]);
+    const critico = resolverAtaque({
+      reacao: 'nenhuma',
+      arma: ESPADA,
+      ataque: rolagem(18, 6, 6, 'critico'),
+      defesa: null,
+      bonusDoGolpe: golpe,
+    });
+    expect(critico.dano).toBe(6 + 1 + 4);
+    expect(critico.calculo?.doGolpe).toEqual([{ origem: 'Precisa', valor: 4 }]);
+
+    const comum = resolverAtaque({
+      reacao: 'nenhuma',
+      arma: ESPADA,
+      ataque: rolagem(9, 6, 3),
+      defesa: null,
+      bonusDoGolpe: golpe,
+    });
+    expect(comum.dano).toBe(6 + 1);
+    expect(comum.calculo).not.toHaveProperty('doGolpe');
+
+    const mirado = resolverAtaque({
+      reacao: 'esquivar',
+      arma: PISTOLA,
+      ataque: rolagem(12, 6, 3),
+      defesa: rolagem(8, 4, 2),
+      bonusDoGolpe: [{ origem: 'Mira de elite', valor: 1 }],
+    });
+    expect(mirado.dano).toBe(6 + 3 + 1);
+
+    const automatico = resolverAtaque({
+      reacao: 'nenhuma',
+      arma: FACA,
+      ataque: rolagem(5, 3, 2),
+      defesa: null,
+      automatico: true,
+      bonusDoGolpe: [{ origem: 'Disparo letal', valor: 3 }],
+    });
+    expect(automatico.dano).toBe(3 + 2 + 1 + 3);
+  });
+
+  it('a arma Pesada empunhada tira 1 passo da esquiva, e só dela', () => {
+    const marreta = pronto('Marreta / Montante (Pesada)');
+    expect(empunhaArmaPesada([{ ...marreta, equipado: true }])).toBe(true);
+    expect(empunhaArmaPesada([marreta])).toBe(false);
+    expect(empunhaArmaPesada([{ ...pronto('Rifle de precisão'), equipado: true }])).toBe(false);
+
+    expect(penalidadesDaArmaNaReacao({ armaPesada: true }, 'esquivar')).toEqual([
+      PENALIDADE_DA_ARMA_PESADA,
+    ]);
+    expect(penalidadesDaArmaNaReacao({ armaPesada: true }, 'revidar')).toEqual([]);
+    expect(penalidadesDaArmaNaReacao({}, 'esquivar')).toEqual([]);
+    expect(penalidadesDaArmaNaReacao({ armaPesada: true }, 'esquivar', ['arma-pesada'])).toEqual(
+      [],
+    );
   });
 });

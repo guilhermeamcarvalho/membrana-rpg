@@ -50,7 +50,19 @@ const ZUMBI: FichaDeAmeaca = {
 
 function montar(
   modo?: 'manual' | 'assistido' | 'automatico',
-  { modoDados = 'virtual', ocupacao }: { modoDados?: 'virtual' | 'fisico'; ocupacao?: string } = {},
+  {
+    modoDados = 'virtual',
+    ocupacao,
+    itens = [],
+    extra = {},
+  }: {
+    modoDados?: 'virtual' | 'fisico';
+    ocupacao?: string;
+    /** Itens a mais na ficha da Davi, depois da faca, do escudo e do colete. */
+    itens?: Record<string, unknown>[];
+    /** Campos da ficha trocados (caminho, nível, PD). */
+    extra?: Record<string, unknown>;
+  } = {},
 ) {
   const { db, sqlite } = bancoDeTeste();
   const pessoas = casoDeTeste({ db });
@@ -69,7 +81,9 @@ function montar(
         espacos: 2,
       },
       { id: 'colete', nome: 'Colete leve', descricao: 'Redução de dano 2', espacos: 2 },
+      ...itens,
     ],
+    ...extra,
   };
   db.update(characters).set({ ficha }).where(eq(characters.id, pessoas.davi)).run();
 
@@ -1360,5 +1374,212 @@ describe('a morte fica na ficha (v1.2)', () => {
     const { mesa, ana, fichaDaDavi } = morta();
     ok(mesa.aplicar(ana, { type: 'combat.updateParticipant', id: 'p_davi', incapacitado: false }));
     expect(fichaDaDavi().morto).toBe(false);
+  });
+});
+
+describe('Precisa, Pesada e Mira (Cap. 3) e o Atirador de elite (Cap. 5)', () => {
+  const ESPADA = {
+    id: 'espada',
+    nome: 'Espada',
+    descricao: 'Cat. 0 · Corpo a corpo · Dano: RA+1 · Precisa',
+    espacos: 1,
+  };
+  const RIFLE = {
+    id: 'rifle',
+    nome: 'Rifle',
+    descricao: 'Cat. II · Alcance longo · Dano: RA+4 · Duas mãos, Barulho, Mira',
+    espacos: 2,
+  };
+  const PISTOLA = {
+    id: 'pistola',
+    nome: 'Pistola',
+    descricao: 'Alcance curto · Dano: RA+3',
+    espacos: 1,
+  };
+  const MARRETA = {
+    id: 'marreta',
+    nome: 'Marreta',
+    descricao: 'Corpo a corpo · Dano: RA+3 · Duas mãos, Pesada',
+    espacos: 2,
+    equipado: true,
+  };
+  const atirador = (nivel: number) => ({
+    perfil: 'vigilante',
+    caminho: 'atirador-de-elite',
+    nivel,
+  });
+
+  const declarar = (m: ReturnType<typeof montar>, campos: Record<string, unknown>) =>
+    m.mesa.aplicar(m.bia, {
+      type: 'combat.attackDeclare',
+      atacanteId: 'p_davi',
+      alvoId: 'p_zumbi',
+      ...campos,
+    });
+  const semReacao = (m: ReturnType<typeof montar>, r: ResultadoDoComando) =>
+    resolvido(
+      ok(
+        m.mesa.aplicar(m.ana, {
+          type: 'combat.attackReact',
+          ataqueId: ataqueId(ok(r)),
+          reacao: 'nenhuma',
+        }),
+      ).eventos,
+    );
+
+  it('Precisa: o d6 de dano vem com o ataque e só soma no crítico', () => {
+    const m = montar('automatico', { itens: [ESPADA] });
+    expect(motivo(declarar(m, { arma: 2, dados: app(8, 8) }))).toBe(
+      'Role também o d6 de dano (Precisa), de 1 a 6.',
+    );
+    expect(motivo(declarar(m, { arma: 1, dados: { ...app(8, 8), dano: [3] } }))).toBe(
+      'Este ataque não rola dado de dano.',
+    );
+    const critico = semReacao(m, declarar(m, { arma: 2, dados: { ...app(8, 8), dano: [5] } }));
+    expect(critico.calculo).toMatchObject({ doGolpe: [{ origem: 'Precisa', valor: 5 }] });
+    expect(critico.dano).toBe(8 + 1 + 5 - 1);
+  });
+
+  it('Precisa sem crítico: o d6 fica de fora', () => {
+    const m = montar('automatico', { itens: [ESPADA] });
+    const comum = semReacao(m, declarar(m, { arma: 2, dados: { ...app(6, 3), dano: [5] } }));
+    expect(comum.calculo).not.toHaveProperty('doGolpe');
+    expect(comum.dano).toBe(6 + 1 - 1);
+  });
+
+  it('Mira: +1 passo em Pontaria, e quem mirou não anda mais no turno', () => {
+    const m = montar('automatico', { itens: [RIFLE] });
+    expect(motivo(declarar(m, { arma: 1, mirar: true, dados: app(3, 3) }))).toBe(
+      'Faca não tem Mira.',
+    );
+    expect(motivo(declarar(m, { arma: 2, disparoLetal: true, dados: app(3, 3) }))).toBe(
+      'O Disparo letal vem depois de mirar.',
+    );
+    expect(
+      motivo(declarar(m, { arma: 2, mirar: true, disparoLetal: true, dados: app(3, 3) })),
+    ).toBe('Disparo letal é do caminho Atirador de elite, a partir do nível 7.');
+    // Pontaria d6 + 1 passo = d8: o 8 só cabe com a Mira.
+    const mirou = ok(declarar(m, { arma: 2, mirar: true, dados: app(8, 7) }));
+    expect(resolvido(mirou.eventos)).toMatchObject({ acertou: true });
+    expect(mirou.depois.combate?.turno?.mirou).toBe(true);
+
+    const token = ok(
+      m.mesa.aplicar(m.ana, {
+        type: 'token.create',
+        nome: 'Davi',
+        x: 100,
+        y: 100,
+        personagemId: m.davi,
+      }),
+    ).depois.tokens.at(-1);
+    expect(
+      motivo(m.mesa.aplicar(m.bia, { type: 'token.move', tokenId: token?.id, x: 150, y: 100 })),
+    ).toBe('Você mirou neste turno: quem mira não se move até o fim da rodada.');
+  });
+
+  it('quem já andou no turno não mira', () => {
+    const m = montar('automatico', { itens: [RIFLE] });
+    const token = ok(
+      m.mesa.aplicar(m.ana, {
+        type: 'token.create',
+        nome: 'Davi',
+        x: 100,
+        y: 100,
+        personagemId: m.davi,
+      }),
+    ).depois.tokens.at(-1);
+    ok(m.mesa.aplicar(m.bia, { type: 'token.move', tokenId: token?.id, x: 150, y: 100 }));
+    expect(motivo(declarar(m, { arma: 2, mirar: true, dados: app(3, 3) }))).toMatch(
+      /^Quem já andou neste turno não mira/,
+    );
+  });
+
+  it('Mira de elite (nível 4): qualquer tiro mira e dá +1 de dano', () => {
+    const m = montar('automatico', { itens: [PISTOLA], extra: atirador(4) });
+    const r = resolvido(ok(declarar(m, { arma: 2, mirar: true, dados: app(6, 3) })).eventos);
+    expect(r.calculo).toMatchObject({ doGolpe: [{ origem: 'Mira de elite', valor: 1 }] });
+    expect(r.dano).toBe(6 + 3 + 1 - 1);
+  });
+
+  it('Disparo letal (nível 7): depois de mirar, 1 PD dá +d6 de dano', () => {
+    const m = montar('automatico', { itens: [RIFLE], extra: { ...atirador(7), pd: 1 } });
+    expect(
+      motivo(declarar(m, { arma: 2, mirar: true, disparoLetal: true, dados: app(6, 3) })),
+    ).toBe('Role também o d6 de dano (Disparo letal), de 1 a 6.');
+    const r = resolvido(
+      ok(
+        declarar(m, {
+          arma: 2,
+          mirar: true,
+          disparoLetal: true,
+          dados: { ...app(6, 3), dano: [4] },
+        }),
+      ).eventos,
+    );
+    expect(r.calculo).toMatchObject({
+      doGolpe: [
+        { origem: 'Disparo letal', valor: 4 },
+        { origem: 'Mira de elite', valor: 1 },
+      ],
+    });
+    expect(r.dano).toBe(6 + 4 + 4 + 1 - 1);
+    expect(m.fichaDaDavi().pd).toBe(0);
+  });
+
+  it('sem PD, nada de Disparo letal', () => {
+    const m = montar('automatico', { itens: [RIFLE], extra: { ...atirador(7), pd: 0 } });
+    expect(
+      motivo(
+        declarar(m, {
+          arma: 2,
+          mirar: true,
+          disparoLetal: true,
+          dados: { ...app(6, 3), dano: [4] },
+        }),
+      ),
+    ).toBe('O Disparo letal custa 1 PD.');
+  });
+
+  it('Pesada: empunhada, tira 1 passo da esquiva; só o dono vê', () => {
+    const m = montar('assistido', { itens: [MARRETA] });
+    const davi = m.mesa.estado.combate?.participantes.find((p) => p.id === 'p_davi');
+    expect(davi?.armaPesada).toBe(true);
+    const visaoCaio = projetarEstado(
+      { id: m.caio.id, papel: 'jogador', personagemId: null },
+      m.mesa.estado,
+    );
+    expect(
+      visaoCaio.combate?.participantes.find((p) => p.id === 'p_davi')?.armaPesada,
+    ).toBeUndefined();
+
+    ok(m.mesa.aplicar(m.ana, { type: 'combat.nextTurn' }));
+    const ataque = ok(
+      m.mesa.aplicar(m.ana, {
+        type: 'combat.attackDeclare',
+        atacanteId: 'p_zumbi',
+        alvoId: 'p_davi',
+        arma: { nome: 'Garras', base: 'RA', bonus: 0, alcance: 'corpo' },
+        dados: app(5, 5),
+      }),
+    );
+    // Acrobacia d6 − 1 passo = d4: o 6 não cabe mais.
+    expect(
+      motivo(
+        m.mesa.aplicar(m.bia, {
+          type: 'combat.attackReact',
+          ataqueId: ataqueId(ataque),
+          reacao: 'esquivar',
+          dados: app(5, 6),
+        }),
+      ),
+    ).toMatch(/d4/);
+    ok(
+      m.mesa.aplicar(m.bia, {
+        type: 'combat.attackReact',
+        ataqueId: ataqueId(ataque),
+        reacao: 'esquivar',
+        dados: app(5, 4),
+      }),
+    );
   });
 });

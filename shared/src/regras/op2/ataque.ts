@@ -12,6 +12,7 @@ import {
   REDUCAO_ESCUDO_BLOQUEAR,
   REDUCAO_ESCUDO_PASSIVA,
 } from './combate.ts';
+import type { FichaOp2 } from '../../schemas/ficha-op2.ts';
 import type { Dado } from '../dados.ts';
 import type { PenalidadeDeCondicao } from './condicoes-no-combate.ts';
 import type { ExtraDeTeste, Veredito } from './teste.ts';
@@ -68,6 +69,12 @@ export interface ArmaOp2 {
   rajada?: true;
   /** Sonífero (Cap. 3): não causa dano; quem perde faz Vigor DT 10 (dorme ou fica Exposto). */
   sonifero?: true;
+  /** Precisa (Cap. 3): "quando o ataque é um sucesso crítico, some +d6 ao dano". */
+  precisa?: true;
+  /** Pesada (Cap. 3): "−1 passo na sua esquiva enquanto empunhar a arma". */
+  pesada?: true;
+  /** Mira (Cap. 3): "se você não se mover na rodada, a ação menor de mirar dá +1 passo em Pontaria". */
+  mira?: true;
 }
 
 export const DESARMADO: ArmaOp2 = {
@@ -119,6 +126,9 @@ export function armaDoItem(item: ItemParaOCombate): ArmaOp2 | null {
     alcance: 'corpo',
     quadrados: 1,
     dispersa: /Dispersa/i.test(texto),
+    ...(/\bPrecisa\b/i.test(texto) && { precisa: true }),
+    ...(/\bPesada\b/i.test(texto) && { pesada: true }),
+    ...(/\bMira\b/i.test(texto) && { mira: true }),
   };
   if (alcance?.[2]) return { ...arma, quadrados: Number(alcance[2]) };
   if (faixa === 'curto' || faixa === 'longo') return { ...arma, alcance: faixa };
@@ -158,12 +168,120 @@ export function armaDaAcao(nome: string, acao: AcaoDeAtacar): ArmaOp2 {
     dispersa: acao.propriedades?.includes('dispersa') ?? false,
     ...(ehRajada(acao) && { rajada: true }),
     ...(acao.propriedades?.includes('sonifero') && { sonifero: true }),
+    ...(acao.propriedades?.includes('precisa') && { precisa: true }),
+    ...(acao.propriedades?.includes('pesada') && { pesada: true }),
+    ...(acao.propriedades?.includes('mira') && { mira: true }),
   };
 }
 
 /** O dado a mais que a arma dá ao ataque: a rajada soma +d6 (Cap. 3, "Automática"). */
 export function extrasDaArma(arma: Pick<ArmaOp2, 'rajada'>): ExtraDeTeste[] {
   return arma.rajada ? [{ tipo: 'd6', origem: 'Rajada' }] : [];
+}
+
+/** O caminho e o nível que as habilidades do Atirador de elite (Cap. 5) pedem. */
+type FichaDoAtirador = Pick<FichaOp2, 'caminho' | 'nivel'>;
+
+/**
+ * Mira de elite (Atirador de elite, nível 4): "Toda arma de disparo ou arremesso tem a propriedade
+ * Mira para você, e mirar também dá +1 de dano."
+ */
+export const temMiraDeElite = (ficha: FichaDoAtirador | null): boolean =>
+  ficha?.caminho === 'atirador-de-elite' && ficha.nivel >= 4;
+
+/** Disparo letal (Atirador de elite, nível 7): "Depois de mirar, gaste 1 PD: o tiro causa +d6 de dano." */
+export const temDisparoLetal = (ficha: FichaDoAtirador | null): boolean =>
+  ficha?.caminho === 'atirador-de-elite' && ficha.nivel >= 7;
+
+/** O PD que o Disparo letal custa. */
+export const CUSTO_DO_DISPARO_LETAL = 1;
+
+/** Dá para mirar com a arma: ela tem Mira, ou é de tiro nas mãos de quem tem Mira de elite. */
+export const podeMirar = (
+  arma: Pick<ArmaOp2, 'mira' | 'alcance'>,
+  ficha: FichaDoAtirador | null,
+): boolean => arma.mira === true || (ehADistancia(arma) && temMiraDeElite(ficha));
+
+/** O +1 passo em Pontaria de quem mirou (Cap. 3, "Mira"), como os passos da rolagem. */
+export const PASSO_DA_MIRA: PenalidadeDeCondicao = {
+  condicaoId: 'mira',
+  nome: 'Mirou',
+  passos: 1,
+  dado: 'pericia',
+};
+
+/** Um dado de dano que se rola junto com o ataque e só entra no cálculo do dano. */
+export interface DadoDeDano {
+  tipo: 'd6';
+  origem: string;
+  /** Só conta se o ataque for um sucesso crítico (Precisa). */
+  soNoCritico?: true;
+}
+
+/**
+ * Os dados de dano que o ataque pede ao rolar, nesta ordem: o d6 da arma Precisa (só no crítico) e
+ * o d6 do Disparo letal. Os valores vão em `dados.dano`, na mesma ordem.
+ */
+export function dadosDeDanoDoAtaque(
+  arma: Pick<ArmaOp2, 'precisa'>,
+  { disparoLetal = false }: { disparoLetal?: boolean } = {},
+): DadoDeDano[] {
+  return [
+    ...(arma.precisa ? [{ tipo: 'd6', origem: 'Precisa', soNoCritico: true } as const] : []),
+    ...(disparoLetal ? [{ tipo: 'd6', origem: 'Disparo letal' } as const] : []),
+  ];
+}
+
+/** Um bônus de dano do golpe, para o cálculo mostrar de onde veio. */
+export interface BonusDoGolpe {
+  origem: string;
+  valor: number;
+  /** Só conta num sucesso crítico. */
+  soNoCritico?: boolean;
+}
+
+/**
+ * Os bônus de dano do golpe: os dados de dano rolados (Precisa, Disparo letal) e o +1 da Mira de
+ * elite, quando mirou. Os que só contam no crítico ficam marcados; `resolverAtaque` decide.
+ */
+export function bonusDoGolpe(
+  dados: readonly DadoDeDano[],
+  valores: readonly number[],
+  { miraDeElite = false }: { miraDeElite?: boolean } = {},
+): BonusDoGolpe[] {
+  return [
+    ...dados.map((d, i) => ({
+      origem: d.origem,
+      valor: valores[i] ?? 0,
+      ...(d.soNoCritico && { soNoCritico: true }),
+    })),
+    ...(miraDeElite ? [{ origem: 'Mira de elite', valor: 1 }] : []),
+  ];
+}
+
+/** Os itens equipados (empunhados) têm uma arma Pesada. */
+export function empunhaArmaPesada(itens: readonly ItemParaOCombate[]): boolean {
+  return itens.some(
+    (item) => item.equipado === true && armasDosItens([item]).some((a) => a.pesada),
+  );
+}
+
+/** Pesada: "−1 passo na sua esquiva enquanto empunhar a arma" (Cap. 3). */
+export const PENALIDADE_DA_ARMA_PESADA: PenalidadeDeCondicao = {
+  condicaoId: 'arma-pesada',
+  nome: 'Arma pesada',
+  passos: -1,
+  dado: 'pericia',
+};
+
+/** O que a arma pesada empunhada tira da esquiva; nada nas outras reações. */
+export function penalidadesDaArmaNaReacao(
+  defensor: { armaPesada?: boolean | undefined },
+  reacao: ReacaoOp2,
+  ignorar: readonly string[] = [],
+): PenalidadeDeCondicao[] {
+  if (reacao !== 'esquivar' || !defensor.armaPesada) return [];
+  return ignorar.includes(PENALIDADE_DA_ARMA_PESADA.condicaoId) ? [] : [PENALIDADE_DA_ARMA_PESADA];
 }
 
 /**
@@ -354,6 +472,8 @@ export interface CalculoMostrado {
   /** Proteção do alvo, já com o escudo (1 passivo, 3 ao Bloquear); nula quando é segredo. */
   protecao: number | null;
   fracoAoElemento: boolean;
+  /** Os bônus de dano do golpe que valeram (Precisa no crítico, Mira de elite, Disparo letal). */
+  doGolpe?: { origem: string; valor: number }[];
   total: number;
 }
 
@@ -377,6 +497,8 @@ export interface EntradaDoAtaque {
   protecaoDoAtacante?: number;
   /** Alvo indefeso no corpo a corpo ou à queima-roupa: acerta sem DT (`acertoAutomatico`). */
   automatico?: boolean;
+  /** Os bônus de dano do golpe de quem ataca (`bonusDoGolpe`); os de crítico só valem nele. */
+  bonusDoGolpe?: readonly BonusDoGolpe[];
 }
 
 export interface ResolucaoDoAtaque {
@@ -407,6 +529,7 @@ function calcular(
   arma: ArmaOp2,
   extras: { metade: boolean; bonusDano: number; protecao: number; fracoAoElemento: boolean },
   somaDosDados = false,
+  doGolpe: readonly BonusDoGolpe[] = [],
 ): CalculoMostrado {
   // No acerto automático, o dano parte da soma dos dois dados do teste (a RA e a RB).
   const baseDe = somaDosDados ? 'dados' : arma.base;
@@ -415,15 +538,26 @@ function calcular(
     : arma.base === 'RA'
       ? rolagem.ra
       : rolagem.rb;
+  // Os bônus do golpe entram com os bônus de dano, no passo 1 da ordem do cálculo.
+  const valem = doGolpe
+    .filter((b) => !b.soNoCritico || ehCritico(rolagem))
+    .map(({ origem, valor }) => ({ origem, valor }));
   const total = calcularDano({
     base,
     bonusArma: arma.bonus,
-    bonusDano: extras.bonusDano,
+    bonusDano: extras.bonusDano + valem.reduce((soma, b) => soma + b.valor, 0),
     metade: extras.metade,
     protecao: extras.protecao,
     fracoAoElemento: extras.fracoAoElemento,
   });
-  return { base, baseDe, bonusArma: arma.bonus, ...extras, total };
+  return {
+    base,
+    baseDe,
+    bonusArma: arma.bonus,
+    ...extras,
+    ...(valem.length > 0 && { doGolpe: valem }),
+    total,
+  };
 }
 
 /**
@@ -449,9 +583,10 @@ function resolverComDano(e: EntradaDoAtaque): ResolucaoDoAtaque {
     protecao: (e.protecaoDoDefensor ?? 0) + reducaoDoEscudo,
     fracoAoElemento: e.fracoAoElemento ?? false,
   };
+  const doGolpe = e.bonusDoGolpe ?? [];
 
   if (e.automatico) {
-    const calculo = calcular(e.ataque, e.arma, noAlvo, true);
+    const calculo = calcular(e.ataque, e.arma, noAlvo, true, doGolpe);
     return { acertou: true, sofre: 'alvo', dt: null, calculo, dano: calculo.total };
   }
 
@@ -459,7 +594,7 @@ function resolverComDano(e: EntradaDoAtaque): ResolucaoDoAtaque {
   if (oposta && e.defesa) {
     const vencedor = oposto(e.ataque, e.defesa);
     if (vencedor === 'ataque') {
-      const calculo = calcular(e.ataque, e.arma, noAlvo);
+      const calculo = calcular(e.ataque, e.arma, noAlvo, false, doGolpe);
       return { acertou: true, sofre: 'alvo', dt: null, calculo, dano: calculo.total };
     }
     // A defesa venceu (também no empate): na esquiva, ninguém sofre; no revide, ela fere.
@@ -482,6 +617,6 @@ function resolverComDano(e: EntradaDoAtaque): ResolucaoDoAtaque {
   const acertou =
     e.ataque.veredito !== 'falhaCritica' && (ehCritico(e.ataque) || e.ataque.total >= dt);
   if (!acertou) return { acertou: false, sofre: null, dt, calculo: null, dano: 0 };
-  const calculo = calcular(e.ataque, e.arma, noAlvo);
+  const calculo = calcular(e.ataque, e.arma, noAlvo, false, doGolpe);
   return { acertou: true, sofre: 'alvo', dt, calculo, dano: calculo.total };
 }

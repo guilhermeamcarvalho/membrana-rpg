@@ -5,6 +5,7 @@ import {
   ajustarVida,
   duracoesAoEditar,
   armasDosItens,
+  empunhaArmaPesada,
   type AjusteDaVida,
   type OpcoesDoAjuste,
   type VidaNoCombate,
@@ -79,6 +80,8 @@ export function comVidaDaFicha(ctx: Contexto, p: ParticipanteDoCombate): Partici
     escudo,
     // Lida a cada vez: se a ocupação mudar no meio do combate, a Patrulha acompanha.
     patrulha: temHabilidade(ficha, PATRULHA) || undefined,
+    // Arma Pesada empunhada (equipada): −1 passo na esquiva (Cap. 3).
+    armaPesada: empunhaArmaPesada(ficha.itens) || undefined,
   };
 }
 

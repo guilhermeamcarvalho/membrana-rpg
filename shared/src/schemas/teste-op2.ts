@@ -57,6 +57,11 @@ export const esquemaDadosInformados = z
   .object({
     valores: z.array(numeroDeDado).min(1).max(4, { error: 'No máximo 4 dados.' }),
     falhaCritica: esquemaFalhaCriticaInformada.optional(),
+    /**
+     * Os dados de dano rolados junto com o ataque, na ordem de `dadosDeDanoDoAtaque`: o d6 da arma
+     * Precisa (só conta no crítico) e o do Disparo letal. Não entram no teste.
+     */
+    dano: z.array(numeroDeDado).max(2, { error: 'No máximo 2 dados de dano.' }).optional(),
     origem: z.enum(ORIGENS_DOS_DADOS, {
       error: 'Diga se os dados foram rolados no app ou na mão.',
     }),
