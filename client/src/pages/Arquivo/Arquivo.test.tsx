@@ -76,7 +76,9 @@ describe('Arquivo (#55)', () => {
 
   it('os itens saíram do Arquivo: ficam só no Escudo do mestre', async () => {
     montar();
-    fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'lanterna' } });
+    fireEvent.change(await screen.findByRole('searchbox'), {
+      target: { value: 'jaqueta de couro' },
+    });
     expect(screen.getByText('0 resultados')).toBeDefined();
     expect(within(secoes()).queryByRole('button', { name: /Itens/ })).toBeNull();
   });
@@ -99,7 +101,7 @@ describe('Arquivo (#55)', () => {
       within(filtros)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Todos', 'Patamar', 'Criatura', 'Pessoa', 'Perigo']);
+    ).toEqual(['Todos', 'Regra', 'Patamar', 'Criatura', 'Pessoa', 'Perigo']);
 
     fireEvent.click(within(filtros).getByRole('button', { name: 'Criatura' }));
     expect(
