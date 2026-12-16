@@ -1,18 +1,28 @@
 // Edição de um item da ficha (issue 239): nome, categoria, espaços, descrição, se está equipado e a
 // estrutura (ações, cargas, passivo e maldição). Confere com o schema antes de devolver o item, e
-// mostra o erro no campo certo; os dados que vieram do Escudo seguem junto, sem mudar.
+// mostra o erro no campo certo; os dados que vieram do Escudo seguem junto, sem mudar. Só 4 itens
+// vestidos ficam equipados ao mesmo tempo (Cap. 3).
 import { useState, type SyntheticEvent } from 'react';
-import { esquemaItemDaFicha, estruturaDoItem, type ItemDaFicha } from '@membrana/shared';
+import {
+  esquemaItemDaFicha,
+  estruturaDoItem,
+  itemVestido,
+  MAX_VESTIDOS,
+  type ItemDaFicha,
+} from '@membrana/shared';
 import { EditorDaEstrutura } from '../../itens/EditorDaEstrutura.tsx';
 import { errosPorCampo, estruturaLimpa } from '../../itens/estrutura.ts';
 import { Button, Checkbox, Field, Input, Modal, Textarea } from '../../ui/index.ts';
 
 export function EdicaoDoItem({
   item,
+  vestidosDosOutros = 0,
   aoSalvar,
   aoFechar,
 }: {
   item: ItemDaFicha;
+  /** Quantos outros itens da ficha estão vestidos e equipados. */
+  vestidosDosOutros?: number;
   aoSalvar: (item: ItemDaFicha) => void;
   aoFechar: () => void;
 }) {
@@ -38,6 +48,12 @@ export function EdicaoDoItem({
     });
     if (!lido.success) {
       setErros(errosPorCampo(lido.error));
+      return;
+    }
+    if (lido.data.equipado && itemVestido(lido.data) && vestidosDosOutros >= MAX_VESTIDOS) {
+      setErros({
+        equipado: `Você já veste ${String(MAX_VESTIDOS)} itens: tire um antes de vestir este.`,
+      });
       return;
     }
     aoSalvar(lido.data);
@@ -97,6 +113,11 @@ export function EdicaoDoItem({
             setEquipado(e.target.checked);
           }}
         />
+        {erros['equipado'] && (
+          <span className="ferr" role="alert">
+            {erros['equipado']}
+          </span>
+        )}
         <EditorDaEstrutura valor={estrutura} erros={erros} aoMudar={setEstrutura} />
         <div className="row end" style={{ gap: 6 }}>
           <Button size="sm" variant="ghost" onClick={aoFechar}>

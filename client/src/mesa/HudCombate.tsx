@@ -10,7 +10,6 @@ import {
   DESARMADO,
   maximoDaBarraDePerfil,
   motivoParaNaoAtacar,
-  MOVIMENTO_POR_TURNO,
   recursoDoPerfil,
   temImpeto,
   TURNO_NOVO,
@@ -23,6 +22,7 @@ import {
 } from '@membrana/shared';
 import { Button, cx, Icon, useToast } from '../ui/index.ts';
 import { ModalAtaque } from './Ataque.tsx';
+import { quadradosDoTurno } from './turno.ts';
 import {
   cargaDaArma,
   dicaDaArma,
@@ -240,7 +240,9 @@ export function HudCombate({
   }
 
   // O cabeçalho: quem age e o que resta do turno, em texto leve (não são botões); ● ainda dá, ○ gasto.
-  const restante = movimentoRestante(turno, token, celula);
+  // A carga (Cap. 3) diminui o movimento: sobrecarregado anda 4; acima do dobro, nada.
+  const quadrados = quadradosDoTurno(combate, p);
+  const restante = movimentoRestante(turno, token, celula, quadrados);
   const estados = [
     <b key="nome" className="hud-nome">
       {p.nome}
@@ -253,7 +255,7 @@ export function HudCombate({
         {turno.acaoImportante ? 'Ação usada' : 'Ação'}
       </Estado>,
       <Estado key="mov" disponivel={restante > 0}>
-        Movimento {restante}/{MOVIMENTO_POR_TURNO}
+        Movimento {restante}/{quadrados}
       </Estado>,
     );
   }

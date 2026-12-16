@@ -313,6 +313,11 @@ const acoesDoItem = z
 
 /** Os campos da estrutura, iguais no item do mestre e no da ficha. Todos opcionais. */
 export const camposDaEstruturaDoItem = {
+  /**
+   * Vestido (roupa, proteção, óculos), e não empunhado: só 4 vestidos dão benefício ao mesmo tempo
+   * (Cap. 3). Sem a marca, vale a proteção (`itemVestido`).
+   */
+  vestido: z.boolean().optional(),
   cargas: esquemaCargasDoItem.optional(),
   passivo: esquemaPassivoDoItem.optional(),
   acoes: acoesDoItem.optional(),
@@ -320,6 +325,7 @@ export const camposDaEstruturaDoItem = {
 };
 
 export interface EstruturaDoItem {
+  vestido?: boolean | undefined;
   cargas?: CargasDoItem | undefined;
   passivo?: PassivoDoItem | undefined;
   acoes?: AcaoDoItem[] | undefined;
@@ -329,6 +335,7 @@ export interface EstruturaDoItem {
 /** Só a estrutura de um item, sem os campos vazios (para copiar de um item para outro). */
 export function estruturaDoItem(item: EstruturaDoItem): EstruturaDoItem {
   return {
+    ...(item.vestido !== undefined && { vestido: item.vestido }),
     ...(item.cargas && { cargas: item.cargas }),
     ...(item.passivo && { passivo: item.passivo }),
     ...(item.acoes && item.acoes.length > 0 && { acoes: item.acoes }),

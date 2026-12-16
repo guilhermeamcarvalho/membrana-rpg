@@ -1351,6 +1351,8 @@ export interface ParticipanteDoCombate {
   patrulha?: boolean | undefined;
   /** Personagem empunhando arma Pesada: −1 passo na esquiva (Cap. 3). Só o mestre e o dono. */
   armaPesada?: boolean | undefined;
+  /** A carga da ficha que pesa (Cap. 3): sobrecarregado anda até 4 quadrados; imobilizado, nada. */
+  carga?: 'sobrecarregado' | 'imobilizado' | undefined;
   /**
    * Reações usadas nesta rodada (#236). Uma por rodada (Cap. 4, "Turno"): com 1, o próximo ataque
    * vem sem reação. Volta quando a rodada vira. Sem o campo, nenhuma.

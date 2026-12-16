@@ -2,6 +2,7 @@
 // erros do schema por campo e resumir o item em etiquetas curtas para as listas.
 import {
   CONDICOES_OP2,
+  itemVestido,
   NOMES_DOS_ALCANCES,
   nomeDaPericia,
   type AcaoDoItem,
@@ -26,6 +27,7 @@ function passivoLimpo(passivo: PassivoDoItem | undefined): PassivoDoItem | undef
 export function estruturaLimpa(e: EstruturaDoItem): EstruturaDoItem {
   const passivo = passivoLimpo(e.passivo);
   return {
+    ...(e.vestido !== undefined && { vestido: e.vestido }),
     ...(e.cargas && { cargas: e.cargas }),
     ...(passivo && { passivo }),
     ...(e.acoes?.length ? { acoes: e.acoes } : {}),
@@ -137,10 +139,11 @@ export function botaoDaAcao(acao: AcaoDoItem): { rotulo: string; detalhe: string
   }
 }
 
-/** As etiquetas do item nas listas: ações, cargas, passivo e maldição. */
+/** As etiquetas do item nas listas: vestido, ações, cargas, passivo e maldição. */
 export function etiquetasDaEstrutura(item: EstruturaDoItem & { equipado?: boolean | undefined }) {
   const etiquetas: string[] = [];
   if (item.equipado) etiquetas.push('Equipado');
+  if (itemVestido(item)) etiquetas.push('Vestido');
   for (const acao of item.acoes ?? []) etiquetas.push(textoDaAcao(acao));
   if (item.cargas) {
     etiquetas.push(`Cargas ${String(item.cargas.atual)}/${String(item.cargas.maxima)}`);

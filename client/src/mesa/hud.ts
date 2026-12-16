@@ -20,6 +20,7 @@ import {
 import { ehMeu } from './Ataque.tsx';
 import type { ArmaDaMira } from './HudCombate.tsx';
 import { formatarMedicao, medirDistancia } from './medicao.ts';
+import { quadradosDoTurno } from './turno.ts';
 
 /**
  * O participante do combate cujo token está sob o clique: o mais perto, até meio token mais um
@@ -49,10 +50,11 @@ export function movimentoRestante(
   turno: TurnoNoCombate,
   token: Pick<TokenNaMesa, 'x' | 'y'> | undefined,
   celula: number,
+  quadrados = MOVIMENTO_POR_TURNO,
 ): number {
-  if (!turno.inicio || !token || celula <= 0) return MOVIMENTO_POR_TURNO;
+  if (!turno.inicio || !token || celula <= 0) return quadrados;
   const andou = Math.hypot(token.x - turno.inicio.x, token.y - turno.inicio.y) / celula;
-  return Math.max(0, Math.round(MOVIMENTO_POR_TURNO - andou));
+  return Math.max(0, Math.round(quadrados - andou));
 }
 
 /** O halo do movimento no turno (issue 238): o token da vez, de onde ele começou a andar e até onde vai, em px. */
@@ -60,12 +62,15 @@ export interface AlcanceDoMovimento {
   tokenId: string;
   inicio: Ponto;
   raio: number;
+  /** Quantos quadrados anda no turno (menos com a carga). */
+  quadrados: number;
 }
 
 /**
  * Onde o token da vez pode chegar neste turno: um círculo de MOVIMENTO_POR_TURNO quadrados em volta de
  * onde ele começou a andar (é o que o servidor confere). Some quando as condições não deixam andar,
- * com a automação ligada, como no servidor: Agarrado e Inconsciente, ou Lento que já agiu.
+ * com a automação ligada, como no servidor: Agarrado e Inconsciente, Lento que já agiu, ou carga
+ * acima do dobro do limite. Sobrecarregado, o círculo é de 4 quadrados.
  */
 export function alcanceDoMovimento(
   combate: EstadoDoCombate,
@@ -80,10 +85,13 @@ export function alcanceDoMovimento(
     const travas = travasDoTurno(daVez.condicoes);
     if (travas.semMovimento || (travas.lento && turno.acaoImportante)) return null;
   }
+  const quadrados = quadradosDoTurno(combate, daVez);
+  if (quadrados === 0) return null;
   return {
     tokenId: token.id,
     inicio: turno.inicio ?? { x: token.x, y: token.y },
-    raio: MOVIMENTO_POR_TURNO * celula,
+    raio: quadrados * celula,
+    quadrados,
   };
 }
 
@@ -92,11 +100,12 @@ export function rotuloDoMovimento(
   inicio: Ponto,
   ponto: Ponto,
   celula: number,
+  limite = MOVIMENTO_POR_TURNO,
 ): { texto: string; fora: boolean } {
   const { quadrados } = medirDistancia(inicio, ponto, celula);
-  const fora = quadrados > MOVIMENTO_POR_TURNO + FOLGA_DO_MOVIMENTO;
+  const fora = quadrados > limite + FOLGA_DO_MOVIMENTO;
   const andou = (Math.round(quadrados * 10) / 10).toLocaleString('pt-BR');
-  const texto = `${andou} de ${String(MOVIMENTO_POR_TURNO)} quadrados`;
+  const texto = `${andou} de ${String(limite)} quadrados`;
   return { texto: fora ? `${texto} · longe demais` : texto, fora };
 }
 

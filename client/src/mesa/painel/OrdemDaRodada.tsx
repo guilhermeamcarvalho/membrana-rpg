@@ -13,7 +13,6 @@ import { useState, type DragEvent } from 'react';
 import {
   avisosDoTurno,
   MODOS_DE_AUTOMACAO,
-  MOVIMENTO_POR_TURNO,
   type ComandoDaMesa,
   type EstadoDoCombate,
   type Membro,
@@ -39,7 +38,7 @@ import {
 } from '../../ui/index.ts';
 import { ehMeu, ModalLutaPelaVida, NOMES_DOS_MODOS, podeAtacarNaVez } from '../Ataque.tsx';
 import { MenuSuspenso, type ItemDoMenuSuspenso } from '../MenuSuspenso.tsx';
-import { ehMinhaVez, resumoDoTurno, turnoAtual } from '../turno.ts';
+import { ehMinhaVez, quadradosDoTurno, resumoDoTurno, turnoAtual } from '../turno.ts';
 import {
   DanoDeFimDeRodadaPendente,
   EtiquetaDaCondicao,
@@ -107,7 +106,10 @@ export function OrdemDaRodada({
     const mestre = papel === 'mestre';
     const meuTurno = !mestre && ehMinhaVez(combate, meuId, meuPersonagemId);
     const turno = turnoAtual(combate);
-    const resumo = resumoDoTurno(turno);
+    const resumo = resumoDoTurno(
+      turno,
+      quadradosDoTurno(combate, combate.participantes[combate.turnoIndex]),
+    );
     const modo: ModoDeAutomacao = combate.modoAutomacao ?? 'assistido';
     const podeAtacar =
       aoAtacar !== undefined && podeAtacarNaVez(combate, mestre, meuId, meuPersonagemId);
@@ -360,6 +362,9 @@ export function OrdemDaRodada({
             const estado = [
               p.oculto ? 'Oculto' : '',
               p.morto ? 'Morto' : p.incapacitado && !p.morrendo ? 'Incapacitado' : '',
+              // A carga da ficha (Cap. 3): anda menos, ou não sai do lugar.
+              p.carga === 'sobrecarregado' ? 'Sobrecarregado' : '',
+              p.carga === 'imobilizado' ? 'Carga demais' : '',
             ].filter(Boolean);
             const temEtiquetas =
               p.morrendo !== undefined || estado.length > 0 || p.condicoes.length > 0;
@@ -493,7 +498,7 @@ export function OrdemDaRodada({
                               {turno.acaoImportante ? '✓ Ação usada' : 'Ação livre'}
                             </span>
                             {' · '}
-                            {MOVIMENTO_POR_TURNO} quad.
+                            {quadradosDoTurno(combate, p)} quad.
                           </span>
                         ) : (
                           <span />

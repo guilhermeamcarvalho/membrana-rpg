@@ -13,6 +13,7 @@ import {
   REDUCAO_ESCUDO_PASSIVA,
 } from './combate.ts';
 import type { FichaOp2 } from '../../schemas/ficha-op2.ts';
+import { itemVestido, MAX_VESTIDOS } from './carga.ts';
 import type { Dado } from '../dados.ts';
 import type { PenalidadeDeCondicao } from './condicoes-no-combate.ts';
 import type { ExtraDeTeste, Veredito } from './teste.ts';
@@ -103,6 +104,7 @@ export interface ItemParaOCombate {
   acoes?: readonly AcaoDoItem[] | undefined;
   passivo?: PassivoDoItem | undefined;
   equipado?: boolean | undefined;
+  vestido?: boolean | undefined;
 }
 
 /**
@@ -313,7 +315,8 @@ const ehEscudo = (item: { nome: string }) => /^escudo\b/i.test(item.nome.trim())
 /**
  * A proteção que os itens dão: a maior redução de dano entre as proteções (não se somam) e se há
  * escudo, que entra à parte (1 passivo, 3 ao Bloquear). O passivo do item vale sobre o texto, e
- * só com o item equipado (issue 240); os itens de antes, só com texto, valem sempre.
+ * só com o item equipado (issue 240); os itens de antes, só com texto, valem sempre. Dos vestidos,
+ * só os 4 primeiros contam (Cap. 3).
  */
 export function protecaoDosItens(itens: readonly ItemParaOCombate[]): {
   protecao: number;
@@ -321,7 +324,9 @@ export function protecaoDosItens(itens: readonly ItemParaOCombate[]): {
 } {
   let protecao = 0;
   let escudo = false;
+  let vestidos = 0;
   for (const item of itens) {
+    if (item.equipado === true && itemVestido(item) && ++vestidos > MAX_VESTIDOS) continue;
     if (item.passivo) {
       if (item.equipado !== true) continue;
       escudo ||= item.passivo.escudo ?? false;

@@ -190,6 +190,35 @@ describe('equipar', () => {
     const tirou = ok(mesa.aplicar(bia, { type: 'item.toggleEquip', itemId: 'colete' }));
     expect(protecao(tirou)).toBe(0);
   });
+
+  it('só 4 itens vestidos ao mesmo tempo: o 5º é recusado (Cap. 3)', () => {
+    const { mesa, bia, mudar, davi: daviId } = montar();
+    const roupa = (id: string, equipado: boolean): ItemDaFicha => ({
+      id,
+      nome: `Roupa ${id}`,
+      descricao: '',
+      espacos: 0,
+      vestido: true,
+      equipado,
+    });
+    mudar(daviId, {
+      itens: [
+        roupa('a', true),
+        roupa('b', true),
+        roupa('c', true),
+        roupa('d', true),
+        roupa('e', false),
+        pronto('Lanterna', 'lanterna'),
+      ],
+    });
+    expect(motivo(mesa.aplicar(bia, { type: 'item.toggleEquip', itemId: 'e' }))).toBe(
+      'Você já veste 4 itens: tire um antes de vestir Roupa e.',
+    );
+    // O que se empunha não conta; tirando uma roupa, a 5ª entra.
+    ok(mesa.aplicar(bia, { type: 'item.toggleEquip', itemId: 'lanterna' }));
+    ok(mesa.aplicar(bia, { type: 'item.toggleEquip', itemId: 'a' }));
+    ok(mesa.aplicar(bia, { type: 'item.toggleEquip', itemId: 'e' }));
+  });
 });
 
 describe('curar', () => {

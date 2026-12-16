@@ -570,7 +570,11 @@ describe('Ficha: abas Itens, Pistas, Anotações e Histórico (#54)', () => {
 
     fireEvent.change(screen.getByLabelText('Novo item'), { target: { value: 'Corda' } });
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
-    expect(await screen.findByText(/Passa do limite do Físico \(9 espaços\)/)).toBeDefined();
+    expect(
+      await screen.findByText(
+        /Sobrecarregado: −1 passo em Físico; anda até 4 quadrados\. Limite do Físico: 9 espaços\./,
+      ),
+    ).toBeDefined();
   });
 
   it('anotações salvam ao sair do campo', async () => {

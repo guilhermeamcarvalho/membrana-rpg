@@ -5,6 +5,8 @@ import type { FastifyInstance } from 'fastify';
 import {
   lerPreferencias,
   esquemaFichaOp2,
+  MAX_VESTIDOS,
+  vestidosEquipados,
   migrarFicha,
   podeConduzirMesa,
   podeEditarFicha,
@@ -34,7 +36,15 @@ export const PERSONAGEM_NAO_ENCONTRADO = new ErroDaApi(
  */
 export function validarFicha(ficha: unknown): FichaOp2 {
   const resultado = esquemaFichaOp2.safeParse(ficha);
-  if (resultado.success) return resultado.data;
+  if (resultado.success) {
+    // Só 4 itens vestidos ao mesmo tempo (Cap. 3).
+    if (vestidosEquipados(resultado.data.itens) > MAX_VESTIDOS) {
+      throw new ErroDaApi(422, 'FICHA_INVALIDA', 'A ficha tem campos inválidos.', {
+        'ficha.itens': `No máximo ${String(MAX_VESTIDOS)} itens vestidos ao mesmo tempo.`,
+      });
+    }
+    return resultado.data;
+  }
   const campos: ErrosPorCampo = {};
   for (const problema of resultado.error.issues) {
     const campo = ['ficha', ...problema.path].join('.');

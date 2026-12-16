@@ -8,10 +8,14 @@
 //
 // As condições travam o turno com a automação ligada (#237): Agarrado não se move; Inconsciente não
 // age nem se move; Lento faz só um dos dois, a ação importante ou o movimento. Quem mirou (Cap. 3,
-// "Mira") também não se move mais no turno.
+// "Mira") também não se move mais no turno. A carga (Cap. 3) também: sobrecarregado anda até 4
+// quadrados; acima do dobro do limite, não sai do lugar.
 import {
+  estadoDaCarga,
   FOLGA_DO_MOVIMENTO,
+  migrarFicha,
   MOVIMENTO_POR_TURNO,
+  quadradosPelaCarga,
   podeConduzirMesa,
   TURNO_NOVO,
   travasDoTurno,
@@ -66,6 +70,13 @@ function conferirCondicoesNaAcao(combate: EstadoDoCombate, daVez: ParticipanteDo
   if (travas.lento && (combate.turno ?? TURNO_NOVO).inicio !== null) {
     throw new Recusa('Lento: quem andou neste turno não usa a ação importante.');
   }
+}
+
+/** A carga de quem é da vez, pela ficha (lida na hora); sem ficha ou sem automação, não pesa. */
+function cargaDe(ctx: Contexto, combate: EstadoDoCombate, daVez: ParticipanteDoCombate) {
+  if (!automacaoLigada(combate) || !daVez.personagemId) return 'normal';
+  const noCaso = ctx.fichaNoCaso(daVez.personagemId);
+  return noCaso ? estadoDaCarga(migrarFicha(noCaso.ficha)) : 'normal';
 }
 
 /** As condições deixam o token andar? Recusa se não. */
@@ -176,12 +187,19 @@ export function conferirMovimentoNoTurno(
     throw new Recusa('Você mirou neste turno: quem mira não se move até o fim da rodada.');
   }
   const inicio = turno.inicio ?? { x: token.x, y: token.y };
+  const pelaCarga = quadradosPelaCarga(cargaDe(ctx, combate, s.daVez));
+  if (pelaCarga === 0) {
+    throw new Recusa('Carga acima do dobro do limite: você não sai do lugar. Largue algum item.');
+  }
+  const limite = Math.min(MOVIMENTO_POR_TURNO, pelaCarga ?? MOVIMENTO_POR_TURNO);
   const celula = ctx.estado.mapa?.grade.celula ?? 0;
   if (celula > 0) {
     const quadrados = Math.hypot(destino.x - inicio.x, destino.y - inicio.y) / celula;
-    if (quadrados > MOVIMENTO_POR_TURNO + FOLGA_DO_MOVIMENTO) {
+    if (quadrados > limite + FOLGA_DO_MOVIMENTO) {
       throw new Recusa(
-        `No combate, você anda até ${String(MOVIMENTO_POR_TURNO)} quadrados por turno.`,
+        pelaCarga === null
+          ? `No combate, você anda até ${String(limite)} quadrados por turno.`
+          : `Sobrecarregado, você anda até ${String(limite)} quadrados por turno.`,
       );
     }
   }

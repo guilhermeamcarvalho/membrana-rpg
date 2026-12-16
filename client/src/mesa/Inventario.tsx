@@ -9,7 +9,12 @@ import {
   armasDosItens,
   espacosDeItens,
   espacosOcupados,
+  estadoDaCarga,
   itemEquipado,
+  itemVestido,
+  MAX_VESTIDOS,
+  textoDaCarga,
+  vestidosEquipados,
   nomeDaPericia,
   passivosAtivos,
   temCargaPara,
@@ -176,6 +181,9 @@ function ListaDeItens({
   const { ficha } = personagem;
   const espacos = espacosDeItens(ficha.atributos);
   const ocupados = espacosOcupados(ficha.itens);
+  // Sobrecarga (Cap. 3) e o limite de 4 vestidos.
+  const avisoDaCarga = textoDaCarga(estadoDaCarga(ficha));
+  const vestidosCheios = vestidosEquipados(ficha.itens) >= MAX_VESTIDOS;
   const passivos = textoDosPassivos(passivosAtivos(ficha.itens));
   // Duas seções: equipados e na mochila. O índice original vale para achar a arma de cada ação.
   const comIndice = ficha.itens.map((item, indice) => ({ item, indice }));
@@ -401,7 +409,12 @@ function ListaDeItens({
               <Button
                 size="sm"
                 variant="ghost"
-                disabled={enviando}
+                disabled={enviando || (!itemEquipado(item) && itemVestido(item) && vestidosCheios)}
+                {...(!itemEquipado(item) &&
+                  itemVestido(item) &&
+                  vestidosCheios && {
+                    title: `Você já veste ${String(MAX_VESTIDOS)} itens: tire um antes.`,
+                  })}
                 onClick={() =>
                   void mandar(
                     { type: 'item.toggleEquip', ...comPersonagem, itemId: item.id },
@@ -501,9 +514,9 @@ function ListaDeItens({
           </span>
         </div>
         <Meter value={ocupados} max={espacos} label="Espaços de itens ocupados" />
-        {ocupados > espacos && (
+        {avisoDaCarga && (
           <p className="small muted" role="status">
-            Inventário acima do limite ({ocupados} de {espacos} espaços).
+            {avisoDaCarga} ({ocupados} de {espacos} espaços.)
           </p>
         )}
       </div>

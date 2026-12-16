@@ -463,6 +463,58 @@ describe('props, breu e turno', () => {
     eventos(m.mesa.aplicar(m.bia, { type: 'token.move', tokenId: token.id, x: 100, y: 100 }));
   });
 
+  it('a carga pesa no turno (Cap. 3): sobrecarregado anda 4; acima do dobro, não sai do lugar', () => {
+    const m = montar();
+    // A Davi tem Físico d8: 13 espaços; 14 sobrecarrega, 27 passa do dobro.
+    const carregar = (espacos: number) => {
+      m.db
+        .update(characters)
+        .set({
+          ficha: {
+            ...fichaDoDavi(),
+            itens: [
+              { id: 'saco', nome: 'Saco', descricao: '', espacos: 10 },
+              { id: 'caixa', nome: 'Caixa', descricao: '', espacos: espacos - 10 },
+            ],
+          },
+        })
+        .where(eq(characters.id, m.davi))
+        .run();
+    };
+    carregar(14);
+    const token = criarToken(m, { personagemId: m.davi });
+    eventos(
+      m.mesa.aplicar(m.ana, {
+        type: 'combat.start',
+        participantes: [
+          {
+            id: 'p_davi',
+            tipo: 'jogador',
+            nome: 'Davi',
+            tokenId: token.id,
+            donoId: m.bia.id,
+            personagemId: m.davi,
+            iniciativa: 15,
+            oculto: false,
+            incapacitado: false,
+            condicoes: [],
+          },
+        ],
+      }),
+    );
+    expect(m.mesa.estado.combate?.participantes[0]?.carga).toBe('sobrecarregado');
+    // Grade de 50 px: 5 quadrados (250 px) é demais; 4 (200 px), não.
+    const mover = (x: number) =>
+      m.mesa.aplicar(m.bia, { type: 'token.move', tokenId: token.id, x, y: 100 });
+    expect(motivo(mover(350))).toBe('Sobrecarregado, você anda até 4 quadrados por turno.');
+    eventos(mover(300));
+
+    carregar(27);
+    expect(motivo(mover(310))).toBe(
+      'Carga acima do dobro do limite: você não sai do lugar. Largue algum item.',
+    );
+  });
+
   it('movimento não entra no registro da sessão', () => {
     const m = montar();
     criarToken(m);

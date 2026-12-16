@@ -1,10 +1,13 @@
 // A ponte entre a ficha e as regras: monta o teste de uma perícia e calcula PV e PD máximos.
-import type { FichaOp2, ItemDaFicha } from '../../schemas/ficha-op2.ts';
+import type { FichaOp2 } from '../../schemas/ficha-op2.ts';
 import { faces, type Dado } from '../dados.ts';
 import { idDoTexto } from './modificadores.ts';
 import { dadoEfetivo, mudarPasso } from './passos.ts';
 import { atributoDaPericia, type PericiaOp2 } from './pericias.ts';
 import type { TesteOp2 } from './teste.ts';
+
+// A carga mora em carga.ts; quem importava daqui continua importando.
+export * from './carga.ts';
 
 export interface OpcoesDeRecursos {
   nivel?: number;
@@ -38,27 +41,6 @@ export function maximosDeRecursos(
     pvMax: Math.max(1, pvBase + bonusPvNivel),
     pdMax: Math.max(1, pdBase + bonusPdNivel - ocultista),
   };
-}
-
-/**
- * Espaços para itens (Ordem 2, p. 18): 5 + faces(Físico) (d6 → 11, d8 → 13, d10 → 15).
- * Passar do limite deixa sobrecarregado; passar do dobro impede movimento.
- */
-export function espacosDeItens(atributos: FichaOp2['atributos']): number {
-  return 5 + faces(atributos.fisico);
-}
-
-/** Soma dos espaços ocupados pelos itens (padrão 1 se o item for antigo sem o campo). */
-export function espacosOcupados(itens: readonly Pick<ItemDaFicha, 'espacos'>[]): number {
-  return itens.reduce((soma, item) => soma + item.espacos, 0);
-}
-
-export function estaSobrecarregado(ficha: Pick<FichaOp2, 'atributos' | 'itens'>): boolean {
-  return espacosOcupados(ficha.itens) > espacosDeItens(ficha.atributos);
-}
-
-export function imobilizadoPorCarga(ficha: Pick<FichaOp2, 'atributos' | 'itens'>): boolean {
-  return espacosOcupados(ficha.itens) > espacosDeItens(ficha.atributos) * 2;
 }
 
 /**

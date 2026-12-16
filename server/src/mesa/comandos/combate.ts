@@ -6,6 +6,7 @@ import {
   duracoesAoEditar,
   armasDosItens,
   empunhaArmaPesada,
+  estadoDaCarga,
   type AjusteDaVida,
   type OpcoesDoAjuste,
   type VidaNoCombate,
@@ -19,6 +20,7 @@ import {
   type AjusteDaVidaNoCombate,
   type EstadoDoCombate,
   type EventoDaMesaSemSeq,
+  type FichaOp2,
   type ModoDeAutomacao,
   type ParticipanteDoCombate,
 } from '@membrana/shared';
@@ -82,7 +84,15 @@ export function comVidaDaFicha(ctx: Contexto, p: ParticipanteDoCombate): Partici
     patrulha: temHabilidade(ficha, PATRULHA) || undefined,
     // Arma Pesada empunhada (equipada): −1 passo na esquiva (Cap. 3).
     armaPesada: empunhaArmaPesada(ficha.itens) || undefined,
+    // A carga limita o movimento no turno (Cap. 3); o servidor confere pela ficha na hora.
+    carga: cargaQuePesa(ficha),
   };
+}
+
+/** A carga que muda o turno: sobrecarregado ou imobilizado; normal fica de fora. */
+function cargaQuePesa(ficha: FichaOp2): ParticipanteDoCombate['carga'] {
+  const estado = estadoDaCarga(ficha);
+  return estado === 'normal' ? undefined : estado;
 }
 
 /** Dano (valor negativo) ou cura (positivo) em PV ou PD de um participante, só pelo mestre. */
