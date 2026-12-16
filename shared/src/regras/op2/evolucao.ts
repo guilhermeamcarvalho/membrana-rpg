@@ -356,12 +356,11 @@ export const CAMINHOS_DE_PERFIL_OP2: readonly CaminhoDePerfil[] = [
 export const caminhosDoPerfil = (perfil: PerfilOp2): readonly CaminhoDePerfil[] =>
   CAMINHOS_DE_PERFIL_OP2.filter((c) => c.perfil === perfil);
 
-export const caminhoDePerfil = (id: CaminhoDePerfilId): CaminhoDePerfil | undefined =>
-  CAMINHOS_DE_PERFIL_OP2.find((c) => c.id === id);
-
 /** O caminho segue com o personagem: dá a habilidade de cada nível 4, 7 e 10 já alcançado. */
 export const habilidadesDoCaminho = (id: CaminhoDePerfilId, nivel: number) =>
-  caminhoDePerfil(id)?.habilidades.filter((h) => h.nivel <= nivel) ?? [];
+  CAMINHOS_DE_PERFIL_OP2.filter((c) => c.id === id).flatMap((c) =>
+    c.habilidades.filter((h) => h.nivel <= nivel),
+  );
 
 export interface CaminhoParanormal {
   id: string;
