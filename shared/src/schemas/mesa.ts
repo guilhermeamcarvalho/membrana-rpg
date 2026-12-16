@@ -21,7 +21,13 @@ import type {
 } from '../regras/op2/condicoes-no-combate.ts';
 import type { TipoDeAcaoDoItem } from './itens.ts';
 import type { Dado } from '../regras/dados.ts';
-import type { ArmaOp2, CalculoMostrado, ReacaoOp2, RolagemDoAtaque } from '../regras/op2/ataque.ts';
+import type {
+  ArmaOp2,
+  BonusDoGolpe,
+  CalculoMostrado,
+  ReacaoOp2,
+  RolagemDoAtaque,
+} from '../regras/op2/ataque.ts';
 import { esquemaFichaDeAmeaca, type FichaDeAmeaca } from './escudo.ts';
 import {
   esquemaDadosInformados,
@@ -797,6 +803,10 @@ const combatAttackDeclare = comando('combat.attackDeclare', {
   cobertura: z.boolean().optional(),
   /** Só derrubar (Cap. 4, "Dano não letal"): −1 passo com arma; a 0 PV, Inconsciente. */
   naoLetal: z.boolean().optional(),
+  /** Mirar antes (Cap. 3, "Mira"): ação menor, +1 passo em Pontaria; quem mira não se move no turno. */
+  mirar: z.boolean().optional(),
+  /** Disparo letal (Atirador de elite, nível 7): depois de mirar, 1 PD e +d6 de dano. */
+  disparoLetal: z.boolean().optional(),
   ...gastosDaRolagem,
 });
 const combatAttackReact = comando('combat.attackReact', {
@@ -1339,6 +1349,8 @@ export interface ParticipanteDoCombate {
   escudo?: boolean;
   /** Personagem Policial: Patrulha, tiros contra ele precisam de DT 8 (Cap. 1). Todos veem. */
   patrulha?: boolean | undefined;
+  /** Personagem empunhando arma Pesada: −1 passo na esquiva (Cap. 3). Só o mestre e o dono. */
+  armaPesada?: boolean | undefined;
   /**
    * Reações usadas nesta rodada (#236). Uma por rodada (Cap. 4, "Turno"): com 1, o próximo ataque
    * vem sem reação. Volta quando a rodada vira. Sem o campo, nenhuma.
@@ -1374,6 +1386,13 @@ export interface AtaqueNoCombate {
   execucao?: boolean;
   /** Só derrubar: o dano no alvo é não letal (Cap. 4). */
   naoLetal?: boolean;
+  /** Mirou antes do tiro (Cap. 3, "Mira"): +1 passo em Pontaria. */
+  mirou?: boolean;
+  /**
+   * Os bônus de dano do golpe, fixados ao declarar: o d6 da Arma Precisa (no crítico), o do Disparo
+   * letal e o +1 da Mira de elite. Só o servidor e o mestre veem, como os dados.
+   */
+  bonusDoGolpe?: BonusDoGolpe[];
   fase: 'reacao' | 'resolvido';
   /** Na fase `resolvido`: o que saiu, esperando "Aplicar". */
   resolucao?: ResolucaoNoCombate;
@@ -1563,6 +1582,8 @@ export interface TurnoNoCombate {
   inicio: Ponto | null;
   /** Tentativas de Destrancar já feitas neste turno (#196); sem o campo, nenhuma. */
   destrancar?: number;
+  /** Mirou neste turno (Cap. 3, "Mira"): não se move mais até o fim dele. */
+  mirou?: boolean;
 }
 
 /** Um turno que acabou de começar: nada gasto. */

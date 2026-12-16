@@ -7,7 +7,8 @@
 // e quem não está no combate também não.
 //
 // As condições travam o turno com a automação ligada (#237): Agarrado não se move; Inconsciente não
-// age nem se move; Lento faz só um dos dois, a ação importante ou o movimento.
+// age nem se move; Lento faz só um dos dois, a ação importante ou o movimento. Quem mirou (Cap. 3,
+// "Mira") também não se move mais no turno.
 import {
   FOLGA_DO_MOVIMENTO,
   MOVIMENTO_POR_TURNO,
@@ -171,6 +172,9 @@ export function conferirMovimentoNoTurno(
   const { combate } = s;
   conferirCondicoesNoMovimento(combate, s.daVez);
   const turno = combate.turno ?? TURNO_NOVO;
+  if (turno.mirou) {
+    throw new Recusa('Você mirou neste turno: quem mira não se move até o fim da rodada.');
+  }
   const inicio = turno.inicio ?? { x: token.x, y: token.y };
   const celula = ctx.estado.mapa?.grade.celula ?? 0;
   if (celula > 0) {

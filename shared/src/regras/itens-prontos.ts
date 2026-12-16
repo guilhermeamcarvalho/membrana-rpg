@@ -293,14 +293,7 @@ export const ITENS_PRONTOS: readonly ItemPronto[] = [
         pericia: 'pontaria',
         alcance: 'longo',
         dano: 'RA+4',
-        propriedades: ['duas-maos', 'barulho'],
-      },
-      {
-        tipo: 'atacar',
-        nome: 'Mirar',
-        pericia: 'pontaria',
-        alcance: 'longo',
-        dano: 'RA+4',
+        // Mirar é uma opção do ataque (ação menor antes do tiro), não um ataque à parte.
         propriedades: ['duas-maos', 'barulho', 'mira'],
       },
     ],

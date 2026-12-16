@@ -173,4 +173,60 @@ describe('modal de rolagem', () => {
     expect(aoCancelar).toHaveBeenCalled();
     expect(aoEnviar).not.toHaveBeenCalled();
   });
+
+  const PRECISA = [{ tipo: 'd6' as const, origem: 'Arma Precisa', soNoCritico: true }];
+  const D6_DA_PRECISA = 'Valor do d6 de Dano · Arma Precisa';
+
+  it('Arma Precisa: o d6 só aparece no crítico e vai em "dano", fora do teste', () => {
+    const { aoEnviar } = abrir({ dadosDeDano: PRECISA });
+    informar('Valor do d8 de Físico', '7');
+    informar('Valor do d8 de Luta', '3');
+    // Sem crítico, nada de d6: envia só o teste.
+    expect(screen.queryByLabelText(D6_DA_PRECISA)).toBeNull();
+    informar('Valor do d8 de Luta', '8');
+    informar('Valor do d8 de Físico', '8');
+    expect(screen.getByText(/Crítico! A/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Enviar valores' })).toHaveProperty('disabled', true);
+    informar(D6_DA_PRECISA, '9');
+    expect(screen.getByRole('alert').textContent).toMatch(/O d6 vai de 1 a 6/);
+    informar(D6_DA_PRECISA, '6');
+    // O d6 de dano não entra no total do teste.
+    expect(screen.getByRole('status').textContent).toMatch(/Total 16/);
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+    expect(aoEnviar).toHaveBeenCalledWith({ valores: [8, 8], dano: [6], origem: 'mao' });
+  });
+
+  it('Arma Precisa sem crítico: envia só o teste', () => {
+    const { aoEnviar } = abrir({ dadosDeDano: PRECISA });
+    informar('Valor do d8 de Físico', '7');
+    informar('Valor do d8 de Luta', '3');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+    expect(aoEnviar).toHaveBeenCalledWith({ valores: [7, 3], origem: 'mao' });
+  });
+
+  it('Rolar com Arma Precisa: no crítico, o d6 vem rolado junto', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    const { aoEnviar } = abrir({ dadosDeDano: PRECISA });
+    fireEvent.click(screen.getByRole('button', { name: 'Rolar' }));
+    expect(screen.getByLabelText(D6_DA_PRECISA)).toHaveProperty('value', '6');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar resultado' }));
+    expect(aoEnviar).toHaveBeenCalledWith({ valores: [8, 8], dano: [6], origem: 'app' });
+  });
+
+  it('Rolar com Arma Precisa sem crítico: o d6 não vai', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const { aoEnviar } = abrir({ dadosDeDano: PRECISA });
+    fireEvent.click(screen.getByRole('button', { name: 'Rolar' }));
+    expect(screen.queryByLabelText(D6_DA_PRECISA)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar resultado' }));
+    expect(aoEnviar).toHaveBeenCalledWith({ valores: [5, 5], origem: 'app' });
+  });
+
+  it('rolados no app, os dados de dano também vão em "dano"', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    const { aoEnviar } = abrir({ dadosDeDano: [{ tipo: 'd6', origem: 'Disparo letal' }] });
+    fireEvent.click(screen.getByRole('button', { name: 'Rolar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar resultado' }));
+    expect(aoEnviar).toHaveBeenCalledWith({ valores: [8, 8], dano: [6], origem: 'app' });
+  });
 });

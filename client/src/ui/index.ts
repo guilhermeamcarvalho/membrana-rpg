@@ -60,6 +60,7 @@ export {
   dadosDaRolagem,
   ModalDaRolagem,
   type DadoDaRolagem,
+  type DadoDeDanoDaRolagem,
   type ModalDaRolagemProps,
 } from './ModalDaRolagem.tsx';
 export {

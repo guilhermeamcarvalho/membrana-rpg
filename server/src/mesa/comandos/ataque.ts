@@ -20,9 +20,20 @@
 //     agir; `combat.stabilize` é o mestre marcando a Medicina DT 10 de um aliado.
 import {
   type ArmaOp2,
+  bonusDoGolpe,
+  CUSTO_DO_DISPARO_LETAL,
+  dadosDeDanoDoAtaque,
+  dadosDeDanoPedidos,
   type DadosInformados,
   type ExtraDeTeste,
+  type FichaOp2,
+  PASSO_DA_MIRA,
+  penalidadesDaArmaNaReacao,
+  podeMirar,
+  temDisparoLetal,
+  temMiraDeElite,
   type TesteOp2,
+  TURNO_NOVO,
   comCondicao,
   DT_DO_SONIFERO,
   extrasDaArma,
@@ -197,29 +208,40 @@ export function conferirDados(
   dados: DadosInformados | undefined,
   penalidades: readonly PenalidadeDeCondicao[] = [],
 ): DadosInformados {
+  return conferirDadosDoTeste(ctx, p, periciaId, gastos, dados, penalidades).dados;
+}
+
+/** Como `conferirDados`, e diz se o teste saiu crítico (o d6 da Arma Precisa só vem nele). */
+function conferirDadosDoTeste(
+  ctx: Contexto,
+  p: ParticipanteDoCombate,
+  periciaId: PericiaOp2,
+  gastos: GastosDaRolagem,
+  dados: DadosInformados | undefined,
+  penalidades: readonly PenalidadeDeCondicao[] = [],
+): { dados: DadosInformados; critico: boolean } {
   exigirQuePossaRolar(ctx, p);
   if (!dados) throw new Recusa(`Role os dados de ${p.nome} antes de mandar.`);
   const noCaso = p.personagemId ? ctx.fichaNoCaso(p.personagemId) : null;
   if (noCaso) {
-    pelaRegra(() =>
+    const { resultado } = pelaRegra(() =>
       registrarTesteInformado(
         migrarFicha(noCaso.ficha),
         { periciaId, dt: null, ...soOsGastos(gastos), ...comExtras(gastos), ...comAs(penalidades) },
         relatoDos(dados),
       ),
     );
-    return dados;
+    return { dados, critico: resultado.veredito === 'critico' };
   }
   if (dados.falhaCritica) throw new Recusa('A ameaça não rola a tabela de falha crítica.');
-  const ficha = p.ficha;
-  if (ficha) {
-    const teste = comExtrasNoTeste(
-      aplicarPenalidades(testeDeAmeaca(ficha, periciaId, null), penalidades),
-      gastos,
-    );
-    pelaRegra(() => resolverTesteInformado(teste, dados.valores));
-  }
-  return dados;
+  // Quem chega aqui tem os dados do Escudo (`exigirQuePossaRolar`).
+  const ficha = p.ficha as NonNullable<typeof p.ficha>;
+  const teste = comExtrasNoTeste(
+    aplicarPenalidades(testeDeAmeaca(ficha, periciaId, null), penalidades),
+    gastos,
+  );
+  const resultado = pelaRegra(() => resolverTesteInformado(teste, dados.valores));
+  return { dados, critico: resultado.veredito === 'critico' };
 }
 
 /** Tem com que rolar: personagem com ficha no caso ou ameaça com os dados do Escudo. */
@@ -284,6 +306,53 @@ export function rolar(
   );
   const resultado = pelaRegra(() => resolverTesteInformado(teste, dados.valores));
   return { rolagem: rolagemDo(resultado, penalidades), eventos: [], testeId: null };
+}
+
+/**
+ * Mira (Cap. 3) e Disparo letal (Atirador de elite, Cap. 5), conferidos antes de rolar: a arma tem
+ * Mira (ou é de tiro com Mira de elite), quem mira na própria vez ainda não andou nela, e o
+ * Disparo letal pede ter mirado, o caminho no nível 7 e 1 PD.
+ */
+function conferirMira(
+  ctx: Contexto,
+  combate: EstadoDoCombate,
+  atacante: ParticipanteDoCombate,
+  arma: ArmaOp2,
+  cmd: { mirar?: boolean | undefined; disparoLetal?: boolean | undefined },
+): { mirou: boolean; disparoLetal: boolean; ficha: FichaOp2 | null } {
+  const noCaso = atacante.personagemId ? ctx.fichaNoCaso(atacante.personagemId) : null;
+  const ficha = noCaso ? migrarFicha(noCaso.ficha) : null;
+  const mirou = cmd.mirar === true;
+  const disparoLetal = cmd.disparoLetal === true;
+  if (mirou) {
+    if (!podeMirar(arma, ficha)) throw new Recusa(`${arma.nome} não tem Mira.`);
+    const daVez = combate.participantes[combate.turnoIndex]?.id === atacante.id;
+    if (daVez && (combate.turno ?? TURNO_NOVO).inicio !== null) {
+      throw new Recusa('Quem já andou neste turno não mira: a Mira pede ficar parado na rodada.');
+    }
+  }
+  if (disparoLetal) {
+    if (!mirou) throw new Recusa('O Disparo letal vem depois de mirar.');
+    if (!temDisparoLetal(ficha)) {
+      throw new Recusa('Disparo letal é do caminho Atirador de elite, a partir do nível 7.');
+    }
+    if ((ficha?.pd ?? 0) < CUSTO_DO_DISPARO_LETAL) {
+      throw new Recusa(`O Disparo letal custa ${String(CUSTO_DO_DISPARO_LETAL)} PD.`);
+    }
+  }
+  return { mirou, disparoLetal, ficha };
+}
+
+/** Quem mirou na própria vez fica parado até o fim dela. */
+function marcarMira(ctx: Contexto, atacanteId: string): EventoDaMesaSemSeq[] {
+  const combate = ctx.estado.combate;
+  if (combate?.participantes[combate.turnoIndex]?.id !== atacanteId) return [];
+  const atualizado: EstadoDoCombate = {
+    ...combate,
+    turno: { ...(combate.turno ?? TURNO_NOVO), mirou: true },
+  };
+  ctx.estado.combate = atualizado;
+  return [{ type: 'combat.updated', combate: atualizado }];
 }
 
 /** A arma com que o alvo revida: a primeira de corpo a corpo da ficha, ou desarmado. */
@@ -398,6 +467,7 @@ function resolver(
     fracoAoElemento: ataque.fracoAoElemento,
     cobertura: ataque.cobertura,
     patrulhaDoAlvo: alvo.patrulha ?? false,
+    bonusDoGolpe: ataque.bonusDoGolpe ?? [],
     protecaoDoDefensor: alvo.protecao ?? 0,
     escudoDoDefensor: alvo.escudo ?? false,
     protecaoDoAtacante: atacante.protecao ?? 0,
@@ -561,6 +631,7 @@ export const tratadoresDeAtaque: Tratadores = {
     const gastos = soOsGastos(cmd);
     const periciaDoAtaque = ehADistancia(arma) ? 'pontaria' : 'luta';
     conferirGastos(ctx, atacante, periciaDoAtaque, gastos);
+    const mira = conferirMira(ctx, inicio, atacante, arma, cmd);
     // As condições de quem ataca e o alvo Caído sob tiro tiram passos (#237).
     conferirIgnorar(ctx, cmd.ignorarCondicoes);
     const penalidades = [
@@ -572,8 +643,11 @@ export const tratadoresDeAtaque: Tratadores = {
       ),
       ...penalidadesPeloAlvo(ctx, alvo, ehADistancia(arma), cmd.ignorarCondicoes),
       ...(cmd.naoLetal ? penalidadeDoNaoLetal(arma, cmd.ignorarCondicoes) : []),
+      ...(mira.mirou && !cmd.ignorarCondicoes?.includes(PASSO_DA_MIRA.condicaoId)
+        ? [PASSO_DA_MIRA]
+        : []),
     ];
-    const dados = conferirDados(
+    const { dados, critico } = conferirDadosDoTeste(
       ctx,
       atacante,
       periciaDoAtaque,
@@ -581,6 +655,27 @@ export const tratadoresDeAtaque: Tratadores = {
       cmd.dados,
       penalidades,
     );
+    // Os dados de dano vêm junto, um valor por dado, de 1 a 6: o do Disparo letal sempre, o da
+    // Arma Precisa só quando o ataque sai crítico (Cap. 3).
+    const dadosDeDano = dadosDeDanoPedidos(
+      dadosDeDanoDoAtaque(arma, { disparoLetal: mira.disparoLetal }),
+      critico,
+    );
+    const valoresDoDano = dados.dano ?? [];
+    if (
+      valoresDoDano.length !== dadosDeDano.length ||
+      valoresDoDano.some((v) => !Number.isInteger(v) || v < 1 || v > 6)
+    ) {
+      const quais = dadosDeDano.map((d) => d.origem).join(' e ');
+      throw new Recusa(
+        dadosDeDano.length > 0
+          ? `Role também o d6 de dano (${quais}), de 1 a 6.`
+          : 'Este ataque não rola dado de dano.',
+      );
+    }
+    const doGolpe = bonusDoGolpe(dadosDeDano, valoresDoDano, {
+      miraDeElite: mira.mirou && temMiraDeElite(mira.ficha),
+    });
     // A arma que gasta carga (Rajada) precisa de carga; ela sai no fim, quando nada mais recusa.
     const cargaDe =
       arma.consomeCarga && arma.itemId && atacante.personagemId
@@ -591,6 +686,12 @@ export const tratadoresDeAtaque: Tratadores = {
     // Na vez do jogador, atacar é a ação importante (turno.ts); o mestre nunca é barrado.
     const doTurno =
       !mestre && atacante.personagemId ? gastarAcaoDoTeste(ctx, atacante.personagemId) : [];
+    // Quem mirou na própria vez não se move mais nela (turno.ts).
+    const daMira = mira.mirou ? marcarMira(ctx, atacante.id) : [];
+    // O Disparo letal custa 1 PD, pago ao declarar.
+    const doDisparo = mira.disparoLetal
+      ? aplicarNaVida(ctx, atacante.id, 'pd', -CUSTO_DO_DISPARO_LETAL, 'Disparo letal')
+      : [];
     const combate = ctx.estado.combate ?? inicio;
 
     // Alvo indefeso no corpo a corpo ou à queima-roupa: sem DT; em quem morre, é a execução.
@@ -621,21 +722,24 @@ export const tratadoresDeAtaque: Tratadores = {
       ...(automatico && { automatico: true }),
       ...(execucao && { execucao: true }),
       ...(cmd.naoLetal && { naoLetal: true }),
+      ...(mira.mirou && { mirou: true }),
+      ...(doGolpe.length > 0 && { bonusDoGolpe: doGolpe }),
       fase: 'reacao',
     };
     const carga = () =>
       cargaDe ? gastarCargaDaArma(ctx, cargaDe.personagemId, cargaDe.itemId) : [];
+    const antes = [...doTurno, ...daMira, ...doDisparo];
     // Sem reação possível (caído, tiro sem escudo), resolve na hora.
     if (ataque.reacoes.length === 1) {
       return [
-        ...doTurno,
+        ...antes,
         ...resolver(ctx, { ...combate, ultimoAtaque: null }, ataque, 'nenhuma'),
         ...carga(),
       ];
     }
     const comAtaque: EstadoDoCombate = { ...combate, ataque, ultimoAtaque: null };
     ctx.estado.combate = comAtaque;
-    return [...doTurno, { type: 'combat.updated', combate: comAtaque }, ...carga()];
+    return [...antes, { type: 'combat.updated', combate: comAtaque }, ...carga()];
   },
 
   'combat.attackReact'(ctx, cmd) {
@@ -650,12 +754,16 @@ export const tratadoresDeAtaque: Tratadores = {
     conferirGastos(ctx, alvo, periciaDaDefesa, gastos);
     conferirIgnorar(ctx, cmd.ignorarCondicoes);
     const penalidades = periciaDaDefesa
-      ? penalidadesDe(
-          ctx,
-          alvo,
-          { periciaId: periciaDaDefesa, esquiva: cmd.reacao === 'esquivar' },
-          cmd.ignorarCondicoes,
-        )
+      ? [
+          ...penalidadesDe(
+            ctx,
+            alvo,
+            { periciaId: periciaDaDefesa, esquiva: cmd.reacao === 'esquivar' },
+            cmd.ignorarCondicoes,
+          ),
+          // A arma Pesada empunhada tira 1 passo da esquiva (Cap. 3).
+          ...penalidadesDaArmaNaReacao(comVidaDaFicha(ctx, alvo), cmd.reacao, cmd.ignorarCondicoes),
+        ]
       : [];
     const defesa = periciaDaDefesa
       ? {

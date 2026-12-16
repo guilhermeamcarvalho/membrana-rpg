@@ -73,5 +73,18 @@ describe('textos do ataque', () => {
     expect(
       textoDoCalculo({ ...c, bonusDano: 0, metade: false, protecao: null, fracoAoElemento: false }),
     ).toBe('(RA 5 + arma 3) → − proteção = 8');
+    expect(
+      textoDoCalculo({
+        ...c,
+        bonusDano: 0,
+        metade: false,
+        fracoAoElemento: false,
+        doGolpe: [
+          { origem: 'Arma Precisa', valor: 4 },
+          { origem: 'Mira de elite', valor: 1 },
+        ],
+        total: 12,
+      }),
+    ).toBe('(RA 5 + arma 3 + Arma Precisa 4 + Mira de elite 1) → − proteção 1 = 12');
   });
 });

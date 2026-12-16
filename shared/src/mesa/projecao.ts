@@ -237,7 +237,7 @@ function participanteParaJogador(
   p: ParticipanteDoCombate,
 ): ParticipanteDoCombate {
   // Lista do que pode ir: campo novo no participante não vaza sem passar por aqui. A ficha da
-  // ameaça nunca vai; as armas e o escudo só para o dono.
+  // ameaça nunca vai; as armas, o escudo e a arma pesada só para o dono.
   const { pv, pvMax, pd, pdMax, armas, escudo } = p;
   const resto: ParticipanteDoCombate = {
     id: p.id,
@@ -267,6 +267,7 @@ function participanteParaJogador(
       ...(pdMax !== undefined && { pdMax }),
       ...(armas && { armas }),
       ...(escudo !== undefined && { escudo }),
+      ...(p.armaPesada && { armaPesada: true }),
     };
   }
   return {
