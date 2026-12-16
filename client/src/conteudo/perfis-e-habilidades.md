@@ -12,9 +12,9 @@ Os 3 perfis e as 17 ocupações oficiais do Livro de Regras v1.2, com habilidade
 categoria: Perfil
 resumo: Ímpeto · enche ao falhar em Físico
 selo: Oficial
-etiquetas: Ímpeto; 3 espaços (4 no nv 7)
+etiquetas: Ímpeto; 3 espaços
 
-Barra com 3 espaços (**4 no nível 7**). Enche 1 espaço sempre que você **falhar em um teste de Físico**.
+Barra com 3 espaços (**4** com o caminho Insistente, no nível 7). Enche 1 espaço sempre que você **falhar em um teste de Físico**.
 
 - **Gastar 1:** soma **+d4** em um teste.
 - **Gastar 3:** sobe um atributo em **+1 passo** até o fim da cena.
@@ -36,12 +36,12 @@ Barra com 3 espaços. Enche 1 espaço sempre que você **falhar em um teste de M
 categoria: Perfil
 resumo: Reflexo · enche ao ser atacado ou surpreendido
 selo: Oficial
-etiquetas: Reflexo; 3 espaços (4 no nv 10)
+etiquetas: Reflexo; 3 espaços
 
-Barra com 3 espaços (**4 no nível 10**, quando o gasto especial cai para 2). Enche 1 espaço quando você **é atacado ou surpreendido**.
+Barra com 3 espaços (**4** com o caminho Sentinela, no nível 10, quando o gasto especial cai para 2). Enche 1 espaço quando você **é atacado ou surpreendido**.
 
 - **Gastar 1:** soma **+d4** em um teste de esquiva.
-- **Gastar 3 (2 no nível 10):** realiza uma ação importante fora do seu turno.
+- **Gastar 3 (2 com Sentinela no nível 10):** realiza uma ação importante fora do seu turno.
 
 ## Acadêmico
 
