@@ -367,7 +367,25 @@ describe('resolver o ataque', () => {
     ).toBe(false);
   });
 
-  it('Revidar: quem vence fere; o alvo devolve com a arma dele (ou desarmado)', () => {
+  it('os dois tiram crítico: vence quem defende, qualquer que seja o total (Cap. 4)', () => {
+    const esquiva = resolverAtaque({
+      reacao: 'esquivar',
+      arma: FACA,
+      ataque: rolagem(16, 8, 8, 'critico'),
+      defesa: rolagem(12, 6, 6, 'critico'),
+    });
+    expect(esquiva).toMatchObject({ acertou: false, sofre: null, dano: 0 });
+
+    const revide = resolverAtaque({
+      reacao: 'revidar',
+      arma: FACA,
+      ataque: rolagem(16, 8, 8, 'critico'),
+      defesa: rolagem(12, 6, 6, 'critico'),
+    });
+    expect(revide).toMatchObject({ acertou: false, sofre: 'atacante', dano: 6 });
+  });
+
+  it('Revidar: quem vence fere; o empate é da defesa; o alvo devolve com a arma dele (ou desarmado)', () => {
     const base = { reacao: 'revidar' as const, arma: FACA, protecaoDoAtacante: 1 };
     const devolveu = resolverAtaque({
       ...base,
@@ -385,8 +403,9 @@ describe('resolver o ataque', () => {
     expect(desarmado).toMatchObject({ sofre: 'atacante', dano: 3 });
     expect(desarmado.calculo?.baseDe).toBe('RB');
 
+    // Empate: vence quem defende, e no revide o defensor fere (RB 4 − proteção 1).
     const empate = resolverAtaque({ ...base, ataque: rolagem(8, 5, 3), defesa: rolagem(8, 4, 4) });
-    expect(empate).toMatchObject({ sofre: null, dano: 0 });
+    expect(empate).toMatchObject({ acertou: false, sofre: 'atacante', dano: 3 });
 
     const falhou = resolverAtaque({
       ...base,

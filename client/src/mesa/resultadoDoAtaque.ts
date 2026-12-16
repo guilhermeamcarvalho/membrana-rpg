@@ -135,8 +135,10 @@ function porQueErrou(u: UltimoAtaque): string {
   }
   const nomeDaDefesa = u.reacao === 'revidar' ? 'o revide' : 'a esquiva';
   const critico = (r: RolagemDoAtaque) => r.veredito === 'critico';
-  if (critico(defesa) && !critico(ataque)) {
-    return `${u.alvoNome} tirou crítico n${nomeDaDefesa}.`;
+  if (critico(defesa)) {
+    return critico(ataque)
+      ? 'Os dois tiraram crítico: vence a defesa.'
+      : `${u.alvoNome} tirou crítico n${nomeDaDefesa}.`;
   }
   if (defesa.total === ataque.total) return 'Empate: vence a defesa.';
   const Defesa = nomeDaDefesa.charAt(0).toUpperCase() + nomeDaDefesa.slice(1);
