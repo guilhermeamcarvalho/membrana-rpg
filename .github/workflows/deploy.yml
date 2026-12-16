@@ -29,20 +29,41 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: producao
+    outputs:
+      sem_conexao: ${{ steps.deploy.outputs.sem_conexao }}
     steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      # Se só faltou a conexão, este job passa com aviso e o job "nova-tentativa" tenta de
+      # novo em outro runner, com outro IP. Qualquer outra falha derruba o job aqui.
       - name: Rodar o membrana-deploy por SSH
-        env:
+        id: deploy
+        continue-on-error: true
+        env: &ambiente
           CHAVE: ${{ secrets.DEPLOY_SSH_KEY }}
           HOSTS_CONHECIDOS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
           SERVIDOR: ${{ vars.DEPLOY_HOST }}
           USUARIO: ${{ vars.DEPLOY_USUARIO }}
           COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$CHAVE" > ~/.ssh/deploy
-          chmod 600 ~/.ssh/deploy
-          printf '%s\n' "$HOSTS_CONHECIDOS" > ~/.ssh/known_hosts
-          # O commit é só hexadecimal; mesmo assim, confere antes de mandar ao servidor.
-          [[ $COMMIT =~ ^[0-9a-f]{40}$ ]] || { echo "commit inválido: $COMMIT"; exit 1; }
-          ssh -i ~/.ssh/deploy -o BatchMode=yes -o StrictHostKeyChecking=yes \
-            "$USUARIO@$SERVIDOR" "sudo /usr/local/sbin/membrana-deploy $COMMIT"
+        run: bash .github/scripts/deploy-por-ssh.sh
+      - name: Conferir o resultado
+        if: steps.deploy.outcome == 'failure' && steps.deploy.outputs.sem_conexao != 'true'
+        run: exit 1
+
+  nova-tentativa:
+    name: Publicar no servidor (outro runner)
+    needs: publicar
+    if: needs.publicar.outputs.sem_conexao == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: producao
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Rodar o membrana-deploy por SSH
+        env: *ambiente
+        run: bash .github/scripts/deploy-por-ssh.sh

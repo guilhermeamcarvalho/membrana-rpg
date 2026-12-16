@@ -146,6 +146,8 @@ O workflow [`deploy.yml`](../.github/workflows/deploy.yml) publica sozinho quand
    - as variáveis `DEPLOY_HOST` (o domínio) e `DEPLOY_USUARIO` (`deploy`).
 4. Em *Settings → Variables*, crie `DEPLOY_AUTOMATICO` com o valor `true`.
 
+Algumas conexões do GitHub até a porta 22 do servidor dão timeout sem chegar nele. Por isso o [`deploy-por-ssh.sh`](../.github/scripts/deploy-por-ssh.sh) tenta conectar até 3 vezes, com 1 minuto entre elas. Se nenhuma conectar, o job `nova-tentativa` repete tudo em outro runner, que tem outro IP. Se o `membrana-deploy` chegar a rodar e falhar, não há nova tentativa. O log mostra o IP de saída de cada runner; se o bloqueio continuar, leve esses IPs à Hostinger.
+
 ## 5. Backup (#28)
 
 Todo dia às 4h, o [`backup.sh`](../deploy/backup.sh) faz uma cópia consistente do banco (mesmo com o app gravando) e confere a integridade dela. Depois manda a cópia compactada e os uploads para o Google Drive pelo rclone e apaga as cópias com mais de 14 dias:
