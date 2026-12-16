@@ -86,7 +86,14 @@ describe('cartão do resultado do ataque', () => {
         ataque: rolagem([6, 6], { veredito: 'critico' }),
         defesa: rolagem([7, 7], { veredito: 'critico' }),
       }).texto,
-    ).toBe('A esquiva de Bia venceu (14 contra 12).');
+    ).toBe('Os dois tiraram crítico: vence a defesa.');
+    expect(
+      desfechoDoAtaque({
+        ...BASE,
+        ataque: rolagem([7, 7], { veredito: 'critico' }),
+        defesa: rolagem([6, 6], { veredito: 'critico' }),
+      }).texto,
+    ).toBe('Os dois tiraram crítico: vence a defesa.');
     expect(
       desfechoDoAtaque({ ...BASE, defesa: rolagem([2, 2], { veredito: 'critico' }) }).texto,
     ).toBe('Bia tirou crítico na esquiva.');

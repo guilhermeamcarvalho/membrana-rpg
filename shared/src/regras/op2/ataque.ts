@@ -373,11 +373,13 @@ export interface ResolucaoDoAtaque {
 
 const ehCritico = (r: RolagemDoAtaque) => r.veredito === 'critico';
 
-/** Quem vence o teste oposto: o crítico vence o comum; senão, o maior total. */
-function oposto(ataque: RolagemDoAtaque, defesa: RolagemDoAtaque): 'ataque' | 'defesa' | 'empate' {
-  if (ataque.veredito === 'falhaCritica') return 'defesa';
-  if (ehCritico(ataque) !== ehCritico(defesa)) return ehCritico(ataque) ? 'ataque' : 'defesa';
-  if (ataque.total === defesa.total) return 'empate';
+/**
+ * Quem vence o teste oposto (Cap. 4): "Em empate, vence quem estava defendendo"; "quem tira
+ * crítico vence, qualquer que seja o total. Se os dois tirarem, vence quem defende".
+ */
+function oposto(ataque: RolagemDoAtaque, defesa: RolagemDoAtaque): 'ataque' | 'defesa' {
+  if (ataque.veredito === 'falhaCritica' || ehCritico(defesa)) return 'defesa';
+  if (ehCritico(ataque)) return 'ataque';
   return ataque.total > defesa.total ? 'ataque' : 'defesa';
 }
 
@@ -441,8 +443,8 @@ function resolverComDano(e: EntradaDoAtaque): ResolucaoDoAtaque {
       const calculo = calcular(e.ataque, e.arma, noAlvo);
       return { acertou: true, sofre: 'alvo', dt: null, calculo, dano: calculo.total };
     }
-    // Na esquiva, o empate é da defesa; no revide, só quem vence fere.
-    if (e.reacao === 'revidar' && vencedor === 'defesa') {
+    // A defesa venceu (também no empate): na esquiva, ninguém sofre; no revide, ela fere.
+    if (e.reacao === 'revidar') {
       const calculo = calcular(e.defesa, e.armaDoDefensor ?? DESARMADO, {
         metade: false,
         bonusDano: 0,
