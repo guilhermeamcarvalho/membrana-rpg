@@ -96,6 +96,18 @@ describe('schema da ficha de Ordem Paranormal', () => {
     expect(erros({ ...fichaDoDavi(), itens: [item, item] })[0]?.campo).toBe('itens');
   });
 
+  it('o caminho de perfil é um dos três do perfil, ou nenhum (Cap. 5)', () => {
+    expect(erros({ ...fichaDoDavi(), caminho: 'insistente' })).toEqual([]);
+    expect(erros({ ...fichaDoDavi(), caminho: 'sentinela' })).toEqual([
+      { campo: 'caminho', msg: 'Esse caminho é de outro perfil.' },
+    ]);
+    expect(erros({ ...fichaDoDavi(), caminho: 'corpo-de-ferro' })[0]?.campo).toBe('caminho');
+    // A ficha de antes, sem o campo, fica sem caminho; a barra já cheia em 4 continua válida.
+    const antiga: Record<string, unknown> = { ...fichaDoDavi(), nivel: 7, impeto: 4 };
+    delete antiga.caminho;
+    expect(esquemaFichaOp2.parse(antiga).caminho).toBeNull();
+  });
+
   it('modificador temporário precisa de origem e de pelo menos um passo', () => {
     const mod = { alvo: 'fisico', passos: -1, origem: 'Machucado', duracao: 'cena' };
     expect(erros({ ...fichaDoDavi(), modificadores: [mod] })).toEqual([]);

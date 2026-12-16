@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import {
   ATRIBUTOS_OP2,
+  CUSTO_DA_ACAO_EXTRA,
   IMPETO_MAXIMO,
   PERICIAS_OP2,
   custoEspecialDaBarra,
@@ -16,6 +17,7 @@ import {
   nomeDoAtributo,
   recursoDoPerfil,
   ritualPorId,
+  temAcaoExtraDoImpeto,
   temImpeto,
   type AtributoOp2,
   type FichaOp2,
@@ -204,6 +206,7 @@ export function CartaoDoImpeto({
   aoArmar,
   aoSubirAtributo,
   aoGastarEspecial,
+  aoGastarAcaoExtra,
   aoMudarImpeto,
 }: {
   ficha: FichaOp2;
@@ -212,6 +215,8 @@ export function CartaoDoImpeto({
   aoArmar: (armado: boolean) => void;
   aoSubirAtributo: (atributo: AtributoOp2) => void;
   aoGastarEspecial?: () => void;
+  /** Insistente nível 7 (Ímpeto transbordante): gastar 2 por uma ação importante extra. */
+  aoGastarAcaoExtra?: () => void;
   aoMudarImpeto?: (novo: number) => void;
 }) {
   const [escolhendo, setEscolhendo] = useState(false);
@@ -295,7 +300,7 @@ export function CartaoDoImpeto({
           >
             {armado ? 'No próximo teste · +d4' : `Gastar 1 · +d4 (${info.rotuloTeste})`}
           </Button>
-          {info.podeSubirAtributo ? (
+          {info.podeSubirAtributo && (
             <Button
               size="sm"
               className="grow"
@@ -306,17 +311,26 @@ export function CartaoDoImpeto({
             >
               Gastar 3 · +1 passo
             </Button>
-          ) : (
-            aoGastarEspecial && (
-              <Button
-                size="sm"
-                className="grow"
-                disabled={ficha.impeto < custoEspecial}
-                onClick={aoGastarEspecial}
-              >
-                {rotuloEspecial}
-              </Button>
-            )
+          )}
+          {aoGastarAcaoExtra && temAcaoExtraDoImpeto(ficha) && (
+            <Button
+              size="sm"
+              className="grow"
+              disabled={ficha.impeto < CUSTO_DA_ACAO_EXTRA}
+              onClick={aoGastarAcaoExtra}
+            >
+              {`Gastar ${String(CUSTO_DA_ACAO_EXTRA)} · ação extra`}
+            </Button>
+          )}
+          {!info.podeSubirAtributo && aoGastarEspecial && (
+            <Button
+              size="sm"
+              className="grow"
+              disabled={ficha.impeto < custoEspecial}
+              onClick={aoGastarEspecial}
+            >
+              {rotuloEspecial}
+            </Button>
           )}
         </div>
       )}

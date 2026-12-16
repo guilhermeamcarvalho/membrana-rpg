@@ -175,6 +175,57 @@ describe('Edição de uma ficha salva', () => {
     expect(within(cartao).getByText('Compreensão paranormal')).toBeDefined();
   });
 
+  it('caminho de perfil: só os do perfil, com as habilidades do nível; trocar de perfil limpa', async () => {
+    const davi = personagem();
+    const chamadas = servidor({
+      'GET /api/personagens/chr_davi': json(200, { personagem: davi }),
+      'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe() }),
+      'PUT /api/personagens/chr_davi': (c: Chamada) =>
+        json(200, {
+          personagem: {
+            ...davi,
+            ficha: (c.corpo as { ficha: FichaOp2 }).ficha,
+            atualizadoEm: '2026-11-24T12:00:00.000Z',
+          },
+        }),
+    });
+    abrir('/personagens/chr_davi/ficha');
+    await editarDavi();
+    const campo = screen.getByLabelText('Caminho de perfil');
+    // Nível 2: a opção Caminho só vem no nível 4.
+    expect(campo).toHaveProperty('disabled', true);
+
+    fireEvent.change(screen.getByLabelText('Nível'), { target: { value: '7' } });
+    expect(
+      within(campo)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual([
+      'Nenhum',
+      'Insistente: quem não desiste.',
+      'Aniquilador: uma arma, levada ao limite.',
+      'Tropa de choque: o escudo do grupo.',
+    ]);
+    fireEvent.change(campo, { target: { value: 'insistente' } });
+    expect(screen.getByText(/Insistência\./)).toBeDefined();
+    expect(screen.getByText(/Ímpeto transbordante\./)).toBeDefined();
+    expect(screen.queryByText(/Imparável\./)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Perfil'), { target: { value: 'vigilante' } });
+    expect(screen.getByLabelText<HTMLSelectElement>('Caminho de perfil').value).toBe('');
+    fireEvent.change(screen.getByLabelText('Perfil'), { target: { value: 'executor' } });
+    fireEvent.change(screen.getByLabelText('Caminho de perfil'), {
+      target: { value: 'insistente' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar ficha' }));
+    await waitFor(() => {
+      expect(chamadas.find((c) => c.metodo === 'PUT')?.corpo).toMatchObject({
+        ficha: { nivel: 7, caminho: 'insistente' },
+      });
+    });
+  });
+
   it('Cancelar volta exatamente ao estado salvo, sem enviar nada', async () => {
     const chamadas = servidor({
       'GET /api/personagens/chr_davi': json(200, { personagem: personagem() }),

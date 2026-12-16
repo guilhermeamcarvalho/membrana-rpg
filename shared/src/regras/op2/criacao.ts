@@ -467,6 +467,7 @@ export function fichaNova({
     condicoes: [],
     aptidoes: [],
     especializado: false,
+    caminho: null,
     marcas: [],
     morto: false,
     rituais: [],

@@ -12,11 +12,14 @@ import {
   PERICIAS_OP2,
   RITUAIS_OP2,
   avisosDaCriacao,
+  caminhosDoPerfil,
   esquemaFichaOp2,
+  habilidadesDoCaminho,
   limiteDeRituais,
   maximosDeRecursos,
   nexMinimoDoRitual,
   ocupacaoConhecida,
+  type CaminhoDePerfilId,
   type Dado,
   type FichaOp2,
   type PerfilOp2,
@@ -515,7 +518,8 @@ export function EdicaoDaFicha({
               <Select
                 value={f.perfil}
                 onChange={(e) => {
-                  mudar({ perfil: e.target.value as PerfilOp2 });
+                  // O caminho é do perfil: trocar de perfil deixa o personagem sem caminho.
+                  mudar({ perfil: e.target.value as PerfilOp2, caminho: null });
                 }}
               >
                 {PERFIS_OP2.map((p) => (
@@ -566,7 +570,7 @@ export function EdicaoDaFicha({
             </Card>
 
             <Card pad className="col">
-              <h2 className="h3">Especialização e marcas</h2>
+              <h2 className="h3">Especialização, caminho e marcas</h2>
               <Checkbox
                 checked={f.especializado}
                 onChange={(e) => {
@@ -580,6 +584,44 @@ export function EdicaoDaFicha({
               />
               {especializacao && f.especializado && (
                 <span className="help">{especializacao.regra}</span>
+              )}
+              <Field
+                label="Caminho de perfil"
+                error={erro('caminho')}
+                help={
+                  f.caminho === null
+                    ? 'A opção Caminho, no nível 4; nos níveis 7 e 10, a habilidade seguinte.'
+                    : undefined
+                }
+              >
+                <Select
+                  value={f.caminho ?? ''}
+                  // Antes do nível 4 não há caminho a escolher; um já marcado ainda pode sair.
+                  disabled={f.caminho === null && !(numero(f.nivel) >= 4)}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    mudar({ caminho: id === '' ? null : (id as CaminhoDePerfilId) });
+                  }}
+                >
+                  <option value="">Nenhum</option>
+                  {caminhosDoPerfil(f.perfil).map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nome}: {c.resumo.charAt(0).toLowerCase() + c.resumo.slice(1)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              {f.caminho !== null && (
+                <ul className="help col">
+                  {habilidadesDoCaminho(f.caminho, numero(f.nivel)).map((h) => (
+                    <li key={h.nome}>
+                      <b>
+                        {String(h.nivel)} · {h.nome}.
+                      </b>{' '}
+                      {h.regra}
+                    </li>
+                  ))}
+                </ul>
               )}
               <fieldset className="col ficha-marcas">
                 <legend className="flabel">Marcas permanentes</legend>
