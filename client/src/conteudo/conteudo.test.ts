@@ -238,8 +238,113 @@ describe('conteúdo do Arquivo', () => {
     }
   });
 
+  it('Ameaças segue o livro (Cap. 8): fichas, pessoas e perigos', () => {
+    expect(titulos('ameacas')).toEqual([
+      'Como ler uma ficha',
+      'Patamares de ameaça',
+      'Zumbi de sangue',
+      'Zumbi de sangue bestial',
+      'Aberração de carne',
+      'Esqueleto de lodo',
+      'Aracnasita',
+      'Enraizado',
+      'Parasita de culpa',
+      'Rastejador sombrio',
+      'Silhueta',
+      'Regra do caos',
+      'Perturbado de energia',
+      'Anárquico',
+      'Tempestuoso',
+      'Pessoas e animais',
+      'NPCs sem ficha',
+      'Perigos e armadilhas comuns',
+      'Perigos paranormais',
+    ]);
+    const entrada = (titulo: string) => {
+      const e = secao('ameacas').entradas.find((x) => x.titulo === titulo);
+      if (!e) throw new Error(`sem a entrada ${titulo}`);
+      return e;
+    };
+    const tabela = (titulo: string) => {
+      const t = entrada(titulo).blocos.find((b) => b.tipo === 'tabela');
+      if (t?.tipo !== 'tabela') throw new Error(`sem tabela em ${titulo}`);
+      return t;
+    };
+    const tem = (titulo: string, trecho: string) => {
+      expect(TEXTO_DE_BUSCA.get(entrada(titulo)), `${titulo}: ${trecho}`).toContain(
+        normalizar(trecho),
+      );
+    };
+
+    // Fraqueza é dano dobrado depois da proteção; metade e dobro se cancelam.
+    tem('Como ler uma ficha', 'depois de tirar a proteção');
+    tem('Como ler uma ficha', 'metade e dobro se cancelam');
+    // As habilidades das criaturas, como o livro escreve.
+    tem('Zumbi de sangue', 'Fome de sangue');
+    tem('Zumbi de sangue', 'Não sente dor');
+    tem('Zumbi de sangue bestial', 'pelo menos 4 quadrados em linha reta');
+    tem('Zumbi de sangue bestial', 'ataca dois alvos ao seu lado');
+    tem('Aberração de carne', 'Mudança (metade dos PV)');
+    tem('Aracnasita', 'o alvo está Surpreendido');
+    tem('Enraizado', 'a menos que o dano seja de Energia ou fogo');
+    tem('Parasita de culpa', 'recupera a mesma quantidade em PV');
+    tem('Rastejador sombrio', 'olhado para trás (Percepção DT 7)');
+    tem('Silhueta', 'esquece o próprio nome');
+    tem('Anárquico', 'transforma um dado dele em 1');
+    tem('Anárquico', 'choque, Vigor DT 7 ou Paralisado');
+    tem('Tempestuoso', 'ataques à distância contra ele têm −1 passo');
+    tem('Tempestuoso', 'só causam metade do dano');
+    // Pessoas e animais: uma linha por ficha, com os especiais.
+    expect(tabela('Pessoas e animais').linhas.map((l) => l[0])).toEqual([
+      'Cultista',
+      'Bandido, segurança',
+      'Policial',
+      'Mercenário',
+      'Líder de seita',
+      'Cão de guarda',
+      'Enxame de ratos',
+    ]);
+    for (const especial of ['Fanático', 'Chama reforços', 'Manda parar', 'Tático', 'Faro']) {
+      tem('Pessoas e animais', especial);
+    }
+    // Armadilhas com as DT do livro.
+    expect(tabela('Perigos e armadilhas comuns').linhas.map((l) => [l[0], l[1]])).toEqual([
+      ['Piso falso', 'Percepção DT 8'],
+      ['Arame com sino', 'Percepção DT 8'],
+      ['Porta eletrificada', 'Tecnologia ou Percepção DT 8'],
+      ['Gás num cômodo fechado', 'Percepção DT 10 (cheiro)'],
+      ['Armadilha de urso', 'Percepção DT 8'],
+    ]);
+    tem('Perigos e armadilhas comuns', 'Vigor DT 10 por rodada');
+    expect(tabela('Perigos paranormais').linhas.map((l) => [l[0], l[1], l[2]])).toEqual([
+      ['Sala que sangra', 'Sangue', 'Automático'],
+      ['Névoa do tempo', 'Morte', 'Ocultismo DT 8'],
+      ['Texto que lê você', 'Conhecimento', 'Ocultismo DT 10'],
+      ['Aparelhos possuídos', 'Energia', 'Tecnologia DT 8'],
+      ['Lugar onde algo morreu mal', 'Qualquer', 'Intuição DT 7'],
+    ]);
+
+    // Nada da versão antiga, que não está no livro.
+    const tudo = secao('ameacas')
+      .entradas.map((e) => TEXTO_DE_BUSCA.get(e))
+      .join(' ');
+    for (const velho of [
+      'ignora protecao',
+      '+d4 extra',
+      'mudanca (0 pv)',
+      'avancam em furia',
+      'corpo em chamas',
+      'onda de choque',
+      'revela um segredo',
+      'descargas',
+      'percepcao dt 7 nota',
+    ]) {
+      expect(tudo).not.toContain(velho);
+    }
+  });
+
   it('a busca do Arquivo não acha mais item: os itens ficam no Escudo do mestre', () => {
-    const achados = [...TEXTO_DE_BUSCA].filter(([, t]) => combina(t, 'lanterna'));
+    const achados = [...TEXTO_DE_BUSCA].filter(([, t]) => combina(t, 'jaqueta de couro'));
     expect(achados).toEqual([]);
   });
 });
