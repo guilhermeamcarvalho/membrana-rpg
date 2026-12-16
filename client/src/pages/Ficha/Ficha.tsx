@@ -15,6 +15,7 @@ import {
   tituloDaPagina,
   type AtributoOp2,
   type CampanhaDetalhe,
+  type PassosDaAjuda,
   type PedidoDeTeste,
   type PericiaOp2,
   type Personagem,
@@ -123,7 +124,7 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
 
   // Sem DT até o mestre escolher: ela nunca entra sozinha.
   const [dt, setDt] = useState<number | null>(null);
-  const [ajuda, setAjuda] = useState(false);
+  const [ajuda, setAjuda] = useState<PassosDaAjuda | null>(null);
   const [armados, setArmados] = useState<Armados>(NADA_ARMADO);
   const [ultimo, setUltimo] = useState<RegistroDeTeste | null>(null);
   /** O teste que acabou de sair, para o pop-up do resultado; some depois de visto. */

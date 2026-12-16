@@ -15,7 +15,15 @@ export const esquemaPedidoDeTeste = z
       .min(1, { error: 'A DT vai de 1 a 99.' })
       .max(99, { error: 'A DT vai de 1 a 99.' })
       .optional(),
-    ajuda: z.boolean().optional(),
+    /**
+     * Um aliado ajuda: os passos que a perícia dele dá (d6–d8: 1; d10–d12: 2). Várias ajudas não
+     * se somam: vale a melhor (Cap. 4).
+     */
+    ajuda: z
+      .union([z.literal(1), z.literal(2)], {
+        error: 'A ajuda dá 1 passo (perícia d6 ou d8 de quem ajuda) ou 2 (d10 ou d12).',
+      })
+      .optional(),
     /** Gasta 1 de Ímpeto (Executor) para somar um d4. */
     impeto: z.boolean().optional(),
     /** Habilidades usadas neste teste, como ["gambiarra"]. */

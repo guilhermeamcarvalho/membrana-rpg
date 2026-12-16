@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ErroDeRegra } from '../dados.ts';
 import { fichaDoDavi } from './exemplos.ts';
-import { maximosDeRecursos, montarTeste } from './ficha.ts';
+import { maximosDeRecursos, montarTeste, passosDaAjuda } from './ficha.ts';
 import {
   aplicarModificador,
   ehHabilidadePassiva,
@@ -155,7 +155,7 @@ describe('montarTeste e recursos (exemplos das regras)', () => {
   });
 
   it('a Ajuda sobe o dado da perícia; a DT pode vir do mestre', () => {
-    expect(montarTeste(fichaDoDavi(), 'maquinas', { ajuda: true, dt: 10 })).toMatchObject({
+    expect(montarTeste(fichaDoDavi(), 'maquinas', { ajuda: 1, dt: 10 })).toMatchObject({
       pericia: 'd12',
       dt: 10,
     });
@@ -183,9 +183,16 @@ describe('montarTeste e recursos (exemplos das regras)', () => {
     });
   });
 
-  it('Ajuda dá +1 passo em d4–d8 e +2 passos em d10–d12', () => {
-    expect(montarTeste(fichaDoDavi(), 'luta', { ajuda: true }).pericia).toBe('d10');
-    expect(montarTeste(fichaDoDavi(), 'maquinas', { ajuda: true }).pericia).toBe('d12');
+  it('a Ajuda vem da perícia de quem ajuda: d4 não ajuda; d6–d8, +1 passo; d10–d12, +2 (Cap. 4)', () => {
+    expect(passosDaAjuda('d4')).toBeNull();
+    expect(passosDaAjuda('d6')).toBe(1);
+    expect(passosDaAjuda('d8')).toBe(1);
+    expect(passosDaAjuda('d10')).toBe(2);
+    expect(passosDaAjuda('d12')).toBe(2);
+    // Luta d8 de quem recebe: os passos não dependem dela.
+    expect(montarTeste(fichaDoDavi(), 'luta', { ajuda: 1 }).pericia).toBe('d10');
+    expect(montarTeste(fichaDoDavi(), 'luta', { ajuda: 2 }).pericia).toBe('d12');
+    expect(montarTeste(fichaDoDavi(), 'luta', { ajuda: null }).pericia).toBe('d8');
   });
 
   it('ehHabilidadePassiva identifica apenas habilidades sem custo, sem limite e sem condição', () => {
