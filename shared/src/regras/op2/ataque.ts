@@ -214,35 +214,40 @@ export const PASSO_DA_MIRA: PenalidadeDeCondicao = {
 export interface DadoDeDano {
   tipo: 'd6';
   origem: string;
-  /** Só conta se o ataque for um sucesso crítico (Precisa). */
+  /** Só é pedido se o ataque sair um sucesso crítico (Arma Precisa). */
   soNoCritico?: true;
 }
 
 /**
- * Os dados de dano que o ataque pede ao rolar, nesta ordem: o d6 da arma Precisa (só no crítico) e
- * o d6 do Disparo letal. Os valores vão em `dados.dano`, na mesma ordem.
+ * Os dados de dano que o ataque pode pedir, nesta ordem: o d6 da Arma Precisa (só no crítico) e o
+ * d6 do Disparo letal. Os pedidos de fato saem de `dadosDeDanoPedidos`.
  */
 export function dadosDeDanoDoAtaque(
   arma: Pick<ArmaOp2, 'precisa'>,
   { disparoLetal = false }: { disparoLetal?: boolean } = {},
 ): DadoDeDano[] {
   return [
-    ...(arma.precisa ? [{ tipo: 'd6', origem: 'Precisa', soNoCritico: true } as const] : []),
+    ...(arma.precisa ? [{ tipo: 'd6', origem: 'Arma Precisa', soNoCritico: true } as const] : []),
     ...(disparoLetal ? [{ tipo: 'd6', origem: 'Disparo letal' } as const] : []),
   ];
 }
+
+/**
+ * Os dados de dano que o ataque pede, conforme o teste: o da Arma Precisa só aparece no crítico.
+ * Os valores vão em `dados.dano`, nesta ordem.
+ */
+export const dadosDeDanoPedidos = (dados: readonly DadoDeDano[], critico: boolean): DadoDeDano[] =>
+  dados.filter((d) => !d.soNoCritico || critico);
 
 /** Um bônus de dano do golpe, para o cálculo mostrar de onde veio. */
 export interface BonusDoGolpe {
   origem: string;
   valor: number;
-  /** Só conta num sucesso crítico. */
-  soNoCritico?: boolean;
 }
 
 /**
- * Os bônus de dano do golpe: os dados de dano rolados (Precisa, Disparo letal) e o +1 da Mira de
- * elite, quando mirou. Os que só contam no crítico ficam marcados; `resolverAtaque` decide.
+ * Os bônus de dano do golpe: os dados de dano rolados (Arma Precisa, Disparo letal) e o +1 da
+ * Mira de elite, quando mirou.
  */
 export function bonusDoGolpe(
   dados: readonly DadoDeDano[],
@@ -250,11 +255,7 @@ export function bonusDoGolpe(
   { miraDeElite = false }: { miraDeElite?: boolean } = {},
 ): BonusDoGolpe[] {
   return [
-    ...dados.map((d, i) => ({
-      origem: d.origem,
-      valor: valores[i] ?? 0,
-      ...(d.soNoCritico && { soNoCritico: true }),
-    })),
+    ...dados.map((d, i) => ({ origem: d.origem, valor: valores[i] ?? 0 })),
     ...(miraDeElite ? [{ origem: 'Mira de elite', valor: 1 }] : []),
   ];
 }
@@ -539,9 +540,8 @@ function calcular(
       ? rolagem.ra
       : rolagem.rb;
   // Os bônus do golpe entram com os bônus de dano, no passo 1 da ordem do cálculo.
-  const valem = doGolpe
-    .filter((b) => !b.soNoCritico || ehCritico(rolagem))
-    .map(({ origem, valor }) => ({ origem, valor }));
+  // (O d6 da Arma Precisa só chega aqui se o ataque foi crítico: só então ele é pedido.)
+  const valem = doGolpe.map(({ origem, valor }) => ({ origem, valor }));
   const total = calcularDano({
     base,
     bonusArma: arma.bonus,

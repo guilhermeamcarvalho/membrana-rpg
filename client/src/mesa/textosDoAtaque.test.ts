@@ -80,11 +80,11 @@ describe('textos do ataque', () => {
         metade: false,
         fracoAoElemento: false,
         doGolpe: [
-          { origem: 'Precisa', valor: 4 },
+          { origem: 'Arma Precisa', valor: 4 },
           { origem: 'Mira de elite', valor: 1 },
         ],
         total: 12,
       }),
-    ).toBe('(RA 5 + arma 3 + Precisa 4 + Mira de elite 1) → − proteção 1 = 12');
+    ).toBe('(RA 5 + arma 3 + Arma Precisa 4 + Mira de elite 1) → − proteção 1 = 12');
   });
 });

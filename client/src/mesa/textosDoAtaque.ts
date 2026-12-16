@@ -49,7 +49,7 @@ export function textoDoDesfecho(item: {
 /** O passo a passo: "(RA 8 + arma 1) → metade → − proteção 1 → ×2 (fraqueza) = 8". */
 export function textoDoCalculo(c: CalculoMostrado): string {
   const bonus = c.bonusDano ? ` + bônus ${String(c.bonusDano)}` : '';
-  // Precisa, Mira de elite, Disparo letal: "+ Precisa 4".
+  // Arma Precisa, Mira de elite, Disparo letal: "+ Arma Precisa 4".
   const doGolpe = (c.doGolpe ?? []).map((b) => ` + ${b.origem} ${String(b.valor)}`).join('');
   const base = c.baseDe === 'dados' ? 'dados' : c.baseDe;
   const partes = [`(${base} ${String(c.base)} + arma ${String(c.bonusArma)}${bonus}${doGolpe})`];

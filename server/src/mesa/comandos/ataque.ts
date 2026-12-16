@@ -23,6 +23,7 @@ import {
   bonusDoGolpe,
   CUSTO_DO_DISPARO_LETAL,
   dadosDeDanoDoAtaque,
+  dadosDeDanoPedidos,
   type DadosInformados,
   type ExtraDeTeste,
   type FichaOp2,
@@ -207,29 +208,40 @@ export function conferirDados(
   dados: DadosInformados | undefined,
   penalidades: readonly PenalidadeDeCondicao[] = [],
 ): DadosInformados {
+  return conferirDadosDoTeste(ctx, p, periciaId, gastos, dados, penalidades).dados;
+}
+
+/** Como `conferirDados`, e diz se o teste saiu crítico (o d6 da Arma Precisa só vem nele). */
+function conferirDadosDoTeste(
+  ctx: Contexto,
+  p: ParticipanteDoCombate,
+  periciaId: PericiaOp2,
+  gastos: GastosDaRolagem,
+  dados: DadosInformados | undefined,
+  penalidades: readonly PenalidadeDeCondicao[] = [],
+): { dados: DadosInformados; critico: boolean } {
   exigirQuePossaRolar(ctx, p);
   if (!dados) throw new Recusa(`Role os dados de ${p.nome} antes de mandar.`);
   const noCaso = p.personagemId ? ctx.fichaNoCaso(p.personagemId) : null;
   if (noCaso) {
-    pelaRegra(() =>
+    const { resultado } = pelaRegra(() =>
       registrarTesteInformado(
         migrarFicha(noCaso.ficha),
         { periciaId, dt: null, ...soOsGastos(gastos), ...comExtras(gastos), ...comAs(penalidades) },
         relatoDos(dados),
       ),
     );
-    return dados;
+    return { dados, critico: resultado.veredito === 'critico' };
   }
   if (dados.falhaCritica) throw new Recusa('A ameaça não rola a tabela de falha crítica.');
-  const ficha = p.ficha;
-  if (ficha) {
-    const teste = comExtrasNoTeste(
-      aplicarPenalidades(testeDeAmeaca(ficha, periciaId, null), penalidades),
-      gastos,
-    );
-    pelaRegra(() => resolverTesteInformado(teste, dados.valores));
-  }
-  return dados;
+  // Quem chega aqui tem os dados do Escudo (`exigirQuePossaRolar`).
+  const ficha = p.ficha as NonNullable<typeof p.ficha>;
+  const teste = comExtrasNoTeste(
+    aplicarPenalidades(testeDeAmeaca(ficha, periciaId, null), penalidades),
+    gastos,
+  );
+  const resultado = pelaRegra(() => resolverTesteInformado(teste, dados.valores));
+  return { dados, critico: resultado.veredito === 'critico' };
 }
 
 /** Tem com que rolar: personagem com ficha no caso ou ameaça com os dados do Escudo. */
@@ -635,7 +647,7 @@ export const tratadoresDeAtaque: Tratadores = {
         ? [PASSO_DA_MIRA]
         : []),
     ];
-    const dados = conferirDados(
+    const { dados, critico } = conferirDadosDoTeste(
       ctx,
       atacante,
       periciaDoAtaque,
@@ -643,8 +655,12 @@ export const tratadoresDeAtaque: Tratadores = {
       cmd.dados,
       penalidades,
     );
-    // Os dados de dano (Precisa, Disparo letal) vêm junto, um valor por dado, de 1 a 6.
-    const dadosDeDano = dadosDeDanoDoAtaque(arma, { disparoLetal: mira.disparoLetal });
+    // Os dados de dano vêm junto, um valor por dado, de 1 a 6: o do Disparo letal sempre, o da
+    // Arma Precisa só quando o ataque sai crítico (Cap. 3).
+    const dadosDeDano = dadosDeDanoPedidos(
+      dadosDeDanoDoAtaque(arma, { disparoLetal: mira.disparoLetal }),
+      critico,
+    );
     const valoresDoDano = dados.dano ?? [];
     if (
       valoresDoDano.length !== dadosDeDano.length ||

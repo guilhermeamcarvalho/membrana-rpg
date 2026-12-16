@@ -781,11 +781,23 @@ describe('Precisa, Mira e Pesada (Cap. 3) no ataque', () => {
     });
   });
 
-  it('Precisa: o d6 de dano vem no modal, valendo só no crítico', () => {
-    atacar(comArmas([DESARMADO, ESPADA]));
+  it('Arma Precisa: o d6 de dano só é pedido quando o ataque sai crítico', async () => {
+    const enviar = atacar(comArmas([DESARMADO, ESPADA]), vi.fn().mockResolvedValue({ ok: true }));
     fireEvent.click(screen.getByRole('button', { name: 'Atacar' }));
-    expect(screen.getByText(/Precisa: role também o d6 de dano/)).toBeTruthy();
-    expect(screen.getByLabelText('Valor do d6 de Dano · Precisa (só no crítico)')).toBeTruthy();
+    expect(
+      screen.getByText(/Arma Precisa: se o ataque for crítico, soma \+d6 ao dano/),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText('Valor do d6 de Dano · Arma Precisa')).toBeNull();
+    informar('Valor do d8 de Físico', '8');
+    informar('Valor do d8 de Luta', '8');
+    informar('Valor do d6 de Dano · Arma Precisa', '5');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalled();
+    });
+    expect(enviar.mock.calls[0]?.[0]).toMatchObject({
+      dados: { valores: [8, 8], dano: [5], origem: 'mao' },
+    });
   });
 
   it('Pesada empunhada: a esquiva perde 1 passo', () => {

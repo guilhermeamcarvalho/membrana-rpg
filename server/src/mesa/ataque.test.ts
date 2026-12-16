@@ -1427,22 +1427,25 @@ describe('Precisa, Pesada e Mira (Cap. 3) e o Atirador de elite (Cap. 5)', () =>
       ).eventos,
     );
 
-  it('Precisa: o d6 de dano vem com o ataque e só soma no crítico', () => {
+  it('Arma Precisa: no crítico, o d6 de dano é pedido e soma', () => {
     const m = montar('automatico', { itens: [ESPADA] });
     expect(motivo(declarar(m, { arma: 2, dados: app(8, 8) }))).toBe(
-      'Role também o d6 de dano (Precisa), de 1 a 6.',
+      'Role também o d6 de dano (Arma Precisa), de 1 a 6.',
     );
     expect(motivo(declarar(m, { arma: 1, dados: { ...app(8, 8), dano: [3] } }))).toBe(
       'Este ataque não rola dado de dano.',
     );
     const critico = semReacao(m, declarar(m, { arma: 2, dados: { ...app(8, 8), dano: [5] } }));
-    expect(critico.calculo).toMatchObject({ doGolpe: [{ origem: 'Precisa', valor: 5 }] });
+    expect(critico.calculo).toMatchObject({ doGolpe: [{ origem: 'Arma Precisa', valor: 5 }] });
     expect(critico.dano).toBe(8 + 1 + 5 - 1);
   });
 
-  it('Precisa sem crítico: o d6 fica de fora', () => {
+  it('Arma Precisa sem crítico: o d6 nem é pedido', () => {
     const m = montar('automatico', { itens: [ESPADA] });
-    const comum = semReacao(m, declarar(m, { arma: 2, dados: { ...app(6, 3), dano: [5] } }));
+    expect(motivo(declarar(m, { arma: 2, dados: { ...app(6, 3), dano: [5] } }))).toBe(
+      'Este ataque não rola dado de dano.',
+    );
+    const comum = semReacao(m, declarar(m, { arma: 2, dados: app(6, 3) }));
     expect(comum.calculo).not.toHaveProperty('doGolpe');
     expect(comum.dano).toBe(6 + 1 - 1);
   });

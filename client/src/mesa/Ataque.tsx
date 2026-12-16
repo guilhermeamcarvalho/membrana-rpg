@@ -407,7 +407,7 @@ export function ModalAtaque({
     ? `. Mirou: +1 passo em Pontaria e não anda mais neste turno${temMiraDeElite(fichaDoAtacante) ? '; Mira de elite: +1 de dano' : ''}${letal ? '; Disparo letal: 1 PD, +d6 de dano' : ''}`
     : '';
   const textoDaPrecisa = arma.precisa
-    ? '. Precisa: role também o d6 de dano; ele só soma se o ataque for crítico'
+    ? '. Arma Precisa: se o ataque for crítico, soma +d6 ao dano (o d6 só é pedido nesse caso)'
     : '';
 
   // As condições de quem ataca e o alvo Caído sob tiro tiram passos (issue 237).

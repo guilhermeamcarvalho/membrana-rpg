@@ -11,6 +11,7 @@ import {
   armasDosItens,
   bonusDoGolpe,
   dadosDeDanoDoAtaque,
+  dadosDeDanoPedidos,
   DESARMADO,
   DT_DO_SONIFERO,
   dtDoAtaque,
@@ -651,27 +652,29 @@ describe('Precisa, Pesada e Mira (Cap. 3) e o Atirador de elite (Cap. 5)', () =>
     expect(textoDaPenalidade(PASSO_DA_MIRA)).toBe('Mirou: +1 passo.');
   });
 
-  it('os dados de dano: o d6 da Precisa (só no crítico) e o do Disparo letal, nessa ordem', () => {
+  it('os dados de dano: o d6 da Arma Precisa só é pedido no crítico; o do Disparo letal, sempre', () => {
     expect(dadosDeDanoDoAtaque(FACA)).toEqual([]);
-    expect(dadosDeDanoDoAtaque({ precisa: true }, { disparoLetal: true })).toEqual([
-      { tipo: 'd6', origem: 'Precisa', soNoCritico: true },
+    const dados = dadosDeDanoDoAtaque({ precisa: true }, { disparoLetal: true });
+    expect(dados).toEqual([
+      { tipo: 'd6', origem: 'Arma Precisa', soNoCritico: true },
       { tipo: 'd6', origem: 'Disparo letal' },
     ]);
-    const dados = dadosDeDanoDoAtaque({ precisa: true }, { disparoLetal: true });
+    expect(dadosDeDanoPedidos(dados, true)).toEqual(dados);
+    expect(dadosDeDanoPedidos(dados, false)).toEqual([{ tipo: 'd6', origem: 'Disparo letal' }]);
     expect(bonusDoGolpe(dados, [5, 2], { miraDeElite: true })).toEqual([
-      { origem: 'Precisa', valor: 5, soNoCritico: true },
+      { origem: 'Arma Precisa', valor: 5 },
       { origem: 'Disparo letal', valor: 2 },
       { origem: 'Mira de elite', valor: 1 },
     ]);
     expect(bonusDoGolpe(dados, [])).toEqual([
-      { origem: 'Precisa', valor: 0, soNoCritico: true },
+      { origem: 'Arma Precisa', valor: 0 },
       { origem: 'Disparo letal', valor: 0 },
     ]);
   });
 
-  it('o d6 da Precisa só soma no crítico; os outros bônus do golpe, em todo acerto', () => {
+  it('os bônus do golpe somam no dano: o d6 da Arma Precisa (vindo do crítico), a Mira, o Disparo', () => {
     const ESPADA: ArmaOp2 = { ...FACA, nome: 'Espada', precisa: true };
-    const golpe = bonusDoGolpe(dadosDeDanoDoAtaque(ESPADA), [4]);
+    const golpe = bonusDoGolpe(dadosDeDanoPedidos(dadosDeDanoDoAtaque(ESPADA), true), [4]);
     const critico = resolverAtaque({
       reacao: 'nenhuma',
       arma: ESPADA,
@@ -680,14 +683,15 @@ describe('Precisa, Pesada e Mira (Cap. 3) e o Atirador de elite (Cap. 5)', () =>
       bonusDoGolpe: golpe,
     });
     expect(critico.dano).toBe(6 + 1 + 4);
-    expect(critico.calculo?.doGolpe).toEqual([{ origem: 'Precisa', valor: 4 }]);
+    expect(critico.calculo?.doGolpe).toEqual([{ origem: 'Arma Precisa', valor: 4 }]);
 
+    // Sem crítico, o d6 nem é pedido: nada de bônus do golpe.
     const comum = resolverAtaque({
       reacao: 'nenhuma',
       arma: ESPADA,
       ataque: rolagem(9, 6, 3),
       defesa: null,
-      bonusDoGolpe: golpe,
+      bonusDoGolpe: bonusDoGolpe(dadosDeDanoPedidos(dadosDeDanoDoAtaque(ESPADA), false), []),
     });
     expect(comum.dano).toBe(6 + 1);
     expect(comum.calculo).not.toHaveProperty('doGolpe');

@@ -4,6 +4,9 @@
 // um personagem, o envio espera o passo 2: o d8 da tabela e, em Acidente e Frustração, o d4,
 // também digitados ou rolados.
 //
+// Os dados de dano do ataque (Disparo letal) vêm na mesma lista, fora do teste; o d6 da Arma
+// Precisa só aparece quando o teste sai crítico, e aí é pedido (ou rolado junto, no Rolar).
+//
 // O Rolar gira os números por um instante antes de parar, com o estalo do "Som dos dados"; sem
 // giro com "Animação dos dados" desligada no Perfil ou "menos movimento" no sistema.
 //
@@ -50,11 +53,11 @@ export interface DadoDaRolagem {
   papel: 'atributo' | 'pericia' | 'bonus' | 'dano';
 }
 
-/** Um dado de dano rolado junto com o teste (Precisa, Disparo letal). */
+/** Um dado de dano rolado junto com o teste (Arma Precisa, Disparo letal). */
 export interface DadoDeDanoDaRolagem {
   tipo: Dado;
   origem: string;
-  /** Só conta num sucesso crítico (Precisa). */
+  /** Só é pedido se o teste sair crítico (Arma Precisa). */
   soNoCritico?: boolean;
 }
 
@@ -103,7 +106,7 @@ export interface ModalDaRolagemProps {
   teste: TesteOp2;
   /** Personagem: a falha crítica pede o d8 da tabela. Ameaça: não. */
   pedeFalhaCritica: boolean;
-  /** Dados de dano rolados junto (Precisa, Disparo letal): vão em `dano`, fora do teste. */
+  /** Dados de dano do ataque: vão em `dano`, fora do teste; os `soNoCritico`, só no crítico. */
   dadosDeDano?: readonly DadoDeDanoDaRolagem[];
   enviando?: boolean;
   /** O servidor recusou: o modal fica aberto com o motivo. */
@@ -132,7 +135,7 @@ export function ModalDaRolagem({
     ...dadosDeDano.map((d) => ({
       tipo: d.tipo,
       papel: 'dano' as const,
-      rotulo: `Dano · ${d.origem}${d.soNoCritico ? ' (só no crítico)' : ''}`,
+      rotulo: `Dano · ${d.origem}`,
     })),
   ];
   const nDoTeste = doTeste.length;
@@ -163,18 +166,34 @@ export function ModalDaRolagem({
     [],
   );
 
-  const erros = valores.map((texto, i) => erroDoValor(texto, dados[i]));
-  const erroDosValores = erros.find((e) => e !== null) ?? null;
-  const prontos = valores.every((t) => t.trim() !== '') && !erroDosValores;
+  /** Os índices pedidos na lista: os do teste, os de dano e, no crítico, o da Arma Precisa. */
+  const pedidos = (critico: boolean) =>
+    dados.flatMap((_, i) =>
+      i < nDoTeste || !dadosDeDano[i - nDoTeste]?.soNoCritico || critico ? [i] : [],
+    );
+  const valoresDoTeste = valores.slice(0, nDoTeste);
+  const errosDoTeste = valoresDoTeste.map((texto, i) => erroDoValor(texto, dados[i]));
+  const testeOk =
+    valoresDoTeste.every((t) => t.trim() !== '') && errosDoTeste.every((e) => e === null);
+  const resultado = testeOk ? resolverTesteInformado(teste, valoresDoTeste.map(Number)) : null;
+  const critico = resultado?.veredito === 'critico';
+  const visiveis = pedidos(critico);
+  const pedeDanoNoCritico = critico && dadosDeDano.some((d) => d.soNoCritico);
 
-  /** Os números da lista separados: os do teste em `valores`, os de dano em `dano`. */
-  const separar = (numeros: readonly number[]) => ({
-    valores: numeros.slice(0, nDoTeste),
-    ...(dadosDeDano.length > 0 && { dano: numeros.slice(nDoTeste) }),
-  });
-  const resultado = prontos
-    ? resolverTesteInformado(teste, valores.slice(0, nDoTeste).map(Number))
-    : null;
+  const erros = valores.map((texto, i) =>
+    visiveis.includes(i) ? erroDoValor(texto, dados[i]) : null,
+  );
+  const erroDosValores = erros.find((e) => e !== null) ?? null;
+  const prontos =
+    testeOk && visiveis.every((i) => (valores[i] ?? '').trim() !== '') && !erroDosValores;
+
+  /** Os números separados: os do teste em `valores`, os de dano pedidos em `dano`. */
+  const separar = (numeros: readonly number[], noCritico: boolean) => {
+    const dano = pedidos(noCritico)
+      .filter((i) => i >= nDoTeste)
+      .map((i) => numeros[i] ?? 0);
+    return { valores: numeros.slice(0, nDoTeste), ...(dano.length > 0 && { dano }) };
+  };
   const pedeFalha = pedeFalhaCritica && resultado?.veredito === 'falhaCritica';
 
   const d4Valido = (() => {
@@ -189,7 +208,7 @@ export function ModalDaRolagem({
   /** Os valores digitados (ou rolados e conferidos) com o d8 escolhido. */
   function montar(origemFinal: OrigemDosDados): DadosInformados {
     return {
-      ...separar(valores.map(Number)),
+      ...separar(valores.map(Number), critico),
       origem: origemFinal,
       ...(pedeFalha &&
         d8 !== null && {
@@ -227,7 +246,8 @@ export function ModalDaRolagem({
     const r = resolverTesteInformado(teste, rolados.slice(0, nDoTeste));
     // Na falha crítica, o envio espera o passo 2.
     if (pedeFalhaCritica && r.veredito === 'falhaCritica') return;
-    setRolado({ ...separar(rolados), origem: 'app' });
+    // O d6 da Arma Precisa já foi rolado junto; só vai se o teste saiu crítico.
+    setRolado({ ...separar(rolados, r.veredito === 'critico'), origem: 'app' });
   }
 
   function rolarFalha() {
@@ -238,7 +258,7 @@ export function ModalDaRolagem({
     setD4(pedeD4(novoD8) ? String(novoD4) : '');
     // Tudo veio do app só se os dados do teste também vieram.
     setRolado({
-      ...separar(valores.map(Number)),
+      ...separar(valores.map(Number), false),
       origem,
       falhaCritica: pedeD4(novoD8) ? { d8: novoD8, d4: novoD4 } : { d8: novoD8 },
     });
@@ -277,7 +297,7 @@ export function ModalDaRolagem({
           ) : (
             <Button
               variant="secondary"
-              disabled={ocupado || !resultado || !falhaPronta}
+              disabled={ocupado || !prontos || !falhaPronta}
               onClick={() => {
                 aoEnviar(montar('mao'));
               }}
@@ -317,6 +337,7 @@ export function ModalDaRolagem({
       <div className="col fisico-painel">
         <div className="fisico-dados">
           {dados.map((d, i) => {
+            if (!visiveis.includes(i)) return null;
             const invalido = erros[i] !== null;
             return (
               <div
@@ -396,6 +417,12 @@ export function ModalDaRolagem({
             </>
           )}
         </div>
+        {pedeDanoNoCritico && (
+          <p className="small" role="note">
+            Crítico! A <b>Arma Precisa</b> soma +d6 ao dano:{' '}
+            {travados ? 'rolado junto.' : 'role o d6 e digite o valor.'}
+          </p>
+        )}
         {rolado && (
           <p className="small" role="note">
             Rolou! Confira o resultado e clique em <b>Enviar resultado</b>.

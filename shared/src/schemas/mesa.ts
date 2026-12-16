@@ -1389,7 +1389,7 @@ export interface AtaqueNoCombate {
   /** Mirou antes do tiro (Cap. 3, "Mira"): +1 passo em Pontaria. */
   mirou?: boolean;
   /**
-   * Os bônus de dano do golpe, fixados ao declarar: o d6 da Precisa (só no crítico), o do Disparo
+   * Os bônus de dano do golpe, fixados ao declarar: o d6 da Arma Precisa (no crítico), o do Disparo
    * letal e o +1 da Mira de elite. Só o servidor e o mestre veem, como os dados.
    */
   bonusDoGolpe?: BonusDoGolpe[];
