@@ -10,8 +10,10 @@ import {
   type VidaNoCombate,
   protecaoDosItens,
   migrarFicha,
+  PATRULHA,
   podeConduzirMesa,
   rolarEsgotamentoMental,
+  temHabilidade,
   TURNO_NOVO,
   type AjusteDaVidaNoCombate,
   type EstadoDoCombate,
@@ -75,6 +77,8 @@ export function comVidaDaFicha(ctx: Contexto, p: ParticipanteDoCombate): Partici
     armas: armasDosItens(ficha.itens),
     protecao,
     escudo,
+    // Lida a cada vez: se a ocupação mudar no meio do combate, a Patrulha acompanha.
+    patrulha: temHabilidade(ficha, PATRULHA) || undefined,
   };
 }
 

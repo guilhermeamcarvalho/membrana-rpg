@@ -255,6 +255,8 @@ function participanteParaJogador(
     // Morrer é à vista de todos: a mesa acompanha a luta pela vida.
     ...(p.morrendo && { morrendo: p.morrendo }),
     ...(p.morto && { morto: true }),
+    // A DT 8 da Patrulha vale para quem atira, como a DT 7 do tiro: todos veem.
+    ...(p.patrulha && { patrulha: true }),
   };
   if (ehDoEspectador(quem, p)) {
     return {
