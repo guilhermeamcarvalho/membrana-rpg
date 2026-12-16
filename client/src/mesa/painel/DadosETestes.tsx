@@ -11,6 +11,7 @@ import {
   PERICIAS_OP2,
   type ComandoDaMesa,
   type Papel,
+  type PassosDaAjuda,
   type PedidoDeTeste,
   type PericiaOp2,
   type Personagem,
@@ -25,10 +26,10 @@ import {
   previaDoTeste,
   type Armados,
 } from '../../pages/Ficha/extras.ts';
+import { SeletorDeAjuda } from '../SeletorDeAjuda.tsx';
 import {
   Async,
   Button,
-  Checkbox,
   cx,
   Die,
   Field,
@@ -121,7 +122,7 @@ function TestesDoPersonagem({
   // A DT nunca entra sozinha: o teste sai sem ela, e o mestre a define depois de ver o total
   // ("Definir DT" no resultado e no registro), seja o teste dele ou o do jogador.
   const dt = null;
-  const [ajuda, setAjuda] = useState(false);
+  const [ajuda, setAjuda] = useState<PassosDaAjuda | null>(null);
   const [armados, setArmados] = useState<Armados>(NADA_ARMADO);
   const [testando, setTestando] = useState(false);
   const [fisico, setFisico] = useState<PericiaOp2 | null>(null);
@@ -255,13 +256,7 @@ function TestesDoPersonagem({
               {seletor}
 
               <div className="row wrapx dados-opcoes">
-                <Checkbox
-                  label="Ajuda (+1/+2 passos)"
-                  checked={ajuda}
-                  onChange={(e) => {
-                    setAjuda(e.target.checked);
-                  }}
-                />
+                <SeletorDeAjuda valor={ajuda} aoMudar={setAjuda} />
               </div>
 
               <ChipsDeGastos ficha={ficha} armados={armados} aoMudar={setArmados} />

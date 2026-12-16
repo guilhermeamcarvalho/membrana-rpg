@@ -85,7 +85,7 @@ export function gastosDaRolagem(
   armados: Armados,
 ): { impeto?: true; habilidades?: string[] } {
   if (!ficha || !periciaId) return {};
-  const { pedido } = previaDoTeste(ficha, periciaId, { ajuda: false, armados });
+  const { pedido } = previaDoTeste(ficha, periciaId, { ajuda: null, armados });
   return {
     ...(pedido.impeto && { impeto: true }),
     ...(pedido.habilidades?.length && { habilidades: [...pedido.habilidades] }),

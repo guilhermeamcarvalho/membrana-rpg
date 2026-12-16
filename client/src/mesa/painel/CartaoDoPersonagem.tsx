@@ -245,7 +245,7 @@ export function CartaoDoPersonagem({
     }
     const { pedido } = previaDoTeste(personagem.ficha, periciaId, {
       dt,
-      ajuda: false,
+      ajuda: null,
       armados,
     });
     setTestando(true);
@@ -291,7 +291,7 @@ export function CartaoDoPersonagem({
     const { ficha } = personagem;
     const rapidas = periciasRapidas(ficha);
     const previaFisica =
-      fisico === null ? null : previaDoTeste(ficha, fisico, { dt, ajuda: false, armados });
+      fisico === null ? null : previaDoTeste(ficha, fisico, { dt, ajuda: null, armados });
 
     return (
       <div className="col jogador-ficha">
@@ -378,7 +378,7 @@ export function CartaoDoPersonagem({
           {rapidas.map((p) => {
             const previa = previaDoTeste(ficha, p.id, {
               dt,
-              ajuda: false,
+              ajuda: null,
               armados,
             });
             const composicao = `${nomeDoAtributo(p.atributo)} (${previa.teste.atributo}) + ${p.nome} (${previa.teste.pericia})${previa.armados.length > 0 ? ' + bônus' : ''}`;

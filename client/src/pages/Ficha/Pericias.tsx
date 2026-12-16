@@ -9,10 +9,12 @@ import {
   type AtributoOp2,
   type Dado,
   type FichaOp2,
+  type PassosDaAjuda,
   type PericiaOp2,
 } from '@membrana/shared';
+import { SeletorDeAjuda } from '../../mesa/SeletorDeAjuda.tsx';
 import { SeletorDeDt } from '../../mesa/SeletorDeDt.tsx';
-import { Card, Checkbox, cx, Icon } from '../../ui/index.ts';
+import { Card, cx, Icon } from '../../ui/index.ts';
 import { previaDoTeste, type Armados } from './extras.ts';
 
 const SIGLA = Object.fromEntries(ATRIBUTOS_OP2.map((a) => [a.id, a.sigla])) as Record<
@@ -43,8 +45,9 @@ export interface PericiasProps {
   dt: number | null;
   ocultarDt?: boolean;
   aoMudarDt: (dt: number) => void;
-  ajuda: boolean;
-  aoMudarAjuda: (ajuda: boolean) => void;
+  /** Os passos da melhor ajuda (pela perícia de quem ajuda); nulo sem ajuda. */
+  ajuda: PassosDaAjuda | null;
+  aoMudarAjuda: (ajuda: PassosDaAjuda | null) => void;
   armados: Armados;
   /** Desligado para quem só vê a ficha e enquanto um teste espera o servidor. */
   podeTestar: boolean;
@@ -73,13 +76,7 @@ export function Pericias({
           {!podeTestar ? 'prévia' : faltaDt ? 'escolha a DT para testar' : 'clique para testar'}
         </span>
         <div className="row wrapx" style={{ gap: 12 }}>
-          <Checkbox
-            label="Ajuda"
-            checked={ajuda}
-            onChange={(e) => {
-              aoMudarAjuda(e.target.checked);
-            }}
-          />
+          <SeletorDeAjuda valor={ajuda} aoMudar={aoMudarAjuda} />
           {!ocultarDt && (
             <span className="row" style={{ gap: 6 }}>
               <label htmlFor={idDt} className="lab">

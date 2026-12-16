@@ -51,7 +51,7 @@ describe('prévia do teste', () => {
   it('monta a descrição e o pedido com a Ajuda e os bônus ligados', () => {
     const p = previaDoTeste(fichaDoDavi(), 'maquinas', {
       dt: 12,
-      ajuda: true,
+      ajuda: 1,
       armados: { impeto: true, habilidades: ['gambiarra'] },
     });
     expect(p.descricao).toBe(
@@ -60,7 +60,7 @@ describe('prévia do teste', () => {
     expect(p.pedido).toEqual({
       periciaId: 'maquinas',
       dt: 12,
-      ajuda: true,
+      ajuda: 1,
       impeto: true,
       habilidades: ['gambiarra'],
     });
@@ -69,7 +69,7 @@ describe('prévia do teste', () => {
   it('sem nada ligado, inclui só passivas da perícia (e nenhuma em perícias sem passiva)', () => {
     const pMaquinas = previaDoTeste(fichaDoDavi(), 'maquinas', {
       dt: 7,
-      ajuda: false,
+      ajuda: null,
       armados: NADA_ARMADO,
     });
     expect(pMaquinas.descricao).toBe(
@@ -83,7 +83,7 @@ describe('prévia do teste', () => {
 
     const pLuta = previaDoTeste(fichaDoDavi(), 'luta', {
       dt: 7,
-      ajuda: false,
+      ajuda: null,
       armados: NADA_ARMADO,
     });
     expect(pLuta.descricao).toBe('Testar Luta: d8 de atributo e d8 de perícia');

@@ -14,7 +14,7 @@ import {
   textoDaPenalidade,
   type PenalidadeDeCondicao,
 } from './condicoes-no-combate.ts';
-import { montarTeste } from './ficha.ts';
+import { montarTeste, type PassosDaAjuda } from './ficha.ts';
 import { bonusDosItens } from './itens.ts';
 import {
   gastarImpetoNoTeste,
@@ -40,8 +40,8 @@ export interface PedidoDeTesteOp2 {
   periciaId: PericiaOp2;
   /** Sem ela (ou `null`), é o teste livre: sai pendente e o mestre define a DT depois. */
   dt?: number | null | undefined;
-  /** Um aliado ajuda: a perícia sobe um passo. */
-  ajuda?: boolean | undefined;
+  /** Um aliado ajuda: os passos que a perícia dele dá (`passosDaAjuda`). */
+  ajuda?: PassosDaAjuda | undefined;
   /** Gasta 1 de Ímpeto para somar um d4. */
   impeto?: boolean | undefined;
   /** Ids das habilidades usadas neste teste, como "gambiarra". */
@@ -93,7 +93,7 @@ export function prepararTeste(ficha: FichaOp2, pedido: PedidoDeTesteOp2): TesteP
   let atual = ficha;
   let teste = montarTeste(ficha, pedido.periciaId, {
     ...(pedido.dt !== undefined && { dt: pedido.dt }),
-    ajuda: pedido.ajuda ?? false,
+    ajuda: pedido.ajuda ?? null,
   });
   const efeitos: string[] = [];
 

@@ -85,7 +85,7 @@ describe('testarPericia', () => {
   it('DT e Ajuda vão para o teste: a perícia sobe um passo', () => {
     const r = testarPericia(
       fichaDoDavi(),
-      { periciaId: 'maquinas', dt: 12, ajuda: true },
+      { periciaId: 'maquinas', dt: 12, ajuda: 1 },
       rolagens([5, 6], [9, 12]),
     );
     expect(r.teste).toMatchObject({ pericia: 'd12', dt: 12 });

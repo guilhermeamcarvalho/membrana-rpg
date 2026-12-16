@@ -11,6 +11,7 @@ import {
   type Dado,
   type FichaOp2,
   type Habilidade,
+  type PassosDaAjuda,
   type PedidoDeTeste,
   type PericiaOp2,
 } from '@membrana/shared';
@@ -72,7 +73,8 @@ function emLista(partes: string[]): string {
 export interface OpcoesDaPrevia {
   /** A DT que o mestre escolheu; sem ela, o teste sai sem veredito e o mestre a define depois. */
   dt?: number | null;
-  ajuda: boolean;
+  /** Os passos que a perícia de quem ajuda dá; nulo sem ajuda. */
+  ajuda: PassosDaAjuda | null;
   armados: Armados;
 }
 
@@ -89,7 +91,7 @@ export function previaDoTeste(ficha: FichaOp2, periciaId: PericiaOp2, opcoes: Op
   const pedido: PedidoDeTeste = {
     periciaId,
     ...(typeof opcoes.dt === 'number' && { dt: opcoes.dt }),
-    ...(opcoes.ajuda && { ajuda: true }),
+    ...(opcoes.ajuda !== null && { ajuda: opcoes.ajuda }),
     ...(armados.some((b) => !b.habilidade) && { impeto: true }),
     ...(armados.some((b) => b.habilidade) && {
       habilidades: armados.flatMap((b) => (b.habilidade ? [b.habilidade] : [])),

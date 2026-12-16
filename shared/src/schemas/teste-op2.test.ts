@@ -10,11 +10,21 @@ describe('esquemaPedidoDeTeste', () => {
       esquemaPedidoDeTeste.safeParse({
         periciaId: 'crime',
         dt: 12,
-        ajuda: true,
+        ajuda: 2,
         impeto: true,
         habilidades: ['gambiarra'],
       }).success,
     ).toBe(true);
+  });
+
+  it('a Ajuda é 1 ou 2 passos, pela perícia de quem ajuda (Cap. 4)', () => {
+    expect(esquemaPedidoDeTeste.safeParse({ periciaId: 'luta', ajuda: 1 }).success).toBe(true);
+    for (const ajuda of [true, 0, 3]) {
+      const r = esquemaPedidoDeTeste.safeParse({ periciaId: 'luta', ajuda });
+      expect(r.error?.issues[0]?.message).toBe(
+        'A ajuda dá 1 passo (perícia d6 ou d8 de quem ajuda) ou 2 (d10 ou d12).',
+      );
+    }
   });
 
   it('recusa perícia desconhecida, DT fora de 1 a 99 e campo a mais', () => {
