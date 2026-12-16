@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DESARMADO, type ArmaOp2 } from '../regras/op2/ataque.ts';
 import type { EstadoDoCombate, ParticipanteDoCombate } from '../schemas/mesa.ts';
-import { motivoParaNaoAtacar } from './atacar.ts';
+import { motivoParaNaoAtacar, motivoParaNaoConjurar } from './atacar.ts';
 
 const DAVI: ParticipanteDoCombate = {
   id: 'p_davi',
@@ -107,5 +107,53 @@ describe('motivoParaNaoAtacar: o porquê antes de abrir o ataque', () => {
     expect(jogador({ carga: { nome: 'Fuzil de assalto', atual: 0 } })).toBe(
       'Fuzil de assalto está sem carga: recarregue antes.',
     );
+  });
+});
+
+describe('motivoParaNaoConjurar', () => {
+  const conjurador: ParticipanteDoCombate = {
+    id: 'p_davi',
+    tipo: 'jogador',
+    nome: 'Davi',
+    tokenId: null,
+    donoId: 'usr_bia',
+    personagemId: 'chr_davi',
+    iniciativa: 10,
+    oculto: false,
+    incapacitado: false,
+    condicoes: [],
+  };
+  const outro = { ...conjurador, id: 'p_z', nome: 'Zumbi', personagemId: null };
+  const na = (
+    extra: Partial<EstadoDoCombate> = {},
+    p: ParticipanteDoCombate = conjurador,
+  ): EstadoDoCombate => ({
+    ativo: true,
+    rodada: 1,
+    turnoIndex: 0,
+    participantes: [p, outro],
+    ...extra,
+  });
+
+  it('na vez, com a ação, conjura', () => {
+    expect(motivoParaNaoConjurar(na(), conjurador)).toBeNull();
+  });
+
+  it('conjurar é a ação importante: as mesmas travas do ataque', () => {
+    expect(motivoParaNaoConjurar(na({ turnoIndex: 1 }), conjurador)).toBe(
+      'Só dá para conjurar na sua vez.',
+    );
+    expect(
+      motivoParaNaoConjurar(na({ turno: { acaoImportante: true, inicio: null } }), conjurador),
+    ).toBe('Você já usou a ação importante deste turno. Mova-se ou encerre o turno.');
+    const caido = { ...conjurador, incapacitado: true };
+    expect(motivoParaNaoConjurar(na({}, caido), caido)).toBe('Davi está incapacitado.');
+    const lento = { ...conjurador, condicoes: ['lento'] };
+    expect(
+      motivoParaNaoConjurar(
+        na({ turno: { acaoImportante: false, inicio: { x: 0, y: 0 } } }, lento),
+        lento,
+      ),
+    ).toBe('Lento: quem andou neste turno não usa a ação importante.');
   });
 });

@@ -10,6 +10,7 @@ import {
   DESARMADO,
   maximoDaBarraDePerfil,
   motivoParaNaoAtacar,
+  motivoParaNaoConjurar,
   recursoDoPerfil,
   temImpeto,
   TURNO_NOVO,
@@ -205,14 +206,20 @@ export function HudCombate({
 
   const habilidades: ReactNode[] = [];
   if (!mestre && ficha && ficha.rituais.length > 0 && p.personagemId) {
+    // Conjurar é a ação importante: como no ataque, o botão esmaece e o clique avisa o porquê.
+    const naoConjura = motivoParaNaoConjurar(combate, p);
     habilidades.push(
       <Button
         key="rituais"
         size="sm"
         variant="secondary"
         icon={<Icon name="brilho" size="sm" />}
-        disabled={p.incapacitado}
+        aria-disabled={naoConjura !== null || undefined}
         onClick={() => {
+          if (naoConjura) {
+            avisos.show({ type: 'warn', title: 'Não dá para conjurar', text: naoConjura });
+            return;
+          }
           setRituais(true);
         }}
       >

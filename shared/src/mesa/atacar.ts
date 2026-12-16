@@ -21,6 +21,38 @@ export interface TentativaDeAtaque {
   carga?: { nome: string; atual: number } | null;
 }
 
+/** A ação importante do turno já foi, ou as condições a tiram (Cap. 4); `null` quando ainda dá. */
+function motivoSemAcaoImportante(
+  combate: EstadoDoCombate,
+  p: ParticipanteDoCombate,
+): string | null {
+  const turno = combate.turno ?? TURNO_NOVO;
+  if (turno.acaoImportante) {
+    return 'Você já usou a ação importante deste turno. Mova-se ou encerre o turno.';
+  }
+  const travas = travasDoTurno(p.condicoes);
+  if (travas.semAcao) return `${p.nome} está Inconsciente: não age.`;
+  if (travas.lento && turno.inicio !== null) {
+    return 'Lento: quem andou neste turno não usa a ação importante.';
+  }
+  return null;
+}
+
+/**
+ * Dá para conjurar agora? Conjurar é a ação importante (Cap. 4, "Ações"; Cap. 6): a mesma
+ * conferência do ataque (`ritual.cast` com `gastarAcaoImportante`), feita antes, no cliente.
+ */
+export function motivoParaNaoConjurar(
+  combate: EstadoDoCombate,
+  conjurador: ParticipanteDoCombate,
+): string | null {
+  if (conjurador.incapacitado) return `${conjurador.nome} está incapacitado.`;
+  if (combate.participantes[combate.turnoIndex]?.id !== conjurador.id) {
+    return 'Só dá para conjurar na sua vez.';
+  }
+  return motivoSemAcaoImportante(combate, conjurador);
+}
+
 /** Por que não dá para atacar agora, ou `null` quando dá. */
 export function motivoParaNaoAtacar(t: TentativaDeAtaque): string | null {
   const { combate, atacante, mestre, alvo, arma, distancia, carga } = t;
@@ -36,15 +68,8 @@ export function motivoParaNaoAtacar(t: TentativaDeAtaque): string | null {
     }
     // Na vez do personagem, atacar é a ação importante (Cap. 4); as condições podem tirá-la.
     if (atacante.personagemId) {
-      const turno = combate.turno ?? TURNO_NOVO;
-      if (turno.acaoImportante) {
-        return 'Você já usou a ação importante deste turno. Mova-se ou encerre o turno.';
-      }
-      const travas = travasDoTurno(atacante.condicoes);
-      if (travas.semAcao) return `${atacante.nome} está Inconsciente: não age.`;
-      if (travas.lento && turno.inicio !== null) {
-        return 'Lento: quem andou neste turno não usa a ação importante.';
-      }
+      const semAcao = motivoSemAcaoImportante(combate, atacante);
+      if (semAcao) return semAcao;
     }
   }
 
