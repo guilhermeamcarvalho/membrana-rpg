@@ -1,8 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { fichaDoDavi, formaAmpliada, RITUAIS_OP2, type FichaOp2 } from '@membrana/shared';
+import {
+  fichaDoDavi,
+  formaAmpliada,
+  RITUAIS_OP2,
+  type EstadoDoCombate,
+  type FichaOp2,
+  type RespostaDoComando,
+} from '@membrana/shared';
 import { ToastProvider } from '../ui/index.ts';
-import { JanelaDeRituais } from './Rituais.tsx';
+import { CartaoDoRitualErrado, JanelaDeRituais } from './Rituais.tsx';
 
 afterEach(cleanup);
 
@@ -78,5 +85,279 @@ describe('forma ampliada', () => {
       abrir({ ...fichaDoDavi(), nex: forma.nex - 1, pd: 20, rituais: [RITUAL.id] });
       expect(screen.queryByRole('button', { name: `Conjurar ${RITUAL.nome} ampliado` })).toBeNull();
     }
+  });
+});
+
+const PARTICIPANTE = {
+  tokenId: null,
+  oculto: false,
+  incapacitado: false,
+  condicoes: [],
+  iniciativa: 10,
+};
+
+const NO_COMBATE: EstadoDoCombate = {
+  ativo: true,
+  rodada: 1,
+  turnoIndex: 0,
+  participantes: [
+    {
+      ...PARTICIPANTE,
+      id: 'p_davi',
+      tipo: 'jogador',
+      nome: 'Davi',
+      donoId: 'usr_bia',
+      personagemId: 'chr_davi',
+    },
+    {
+      ...PARTICIPANTE,
+      id: 'p_zumbi',
+      tipo: 'npc',
+      nome: 'Zumbi',
+      donoId: null,
+      personagemId: null,
+    },
+    {
+      ...PARTICIPANTE,
+      id: 'p_vulto',
+      tipo: 'npc',
+      nome: 'Vulto',
+      donoId: null,
+      personagemId: null,
+    },
+  ],
+};
+
+function abrirNoCombate(ficha: FichaOp2, combate: EstadoDoCombate = NO_COMBATE) {
+  const enviar = vi.fn().mockResolvedValue({ ok: true });
+  const fechar = vi.fn();
+  render(
+    <ToastProvider>
+      <JanelaDeRituais
+        open
+        onClose={fechar}
+        ficha={ficha}
+        personagemId="chr_davi"
+        combate={combate}
+        enviar={enviar}
+      />
+    </ToastProvider>,
+  );
+  return { enviar, fechar };
+}
+
+const informarTodos = (valor: string) => {
+  for (const campo of screen.getAllByLabelText(/^Valor do/)) {
+    fireEvent.change(campo, { target: { value: valor } });
+  }
+};
+
+describe('o teste do ritual e os alvos (Cap. 6)', () => {
+  it('Eletrocussão: escolhe o alvo (até 1), marca o fraco, rola Emoção + Ocultismo e manda', async () => {
+    const { enviar, fechar } = abrirNoCombate({
+      ...fichaDoDavi(),
+      nex: 1,
+      pd: 10,
+      rituais: ['eletrocussao'],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Conjurar Eletrocussão' }));
+    expect(screen.getByText(/resistem com/)).toBeTruthy();
+    expect(screen.getByText('Até 1 alvo:')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Zumbi'));
+    // O limite trava os outros.
+    expect(screen.getByLabelText('Vulto')).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByLabelText('Zumbi é fraco a Energia'));
+    fireEvent.click(screen.getByRole('button', { name: 'Rolar o teste' }));
+    expect(screen.getByText(/Emoção \+ Ocultismo: o total é a DT/)).toBeTruthy();
+    informarTodos('2');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalled();
+    });
+    expect(enviar.mock.calls[0]?.[0]).toMatchObject({
+      type: 'ritual.cast',
+      ritualId: 'eletrocussao',
+      dados: { valores: [2, 2] },
+      alvos: [{ participanteId: 'p_zumbi', fraco: true }],
+    });
+    expect(fechar).toHaveBeenCalled();
+    expect(await screen.findByText('Eletrocussão conjurado')).toBeTruthy();
+  });
+
+  it('recusado no envio do teste, o motivo aparece no modal; voltar e desmarcar funcionam', async () => {
+    const enviar = vi.fn().mockResolvedValue({ ok: false, motivo: 'Já há uma área em andamento.' });
+    render(
+      <ToastProvider>
+        <JanelaDeRituais
+          open
+          onClose={vi.fn()}
+          ficha={{ ...fichaDoDavi(), nex: 1, pd: 10, rituais: ['eletrocussao'] }}
+          personagemId="chr_davi"
+          combate={NO_COMBATE}
+          enviar={enviar}
+        />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Conjurar Eletrocussão' }));
+    fireEvent.click(screen.getByLabelText('Zumbi'));
+    fireEvent.click(screen.getByLabelText('Zumbi'));
+    expect(screen.queryByLabelText('Zumbi é fraco a Energia')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Conjurar Eletrocussão' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rolar o teste' }));
+    informarTodos('2');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+    expect(await screen.findByText('Já há uma área em andamento.')).toBeTruthy();
+    expect(enviar.mock.calls[0]?.[0]).not.toHaveProperty('alvos');
+  });
+
+  it('fora do combate, o ritual que resiste ainda pede o teste, sem alvos', () => {
+    abrir({ ...fichaDoDavi(), nex: 1, pd: 10, rituais: ['eletrocussao'] });
+    fireEvent.click(screen.getByRole('button', { name: 'Conjurar Eletrocussão' }));
+    expect(screen.getByText(/Fora do combate, o teste e a DT vão ao registro/)).toBeTruthy();
+  });
+
+  it('Cicatrização: escolhe quem recupera os PV, sem teste', async () => {
+    const { enviar } = abrirNoCombate({
+      ...fichaDoDavi(),
+      nex: 1,
+      pd: 10,
+      rituais: ['cicatrizacao'],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Conjurar Cicatrização' }));
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'p_zumbi' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Conjurar' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'ritual.cast',
+        ritualId: 'cicatrizacao',
+        personagemId: 'chr_davi',
+        alvos: [{ participanteId: 'p_zumbi' }],
+      });
+    });
+  });
+
+  it('Transfusão vital: quanto vai para cada aliado, até o máximo', async () => {
+    const { enviar } = abrirNoCombate({
+      ...fichaDoDavi(),
+      nex: 2,
+      pd: 10,
+      rituais: ['transfusao-vital'],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Conjurar Transfusão vital' }));
+    const conjurar = screen.getByRole('button', { name: 'Conjurar' });
+    expect(conjurar).toHaveProperty('disabled', true);
+    fireEvent.change(screen.getByLabelText('PV para Zumbi'), { target: { value: '11' } });
+    expect(screen.getByText('Você perde 11 de 10 PV.')).toBeTruthy();
+    expect(conjurar).toHaveProperty('disabled', true);
+    fireEvent.change(screen.getByLabelText('PV para Zumbi'), { target: { value: '4' } });
+    fireEvent.change(screen.getByLabelText('PV para Vulto'), { target: { value: '2' } });
+    fireEvent.click(conjurar);
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'ritual.cast',
+        ritualId: 'transfusao-vital',
+        personagemId: 'chr_davi',
+        transfusao: [
+          { participanteId: 'p_zumbi', pv: 4 },
+          { participanteId: 'p_vulto', pv: 2 },
+        ],
+      });
+    });
+  });
+
+  it('fora do combate, a cura só paga e rola: o mestre aplica', async () => {
+    const { enviar } = abrir({ ...fichaDoDavi(), nex: 1, pd: 10, rituais: ['cicatrizacao'] });
+    fireEvent.click(screen.getByRole('button', { name: 'Conjurar Cicatrização' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'ritual.cast',
+        ritualId: 'cicatrizacao',
+        personagemId: 'chr_davi',
+      });
+    });
+  });
+});
+
+describe('o ritual que saiu errado (Cap. 6)', () => {
+  const ERRADO: EstadoDoCombate = {
+    ...NO_COMBATE,
+    ritualErrado: {
+      participanteId: 'p_davi',
+      personagemId: 'chr_davi',
+      ritualId: 'eletrocussao',
+      ritualNome: 'Eletrocussão',
+      ampliado: false,
+      total: 2,
+    },
+  };
+
+  function cartao(combate: EstadoDoCombate, resposta: RespostaDoComando = { ok: true }) {
+    const enviar = vi.fn().mockResolvedValue(resposta);
+    render(
+      <ToastProvider>
+        <CartaoDoRitualErrado combate={combate} enviar={enviar} />
+      </ToastProvider>,
+    );
+    return enviar;
+  }
+
+  it('o mestre escolhe: atinge um aliado, d6 de dano mental ou o Outro Lado', async () => {
+    const enviar = cartao(ERRADO);
+    expect(screen.getByText(/Eletrocussão: o ritual sai errado/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Aliado que o ritual atinge'), {
+      target: { value: 'p_vulto' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Atinge um aliado' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'ritual.mishap',
+        escolha: 'aliado',
+        aliadoId: 'p_vulto',
+      });
+    });
+    // Cada escolha espera a anterior: o cartão trava enquanto envia.
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'd6 de dano mental' })).toHaveProperty(
+        'disabled',
+        false,
+      );
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'd6 de dano mental' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Chama o Outro Lado' })).toHaveProperty(
+        'disabled',
+        false,
+      );
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Chama o Outro Lado' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledTimes(3);
+    });
+    expect(enviar.mock.calls.map((c) => (c[0] as { escolha: string }).escolha)).toEqual([
+      'aliado',
+      'mental',
+      'outro-lado',
+    ]);
+  });
+
+  it('recusado, avisa; sem ritual errado, nada aparece', async () => {
+    cartao(ERRADO, { ok: false, motivo: 'Nenhum ritual saiu errado agora.' });
+    fireEvent.click(screen.getByRole('button', { name: 'Chama o Outro Lado' }));
+    expect(await screen.findByText('Nenhum ritual saiu errado agora.')).toBeTruthy();
+    cleanup();
+    cartao(NO_COMBATE);
+    expect(screen.queryByLabelText('O ritual saiu errado')).toBeNull();
+  });
+
+  it('um ritual sem alvo não oferece atingir um aliado', () => {
+    cartao({
+      ...ERRADO,
+      ritualErrado: {
+        ...(ERRADO.ritualErrado as NonNullable<EstadoDoCombate['ritualErrado']>),
+        ritualId: 'compreensao-paranormal',
+      },
+    });
+    expect(screen.queryByRole('button', { name: 'Atinge um aliado' })).toBeNull();
   });
 });

@@ -397,6 +397,72 @@ describe('Registro (Acontecimentos)', () => {
     expect(screen.getByText(/conjurou/)).toBeDefined();
   });
 
+  it('o ritual com teste mostra o total, a DT, os alvos e a cura; o que saiu errado também', () => {
+    const base = {
+      type: 'ritual.performed' as const,
+      personagemId: 'chr_davi',
+      personagemNome: 'Davi Rocha',
+      custo: 2,
+      ampliado: false,
+      semKit: true,
+      autorId: 'usr_bia',
+      em: '2026-11-26T21:43:00.000Z',
+    };
+    const eventos: EventoDaMesa[] = [
+      {
+        ...base,
+        ritualId: 'eletrocussao',
+        ritualNome: 'Eletrocussão',
+        teste: { total: 9, dt: 12, critico: true, falhaCritica: false },
+        alvos: ['Zumbi', 'Vulto'],
+        seq: 1,
+      },
+      {
+        ...base,
+        ritualId: 'cicatrizacao',
+        ritualNome: 'Cicatrização',
+        cura: 7,
+        alvos: ['Zumbi'],
+        seq: 2,
+      },
+      {
+        ...base,
+        ritualId: 'descarnar',
+        ritualNome: 'Descarnar',
+        teste: { total: 3, dt: 3, critico: false, falhaCritica: true },
+        seq: 3,
+      },
+      // O jogador recebe só o total.
+      { ...base, ritualId: 'luz', ritualNome: 'Luz', teste: { total: 5 }, seq: 4 },
+      {
+        type: 'ritual.mishap',
+        personagemNome: 'Davi Rocha',
+        ritualNome: 'Descarnar',
+        escolha: 'mental',
+        texto: 'Davi sofre 4 de dano mental.',
+        autorId: 'usr_ana',
+        em: '2026-11-26T21:44:00.000Z',
+        seq: 5,
+      },
+    ];
+    render(
+      <Registro eventos={eventos} papel="mestre" membros={MEMBROS} personagens={PERSONAGENS} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cenas' }));
+    expect(screen.getByText('teste 9 · DT 12 (crítico, +3) · em Zumbi, Vulto')).toBeDefined();
+    expect(screen.getByText('7 PV · em Zumbi')).toBeDefined();
+    expect(screen.getByText('teste 3 · falha crítica: o ritual sai errado')).toBeDefined();
+    expect(screen.getByText('teste 5')).toBeDefined();
+    expect(screen.getByText(/saiu errado:/).textContent).toBe(
+      'Descarnar de Davi Rocha saiu errado: Davi sofre 4 de dano mental.',
+    );
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar no registro' }), {
+      target: { value: 'dano mental' },
+    });
+    expect(screen.getByText(/saiu errado:/)).toBeDefined();
+    expect(screen.queryByText(/conjurou/)).toBeNull();
+  });
+
   it('a tranca da passagem aberta ou emperrada aparece em Cenas e na busca pelo nome', () => {
     const eventos: EventoDaMesa[] = [
       {

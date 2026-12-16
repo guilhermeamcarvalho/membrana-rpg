@@ -3,7 +3,7 @@
 // - Limite: o personagem conhece no máximo tantos rituais quanto a face do dado de Mente.
 // - Custo: o PD do círculo (1º 1 PD ... 4º 4 PD); sem o kit de componentes, +1 PD; a forma
 //   ampliada soma o custo extra dela, desde que o NEX alcance. Sem PD suficiente, não dá.
-// Na mesa (casa, #236): conjurar só paga o custo e gasta a ação; o efeito o mestre narra.
+// Na mesa: conjurar paga o custo e gasta a ação; o teste e o efeito estão em efeitos-dos-rituais.ts.
 import type { FichaOp2 } from '../../schemas/ficha-op2.ts';
 import { ErroDeRegra, faces } from '../dados.ts';
 import { RITUAIS_OP2, type RitualOp2 } from './paranormal.ts';

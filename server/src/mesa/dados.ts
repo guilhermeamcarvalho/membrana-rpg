@@ -4,6 +4,7 @@
 import { and, asc, desc, eq, inArray, isNull, max, ne, notInArray, or, sql } from 'drizzle-orm';
 import {
   atributoDaPericia,
+  type AtributoOp2,
   esquemaFichaOp2,
   esquemaMoldeDeArea,
   estadoVazioDaMesa,
@@ -918,6 +919,8 @@ export interface EntradaDeTesteDaMesa {
   autorId: string;
   origem: OrigemDoTeste;
   periciaId: PericiaOp2;
+  /** Outro atributo que o da perícia (o teste do ritual: Emoção + Ocultismo). */
+  atributo?: AtributoOp2;
   teste: TesteDaFicha;
 }
 
@@ -935,7 +938,7 @@ export function gravarTesteDaMesa(
     .get();
   const registro = {
     periciaId: entrada.periciaId,
-    atributo: atributoDaPericia(entrada.periciaId),
+    atributo: entrada.atributo ?? atributoDaPericia(entrada.periciaId),
     resultado: entrada.teste.resultado,
     falhaCritica: entrada.teste.falhaCritica,
     efeitos: entrada.teste.efeitos,

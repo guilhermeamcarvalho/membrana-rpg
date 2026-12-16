@@ -3,7 +3,7 @@ import type { FichaOp2 } from '../../schemas/ficha-op2.ts';
 import { faces, type Dado } from '../dados.ts';
 import { idDoTexto } from './modificadores.ts';
 import { dadoEfetivo, mudarPasso } from './passos.ts';
-import { atributoDaPericia, type PericiaOp2 } from './pericias.ts';
+import { atributoDaPericia, type AtributoOp2, type PericiaOp2 } from './pericias.ts';
 import type { TesteOp2 } from './teste.ts';
 
 // A carga mora em carga.ts; quem importava daqui continua importando.
@@ -76,17 +76,19 @@ export interface OpcoesDoTeste {
   dt?: number | null | undefined;
   /** Um aliado ajuda: os passos que a perícia dele dá (`passosDaAjuda`). */
   ajuda?: PassosDaAjuda | null | undefined;
+  /** Outro atributo que o da perícia, quando a regra manda (o ritual: Emoção + Ocultismo). */
+  atributo?: AtributoOp2 | undefined;
 }
 
 /** O teste de uma perícia da ficha, já com os modificadores da cena aplicados. */
 export function montarTeste(
   ficha: FichaOp2,
   periciaId: PericiaOp2,
-  { dt = null, ajuda = null }: OpcoesDoTeste = {},
+  { dt = null, ajuda = null, atributo }: OpcoesDoTeste = {},
 ): TesteOp2 {
   const pericia = dadoEfetivo(ficha, periciaId);
   return {
-    atributo: dadoEfetivo(ficha, atributoDaPericia(periciaId)),
+    atributo: dadoEfetivo(ficha, atributo ?? atributoDaPericia(periciaId)),
     pericia: ajuda ? mudarPasso(pericia, ajuda) : pericia,
     extras: [],
     dt,

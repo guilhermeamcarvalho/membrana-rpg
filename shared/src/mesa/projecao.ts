@@ -559,8 +559,13 @@ function projetarParaJogador(
     case 'session.started':
     case 'session.ended':
     case 'item.used':
-    case 'ritual.performed':
+    case 'ritual.mishap':
       return [evento];
+
+    // A DT e o veredito do teste do ritual são do mestre, como os do teste: o jogador vê o total.
+    case 'ritual.performed':
+      if (!evento.teste) return [evento];
+      return [{ ...evento, teste: { total: evento.teste.total } }];
 
     // DT e veredito são do mestre: o jogador vê o total e os dados (decisão A da revisão).
     case 'test.resolved':
@@ -848,6 +853,7 @@ export function projetarRegistro(
       case 'portal.lockChanged':
       case 'item.used':
       case 'ritual.performed':
+      case 'ritual.mishap':
       case 'combat.initiativesRolled':
         return true;
       default:

@@ -50,6 +50,8 @@ export interface PedidoDeTesteOp2 {
   extras?: readonly ExtraDeTeste[] | undefined;
   /** Os passos que as condições do combate tiram (#237); o servidor calcula, a tela mostra. */
   penalidades?: readonly PenalidadeDeCondicao[] | undefined;
+  /** Outro atributo que o da perícia (o teste do ritual: Emoção + Ocultismo). */
+  atributo?: AtributoOp2 | undefined;
 }
 
 /** O efeito da falha crítica, com o d4 da perda quando houve. */
@@ -94,6 +96,7 @@ export function prepararTeste(ficha: FichaOp2, pedido: PedidoDeTesteOp2): TesteP
   let teste = montarTeste(ficha, pedido.periciaId, {
     ...(pedido.dt !== undefined && { dt: pedido.dt }),
     ajuda: pedido.ajuda ?? null,
+    atributo: pedido.atributo,
   });
   const efeitos: string[] = [];
 
@@ -141,13 +144,13 @@ export const pedeD4 = (d8: number): boolean => d8 === 5 || d8 === 6;
  */
 function concluirTeste(
   { ficha, teste, efeitos }: TestePreparado,
-  periciaId: PericiaOp2,
+  atributo: AtributoOp2,
   resultado: ResultadoDeTeste,
-  dadosDaFalha: () => { d8: number; d4?: number | undefined },
+  dadosDaFalha: (() => { d8: number; d4?: number | undefined }) | null,
 ): TesteDaFicha {
   let atual = ficha;
   let falhaCritica: FalhaCriticaDoTeste | null = null;
-  if (resultado.veredito === 'falhaCritica') {
+  if (resultado.veredito === 'falhaCritica' && dadosDaFalha) {
     const { d8, d4 } = dadosDaFalha();
     if (d8 === PERDA.d8 && atual.itens.length > 0) {
       // Quem perde escolhe o item: a ficha fica como está e a pessoa risca um na aba Itens.
@@ -162,7 +165,7 @@ function concluirTeste(
   }
 
   const impetoAntes = atual.impeto;
-  atual = registrarResultadoNoImpeto(atual, resultado.veredito, atributoDaPericia(periciaId));
+  atual = registrarResultadoNoImpeto(atual, resultado.veredito, atributo);
   if (atual.impeto > impetoAntes) {
     const nomeBarra = recursoDoPerfil(atual.perfil).nome;
     const maxBarra = maximoDaBarraDePerfil(atual);
@@ -175,7 +178,7 @@ function concluirTeste(
 export function testarPericia(ficha: FichaOp2, pedido: PedidoDeTesteOp2, rng: Rng): TesteDaFicha {
   const preparado = prepararTeste(ficha, pedido);
   const resultado = resolverTeste(preparado.teste, rng);
-  return concluirTeste(preparado, pedido.periciaId, resultado, () => {
+  return concluirTeste(preparado, atributoDoPedido(pedido), resultado, () => {
     const d8 = rolar('d8', rng);
     return pedeD4(d8) ? { d8, d4: rolar('d4', rng) } : { d8 };
   });
@@ -227,10 +230,44 @@ export function registrarTesteInformado(
   }
   return concluirTeste(
     preparado,
-    pedido.periciaId,
+    atributoDoPedido(pedido),
     resultado,
     () => falha as NonNullable<typeof falha>,
   );
+}
+
+const atributoDoPedido = (pedido: PedidoDeTesteOp2): AtributoOp2 =>
+  pedido.atributo ?? atributoDaPericia(pedido.periciaId);
+
+/** O teste do ritual (Cap. 6, "Conjurar"): Emoção + Ocultismo, sem DT (o total é a DT). */
+export const PERICIA_DO_RITUAL: PericiaOp2 = 'ocultismo';
+export const ATRIBUTO_DO_RITUAL: AtributoOp2 = 'emocao';
+
+/** O pedido do teste do ritual: Emoção + Ocultismo, com o que mais o personagem gastar. */
+export const pedidoDoRitual = (
+  pedido: Omit<PedidoDeTesteOp2, 'periciaId' | 'atributo' | 'dt' | 'ajuda'> = {},
+): PedidoDeTesteOp2 => ({
+  ...pedido,
+  periciaId: PERICIA_DO_RITUAL,
+  atributo: ATRIBUTO_DO_RITUAL,
+  dt: null,
+});
+
+/**
+ * O teste do ritual com os dados informados (Cap. 6, "Conjurar", 3). A falha crítica dele não usa a
+ * tabela do Cap. 4: "o PD já foi gasto e o ritual sai errado", e o mestre escolhe como.
+ */
+export function registrarTesteDoRitual(
+  ficha: FichaOp2,
+  pedido: PedidoDeTesteOp2,
+  valores: readonly number[],
+): TesteDaFicha {
+  const preparado = prepararTeste(ficha, pedido);
+  const resultado = resolverTesteInformado(preparado.teste, [...valores]);
+  if (resultado.veredito === 'falhaCritica') {
+    preparado.efeitos.push('Falha crítica: o ritual sai errado, e o mestre escolhe como.');
+  }
+  return concluirTeste(preparado, atributoDoPedido(pedido), resultado, null);
 }
 
 /**

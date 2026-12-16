@@ -387,6 +387,7 @@ export function HudCombate({
           }}
           ficha={ficha}
           personagemId={p.personagemId}
+          combate={combate}
           enviar={enviar}
         />
       )}

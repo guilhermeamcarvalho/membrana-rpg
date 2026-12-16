@@ -814,15 +814,39 @@ const combatAttackReact = comando('combat.attackReact', {
   reacao: z.enum(['esquivar', 'revidar', 'bloquear', 'nenhuma']),
   ...gastosDaRolagem,
 });
+/** Quantos aliados a Transfusão vital cura de uma vez. */
+export const ALIADOS_DA_TRANSFUSAO = 10;
 /**
- * Conjurar um ritual que o personagem conhece (#236): paga o PD (com o kit de componentes, ou +1)
- * e, no combate, gasta a ação importante. O efeito o mestre narra.
+ * Conjurar um ritual que o personagem conhece (#236, Cap. 6 "Conjurar"): paga o PD (com o kit de
+ * componentes, ou +1) e, no combate, gasta a ação importante. O ritual com resistência pede o teste
+ * de Emoção + Ocultismo (o total é a DT); no combate, os alvos que quem conjura escolheu resistem
+ * num efeito em área. A cura sai na hora. O resto o mestre narra.
  */
 const ritualCast = comando('ritual.cast', {
   ritualId: z.string().trim().min(1).max(60),
   personagemId: id.optional(),
   /** A forma ampliada: paga o custo extra, se o NEX alcançar. */
   ampliado: z.boolean().optional(),
+  /** O teste do ritual (Emoção + Ocultismo), do modal de rolagem. */
+  dados: esquemaDadosInformados.optional(),
+  /** No combate: os alvos do ritual, com quem é fraco ao elemento dele. */
+  alvos: z
+    .array(z.object({ participanteId: id, fraco: z.boolean().optional() }).strict())
+    .max(ALVOS_DA_AREA, { error: `No máximo ${String(ALVOS_DA_AREA)} alvos.` })
+    .optional(),
+  /** Transfusão vital: quanto cada aliado recupera; a soma sai do PV de quem conjura. */
+  transfusao: z
+    .array(z.object({ participanteId: id, pv: z.int().min(1).max(15) }).strict())
+    .max(ALIADOS_DA_TRANSFUSAO)
+    .optional(),
+});
+/** O que sai errado na falha crítica do teste do ritual (Cap. 6): o mestre escolhe. */
+export const ESCOLHAS_DO_RITUAL_ERRADO = ['aliado', 'mental', 'outro-lado'] as const;
+export type EscolhaDoRitualErrado = (typeof ESCOLHAS_DO_RITUAL_ERRADO)[number];
+const ritualMishap = comando('ritual.mishap', {
+  escolha: z.enum(ESCOLHAS_DO_RITUAL_ERRADO),
+  /** Atinge um aliado: qual. */
+  aliadoId: id.optional(),
 });
 const combatAttackApply = comando('combat.attackApply', {
   ataqueId: id,
@@ -1000,6 +1024,7 @@ export const esquemaComando = z.discriminatedUnion(
     combatOngoingApply,
     combatOngoingDismiss,
     ritualCast,
+    ritualMishap,
     boardPing,
     groupRequestTest,
     groupAdjustPd,
@@ -1451,6 +1476,24 @@ export interface EfeitoEmArea {
   /** O dano rolado na declaração; nulo quando a área não causa dano. */
   dano: { expressao: string; total: number } | null;
   alvos: AlvoDaArea[];
+  /** A condição de quem falha na resistência (o ritual: Eletrocussão deixa Exposto). */
+  condicaoNaFalha?: string;
+  /** O que o app não faz sozinho e a mesa precisa saber (o toque da Decadência). */
+  aviso?: string;
+}
+
+/**
+ * A falha crítica no teste do ritual, esperando o mestre escolher o que sai errado (Cap. 6): atinge
+ * um aliado, d6 de dano mental em quem conjurou, ou chama a atenção de algo do Outro Lado.
+ */
+export interface RitualErrado {
+  participanteId: string;
+  personagemId: string;
+  ritualId: string;
+  ritualNome: string;
+  ampliado: boolean;
+  /** O total do teste: a DT de quem resistir, se o ritual atingir um aliado. */
+  total: number;
 }
 
 /** Um ajuste de PV/PD que ainda pode ser desfeito: guarda como o participante estava. */
@@ -1488,6 +1531,8 @@ export interface EstadoDoCombate {
   ataque?: AtaqueNoCombate | null;
   /** O efeito em área em andamento (issue 238): um por vez. */
   area?: EfeitoEmArea | null;
+  /** A falha crítica de um ritual, esperando o mestre escolher. Só o mestre recebe. */
+  ritualErrado?: RitualErrado | null;
   /** O desfecho do último ataque, para o cartão do resultado; sai quando outro é declarado. */
   ultimoAtaque?: UltimoAtaque | null;
   /**
@@ -2046,6 +2091,28 @@ export type EventoDaMesaSemSeq =
       custo: number;
       ampliado: boolean;
       semKit: boolean;
+      autorId: string;
+      em: string;
+      /** O que o ritual faz, do livro: vai no aviso de quem conjurou e no registro. */
+      efeito?: string;
+      /**
+       * O teste do ritual (Emoção + Ocultismo), quando ele pede resistência. A DT e o veredito são
+       * do mestre: o jogador recebe só o total.
+       */
+      teste?: { total: number; dt?: number; critico?: boolean; falhaCritica?: boolean };
+      /** Os nomes de quem o ritual atingiu (resiste na área) ou curou. */
+      alvos?: string[];
+      /** A cura que saiu (Cicatrização, Transfusão vital). */
+      cura?: number;
+    }
+  /** O mestre escolheu o que saiu errado na falha crítica de um ritual (Cap. 6). */
+  | {
+      type: 'ritual.mishap';
+      personagemNome: string;
+      ritualNome: string;
+      escolha: EscolhaDoRitualErrado;
+      /** "O ritual atinge Bia.", "Davi sofre 4 de dano mental." */
+      texto: string;
       autorId: string;
       em: string;
     }

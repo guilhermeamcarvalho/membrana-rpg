@@ -32,6 +32,7 @@ const TIPOS_REGISTRADOS: ReadonlySet<TipoDeEvento> = new Set([
   'combat.attackResolved',
   'item.used',
   'ritual.performed',
+  'ritual.mishap',
   'combat.initiativesRolled',
 ]);
 
