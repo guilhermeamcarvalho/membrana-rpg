@@ -56,6 +56,7 @@ const trocarAlvo = (area: EfeitoEmArea, alvo: AlvoDaArea): EfeitoEmArea => ({
 /**
  * O dano de um alvo pela ordem do livro (Cap. 4, "Ordem do cálculo"): passou na resistência, metade
  * ou nada; a proteção só quando o mestre ligou (não reduz rituais, fogo e explosões); fraco dobra.
+ * Quem resistiu e é fraco: "metade e dobro se cancelam: o dano fica normal" (Cap. 8).
  */
 function danoDoAlvo(
   ctx: Contexto,
@@ -69,9 +70,9 @@ function danoDoAlvo(
   const p = comVidaDaFicha(ctx, participante(combate, alvo.participanteId));
   return calcularDano({
     base: area.dano.total,
-    metade: passou,
+    metade: passou && !alvo.fraco,
     protecao: area.protecao ? (p.protecao ?? 0) : 0,
-    fracoAoElemento: alvo.fraco,
+    fracoAoElemento: alvo.fraco && !passou,
   });
 }
 

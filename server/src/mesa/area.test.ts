@@ -44,7 +44,13 @@ function montar(modo?: 'manual' | 'assistido' | 'automatico') {
   // Todo dado sai no máximo: 1d6 de dano dá 6.
   const sorteio: Rng = () => 0.999;
   const mesas = new Mesas(db, { sorteio });
-  bancos.push({ close: () => sqlite.close() });
+  // Salva o pendente antes de fechar: senão o salvamento atrasado acha o banco fechado.
+  bancos.push({
+    close: () => {
+      mesas.salvarTudo();
+      sqlite.close();
+    },
+  });
   const mesa = mesas.obter(pessoas.caso);
   const base = { tokenId: null, oculto: false, incapacitado: false, condicoes: [] };
   const participantes: ParticipanteDoCombate[] = [
@@ -144,7 +150,7 @@ describe('efeito em área', () => {
         dados: app(2, 2),
       }),
     );
-    // Zumbi: 8 + 4 = 12, passa. Metade (3), fraco dobra: 6.
+    // Zumbi: 8 + 4 = 12, passa. É fraco: metade e dobro se cancelam, fica 6 (Cap. 8).
     ok(
       mesa.aplicar(ana, {
         type: 'combat.areaResist',
@@ -220,6 +226,42 @@ describe('efeito em área', () => {
         }),
       ),
     ).toBe('Esta área não pede teste.');
+  });
+
+  it('quem resiste e é fraco: metade e dobro se cancelam, e a proteção sai do dano cheio', () => {
+    const { mesa, ana } = montar();
+    ok(mesa.aplicar(ana, { ...GRANADA, protecao: true }));
+    const areaId = mesa.estado.combate?.area?.id ?? '';
+    ok(
+      mesa.aplicar(ana, {
+        type: 'combat.areaResist',
+        areaId,
+        participanteId: 'p_zumbi',
+        dados: app(8, 4),
+      }),
+    );
+    // 6 − 1 de proteção = 5 (antes: metade 3, − 1 = 2, dobro = 4).
+    expect(mesa.estado.combate?.area?.alvos[1]).toMatchObject({
+      resistencia: { passou: true },
+      dano: 5,
+    });
+    ok(mesa.aplicar(ana, { type: 'combat.areaClose', areaId }));
+
+    // Quem falha e é fraco segue a ordem do Cap. 4: (6 − 1) × 2.
+    ok(mesa.aplicar(ana, { ...GRANADA, protecao: true }));
+    const outra = mesa.estado.combate?.area?.id ?? '';
+    ok(
+      mesa.aplicar(ana, {
+        type: 'combat.areaResist',
+        areaId: outra,
+        participanteId: 'p_zumbi',
+        dados: app(1, 1),
+      }),
+    );
+    expect(mesa.estado.combate?.area?.alvos[1]).toMatchObject({
+      resistencia: { passou: false },
+      dano: 10,
+    });
   });
 
   it('o ritual que se evita: quem passa não sofre nada', () => {
