@@ -45,8 +45,34 @@ describe('Ficha em branco', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Nível').value).toBe('3');
     expect(dadoDe('Físico')).toBe('d4');
     expect(dadoDe('Luta')).toBe('d4');
-    expect(screen.getByLabelText<HTMLInputElement>('PV máximo').value).toBe('14');
+    // Físico d4: PV 12 e PD 16 no nível 1; os +2 dos níveis 2 e 3 vão para o PD até a escolha.
+    expect(screen.getByLabelText<HTMLInputElement>('PV máximo').value).toBe('12');
+    expect(screen.getByLabelText<HTMLInputElement>('PD máximo').value).toBe('20');
     expect(screen.getByText('O Sinal de Santa Ermida')).toBeDefined();
+  });
+
+  it('os +2 de cada nível vão para o PV ou o PD, à escolha, e o recalcular usa a escolha', async () => {
+    servidor({
+      'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe({ nivelInicial: 3 }) }),
+    });
+    abrir('/personagens/novo/ficha?caso=cmp_1');
+    await screen.findByText('Ficha em branco');
+
+    fireEvent.change(screen.getByLabelText('Níveis com +2 em PV'), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Recalcular pelos atributos' }));
+    expect(screen.getByLabelText<HTMLInputElement>('PV máximo').value).toBe('16');
+    expect(screen.getByLabelText<HTMLInputElement>('PD máximo').value).toBe('16');
+
+    // Escolha a mais que os níveis é erro no campo.
+    fireEvent.change(screen.getByLabelText('Níveis com +2 em PV'), { target: { value: '3' } });
+    expect(
+      await screen.findByText('Os níveis com +2 em PV não podem passar dos níveis acima do 1.'),
+    ).toBeDefined();
+    fireEvent.change(screen.getByLabelText('Nível'), { target: { value: '1' } });
+    // Baixou o nível com escolha feita: o campo fica, com o erro, até voltar a 0.
+    expect(screen.getByLabelText('Níveis com +2 em PV')).toBeDefined();
+    fireEvent.change(screen.getByLabelText('Níveis com +2 em PV'), { target: { value: '0' } });
+    expect(screen.queryByLabelText('Níveis com +2 em PV')).toBeNull();
   });
 
   it('avisos RF-09 iguais aos da criação, sem bloquear', async () => {

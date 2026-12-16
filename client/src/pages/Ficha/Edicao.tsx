@@ -243,7 +243,7 @@ function CampoOcupacao({
 }
 
 /** Os campos como a tela os edita: números ainda como texto, do jeito que a pessoa digitou. */
-type CampoNumerico = 'nivel' | 'idade' | 'pv' | 'pvMax' | 'pd' | 'pdMax' | 'nex';
+type CampoNumerico = 'nivel' | 'idade' | 'pv' | 'pvMax' | 'pd' | 'pdMax' | 'nex' | 'ganhosEmPv';
 export type FormDaFicha = Omit<FichaOp2, CampoNumerico> & Record<CampoNumerico, string>;
 
 export function paraForm(ficha: FichaOp2): FormDaFicha {
@@ -256,6 +256,7 @@ export function paraForm(ficha: FichaOp2): FormDaFicha {
     pd: String(ficha.pd),
     pdMax: String(ficha.pdMax),
     nex: String(ficha.nex),
+    ganhosEmPv: String(ficha.ganhosEmPv),
   };
 }
 
@@ -272,6 +273,7 @@ export function daForm(f: FormDaFicha): FichaOp2 {
     pd: numero(f.pd),
     pdMax: numero(f.pdMax),
     nex: numero(f.nex),
+    ganhosEmPv: numero(f.ganhosEmPv),
   };
 }
 
@@ -425,6 +427,9 @@ export function EdicaoDaFicha({
     const { pvMax, pdMax } = maximosDeRecursos(f.atributos, {
       nivel: Number(f.nivel) || 1,
       ocupacao: f.ocupacao,
+      ajustePvPd: f.ajustePvPd,
+      ganhosEmPv: Number(f.ganhosEmPv) || 0,
+      nex: Number(f.nex) || 0,
     });
     mudar({ pv: String(pvMax), pvMax: String(pvMax), pd: String(pdMax), pdMax: String(pdMax) });
   }
@@ -567,6 +572,16 @@ export function EdicaoDaFicha({
                 {inteiro('pd', 'PD atual')}
                 {inteiro('pdMax', 'PD máximo', 1)}
               </div>
+              {/* Com escolha feita, o campo fica à vista mesmo no nível 1, para o erro aparecer. */}
+              {((Number(f.nivel) || 1) > 1 || Number(f.ganhosEmPv) > 0) && (
+                <div className="col" style={{ gap: 4 }}>
+                  {inteiro('ganhosEmPv', 'Níveis com +2 em PV')}
+                  <span className="help">
+                    Cada nível acima do 1 dá +2 em PV ou em PD, à escolha; os outros níveis vão para
+                    o PD. Nos níveis em que transcendeu (o NEX subiu), não há os +2.
+                  </span>
+                </div>
+              )}
             </Card>
 
             <Card pad className="col">

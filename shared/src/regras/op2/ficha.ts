@@ -13,33 +13,46 @@ export interface OpcoesDeRecursos {
   nivel?: number;
   ocupacao?: string;
   ajustePvPd?: number;
+  /** Em quantos níveis acima do 1 os +2 foram para o PV; os outros vão para o PD. */
+  ganhosEmPv?: number;
+  /** O NEX: cada ponto acima do inicial é um nível em que transcendeu, sem os +2. */
+  nex?: number;
 }
 
+/** O que cada nível acima do 1 soma, em PV ou em PD, à escolha (Cap. 5, "O que se ganha"). */
+export const GANHO_DE_PV_OU_PD_POR_NIVEL = 2;
+
 /**
- * Ordem 2 · Livro de Regras da Mesa v1.2 (Cap. 1, p. 11):
- * PV = 8 + face máxima do dado de Físico; PD = 28 − PV no nível 1, com ajuste opcional de ±2
- * entre PV e PD. A cada nível após o 1º, +2 pontos em PV ou PD (padrão +1 PV / +1 PD; nível 2
- * soma 30 entre PV e PD). Ocultista começa com −2 PD.
+ * Ordem 2 · Livro de Regras da Mesa v1.2:
+ * - PV = 8 + face máxima do dado de Físico; PD = 28 − PV no nível 1, com ajuste opcional de ±2
+ *   entre PV e PD (Cap. 1). Ocultista começa com NEX 1 e −2 PD.
+ * - A cada nível acima do 1, "+2 pontos, em PV ou em PD" (Cap. 5): `ganhosEmPv` desses níveis
+ *   vão para o PV, o resto para o PD.
+ * - Quem transcende não ganha os +2 naquele nível, e o NEX sobe 1 (Cap. 5): os níveis sem ganho
+ *   são o NEX acima do inicial (0, ou 1 do Ocultista).
  */
 export function maximosDeRecursos(
   atributos: FichaOp2['atributos'],
-  { nivel = 1, ocupacao = '', ajustePvPd = 0 }: OpcoesDeRecursos = {},
+  { nivel = 1, ocupacao = '', ajustePvPd = 0, ganhosEmPv = 0, nex }: OpcoesDeRecursos = {},
 ): {
   pvMax: number;
   pdMax: number;
 } {
   const ajuste = Math.min(2, Math.max(-2, ajustePvPd));
+  const ehOcultista = idDoTexto(ocupacao) === 'ocultista';
   const niveisExtras = Math.max(0, nivel - 1);
-  const bonusPvNivel = Math.floor(niveisExtras);
-  const bonusPdNivel = Math.ceil(niveisExtras);
-  const ocultista = idDoTexto(ocupacao) === 'ocultista' ? 2 : 0;
+  const nexInicial = ehOcultista ? 1 : 0;
+  const transcendeu = Math.min(niveisExtras, Math.max(0, (nex ?? nexInicial) - nexInicial));
+  const niveisComGanho = niveisExtras - transcendeu;
+  const emPv = Math.min(niveisComGanho, Math.max(0, ganhosEmPv));
+  const ocultista = ehOcultista ? 2 : 0;
 
   const pvBase = 8 + faces(atributos.fisico) + ajuste;
   const pdBase = 28 - (8 + faces(atributos.fisico)) - ajuste;
 
   return {
-    pvMax: Math.max(1, pvBase + bonusPvNivel),
-    pdMax: Math.max(1, pdBase + bonusPdNivel - ocultista),
+    pvMax: Math.max(1, pvBase + GANHO_DE_PV_OU_PD_POR_NIVEL * emPv),
+    pdMax: Math.max(1, pdBase + GANHO_DE_PV_OU_PD_POR_NIVEL * (niveisComGanho - emPv) - ocultista),
   };
 }
 

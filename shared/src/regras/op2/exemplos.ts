@@ -40,6 +40,7 @@ export function fichaDoDavi(): FichaOp2 {
     pd: 11,
     pdMax: 13,
     ajustePvPd: 0,
+    ganhosEmPv: 0,
     xp: 0,
     nex: 0,
     impeto: 1,

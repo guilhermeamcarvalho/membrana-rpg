@@ -106,6 +106,11 @@ export const esquemaFichaOp2 = z
     pd: inteiro(0, 999, 'O PD'),
     pdMax: inteiro(1, 999, 'O PD máximo'),
     ajustePvPd: inteiro(-2, 2, 'O ajuste entre PV e PD').default(0),
+    /**
+     * Em quantos níveis acima do 1 os +2 foram para o PV (Cap. 5, "+2 pontos, em PV ou em PD"); os
+     * outros foram para o PD. As fichas de antes ficam com 0: tudo no PD, até a pessoa escolher.
+     */
+    ganhosEmPv: inteiro(0, 9, 'Os níveis com +2 em PV').default(0),
     xp: inteiro(0, 99999, 'O XP').default(0),
     nex: inteiro(0, 10, 'O NEX').default(0),
     /** Barra do perfil (Ímpeto, Plano ou Reflexo): 0 a 3 (4 com Insistente no nível 7 ou Sentinela no 10). */
@@ -153,6 +158,13 @@ export const esquemaFichaOp2 = z
   })
   .strict()
   .superRefine((f, ctx) => {
+    if (f.ganhosEmPv > Math.max(0, f.nivel - 1)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ganhosEmPv'],
+        message: 'Os níveis com +2 em PV não podem passar dos níveis acima do 1.',
+      });
+    }
     if (f.pv > f.pvMax) {
       ctx.addIssue({ code: 'custom', path: ['pv'], message: 'O PV não pode passar do máximo.' });
     }

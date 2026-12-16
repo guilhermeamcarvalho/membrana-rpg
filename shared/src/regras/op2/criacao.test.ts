@@ -101,6 +101,52 @@ describe('avisos (RF-09)', () => {
     expect(avisosDaCriacao(estourado).map((a) => a.campo)).toContain('atributos');
   });
 
+  it('a troca entre atributos e perícias é de 1 passo, uma vez (Cap. 1)', () => {
+    const base = fichaNova();
+    // 6 em atributos e 6 em perícias: 1 passo trocado, vale.
+    const umaTroca = {
+      ...base,
+      atributos: atributos('d8', 'd8', 'd8'),
+      pericias: { ...base.pericias, luta: 'd8', crime: 'd8', vigor: 'd6', pontaria: 'd6' },
+    } as FichaOp2;
+    expect(avisosDaCriacao(umaTroca)).toEqual([]);
+    // 7 em atributos e 5 em perícias: o total fecha, mas são 2 passos trocados.
+    const duasDeAtributo = {
+      ...base,
+      atributos: atributos('d10', 'd8', 'd8'),
+      pericias: { ...base.pericias, luta: 'd8', crime: 'd8', vigor: 'd6' },
+    } as FichaOp2;
+    expect(avisosDaCriacao(duasDeAtributo)).toEqual([
+      {
+        campo: 'atributos',
+        mensagem:
+          'Os atributos usam 7 passos: a troca com as perícias vale 1 passo, uma vez (até 6).',
+      },
+    ]);
+    // 3 em atributos e 9 em perícias: a troca foi para o outro lado.
+    const duasDePericia = {
+      ...base,
+      atributos: atributos('d6', 'd6', 'd6'),
+      pericias: {
+        ...base.pericias,
+        luta: 'd8',
+        crime: 'd8',
+        vigor: 'd8',
+        pontaria: 'd8',
+        percepcao: 'd6',
+      },
+    } as FichaOp2;
+    expect(avisosDaCriacao(duasDePericia)).toEqual([
+      {
+        campo: 'pericias',
+        mensagem:
+          'As perícias usam 9 passos: a troca com os atributos vale 1 passo, uma vez (até 8).',
+      },
+    ]);
+    // Acima do nível da criação, os passos vêm da evolução: a troca não se aplica.
+    expect(avisosDaCriacao({ ...duasDeAtributo, nivel: 3 })).toEqual([]);
+  });
+
   it('perícia acima do limite e passos de perícia a mais avisam', () => {
     const base = fichaNova({ ocupacao: 'Acadêmico' });
     const ficha = {
