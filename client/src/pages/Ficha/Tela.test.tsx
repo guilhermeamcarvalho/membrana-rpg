@@ -179,6 +179,21 @@ describe('Ficha: topo, atributos, PV/PD, Ímpeto e Gambiarra (#45)', () => {
     });
   });
 
+  it('Insistente no nível 7: 4 espaços e Gastar 2 · ação extra; sem o caminho, 3 e sem o botão', async () => {
+    const { chamadas } = await abrirDavi({ nivel: 7, caminho: 'insistente', impeto: 3 });
+    expect(screen.getByRole('meter', { name: 'Ímpeto' }).getAttribute('aria-valuemax')).toBe('4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gastar 2 · ação extra' }));
+    await waitFor(() => {
+      expect(ultimoPut(chamadas)).toMatchObject({ impeto: 1 });
+    });
+    cleanup();
+
+    await abrirDavi({ nivel: 7, caminho: null, impeto: 3 });
+    expect(screen.getByRole('meter', { name: 'Ímpeto' }).getAttribute('aria-valuemax')).toBe('3');
+    expect(screen.queryByRole('button', { name: 'Gastar 2 · ação extra' })).toBeNull();
+  });
+
   it('o seletor de dados grava o modo na ficha', async () => {
     const { chamadas } = await abrirDavi();
     fireEvent.click(screen.getByRole('button', { name: 'Dados físicos' }));

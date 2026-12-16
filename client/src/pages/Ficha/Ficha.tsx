@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import {
   gastarBarraEspecial,
+  gastarImpetoNaAcaoExtra,
   gastarImpetoNoAtributo,
   ErroDeRegra,
   nomeDaPericia,
@@ -274,6 +275,24 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
     });
   }
 
+  function gastarAcaoExtra() {
+    try {
+      gastarImpetoNaAcaoExtra(ficha);
+    } catch (e) {
+      if (e instanceof ErroDeRegra) {
+        falhar(e.message);
+        return;
+      }
+      throw e;
+    }
+    vivo.mudar((f) => gastarImpetoNaAcaoExtra(f));
+    avisos.show({
+      type: 'ok',
+      title: 'Ímpeto gasto',
+      text: 'Você faz uma ação importante extra nesta rodada.',
+    });
+  }
+
   const etiquetas = (
     <div className="row wrapx" style={{ gap: 6 }}>
       {caso && <Tag>{caso.nome}</Tag>}
@@ -415,6 +434,7 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
               }}
               aoSubirAtributo={subirAtributo}
               aoGastarEspecial={gastarEspecial}
+              aoGastarAcaoExtra={gastarAcaoExtra}
               aoMudarImpeto={(impeto) => {
                 vivo.mudar((f) => ({ ...f, impeto }));
               }}

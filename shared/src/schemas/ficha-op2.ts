@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { esquemaDado } from '../sistemas.ts';
 import { camposDaEstruturaDoItem, esquemaDadoDoItem, MAX_DADOS_DO_ITEM } from './itens.ts';
 import { NIVEL_MAXIMO } from './campanha.ts';
+import { caminhosDoPerfil, IDS_DOS_CAMINHOS_DE_PERFIL } from '../regras/op2/evolucao.ts';
 import { RITUAIS_OP2 } from '../regras/op2/paranormal.ts';
 import {
   IDS_DAS_PERICIAS_OP2,
@@ -107,7 +108,7 @@ export const esquemaFichaOp2 = z
     ajustePvPd: inteiro(-2, 2, 'O ajuste entre PV e PD').default(0),
     xp: inteiro(0, 99999, 'O XP').default(0),
     nex: inteiro(0, 10, 'O NEX').default(0),
-    /** Barra do perfil (Ímpeto, Plano ou Reflexo): 0 a 3 (ou 4 com caminho de nível alto). */
+    /** Barra do perfil (Ímpeto, Plano ou Reflexo): 0 a 3 (4 com Insistente no nível 7 ou Sentinela no 10). */
     impeto: inteiro(0, IMPETO_MAXIMO_TRANSBORDANTE, 'A barra de perfil'),
     /** O atributo que o Ímpeto (Executor) subiu nesta cena (gastando 3), ou nenhum. */
     impetoAtributo: z.enum(IDS_DOS_ATRIBUTOS_OP2).nullable(),
@@ -117,6 +118,14 @@ export const esquemaFichaOp2 = z
     aptidoes: z.array(esquemaAptidaoDaFicha).max(6).default([]),
     /** Escolheu a opção Especializar (uma vez, a partir do nível 3 — Cap. 5): a habilidade da ocupação melhora. */
     especializado: z.boolean().default(false),
+    /**
+     * O caminho de perfil (Cap. 5), escolhido com a opção Caminho no nível 4 e seguido nos níveis
+     * 7 e 10; nenhum até lá. As fichas de antes ficam sem caminho até o jogador escolher.
+     */
+    caminho: z
+      .enum(IDS_DOS_CAMINHOS_DE_PERFIL, { error: 'Esse caminho não existe.' })
+      .nullable()
+      .default(null),
     /** Marcas permanentes (casa, Cap. 7), pelo nome: "Mão trêmula", "Insônia"... */
     marcas: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
     /**
@@ -155,6 +164,13 @@ export const esquemaFichaOp2 = z
         code: 'custom',
         path: ['impetoAtributo'],
         message: 'Apenas o Executor (Ímpeto) sobe atributo gastando 3 espaços da barra.',
+      });
+    }
+    if (f.caminho !== null && !caminhosDoPerfil(f.perfil).some((c) => c.id === f.caminho)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['caminho'],
+        message: 'Esse caminho é de outro perfil.',
       });
     }
     if (new Set(f.rituais).size !== f.rituais.length) {

@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import type { PerfilOp2 } from '../../schemas/ficha-op2.ts';
 import { ErroDeRegra } from '../dados.ts';
+import type { CaminhoDePerfilId } from './evolucao.ts';
 import { fichaDoDavi } from './exemplos.ts';
 import { montarTeste } from './ficha.ts';
 import {
   custoEspecialDaBarra,
   gastarBarraEspecial,
+  gastarImpetoNaAcaoExtra,
   gastarImpetoNoAtributo,
   gastarImpetoNoTeste,
   maximoDaBarraDePerfil,
   registrarResultadoNoImpeto,
+  temAcaoExtraDoImpeto,
   temImpeto,
 } from './impeto.ts';
 import { aplicarModificador, GAMBIARRA } from './modificadores.ts';
@@ -93,15 +97,58 @@ describe('gastar Ímpeto', () => {
     const vigilante = { ...fichaDoDavi(), perfil: 'vigilante' as const, impeto: 3 };
     expect(erroDe(() => gastarImpetoNoAtributo(vigilante, 'fisico')).campo).toBe('impeto');
     expect(gastarBarraEspecial(vigilante).impeto).toBe(0);
+  });
+});
 
-    expect(maximoDaBarraDePerfil({ perfil: 'executor', nivel: 6 })).toBe(3);
-    expect(maximoDaBarraDePerfil({ perfil: 'executor', nivel: 7 })).toBe(4);
-    expect(maximoDaBarraDePerfil({ perfil: 'analista', nivel: 10 })).toBe(3);
-    expect(maximoDaBarraDePerfil({ perfil: 'vigilante', nivel: 9 })).toBe(3);
-    expect(maximoDaBarraDePerfil({ perfil: 'vigilante', nivel: 10 })).toBe(4);
-    expect(custoEspecialDaBarra({ perfil: 'vigilante', nivel: 9 })).toBe(3);
-    expect(custoEspecialDaBarra({ perfil: 'vigilante', nivel: 10 })).toBe(2);
-    expect(gastarBarraEspecial({ ...vigilante, nivel: 10, impeto: 2 }).impeto).toBe(0);
+describe('a barra de 4 vem do caminho, não do nível (Cap. 5)', () => {
+  const barra = (perfil: PerfilOp2, nivel: number, caminho: CaminhoDePerfilId | null) => ({
+    maximo: maximoDaBarraDePerfil({ perfil, nivel, caminho }),
+    especial: custoEspecialDaBarra({ perfil, nivel, caminho }),
+  });
+
+  it('sem caminho, a barra fica em 3 em qualquer nível', () => {
+    expect(barra('executor', 10, null)).toEqual({ maximo: 3, especial: 3 });
+    expect(barra('vigilante', 10, null)).toEqual({ maximo: 3, especial: 3 });
+    expect(barra('executor', 10, 'aniquilador')).toEqual({ maximo: 3, especial: 3 });
+    expect(barra('vigilante', 10, 'infiltrador')).toEqual({ maximo: 3, especial: 3 });
+  });
+
+  it('Insistente: Ímpeto transbordante no nível 7', () => {
+    expect(barra('executor', 6, 'insistente').maximo).toBe(3);
+    expect(barra('executor', 7, 'insistente').maximo).toBe(4);
+  });
+
+  it('Sentinela: Sempre um passo à frente no nível 10 (4 espaços, agir fora do turno por 2)', () => {
+    expect(barra('vigilante', 9, 'sentinela')).toEqual({ maximo: 3, especial: 3 });
+    expect(barra('vigilante', 10, 'sentinela')).toEqual({ maximo: 4, especial: 2 });
+    const sentinela = {
+      ...fichaDoDavi(),
+      perfil: 'vigilante' as const,
+      caminho: 'sentinela' as const,
+      nivel: 10,
+      impeto: 2,
+    };
+    expect(gastarBarraEspecial(sentinela).impeto).toBe(0);
+    expect(erroDe(() => gastarBarraEspecial({ ...sentinela, caminho: null })).message).toBe(
+      'Reflexo insuficiente: precisa de 3, tem 2.',
+    );
+  });
+
+  it('Insistente nível 7: gastar 2 de Ímpeto dá uma ação importante extra nesta rodada', () => {
+    const insistente = { ...fichaDoDavi(), caminho: 'insistente' as const, nivel: 7, impeto: 3 };
+    expect(temAcaoExtraDoImpeto(insistente)).toBe(true);
+    expect(gastarImpetoNaAcaoExtra(insistente).impeto).toBe(1);
+    expect(erroDe(() => gastarImpetoNaAcaoExtra({ ...insistente, impeto: 1 })).message).toBe(
+      'Ímpeto insuficiente: precisa de 2, tem 1.',
+    );
+    for (const sem of [
+      { ...insistente, nivel: 6 },
+      { ...insistente, caminho: 'aniquilador' as const },
+      { ...insistente, caminho: null },
+    ]) {
+      expect(temAcaoExtraDoImpeto(sem)).toBe(false);
+      expect(erroDe(() => gastarImpetoNaAcaoExtra(sem)).campo).toBe('impeto');
+    }
   });
 });
 

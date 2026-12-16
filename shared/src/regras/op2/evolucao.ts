@@ -96,8 +96,22 @@ export const TABELA_NIVEIS_OP2: readonly LimiteDeNivel[] = [
   },
 ];
 
+/** Os ids dos 9 caminhos de perfil, na ordem do livro: a ficha guarda um deles (ou nenhum). */
+export const IDS_DOS_CAMINHOS_DE_PERFIL = [
+  'insistente',
+  'aniquilador',
+  'tropa-de-choque',
+  'estrategista',
+  'comandante-de-campo',
+  'socorrista',
+  'sentinela',
+  'atirador-de-elite',
+  'infiltrador',
+] as const;
+export type CaminhoDePerfilId = (typeof IDS_DOS_CAMINHOS_DE_PERFIL)[number];
+
 export interface CaminhoDePerfil {
-  id: string;
+  id: CaminhoDePerfilId;
   perfil: PerfilOp2;
   nome: string;
   resumo: string;
@@ -337,6 +351,16 @@ export const CAMINHOS_DE_PERFIL_OP2: readonly CaminhoDePerfil[] = [
     ],
   },
 ];
+
+/** Os três caminhos de um perfil. */
+export const caminhosDoPerfil = (perfil: PerfilOp2): readonly CaminhoDePerfil[] =>
+  CAMINHOS_DE_PERFIL_OP2.filter((c) => c.perfil === perfil);
+
+/** O caminho segue com o personagem: dá a habilidade de cada nível 4, 7 e 10 já alcançado. */
+export const habilidadesDoCaminho = (id: CaminhoDePerfilId, nivel: number) =>
+  CAMINHOS_DE_PERFIL_OP2.filter((c) => c.id === id).flatMap((c) =>
+    c.habilidades.filter((h) => h.nivel <= nivel),
+  );
 
 export interface CaminhoParanormal {
   id: string;

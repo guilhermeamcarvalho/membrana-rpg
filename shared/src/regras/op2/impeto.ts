@@ -1,5 +1,5 @@
 // Barra de perfil de Ordem 2 · Livro de Regras da Mesa v1.2 (Cap. 1, pp. 7–8; Cap. 5, pp. 34–36):
-// - Executor: Ímpeto (falhar em teste de Físico enche 1; 1 = +d4 num teste, 3 = +1 passo em um atributo até o fim da cena; máx. 4 no nível 7 com Insistente).
+// - Executor: Ímpeto (falhar em teste de Físico enche 1; 1 = +d4 num teste, 3 = +1 passo em um atributo até o fim da cena; máx. 4 no nível 7 com Insistente, que também gasta 2 por uma ação importante extra).
 // - Analista: Plano (falhar em teste de Mente enche 1; 1 = +d4 num teste, 3 = revelar próxima informação de um ponto de interesse já investigado, sem teste e sem ação).
 // - Vigilante: Reflexo (ser atacado ou surpreendido enche 1; 1 = +d4 em esquiva, 3 = uma ação importante fora do seu turno; máx. 4 no nível 10 com Sentinela, ação fora do turno por 2).
 import {
@@ -62,15 +62,28 @@ const RECURSOS_POR_PERFIL: Record<PerfilOp2, RecursoDoPerfilInfo> = {
 export const recursoDoPerfil = (perfil: PerfilOp2): RecursoDoPerfilInfo =>
   RECURSOS_POR_PERFIL[perfil];
 
-export const maximoDaBarraDePerfil = (ficha: Pick<FichaOp2, 'perfil' | 'nivel'>): number => {
-  if (ficha.perfil === 'executor' && ficha.nivel >= 7) return IMPETO_MAXIMO_TRANSBORDANTE;
-  if (ficha.perfil === 'vigilante' && ficha.nivel >= 10) return IMPETO_MAXIMO_TRANSBORDANTE;
-  return IMPETO_MAXIMO;
-};
+type BarraDaFicha = Pick<FichaOp2, 'perfil' | 'nivel' | 'caminho'>;
 
-/** Custo do efeito grande da barra (3 espaços por padrão; Vigilante nível 10 com Sentinela paga 2). */
-export const custoEspecialDaBarra = (ficha: Pick<FichaOp2, 'perfil' | 'nivel'>): number =>
-  ficha.perfil === 'vigilante' && ficha.nivel >= 10 ? 2 : IMPETO_MAXIMO;
+/** Insistente, nível 7: Ímpeto transbordante (Cap. 5). */
+const transbordante = (f: BarraDaFicha) =>
+  f.perfil === 'executor' && f.caminho === 'insistente' && f.nivel >= 7;
+
+/** Sentinela, nível 10: Sempre um passo à frente (Cap. 5). */
+const passoAFrente = (f: BarraDaFicha) =>
+  f.perfil === 'vigilante' && f.caminho === 'sentinela' && f.nivel >= 10;
+
+/** A barra tem 3 espaços (Cap. 1); só os caminhos Insistente (nível 7) e Sentinela (10) dão 4. */
+export const maximoDaBarraDePerfil = (ficha: BarraDaFicha): number =>
+  transbordante(ficha) || passoAFrente(ficha) ? IMPETO_MAXIMO_TRANSBORDANTE : IMPETO_MAXIMO;
+
+/** Custo do efeito grande da barra (3 espaços; o Sentinela no nível 10 age fora do turno por 2). */
+export const custoEspecialDaBarra = (ficha: BarraDaFicha): number =>
+  passoAFrente(ficha) ? 2 : IMPETO_MAXIMO;
+
+/** Ímpeto transbordante: "gaste 2 espaços para fazer uma ação importante extra nesta rodada". */
+export const CUSTO_DA_ACAO_EXTRA = 2;
+
+export const temAcaoExtraDoImpeto = (ficha: BarraDaFicha): boolean => transbordante(ficha);
 
 /** Mantido para compatibilidade: indica se o perfil usa a barra (todos os 3 perfis usam). */
 export const temImpeto = (ficha: FichaOp2): boolean => ficha.perfil.length > 0;
@@ -133,10 +146,22 @@ export function gastarImpetoNoAtributo(ficha: FichaOp2, atributo: AtributoOp2): 
   return { ...comMod, impeto: ficha.impeto - IMPETO_MAXIMO, impetoAtributo: atributo };
 }
 
+/** Insistente nível 7: gasta 2 de Ímpeto por uma ação importante extra nesta rodada. */
+export function gastarImpetoNaAcaoExtra(ficha: FichaOp2): FichaOp2 {
+  if (!temAcaoExtraDoImpeto(ficha)) {
+    throw new ErroDeRegra(
+      'impeto',
+      'A ação extra por 2 de Ímpeto é do caminho Insistente, a partir do nível 7.',
+    );
+  }
+  exigirSaldo(ficha, CUSTO_DA_ACAO_EXTRA);
+  return { ...ficha, impeto: ficha.impeto - CUSTO_DA_ACAO_EXTRA };
+}
+
 /**
  * Gasta o efeito especial da barra para Analista (3 de Plano: revela a próxima informação de um
- * ponto de interesse já investigado) ou Vigilante (3 de Reflexo, ou 2 no nível 10: ação importante
- * fora do turno).
+ * ponto de interesse já investigado) ou Vigilante (3 de Reflexo, ou 2 com Sentinela no nível 10:
+ * ação importante fora do turno).
  */
 export function gastarBarraEspecial(ficha: FichaOp2): FichaOp2 {
   const info = recursoDoPerfil(ficha.perfil);
