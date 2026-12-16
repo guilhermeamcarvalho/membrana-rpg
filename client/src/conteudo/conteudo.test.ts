@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CAMINHOS_DE_PERFIL_OP2,
+  CAMINHOS_PARANORMAIS_OP2,
+  ELEMENTOS_OP2,
+  ITENS_AMALDICOADOS_OP2,
   OCUPACOES_OP2,
   PERFIS_INFO_OP2,
   PERICIAS_OP2,
+  PODERES_PARANORMAIS_OP2,
+  PRECO_DO_NEX_OP2,
+  RITUAIS_OP2,
   TABELA_FALHA_CRITICA,
+  TABELA_NIVEIS_OP2,
 } from '@membrana/shared';
 import { NOMES_DOS_ICONES } from '../ui/index.ts';
 import { SECOES, TEXTO_DE_BUSCA } from './index.ts';
@@ -142,6 +150,92 @@ describe('conteúdo do Arquivo', () => {
       ...OCUPACOES_OP2.map((o) => o.nome),
     ]);
     expect(titulos('falha-critica')).toEqual(TABELA_FALHA_CRITICA.map((l) => l.nome));
+  });
+
+  it('Evolução e Outro Lado segue o livro (Cap. 5 e 6) e os dados do shared', () => {
+    expect(titulos('evolucao-e-outro-lado')).toEqual([
+      'Experiência',
+      'Subir de nível',
+      'Caminhos do Executor',
+      'Caminhos do Analista',
+      'Caminhos do Vigilante',
+      'Transcender e NEX',
+      'Caminhos paranormais',
+      'Os elementos',
+      'Afinidade',
+      'Poderes paranormais',
+      'Criar poderes novos',
+      'Regras de rituais',
+      'Rituais de Conhecimento',
+      'Rituais de Energia',
+      'Rituais de Morte',
+      'Rituais de Sangue',
+      'Rituais de Medo e de qualquer elemento',
+      'Itens amaldiçoados',
+    ]);
+    const entrada = (titulo: string) => {
+      const e = secao('evolucao-e-outro-lado').entradas.find((x) => x.titulo === titulo);
+      if (!e) throw new Error(`sem a entrada ${titulo}`);
+      return e;
+    };
+    const tabela = (titulo: string) => {
+      const t = entrada(titulo).blocos.find((b) => b.tipo === 'tabela');
+      if (t?.tipo !== 'tabela') throw new Error(`sem tabela em ${titulo}`);
+      return t;
+    };
+    const texto = (titulo: string) => TEXTO_DE_BUSCA.get(entrada(titulo)) ?? '';
+    const tem = (titulo: string, nome: string) => {
+      expect(texto(titulo), `${titulo}: ${nome}`).toContain(normalizar(nome));
+    };
+
+    // A tabela de limites é a do shared, linha por linha.
+    expect(tabela('Subir de nível').linhas).toEqual(
+      TABELA_NIVEIS_OP2.map((n) => [
+        String(n.nivel),
+        n.xpParaSubir === null ? '—' : String(n.xpParaSubir),
+        n.periciaMaxima,
+        n.atributoMaximo,
+      ]),
+    );
+    for (const c of CAMINHOS_DE_PERFIL_OP2) {
+      const perfil = PERFIS_INFO_OP2.find((p) => p.id === c.perfil)?.nome ?? '';
+      tem(`Caminhos do ${perfil}`, c.nome);
+      for (const h of c.habilidades) tem(`Caminhos do ${perfil}`, h.nome);
+    }
+    for (const c of CAMINHOS_PARANORMAIS_OP2) {
+      tem('Caminhos paranormais', c.nome);
+      for (const p of c.passos) tem('Caminhos paranormais', p.nome);
+    }
+    for (const p of PRECO_DO_NEX_OP2) tem('Transcender e NEX', p.efeito);
+    expect(tabela('Os elementos').linhas.map((l) => l[0])).toEqual(
+      ELEMENTOS_OP2.map((e) => e.nome),
+    );
+    for (const p of PODERES_PARANORMAIS_OP2) tem('Poderes paranormais', p.nome);
+    const nomeDoElemento = (id: string) => ELEMENTOS_OP2.find((e) => e.id === id)?.nome ?? '';
+    for (const r of RITUAIS_OP2) {
+      const onde =
+        r.elemento === 'medo' || r.elemento === 'qualquer'
+          ? 'Rituais de Medo e de qualquer elemento'
+          : `Rituais de ${nomeDoElemento(r.elemento)}`;
+      tem(onde, r.nome);
+      tem(onde, r.uso);
+    }
+    for (const i of ITENS_AMALDICOADOS_OP2) tem('Itens amaldiçoados', i.nome);
+
+    // Nada da versão antiga, que não está no livro.
+    const tudo = secao('evolucao-e-outro-lado')
+      .entradas.map((e) => TEXTO_DE_BUSCA.get(e))
+      .join(' ');
+    for (const velho of [
+      'corpo de ferro',
+      'mente fria',
+      'trilha do',
+      'hemofagia',
+      'oculos de sigilos',
+      '1 xp por sessao',
+    ]) {
+      expect(tudo).not.toContain(velho);
+    }
   });
 
   it('a busca do Arquivo não acha mais item: os itens ficam no Escudo do mestre', () => {
