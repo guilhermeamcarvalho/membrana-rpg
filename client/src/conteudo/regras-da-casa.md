@@ -64,7 +64,7 @@ etiquetas: Perturbado; Esgotamento mental; Disciplina DT 7
 | 11  | Fechado            | Não pode ajudar nem receber ajuda                                           |
 | 12  | À beira do colapso | −1 passo em Disciplina                                                      |
 
-- **0 PD:** teste de **Disciplina DT 7** (+3 a cada teste anterior no mesmo caso). Se falhar, entra em **colapso mental**: o mestre assume o personagem até o fim da missão e ele retorna com uma **marca permanente (trauma)**. Na **2ª vez**, o personagem não retorna.
+- **0 PD:** quem chega a 0 PD, ou sofre dano mental já estando em 0, faz **Disciplina DT 7**, com **+3 por teste já feito**. Quem estava em 0 PD e recupera pelo menos 1 volta ao normal, e a **DT zera** (Cap. 4, Descanso). Se falhar, entra em **colapso mental**: o mestre assume o personagem até o fim da missão e ele retorna com uma **marca permanente (trauma)**. Na **2ª vez**, o personagem não retorna.
 
 ## Marcas permanentes (d6)
 

@@ -343,6 +343,31 @@ describe('conteúdo do Arquivo', () => {
     }
   });
 
+  it('os textos do Cap. 4: situações comuns e a DT do colapso que zera', () => {
+    const textoDaSecao = (id: string) =>
+      secao(id)
+        .entradas.map((e) => TEXTO_DE_BUSCA.get(e))
+        .join(' ');
+    const testes = textoDaSecao('testes-e-dados');
+    for (const trecho of [
+      'flanquear',
+      '+1 passo em luta',
+      'escuridao parcial',
+      '−1 passo em ataques e percepcao visual',
+      'escuridao total',
+      '−2 passos',
+      'so contra quem fez barulho',
+      'posicao elevada',
+      'contra quem esta embaixo',
+    ]) {
+      expect(testes, trecho).toContain(trecho);
+    }
+    const casa = textoDaSecao('regras-da-casa');
+    expect(casa).toContain('+3 por teste ja feito');
+    expect(casa).toContain('a dt zera');
+    expect(casa).not.toContain('no mesmo caso');
+  });
+
   it('a busca do Arquivo não acha mais item: os itens ficam no Escudo do mestre', () => {
     const achados = [...TEXTO_DE_BUSCA].filter(([, t]) => combina(t, 'jaqueta de couro'));
     expect(achados).toEqual([]);
