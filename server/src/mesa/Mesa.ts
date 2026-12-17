@@ -44,6 +44,7 @@ const REGISTRADOS: ReadonlySet<TipoDeEvento> = new Set([
   'item.used',
   'ritual.performed',
   'ritual.mishap',
+  'ritual.ended',
   'power.used',
   'session.started',
   'session.ended',

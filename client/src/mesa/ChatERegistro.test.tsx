@@ -462,6 +462,24 @@ describe('Registro (Acontecimentos)', () => {
         em: '2026-11-26T21:44:00.000Z',
         seq: 5,
       },
+      {
+        ...base,
+        ritualId: 'dissipar-ritual',
+        ritualNome: 'Dissipar ritual',
+        dissipar: [
+          { ritualNome: 'Localização', dissipado: true },
+          { ritualNome: 'Luz', dissipado: false },
+        ],
+        seq: 8,
+      },
+      {
+        type: 'ritual.ended',
+        ritualNome: 'Localização',
+        personagemNome: 'Bia',
+        motivo: 'sem-sustentar',
+        em: '2026-11-26T21:45:00.000Z',
+        seq: 9,
+      },
     ];
     render(
       <Registro eventos={eventos} papel="mestre" membros={MEMBROS} personagens={PERSONAGENS} />,
@@ -473,6 +491,10 @@ describe('Registro (Acontecimentos)', () => {
     expect(screen.getByText('teste 5')).toBeDefined();
     expect(screen.getByText('Disciplina 4: falhou, 5 de dano mental')).toBeDefined();
     expect(screen.getByText('Disciplina 11: passou')).toBeDefined();
+    expect(screen.getByText('Localização dissipado · Luz resistiu')).toBeDefined();
+    expect(screen.getByText(/acabou:/).textContent).toBe(
+      'Localização de Bia acabou: não foi sustentado na rodada.',
+    );
     expect(screen.getAllByText(/conjurou/).map((e) => e.textContent)).toContain(
       'Davi Rocha conjurou Cinerária · −3 PD (Sobrecarga)',
     );

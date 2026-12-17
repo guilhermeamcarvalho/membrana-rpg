@@ -8,6 +8,7 @@
 // DT 7, e a etiqueta conta os sucessos e as falhas; o mestre estabiliza pelo "⋯".
 // As condições (issue 237) ficam numa linha de etiquetas, com quanto falta na dica; o mestre aplica
 // pelo "Condições…" do ⋯. No assistido, o dano de fim de rodada espera o mestre logo abaixo do topo.
+// Logo abaixo, os rituais ativos (Cap. 6): sustentar, encerrar e a Disciplina de quem sofreu dano.
 // Fora do combate, a mesa é livre e o painel só mostra quem está nela e, sem jogadores, o convite.
 import { useState, type DragEvent } from 'react';
 import {
@@ -44,6 +45,7 @@ import {
   EtiquetaDaCondicao,
   ModalCondicoes,
 } from './CondicoesNoCombate.tsx';
+import { RituaisAtivosNoCombate } from '../RituaisAtivos.tsx';
 import { VidaNoCombate } from './VidaNoCombate.tsx';
 
 export interface OrdemDaRodadaProps {
@@ -322,6 +324,16 @@ export function OrdemDaRodada({
           <DanoDeFimDeRodadaPendente
             fila={combate.danoContinuo}
             enviar={(comando) => void cmdCombate(comando)}
+          />
+        )}
+
+        {enviar && (
+          <RituaisAtivosNoCombate
+            combate={combate}
+            mestre={mestre}
+            meuId={meuId}
+            meuPersonagemId={meuPersonagemId}
+            enviar={enviar}
           />
         )}
 

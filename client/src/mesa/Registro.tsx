@@ -5,6 +5,7 @@ import { useState } from 'react';
 import {
   fatiar,
   NOMES_DAS_REACOES,
+  TEXTO_DO_FIM,
   type EfeitoDaVida,
   type MudancaDeCondicao,
   nomeDaCondicao,
@@ -70,6 +71,7 @@ export type ItemDeAcontecimento = Extract<
       | 'item.used'
       | 'ritual.performed'
       | 'ritual.mishap'
+      | 'ritual.ended'
       | 'power.used'
       | 'combat.initiativesRolled'
       | 'audio.changed'
@@ -98,6 +100,7 @@ export function ehAcontecimento(evento: EventoDaMesa): evento is ItemDeAcontecim
     evento.type === 'item.used' ||
     evento.type === 'ritual.performed' ||
     evento.type === 'ritual.mishap' ||
+    evento.type === 'ritual.ended' ||
     evento.type === 'power.used' ||
     evento.type === 'combat.initiativesRolled' ||
     evento.type === 'audio.changed' ||
@@ -139,6 +142,7 @@ export function filtrarAcontecimentos(
           e.type === 'item.used' ||
           e.type === 'ritual.performed' ||
           e.type === 'ritual.mishap' ||
+          e.type === 'ritual.ended' ||
           e.type === 'power.used' ||
           e.type === 'combat.initiativesRolled' ||
           e.type === 'poi.lockChanged' ||
@@ -190,6 +194,7 @@ function iconeDo(tipo: ItemDeAcontecimento['type']): NomeDoIcone {
       return 'key';
     case 'ritual.performed':
     case 'ritual.mishap':
+    case 'ritual.ended':
     case 'power.used':
       return 'eye';
     case 'combat.initiativesRolled':
@@ -220,6 +225,7 @@ function categoriaDo(tipo: ItemDeAcontecimento['type']): string {
     case 'item.used':
     case 'ritual.performed':
     case 'ritual.mishap':
+    case 'ritual.ended':
     case 'power.used':
     case 'combat.initiativesRolled':
     case 'session.started':
@@ -251,6 +257,9 @@ export function detalheDoRitual(
   }
   if (item.cura !== undefined) partes.push(`${String(item.cura)} PV`);
   if (item.alvos?.length) partes.push(`em ${item.alvos.join(', ')}`);
+  for (const d of item.dissipar ?? []) {
+    partes.push(`${d.ritualNome} ${d.dissipado ? 'dissipado' : 'resistiu'}`);
+  }
   return partes.join(' · ');
 }
 
@@ -329,6 +338,7 @@ function horarioDoItem(item: ItemDeAcontecimento): string {
     item.type === 'portal.lockChanged' ||
     item.type === 'ritual.performed' ||
     item.type === 'ritual.mishap' ||
+    item.type === 'ritual.ended' ||
     item.type === 'power.used'
   )
     return horarioCurto(item.em);
@@ -405,6 +415,8 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
           case 'item.used':
             return tituloDoUso(item.uso).toLowerCase().includes(termo);
           case 'ritual.performed':
+            return `${item.personagemNome} ${item.ritualNome}`.toLowerCase().includes(termo);
+          case 'ritual.ended':
             return `${item.personagemNome} ${item.ritualNome}`.toLowerCase().includes(termo);
           case 'ritual.mishap':
             return `${item.personagemNome} ${item.ritualNome} ${item.texto}`
@@ -747,6 +759,16 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
                       <span className="small">
                         <b>{item.ritualNome}</b> de <b>{item.personagemNome}</b> saiu errado:{' '}
                         {item.texto}
+                      </span>
+                      {hora && <span className="registro-hora">{hora}</span>}
+                    </div>
+                  )}
+
+                  {item.type === 'ritual.ended' && (
+                    <div className="row between" style={{ gap: 8 }}>
+                      <span className="small">
+                        <b>{item.ritualNome}</b> de <b>{item.personagemNome}</b> acabou:{' '}
+                        {TEXTO_DO_FIM[item.motivo]}.
                       </span>
                       {hora && <span className="registro-hora">{hora}</span>}
                     </div>

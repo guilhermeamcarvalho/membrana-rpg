@@ -94,7 +94,7 @@ import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
 import { exigirCargaDaArma, gastarCargaDaArma } from './itens.ts';
 import { gastarAcaoDoTeste } from './turno.ts';
 
-const ehMestre = (ctx: Contexto) => podeConduzirMesa(ctx.quem, ctx.campanha);
+export const ehMestre = (ctx: Contexto) => podeConduzirMesa(ctx.quem, ctx.campanha);
 
 /** O que o personagem gasta na rolagem: o Ímpeto e as habilidades, como no `test.resolve`. */
 interface GastosDaRolagem {
@@ -715,12 +715,16 @@ export const tratadoresDeAtaque: Tratadores = {
     const daMira = mira.mirou ? marcarMira(ctx, atacante.id) : [];
     // O Disparo letal custa 1 PD (+1 com a Sobrecarga), pago ao declarar.
     const doDisparo = mira.disparoLetal
-      ? aplicarNaVida(ctx, atacante.id, 'pd', -custoDoDisparoLetal(mira.ficha), 'Disparo letal')
+      ? aplicarNaVida(ctx, atacante.id, 'pd', -custoDoDisparoLetal(mira.ficha), 'Disparo letal', {
+          custo: true,
+        })
       : [];
     // O poder do ataque (Toque do tempo) paga o PD dele ao declarar.
     const doPoder =
       custoDoPoder > 0
-        ? aplicarNaVida(ctx, atacante.id, 'pd', -custoDoPoder, `Poder: ${arma.nome}`)
+        ? aplicarNaVida(ctx, atacante.id, 'pd', -custoDoPoder, `Poder: ${arma.nome}`, {
+            custo: true,
+          })
         : [];
     const combate = ctx.estado.combate ?? inicio;
 
@@ -823,7 +827,9 @@ export const tratadoresDeAtaque: Tratadores = {
       }
       if (ataque.reacoes.length < 2) throw new Recusa(`${alvo.nome} está sem reação.`);
       const custo = custoDoPoderDoAlvo(ctx, alvo, 'pele-de-cicatriz');
-      doPoder.push(...aplicarNaVida(ctx, alvo.id, 'pd', -custo, 'Poder: Pele de cicatriz'));
+      doPoder.push(
+        ...aplicarNaVida(ctx, alvo.id, 'pd', -custo, 'Poder: Pele de cicatriz', { custo: true }),
+      );
       base = ctx.estado.combate ?? combate;
     }
     // A reação da rodada (Cap. 4, "Turno"): gasta, o alvo fica sem reação até a rodada virar.

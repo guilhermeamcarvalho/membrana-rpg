@@ -22,6 +22,7 @@ import type {
 import type { TipoDeAcaoDoItem } from './itens.ts';
 import type { Dado } from '../regras/dados.ts';
 import type { ElementoOp2 } from '../regras/op2/paranormal.ts';
+import type { FimDoRitual } from '../regras/op2/rituais-ativos.ts';
 import type {
   ArmaOp2,
   BonusDoGolpe,
@@ -850,6 +851,25 @@ const ritualCast = comando('ritual.cast', {
     .array(z.object({ participanteId: id, pv: z.int().min(1).max(15) }).strict())
     .max(ALIADOS_DA_TRANSFUSAO)
     .optional(),
+  /** Dissipar ritual no combate: os rituais ativos que ele tenta encerrar (ampliado, vários). */
+  dissipar: z
+    .array(id)
+    .min(1)
+    .max(ALVOS_DA_AREA, { error: `No máximo ${String(ALVOS_DA_AREA)} rituais.` })
+    .optional(),
+});
+/** Sustentar um ritual ativo (Cap. 6): a ação menor da rodada, na vez de quem conjurou. */
+const ritualSustain = comando('ritual.sustain', { ativoId: id });
+/** Encerrar um ritual ativo: quem conjurou, ou o mestre. */
+const ritualEnd = comando('ritual.end', { ativoId: id });
+/**
+ * A Disciplina de quem sofreu dano sustentando um ritual (DT 7 + metade do dano): com os dados do
+ * modal, ou, sem eles, o mestre diz se passou (rolado na mão).
+ */
+const ritualConcentrate = comando('ritual.concentrate', {
+  pedidoId: id,
+  dados: esquemaDadosInformados.optional(),
+  passou: z.boolean().optional(),
 });
 /**
  * Usar um poder paranormal (Cap. 6) pela mesa: paga o custo e aplica o que for regra. Pele de
@@ -1049,6 +1069,9 @@ export const esquemaComando = z.discriminatedUnion(
     combatOngoingDismiss,
     ritualCast,
     ritualMishap,
+    ritualSustain,
+    ritualEnd,
+    ritualConcentrate,
     powerUse,
     boardPing,
     groupRequestTest,
@@ -1531,6 +1554,37 @@ export interface RitualErrado {
   total: number;
 }
 
+/** Um ritual de cena ou sustentado em andamento no combate (Cap. 6, "Duração e sustentação"). */
+export interface RitualAtivo {
+  id: string;
+  ritualId: string;
+  ritualNome: string;
+  /** Quem conjurou. */
+  participanteId: string;
+  personagemId: string;
+  nome: string;
+  duracao: 'cena' | 'sustentada';
+  /** "máx. 3 rodadas". */
+  maxRodadas?: number;
+  desdeRodada: number;
+  /** A última rodada em que foi mantido; a do conjurar conta. */
+  sustentadoNaRodada: number;
+  /** O total do teste do ritual, contra o qual se dissipa; nulo se não houve teste (DT 10). */
+  total: number | null;
+  critico?: true;
+  /** Quem o ritual atingiu, para a lista. */
+  alvos?: string[];
+}
+
+/** A Disciplina devida por quem sofreu dano sustentando um ritual: DT 7 + metade do dano. */
+export interface PedidoDeSustentacao {
+  id: string;
+  participanteId: string;
+  nome: string;
+  dano: number;
+  dt: number;
+}
+
 /** Um ajuste de PV/PD que ainda pode ser desfeito: guarda como o participante estava. */
 export interface AjusteDaVidaNoCombate {
   id: string;
@@ -1568,6 +1622,10 @@ export interface EstadoDoCombate {
   area?: EfeitoEmArea | null;
   /** A falha crítica de um ritual, esperando o mestre escolher. Só o mestre recebe. */
   ritualErrado?: RitualErrado | null;
+  /** Os rituais de cena e sustentados em andamento (Cap. 6); acabam com o combate. */
+  rituaisAtivos?: RitualAtivo[];
+  /** Quem sofreu dano sustentando um ritual e deve a Disciplina (Cap. 6). */
+  sustentacao?: PedidoDeSustentacao[];
   /** O desfecho do último ataque, para o cartão do resultado; sai quando outro é declarado. */
   ultimoAtaque?: UltimoAtaque | null;
   /**
@@ -2149,6 +2207,16 @@ export type EventoDaMesaSemSeq =
       sobrecarga?: true;
       /** Ritual de Medo: a Disciplina DT 10 e o dano mental de quem falhou. */
       medo?: { total: number; passou: boolean; dano?: number };
+      /** Dissipar ritual: os rituais ativos que encerrou e os que resistiram. */
+      dissipar?: { ritualNome: string; dissipado: boolean }[];
+    }
+  /** Um ritual ativo acabou (Cap. 6): sem sustentar, no máximo de rodadas, por dano, dissipado. */
+  | {
+      type: 'ritual.ended';
+      ritualNome: string;
+      personagemNome: string;
+      motivo: FimDoRitual;
+      em: string;
     }
   /** O mestre escolheu o que saiu errado na falha crítica de um ritual (Cap. 6). */
   | {

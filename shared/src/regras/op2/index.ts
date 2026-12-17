@@ -18,6 +18,7 @@ export * from './efeitos-dos-rituais.ts';
 export * from './afinidade.ts';
 export * from './caminho-paranormal.ts';
 export * from './poderes.ts';
+export * from './rituais-ativos.ts';
 export * from './exemplos.ts';
 export * from './acoes-da-cena.ts';
 export * from './investigacao.ts';

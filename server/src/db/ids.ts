@@ -41,7 +41,11 @@ export type PrefixoDeId =
   /** Molde de área no mapa (issue 238). */
   | 'mld'
   /** Efeito em área no combate (issue 238). */
-  | 'are';
+  | 'are'
+  /** Ritual ativo no combate (Cap. 6). */
+  | 'rat'
+  /** Disciplina de quem sofreu dano sustentando um ritual (Cap. 6). */
+  | 'sus';
 
 export function novoId(prefixo: PrefixoDeId): string {
   return `${prefixo}_${gerar()}`;

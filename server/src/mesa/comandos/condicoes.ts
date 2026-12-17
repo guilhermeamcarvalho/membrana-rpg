@@ -24,6 +24,7 @@ import {
 import { novoId } from '../../db/ids.ts';
 import { aplicarNaVida, avancarTurno, exigirCombateAtivo, exigirMestre } from './combate.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
+import { fimDaRodadaDosRituais } from './rituais-ativos.ts';
 
 /** A automação do combate está ligada: as condições têm efeito, não são só etiquetas. */
 export const automacaoLigada = (combate: EstadoDoCombate | null | undefined) =>
@@ -214,6 +215,7 @@ export function passarAVez(ctx: Contexto, atual: EstadoDoCombate): EventoDaMesaS
   if (mudouRodada) {
     eventos.push({ type: 'combat.roundChanged', rodada: combate.rodada });
     eventos.push(...fimDaRodada(ctx, atual.rodada));
+    eventos.push(...fimDaRodadaDosRituais(ctx, atual.rodada));
   }
   eventos.push(...inicioDaVez(ctx));
   return eventos;

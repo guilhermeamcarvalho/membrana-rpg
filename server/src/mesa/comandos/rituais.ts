@@ -14,6 +14,8 @@
 // - Caminho paranormal (Cap. 5): Acelerar ritual sai como ação menor (uma vez por rodada), Poder
 //   do flagelo paga com PV, Ampliar ritual dobra os alvos, Mente sã ajuda na Disciplina do Medo e
 //   o Inabalável sofre 2 a menos no dano mental do Medo e do ritual errado.
+// - Duração (Cap. 6): os de cena e os sustentados conjurados no combate ficam ativos
+//   (rituais-ativos.ts). Dissipar ritual, no combate, escolhe os ativos e rola o teste contra eles.
 // Os outros rituais só pagam o custo: o efeito o mestre narra.
 import {
   DANO_MENTAL_DO_MEDO,
@@ -32,6 +34,7 @@ import {
   rolarExpressao,
   ATRIBUTO_DO_RITUAL,
   PERICIA_DO_RITUAL,
+  RITUAL_DISSIPAR,
   type AtributoOp2,
   type DadosInformados,
   type EfeitoDoRitual,
@@ -50,6 +53,7 @@ import { participanteDoPersonagem, penalidadesDe } from './condicoes.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
 import { resolverPersonagemId } from './investigar.ts';
 import { gastarAcaoImportante, gastarAcaoMenorDoRitual } from './turno.ts';
+import { ativarRitual, dissipar, rituaisADissipar } from './rituais-ativos.ts';
 
 function pelaRegra<T>(regra: () => T): T {
   try {
@@ -182,6 +186,19 @@ export const tratadoresDeRituais: Tratadores = {
     const efeito = efeitoDoRitual(ritual.id, conjuracao.ampliado);
     const conjurador = participanteDoPersonagem(ctx, personagemId);
     conferirAlvos(ctx, efeito, conjurador, ficha, cmd, conjuracao.medo, conjuracao.ampliarConduite);
+    // Dissipar ritual no combate: os rituais ativos escolhidos, e o teste contra eles.
+    if (cmd.dissipar && ritual.id !== RITUAL_DISSIPAR) {
+      throw new Recusa(`${ritual.nome} não encerra rituais.`);
+    }
+    if (cmd.dissipar && !conjurador) {
+      throw new Recusa('Dissipar um ritual ativo é no combate, com quem conjura nele.');
+    }
+    const aDissipar = cmd.dissipar
+      ? rituaisADissipar(ctx, cmd.dissipar, conjuracao.ampliado)
+      : null;
+    if (aDissipar && !cmd.dados) {
+      throw new Recusa('Role o teste do ritual (Emoção + Ocultismo) antes de conjurar.');
+    }
 
     // Conjurar é a ação importante (Cap. 4, "Ações"); acelerado, a menor; fora do combate, é livre.
     const saida: EventoDaMesaSemSeq[] = conjuracao.acelerado
@@ -193,7 +210,7 @@ export const tratadoresDeRituais: Tratadores = {
     // Os dois são calculados antes de gravar qualquer um: dado errado recusa sem gastar nada.
     let fichaAtual = ficha;
     let doRitual: TesteDaFicha | null = null;
-    if (efeito?.tipo === 'resistencia' && cmd.dados) {
+    if ((efeito?.tipo === 'resistencia' || aDissipar) && cmd.dados) {
       const dados = cmd.dados;
       const penalidades = penalidadesDe(ctx, conjurador, {
         periciaId: PERICIA_DO_RITUAL,
@@ -265,7 +282,7 @@ export const tratadoresDeRituais: Tratadores = {
     // Poder do flagelo: o custo sai do PV (2 por PD).
     const [recurso, valor] = custoPv > 0 ? (['pv', custoPv] as const) : (['pd', custo] as const);
     if (conjurador) {
-      saida.push(...aplicarNaVida(ctx, conjurador.id, recurso, -valor, origem));
+      saida.push(...aplicarNaVida(ctx, conjurador.id, recurso, -valor, origem, { custo: true }));
     } else {
       ctx.ajustarRecurso?.(personagemId, recurso, -valor);
       saida.push({
@@ -299,7 +316,8 @@ export const tratadoresDeRituais: Tratadores = {
 
     const alvos: string[] = [];
     let cura: number | null = null;
-    if (efeito?.tipo === 'resistencia' && teste && conjurador) {
+    let dissipados: { ritualNome: string; dissipado: boolean }[] | null = null;
+    if ((efeito?.tipo === 'resistencia' || aDissipar) && teste && conjurador) {
       const combate = exigirCombateAtivo(ctx);
       if (teste.falhaCritica) {
         // O mestre escolhe o que sai errado; o ritual não atinge os alvos.
@@ -315,7 +333,11 @@ export const tratadoresDeRituais: Tratadores = {
           },
         };
         saida.push({ type: 'combat.updated', combate: ctx.estado.combate });
-      } else if (cmd.alvos && cmd.alvos.length > 0) {
+      } else if (aDissipar) {
+        const r = dissipar(ctx, aDissipar, { total: teste.total, critico: teste.critico });
+        saida.push(...r.eventos);
+        dissipados = r.resultado;
+      } else if (efeito?.tipo === 'resistencia' && cmd.alvos && cmd.alvos.length > 0) {
         saida.push(...areaDoRitual(ctx, ritual, efeito, teste.dt, cmd.alvos));
         alvos.push(...cmd.alvos.map((a) => nomeDe(ctx, a.participanteId)));
       }
@@ -332,12 +354,18 @@ export const tratadoresDeRituais: Tratadores = {
     }
     if (efeito?.tipo === 'transfusao' && conjurador && cmd.transfusao?.length) {
       const soma = cmd.transfusao.reduce((t, a) => t + a.pv, 0);
-      saida.push(...aplicarNaVida(ctx, conjurador.id, 'pv', -soma, origem));
+      saida.push(...aplicarNaVida(ctx, conjurador.id, 'pv', -soma, origem, { custo: true }));
       for (const a of cmd.transfusao) {
         saida.push(...curar(ctx, a.participanteId, a.pv, origem));
         alvos.push(nomeDe(ctx, a.participanteId));
       }
       cura = soma;
+    }
+
+    // De cena ou sustentado, no combate: fica ativo (o que saiu errado, não).
+    if (conjurador && !teste?.falhaCritica) {
+      const lado = teste && { total: teste.total, critico: teste.critico };
+      saida.push(...ativarRitual(ctx, ritual, conjurador, personagemId, lado, alvos));
     }
 
     saida.push({
@@ -359,6 +387,7 @@ export const tratadoresDeRituais: Tratadores = {
       ...(cura !== null && { cura }),
       ...(conjuracao.sobrecarga && { sobrecarga: true as const }),
       ...(medo && { medo }),
+      ...(dissipados && { dissipar: dissipados }),
     });
     return saida;
   },

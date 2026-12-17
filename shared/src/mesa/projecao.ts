@@ -355,6 +355,9 @@ function combatParaJogador(
     ...(ultimo && { ultimoAtaque: ultimo }),
     // A área em andamento (issue 238): sem a DT (como no teste em grupo) e só com os alvos à vista.
     ...(combate.area && { area: areaParaJogador(combate.area, visiveis) }),
+    // Rituais são vistos (Cap. 6): os ativos e quem deve a Disciplina de sustentar vão a todos.
+    ...(combate.rituaisAtivos && { rituaisAtivos: combate.rituaisAtivos }),
+    ...(combate.sustentacao && { sustentacao: combate.sustentacao }),
     participantes: visiveis.map((p) => participanteParaJogador(quem, p)),
     turnoIndex,
   };
@@ -560,6 +563,7 @@ function projetarParaJogador(
     case 'session.ended':
     case 'item.used':
     case 'ritual.mishap':
+    case 'ritual.ended':
     case 'power.used':
       return [evento];
 
@@ -855,6 +859,7 @@ export function projetarRegistro(
       case 'item.used':
       case 'ritual.performed':
       case 'ritual.mishap':
+      case 'ritual.ended':
       case 'power.used':
       case 'combat.initiativesRolled':
         return true;

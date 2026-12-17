@@ -120,7 +120,7 @@ export const tratadoresDePoderes: Tratadores = {
     const pagar = (campo: 'pv' | 'pd', valor: number) => {
       if (valor <= 0) return;
       if (participante) {
-        saida.push(...aplicarNaVida(ctx, participante.id, campo, -valor, origem));
+        saida.push(...aplicarNaVida(ctx, participante.id, campo, -valor, origem, { custo: true }));
       } else {
         ctx.ajustarRecurso?.(personagemId, campo, -valor);
         saida.push({

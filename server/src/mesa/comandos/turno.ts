@@ -121,6 +121,16 @@ export function gastarAcaoImportante(
 }
 
 /**
+ * Uma ação menor que o app só confere a vez (sustentar um ritual, Cap. 6): no combate, na vez de
+ * quem age; fora dele, ou para o mestre, livre. Não conta as ações menores.
+ */
+export function exigirAVez(ctx: Contexto, personagemId: string | null | undefined): void {
+  if (situacao(ctx, peloPersonagem(personagemId)).tipo === 'esperando') {
+    throw new Recusa('Não é o seu turno. Espere a sua vez no combate.');
+  }
+}
+
+/**
  * Acelerar ritual (Conduíte 2, Cap. 5): o ritual sai como ação menor, uma vez por rodada. No
  * combate, só na sua vez, e não gasta a ação importante; fora dele, é livre.
  */

@@ -30,6 +30,7 @@ import {
 import { novoId } from '../../db/ids.ts';
 import { automacaoLigada, passarAVez } from './condicoes.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
+import { pedirSustentacao } from './rituais-ativos.ts';
 
 export function exigirMestre(ctx: Contexto) {
   if (!podeConduzirMesa(ctx.quem, ctx.campanha)) {
@@ -291,7 +292,7 @@ export function aplicarNaVida(
   campo: 'pv' | 'pd',
   delta: number,
   origem: string | null,
-  opcoes: OpcoesDoAjuste = {},
+  { custo = false, ...opcoes }: OpcoesDoAjuste & { custo?: boolean } = {},
 ): EventoDaMesaSemSeq[] {
   const atual = exigirCombateAtivo(ctx);
   const achado = atual.participantes.find((p) => p.id === participanteId);
@@ -312,7 +313,11 @@ export function aplicarNaVida(
       delta < 0 ? `${p.nome} já está com 0 ${nome}.` : `${p.nome} já está com o ${nome} máximo.`,
     );
   }
-  return gravarNaVida(ctx, participanteId, campo, r, origem);
+  const eventos = gravarNaVida(ctx, participanteId, campo, r, origem);
+  // Dano em quem sustenta um ritual (Cap. 6): Disciplina DT 7 + metade do dano. O que ele mesmo paga
+  // (o PD do ritual, o PV do Flagelador) não é dano.
+  if (delta < 0 && !custo) eventos.push(...pedirSustentacao(ctx, participanteId, -delta));
+  return eventos;
 }
 
 /**

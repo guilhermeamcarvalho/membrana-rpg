@@ -7,6 +7,8 @@
 // O ritual de Medo não pede kit e, depois, pede a Disciplina DT 10 (falhou: d6 de dano mental).
 // O caminho paranormal (Cap. 5) traz opções: Ampliar e Acelerar ritual (Conduíte) e pagar com PV
 // (Flagelador); o que o app não aplica aparece como lembrete no topo.
+// Dissipar ritual, no combate com rituais ativos, escolhe qual encerrar (ampliado, vários) e rola o
+// teste contra o total de quem conjurou (Cap. 6).
 import { useState } from 'react';
 import {
   ALVOS_DA_AREA,
@@ -16,6 +18,8 @@ import {
   ehLembrete,
   passosDoCaminhoParanormal,
   PV_POR_PD_DO_FLAGELO,
+  RITUAL_DISSIPAR,
+  textoDaDuracao,
   temMenteSa,
   temPassoParanormal,
   DT_DA_DISCIPLINA_DO_MEDO,
@@ -108,6 +112,8 @@ interface Escolha {
   /** Nulo: só o Medo pede rolagem (a Disciplina). */
   efeito: EfeitoDoRitual | null;
   medo: boolean;
+  /** Dissipar ritual no combate: escolhe os rituais ativos. */
+  dissipar?: true;
 }
 
 type Rolagem = 'ritual' | 'disciplina';
@@ -153,6 +159,7 @@ export function JanelaDeRituais({
   const [curado, setCurado] = useState<string>('');
   const [transfusao, setTransfusao] = useState<Record<string, string>>({});
   const [opcoes, setOpcoes] = useState<OpcoesDoCaminho>({});
+  const [aDissipar, setADissipar] = useState<string[]>([]);
   const rituais = ficha.rituais.flatMap((id) => {
     const r = ritualPorId(id);
     return r ? [r] : [];
@@ -198,6 +205,12 @@ export function JanelaDeRituais({
     const efeito = efeitoDoRitual(ritual.id, ampliado);
     setErro(null);
     setJaRolado({});
+    // Dissipar no combate com rituais ativos: escolhe qual encerrar, e o teste vai contra ele.
+    if (ritual.id === RITUAL_DISSIPAR && (ativo?.rituaisAtivos?.length ?? 0) > 0) {
+      setADissipar([]);
+      setEscolha({ ritual, ampliado, custo, ampliarConduite, efeito: null, medo, dissipar: true });
+      return;
+    }
     // Sem efeito na mesa, ou cura fora do combate: só paga (a cura sai rolada no registro); o Medo
     // ainda pede a Disciplina.
     if (!efeito || (!ativo && efeito.tipo !== 'resistencia')) {
@@ -216,7 +229,7 @@ export function JanelaDeRituais({
   function cancelarRolagem() {
     setRolando(null);
     // Sem alvos a escolher, volta para a lista.
-    if (!escolha?.efeito) setEscolha(null);
+    if (!escolha?.efeito && !escolha?.dissipar) setEscolha(null);
   }
 
   if (escolha && rolando === 'ritual') {
@@ -233,13 +246,21 @@ export function JanelaDeRituais({
     return (
       <ModalDaRolagem
         titulo={`${ficha.nome} · ${ritual.nome}`}
-        explicacao="Emoção + Ocultismo: o total é a DT de resistência de todos os alvos (+3 no sucesso crítico). Na falha crítica, o PD já foi e o mestre escolhe o que sai errado."
+        explicacao={
+          escolha.dissipar
+            ? 'Emoção + Ocultismo contra o total de quem conjurou (DT 10 se não houve teste): o maior vence, e o empate fica com quem conjurou. Na falha crítica, o PD já foi e o mestre escolhe o que sai errado.'
+            : 'Emoção + Ocultismo: o total é a DT de resistência de todos os alvos (+3 no sucesso crítico). Na falha crítica, o PD já foi e o mestre escolhe o que sai errado.'
+        }
         teste={teste}
         pedeFalhaCritica={false}
         enviando={enviando !== null}
         erro={erro}
         aoEnviar={(dados: DadosInformados) => {
-          const extra = { dados, ...(escolhidos.length > 0 && { alvos: escolhidos }) };
+          const extra = {
+            dados,
+            ...(escolhidos.length > 0 && { alvos: escolhidos }),
+            ...(escolha.dissipar && { dissipar: aDissipar }),
+          };
           if (medo) {
             setJaRolado(extra);
             setRolando('disciplina');
@@ -277,8 +298,27 @@ export function JanelaDeRituais({
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={escolha?.efeito ? escolha.ritual.nome : 'Rituais'}>
-      {escolha?.efeito ? (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={escolha?.efeito || escolha?.dissipar ? escolha.ritual.nome : 'Rituais'}
+    >
+      {escolha?.dissipar && ativo ? (
+        <AlvosDoDissipar
+          escolha={escolha}
+          combate={ativo}
+          marcados={aDissipar}
+          aoMudar={setADissipar}
+          enviando={enviando !== null}
+          aoVoltar={() => {
+            setEscolha(null);
+          }}
+          aoRolar={() => {
+            setErro(null);
+            setRolando('ritual');
+          }}
+        />
+      ) : escolha?.efeito ? (
         <AlvosDoRitual
           escolha={{ ...escolha, efeito: escolha.efeito }}
           noCombate={ativo !== null}
@@ -373,6 +413,71 @@ export function JanelaDeRituais({
         </div>
       )}
     </Modal>
+  );
+}
+
+/** Dissipar ritual: quais rituais ativos encerrar (um; ampliado, todos os da área). */
+function AlvosDoDissipar({
+  escolha,
+  combate,
+  marcados,
+  aoMudar,
+  enviando,
+  aoVoltar,
+  aoRolar,
+}: {
+  escolha: Escolha;
+  combate: EstadoDoCombate;
+  marcados: readonly string[];
+  aoMudar: (ids: string[]) => void;
+  enviando: boolean;
+  aoVoltar: () => void;
+  aoRolar: () => void;
+}) {
+  const limite = escolha.ampliado ? ALVOS_DA_AREA : 1;
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      <span className="small muted">
+        {escolha.ampliado
+          ? `${escolha.ritual.efeito} Ampliado: ${escolha.ritual.ampliado}`
+          : escolha.ritual.efeito}{' '}
+        · {escolha.custo}
+      </span>
+      <div className="col" style={{ gap: 4 }} role="group" aria-label="Rituais a dissipar">
+        <span className="small">
+          {escolha.ampliado ? 'Os rituais ativos na área:' : 'O ritual ativo a encerrar:'}
+        </span>
+        {(combate.rituaisAtivos ?? []).map((r) => {
+          const marcado = marcados.includes(r.id);
+          return (
+            <Checkbox
+              key={r.id}
+              label={`${r.ritualNome} (${r.nome}, ${textoDaDuracao(r)})`}
+              checked={marcado}
+              disabled={!marcado && marcados.length >= limite}
+              onChange={(e) => {
+                aoMudar(
+                  e.target.checked ? [...marcados, r.id] : marcados.filter((id) => id !== r.id),
+                );
+              }}
+            />
+          );
+        })}
+      </div>
+      <div className="row between">
+        <Button size="sm" variant="ghost" onClick={aoVoltar} disabled={enviando}>
+          Voltar
+        </Button>
+        <Button
+          size="sm"
+          variant="primary"
+          onClick={aoRolar}
+          disabled={enviando || marcados.length === 0}
+        >
+          Rolar o teste
+        </Button>
+      </div>
+    </div>
   );
 }
 

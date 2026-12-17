@@ -545,3 +545,71 @@ describe('caminho paranormal ao conjurar (Cap. 5)', () => {
     });
   });
 });
+
+describe('Dissipar ritual (Cap. 6)', () => {
+  const ATIVO = {
+    ritualNome: 'Localização',
+    participanteId: 'p_zumbi',
+    personagemId: 'chr_x',
+    nome: 'Zumbi',
+    duracao: 'sustentada' as const,
+    desdeRodada: 1,
+    sustentadoNaRodada: 1,
+    total: 8,
+  };
+  const COM_ATIVOS: EstadoDoCombate = {
+    ...NO_COMBATE,
+    rituaisAtivos: [
+      { ...ATIVO, id: 'rat_1', ritualId: 'localizacao' },
+      {
+        ...ATIVO,
+        id: 'rat_2',
+        ritualId: 'terceiro-olho',
+        ritualNome: 'Terceiro olho',
+        duracao: 'cena',
+      },
+    ],
+  };
+  const DAVI = { ...fichaDoDavi(), nex: 7, pd: 20, rituais: ['dissipar-ritual'] };
+
+  it('escolhe o ritual ativo (um só), rola o teste e a Disciplina do Medo, e manda', async () => {
+    const { enviar } = abrirNoCombate(DAVI, COM_ATIVOS);
+    fireEvent.click(screen.getByRole('button', { name: 'Conjurar Dissipar ritual' }));
+    expect(screen.getByRole('button', { name: 'Rolar o teste' })).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByLabelText('Localização (Zumbi, sustentada)'));
+    expect(screen.getByLabelText('Terceiro olho (Zumbi, até o fim da cena)')).toHaveProperty(
+      'disabled',
+      true,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Rolar o teste' }));
+    expect(screen.getByText(/contra o total de quem conjurou/)).toBeTruthy();
+    informarTodos('3');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+    informarTodos('5');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalled();
+    });
+    expect(enviar.mock.calls[0]?.[0]).toMatchObject({
+      type: 'ritual.cast',
+      ritualId: 'dissipar-ritual',
+      dados: { valores: [3, 3] },
+      disciplina: { valores: [5, 5] },
+      dissipar: ['rat_1'],
+    });
+  });
+
+  it('ampliado, vários de uma vez; sem rituais ativos, só a Disciplina', () => {
+    abrirNoCombate(DAVI, COM_ATIVOS);
+    fireEvent.click(screen.getByRole('button', { name: 'Conjurar Dissipar ritual ampliado' }));
+    fireEvent.click(screen.getByLabelText('Localização (Zumbi, sustentada)'));
+    expect(screen.getByLabelText('Terceiro olho (Zumbi, até o fim da cena)')).toHaveProperty(
+      'disabled',
+      false,
+    );
+    cleanup();
+    abrirNoCombate(DAVI);
+    fireEvent.click(screen.getByRole('button', { name: 'Conjurar Dissipar ritual' }));
+    expect(screen.getByText(/Ritual de Medo: o conjurador é o componente/)).toBeTruthy();
+  });
+});
