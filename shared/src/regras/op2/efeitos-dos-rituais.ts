@@ -4,6 +4,9 @@
 //   evita o efeito ou sofre só metade do dano. Sucesso crítico: a DT sobe +3. Proteção não reduz
 //   rituais (Cap. 3).
 // - Cura: rituais em você ou em aliados que aceitam não pedem teste.
+// - Bônus: os de cena que mexem em arma, proteção ou passos (Arma atroz, Amaldiçoar arma e
+//   tecnologia, Ódio incontrolável, Armadura de sangue, Desacelerar impacto). No combate, ficam
+//   ativos com o alvo (e a arma) e valem enquanto durarem (bonus-dos-rituais.ts).
 // Os rituais que não estão aqui não mexem em números da mesa: o efeito o mestre narra.
 import type { PericiaOp2 } from './pericias.ts';
 import type { ElementoOp2 } from './paranormal.ts';
@@ -41,7 +44,25 @@ export interface RitualDeTransfusao {
   maximo: number;
 }
 
-export type EfeitoDoRitual = RitualDeResistencia | RitualDeCura | RitualDeTransfusao;
+/**
+ * Um ritual que dá bônus enquanto dura: na arma de alguém (toque), em alguém (você ou um aliado que
+ * aceite) ou em quem conjura (pessoal). Os números saem de `bonus-dos-rituais.ts`.
+ */
+export interface RitualDeBonus {
+  tipo: 'bonus';
+  alvo: 'arma' | 'aliado' | 'pessoal';
+  /** A arma que o ritual aceita: de corpo a corpo, qualquer uma (não desarmado) ou de tiro. */
+  arma?: 'corpo' | 'qualquer' | 'distancia';
+  /** Pede o elemento ao conjurar (Amaldiçoar arma: o elemento escolhido ao aprender). */
+  elemento?: true;
+  /** A arma pode ficar de fora: o ritual vai num aparelho, e o mestre narra. */
+  semArma?: true;
+  /** O que o app não faz sozinho e o mestre precisa saber. */
+  aviso?: string;
+}
+
+export type EfeitoDoRitual =
+  RitualDeResistencia | RitualDeCura | RitualDeTransfusao | RitualDeBonus;
 
 interface FormasDoEfeito {
   normal: EfeitoDoRitual | null;
@@ -52,6 +73,7 @@ interface FormasDoEfeito {
 function ampliar(normal: RitualDeResistencia, muda?: Partial<RitualDeResistencia>): FormasDoEfeito;
 function ampliar(normal: RitualDeCura, muda: Partial<RitualDeCura>): FormasDoEfeito;
 function ampliar(normal: RitualDeTransfusao, muda: Partial<RitualDeTransfusao>): FormasDoEfeito;
+function ampliar(normal: RitualDeBonus, muda?: Partial<RitualDeBonus>): FormasDoEfeito;
 function ampliar(normal: EfeitoDoRitual, muda: Partial<EfeitoDoRitual> = {}): FormasDoEfeito {
   return { normal, ampliado: { ...normal, ...muda } as EfeitoDoRitual };
 }
@@ -106,6 +128,14 @@ const EFEITOS: Readonly<Record<string, FormasDoEfeito>> = {
     },
     { alvos: null },
   ),
+  'amaldicoar-tecnologia': ampliar({
+    tipo: 'bonus',
+    alvo: 'arma',
+    arma: 'distancia',
+    semArma: true,
+    aviso:
+      'Na arma: +1 de dano e não gasta carga na cena. Num aparelho (Aprimorado, +d6) ou em duas melhorias (ampliado), o mestre narra.',
+  }),
   'chamas-do-caos': ampliar(
     {
       tipo: 'resistencia',
@@ -140,6 +170,12 @@ const EFEITOS: Readonly<Record<string, FormasDoEfeito>> = {
     },
     ampliado: DECADENCIA,
   },
+  'desacelerar-impacto': ampliar({
+    tipo: 'bonus',
+    alvo: 'aliado',
+    aviso:
+      'A proteção sobe +2 contra golpes e tiros (não contra rituais, fogo ou queda). Ampliado, o dano de queda o mestre narra.',
+  }),
   'ancora-temporal': ampliar(
     {
       tipo: 'resistencia',
@@ -152,6 +188,13 @@ const EFEITOS: Readonly<Record<string, FormasDoEfeito>> = {
     { condicao: 'lento' },
   ),
   // Sangue
+  'arma-atroz': ampliar({ tipo: 'bonus', alvo: 'arma', arma: 'corpo' }),
+  'armadura-de-sangue': ampliar({ tipo: 'bonus', alvo: 'pessoal' }),
+  'odio-incontrolavel': ampliar({
+    tipo: 'bonus',
+    alvo: 'aliado',
+    aviso: 'Não consegue recuar de uma luta: o mestre lembra.',
+  }),
   'transfusao-vital': ampliar({ tipo: 'transfusao', maximo: 10 }, { maximo: 15 }),
   descarnar: ampliar(
     {
@@ -179,6 +222,14 @@ const EFEITOS: Readonly<Record<string, FormasDoEfeito>> = {
     },
     { alvos: 2 },
   ),
+  // Qualquer elemento
+  'amaldicoar-arma': ampliar({
+    tipo: 'bonus',
+    alvo: 'arma',
+    arma: 'qualquer',
+    elemento: true,
+    aviso: 'Ampliado, dura até o próximo interlúdio: fora do combate, o mestre lembra.',
+  }),
 };
 
 /** O efeito do ritual na forma pedida, ou nulo quando o mestre narra. */

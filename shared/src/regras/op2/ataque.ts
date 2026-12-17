@@ -250,15 +250,21 @@ export interface DadoDeDano {
 }
 
 /**
- * Os dados de dano que o ataque pode pedir, nesta ordem: o d6 da Arma Precisa (só no crítico) e o
- * d6 do Disparo letal. Os pedidos de fato saem de `dadosDeDanoPedidos`.
+ * Os dados de dano que o ataque pode pedir, nesta ordem: os d6 do poder, o d6 da Arma Precisa (só
+ * no crítico), o do Disparo letal, o da Fúria rubra e os dos rituais ativos (`extras`). Os pedidos
+ * de fato saem de `dadosDeDanoPedidos`.
  */
 export function dadosDeDanoDoAtaque(
   arma: Pick<ArmaOp2, 'precisa' | 'd6DoPoder'> & { nome?: string },
   {
     disparoLetal = false,
     furiaRubra = false,
-  }: { disparoLetal?: boolean; furiaRubra?: boolean | undefined } = {},
+    extras = [],
+  }: {
+    disparoLetal?: boolean;
+    furiaRubra?: boolean | undefined;
+    extras?: readonly DadoDeDano[];
+  } = {},
 ): DadoDeDano[] {
   return [
     ...Array.from({ length: arma.d6DoPoder ?? 0 }, () => ({
@@ -269,6 +275,7 @@ export function dadosDeDanoDoAtaque(
     ...(disparoLetal ? [{ tipo: 'd6', origem: 'Disparo letal' } as const] : []),
     // Fúria rubra (Sangue II, Cap. 6): +d6 de dano em todo ataque até o fim da cena.
     ...(furiaRubra ? [{ tipo: 'd6', origem: 'Fúria rubra' } as const] : []),
+    ...extras,
   ];
 }
 
@@ -286,17 +293,21 @@ export interface BonusDoGolpe {
 }
 
 /**
- * Os bônus de dano do golpe: os dados de dano rolados (Arma Precisa, Disparo letal) e o +1 da
- * Mira de elite, quando mirou.
+ * Os bônus de dano do golpe: os dados de dano rolados (Arma Precisa, Disparo letal, rituais), o +1
+ * da Mira de elite, quando mirou, e os fixos dos rituais ativos (Arma atroz, Ódio incontrolável).
  */
 export function bonusDoGolpe(
   dados: readonly DadoDeDano[],
   valores: readonly number[],
-  { miraDeElite = false }: { miraDeElite?: boolean } = {},
+  {
+    miraDeElite = false,
+    fixos = [],
+  }: { miraDeElite?: boolean; fixos?: readonly BonusDoGolpe[] } = {},
 ): BonusDoGolpe[] {
   return [
     ...dados.map((d, i) => ({ origem: d.origem, valor: valores[i] ?? 0 })),
     ...(miraDeElite ? [{ origem: 'Mira de elite', valor: 1 }] : []),
+    ...fixos,
   ];
 }
 
@@ -548,6 +559,10 @@ export interface EntradaDoAtaque {
   automatico?: boolean;
   /** Os bônus de dano do golpe de quem ataca (`bonusDoGolpe`); os de crítico só valem nele. */
   bonusDoGolpe?: readonly BonusDoGolpe[];
+  /** Revidar: os bônus de dano do golpe de quem revida (Fúria rubra, rituais ativos). */
+  bonusDoRevide?: readonly BonusDoGolpe[];
+  /** Revidar: quem ataca é fraco ao elemento da arma de quem revida (afinidade, Cap. 6). */
+  fracoNoRevide?: boolean;
 }
 
 export interface ResolucaoDoAtaque {
@@ -653,12 +668,18 @@ function resolverComDano(e: EntradaDoAtaque): ResolucaoDoAtaque {
     }
     // A defesa venceu (também no empate): na esquiva, ninguém sofre; no revide, ela fere.
     if (e.reacao === 'revidar') {
-      const calculo = calcular(e.defesa, e.armaDoDefensor ?? DESARMADO, {
-        metade: false,
-        bonusDano: 0,
-        protecao: e.protecaoDoAtacante ?? 0,
-        fracoAoElemento: false,
-      });
+      const calculo = calcular(
+        e.defesa,
+        e.armaDoDefensor ?? DESARMADO,
+        {
+          metade: false,
+          bonusDano: 0,
+          protecao: e.protecaoDoAtacante ?? 0,
+          fracoAoElemento: e.fracoNoRevide ?? false,
+        },
+        false,
+        e.bonusDoRevide ?? [],
+      );
       return { acertou: false, sofre: 'atacante', dt: null, calculo, dano: calculo.total };
     }
     return { acertou: false, sofre: null, dt: null, calculo: null, dano: 0 };

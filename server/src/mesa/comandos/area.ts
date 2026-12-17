@@ -13,6 +13,7 @@ import {
   comCondicao,
   danoDoInabalavel,
   fracoPelaAfinidade,
+  protecaoDosRituais,
   type ElementoOp2,
   ErroDeRegra,
   podeConduzirMesa,
@@ -76,7 +77,10 @@ function danoDoAlvo(
   const dano = calcularDano({
     base: area.dano.total,
     metade: passou && !alvo.fraco,
-    protecao: area.protecao ? (p.protecao ?? 0) : 0,
+    // A Armadura de sangue soma a qualquer proteção; o Desacelerar impacto é só contra golpes e tiros.
+    protecao: area.protecao
+      ? (p.protecao ?? 0) + protecaoDosRituais(combate.rituaisAtivos, p.id, { golpe: false })
+      : 0,
     fracoAoElemento: alvo.fraco && !passou,
   });
   // Inabalável (Intuitivo 3): o dano de rituais cai 2, depois de tudo.

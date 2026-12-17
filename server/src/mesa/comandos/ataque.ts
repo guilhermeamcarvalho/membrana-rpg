@@ -20,7 +20,12 @@
 //     agir; `combat.stabilize` é o mestre marcando a Medicina DT 10 de um aliado.
 import {
   type ArmaOp2,
+  armaDoRevide,
+  bonusDeDanoDosRituais,
+  type BonusDoGolpe,
   bonusDoGolpe,
+  type DadoDeDano,
+  protecaoDosRituais,
   custoDoDisparoLetal,
   fracoPelaAfinidade,
   dadosDeDanoDoAtaque,
@@ -375,9 +380,61 @@ function marcarMira(ctx: Contexto, atacanteId: string): EventoDaMesaSemSeq[] {
   return [{ type: 'combat.updated', combate: atualizado }];
 }
 
-/** A arma com que o alvo revida: a primeira de corpo a corpo da ficha, ou desarmado. */
-const armaDoRevide = (p: ParticipanteDoCombate) =>
-  p.armas?.find((a) => a.alcance === 'corpo' && a.nome !== DESARMADO.nome) ?? DESARMADO;
+/** Confere os dados de dano que vieram com o teste: um por dado pedido, de 1 a 6. */
+function conferirDadosDeDano(
+  pedidos: readonly DadoDeDano[],
+  valores: readonly number[],
+  semDano = 'Este ataque não rola dado de dano.',
+) {
+  if (
+    valores.length !== pedidos.length ||
+    valores.some((v) => !Number.isInteger(v) || v < 1 || v > 6)
+  ) {
+    const quais = pedidos.map((d) => d.origem).join(' e ');
+    throw new Recusa(
+      pedidos.length > 0 ? `Role também o d6 de dano (${quais}), de 1 a 6.` : semDano,
+    );
+  }
+}
+
+/** O revide de quem defende (Cap. 4): os bônus de dano da arma dele e se quem ataca é fraco. */
+export interface RevideDoDefensor {
+  bonus: BonusDoGolpe[];
+  fraco: boolean;
+  /** Arma atroz na arma do revide, com sucesso crítico: quem ataca fica Sangrando. */
+  sangra: boolean;
+}
+
+/**
+ * O revide com os dados de dano conferidos: os da arma de quem revida, como num ataque (a Arma
+ * Precisa no crítico, a Fúria rubra) e os dos rituais ativos nela e nele (Cap. 6).
+ */
+function revideDe(
+  ctx: Contexto,
+  combate: EstadoDoCombate,
+  defensor: ParticipanteDoCombate,
+  atacante: ParticipanteDoCombate,
+  dados: DadosInformados,
+  critico: boolean,
+): RevideDoDefensor {
+  const comFicha = comVidaDaFicha(ctx, defensor);
+  const arma = armaDoRevide(comFicha);
+  const doRitual = bonusDeDanoDosRituais(combate.rituaisAtivos, defensor.id, arma);
+  const pedidos = dadosDeDanoPedidos(
+    dadosDeDanoDoAtaque(arma, { furiaRubra: defensor.furiaRubra === true, extras: doRitual.dados }),
+    critico,
+  );
+  const valores = dados.dano ?? [];
+  conferirDadosDeDano(pedidos, valores);
+  const afinidade = comVidaDaFicha(ctx, atacante).afinidade;
+  return {
+    bonus: bonusDoGolpe(pedidos, valores, { fixos: doRitual.fixos }),
+    fraco:
+      fracoPelaAfinidade(afinidade, arma.elemento ?? comFicha.ficha?.elemento) ||
+      fracoPelaAfinidade(afinidade, doRitual.elemento),
+    sangra: doRitual.sangraNoCritico,
+  };
+}
 
 /** Aplica o dano no PV de quem sofre; se não der (sem PV no combate, já em 0), não aplica. */
 function aplicarDano(
@@ -408,6 +465,7 @@ function resolver(
     gastos: GastosDaRolagem;
     dados: DadosInformados;
     penalidades: PenalidadeDeCondicao[];
+    revide?: RevideDoDefensor | undefined;
   } | null = null,
 ): EventoDaMesaSemSeq[] {
   const atacante = comVidaDaFicha(ctx, participante(combate, ataque.atacanteId));
@@ -489,10 +547,17 @@ function resolver(
     patrulhaDoAlvo: alvo.patrulha ?? false,
     bonusDoGolpe: ataque.bonusDoGolpe ?? [],
     protecaoDoDefensor: alvo.protecao ?? 0,
-    protecaoDoPoder: ataque.peleDeCicatriz ? PROTECAO_DA_PELE_DE_CICATRIZ : 0,
+    // Pele de cicatriz e os rituais ativos (Armadura de sangue, Desacelerar impacto) somam.
+    protecaoDoPoder:
+      (ataque.peleDeCicatriz ? PROTECAO_DA_PELE_DE_CICATRIZ : 0) +
+      protecaoDosRituais(combate.rituaisAtivos, alvo.id, { golpe: true }),
     escudoDoDefensor: alvo.escudo ?? false,
-    protecaoDoAtacante: atacante.protecao ?? 0,
+    protecaoDoAtacante:
+      (atacante.protecao ?? 0) +
+      protecaoDosRituais(combate.rituaisAtivos, atacante.id, { golpe: true }),
     automatico: ataque.automatico ?? false,
+    bonusDoRevide: defesaPedida?.revide?.bonus ?? [],
+    fracoNoRevide: defesaPedida?.revide?.fraco ?? false,
   });
   // A execução: acertar quem morria, com golpe corpo a corpo ou à queima-roupa, mata na hora.
   const execucao =
@@ -502,6 +567,15 @@ function resolver(
   // O dano não letal é o do golpe de quem ataca: o revide do alvo fere normalmente.
   const naoLetal = (ataque.naoLetal ?? false) && r.sofre === 'alvo';
   const sofreId = r.sofre === 'alvo' ? alvo.id : r.sofre === 'atacante' ? atacante.id : null;
+  // Arma atroz (Cap. 6): o sucesso crítico com a arma deixa quem sofre Sangrando.
+  const sangra =
+    (r.sofre === 'alvo' &&
+      !sonifero &&
+      ataque.sangraNoCritico === true &&
+      a.rolagem.veredito === 'critico') ||
+    (r.sofre === 'atacante' &&
+      defesaPedida?.revide?.sangra === true &&
+      defesa?.veredito === 'critico');
   const sofreNome = r.sofre === 'alvo' ? alvo.nome : r.sofre === 'atacante' ? atacante.nome : null;
   const resolucao = {
     reacao,
@@ -515,6 +589,7 @@ function resolver(
     ...(ataque.automatico && { automatico: true }),
     ...(execucao && { execucao: true }),
     ...(naoLetal && { naoLetal: true }),
+    ...(sangra && { sangrando: true }),
   };
 
   const automatico = (combate.modoAutomacao ?? 'assistido') === 'automatico';
@@ -539,6 +614,12 @@ function resolver(
       : { ...base, estado: temDano ? 'esperando' : 'sem-dano' };
   ctx.estado.combate = {
     ...combate,
+    ...(sangra &&
+      sofreId && {
+        participantes: combate.participantes.map((p) =>
+          p.id === sofreId ? comCondicao(p, 'sangrando', combate.rodada) : p,
+        ),
+      }),
     ataque: esperando ? { ...ataque, fase: 'resolvido', resolucao } : null,
     ultimoAtaque: ultimo,
   };
@@ -654,6 +735,8 @@ export const tratadoresDeAtaque: Tratadores = {
     conferirGastos(ctx, atacante, periciaDoAtaque, gastos);
     const mira = conferirMira(ctx, inicio, atacante, arma, cmd);
     const custoDoPoder = conferirPoderDaArma(ctx, atacante, arma);
+    // Os rituais ativos na arma e em quem ataca (Cap. 6): dados e bônus de dano, o elemento.
+    const doRitual = bonusDeDanoDosRituais(inicio.rituaisAtivos, atacante.id, arma);
     // As condições de quem ataca e o alvo Caído sob tiro tiram passos (#237).
     conferirIgnorar(ctx, cmd.ignorarCondicoes);
     const penalidades = [
@@ -683,27 +766,20 @@ export const tratadoresDeAtaque: Tratadores = {
       dadosDeDanoDoAtaque(arma, {
         disparoLetal: mira.disparoLetal,
         furiaRubra: atacante.furiaRubra === true,
+        extras: doRitual.dados,
       }),
       critico,
     );
     const valoresDoDano = dados.dano ?? [];
-    if (
-      valoresDoDano.length !== dadosDeDano.length ||
-      valoresDoDano.some((v) => !Number.isInteger(v) || v < 1 || v > 6)
-    ) {
-      const quais = dadosDeDano.map((d) => d.origem).join(' e ');
-      throw new Recusa(
-        dadosDeDano.length > 0
-          ? `Role também o d6 de dano (${quais}), de 1 a 6.`
-          : 'Este ataque não rola dado de dano.',
-      );
-    }
+    conferirDadosDeDano(dadosDeDano, valoresDoDano);
     const doGolpe = bonusDoGolpe(dadosDeDano, valoresDoDano, {
       miraDeElite: mira.mirou && temMiraDeElite(mira.ficha),
+      fixos: doRitual.fixos,
     });
     // A arma que gasta carga (Rajada) precisa de carga; ela sai no fim, quando nada mais recusa.
+    // Amaldiçoar tecnologia: a arma não fica sem munição na cena.
     const cargaDe =
-      arma.consomeCarga && arma.itemId && atacante.personagemId
+      arma.consomeCarga && arma.itemId && atacante.personagemId && !doRitual.semCarga
         ? { personagemId: atacante.personagemId, itemId: arma.itemId }
         : null;
     if (cargaDe) exigirCargaDaArma(ctx, cargaDe.personagemId, cargaDe.itemId);
@@ -742,9 +818,11 @@ export const tratadoresDeAtaque: Tratadores = {
       metade: alcance?.metade ?? false,
       bonusDano: cmd.bonusDano ?? 0,
       // Fraco pela afinidade (Cap. 6): o elemento da arma ou da criatura vence o do alvo.
+      // Amaldiçoar arma: o elemento da maldição também conta.
       fracoAoElemento:
         (cmd.fracoAoElemento ?? false) ||
-        fracoPelaAfinidade(alvo.afinidade, arma.elemento ?? atacante.ficha?.elemento),
+        fracoPelaAfinidade(alvo.afinidade, arma.elemento ?? atacante.ficha?.elemento) ||
+        fracoPelaAfinidade(alvo.afinidade, doRitual.elemento),
       cobertura: cmd.cobertura ?? false,
       reacoes: reacoesPossiveis({
         aDistancia: ehADistancia(arma),
@@ -762,6 +840,7 @@ export const tratadoresDeAtaque: Tratadores = {
       ...(cmd.naoLetal && { naoLetal: true }),
       ...(mira.mirou && { mirou: true }),
       ...(doGolpe.length > 0 && { bonusDoGolpe: doGolpe }),
+      ...(doRitual.sangraNoCritico && { sangraNoCritico: true }),
       fase: 'reacao',
     };
     const carga = () =>
@@ -803,13 +882,23 @@ export const tratadoresDeAtaque: Tratadores = {
           ...penalidadesDaArmaNaReacao(comVidaDaFicha(ctx, alvo), cmd.reacao, cmd.ignorarCondicoes),
         ]
       : [];
-    const defesa = periciaDaDefesa
-      ? {
-          gastos,
-          dados: conferirDados(ctx, alvo, periciaDaDefesa, gastos, cmd.dados, penalidades),
-          penalidades,
-        }
-      : null;
+    let defesa: Parameters<typeof resolver>[4] = null;
+    if (periciaDaDefesa) {
+      const { dados, critico } = conferirDadosDoTeste(
+        ctx,
+        alvo,
+        periciaDaDefesa,
+        gastos,
+        cmd.dados,
+        penalidades,
+      );
+      const revide =
+        cmd.reacao === 'revidar'
+          ? revideDe(ctx, combate, alvo, participante(combate, ataque.atacanteId), dados, critico)
+          : undefined;
+      if (!revide) conferirDadosDeDano([], dados.dano ?? [], 'A esquiva não rola dado de dano.');
+      defesa = { gastos, dados, penalidades, revide };
+    }
     if (!periciaDaDefesa && cmd.dados) {
       throw new Recusa(
         `${cmd.reacao === 'nenhuma' ? 'Sem reação' : 'Bloquear não rola'}: não há dados a informar.`,

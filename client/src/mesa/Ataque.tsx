@@ -7,6 +7,8 @@ import {
   alcanceDoAtaque,
   aplicarPenalidades,
   armaDoGolpe,
+  armaDoRevide,
+  bonusDeDanoDosRituais,
   custoDoDisparoLetal,
   dadosDeDanoDoAtaque,
   DESARMADO,
@@ -26,7 +28,7 @@ import {
   penalidadesContraOAlvo,
   PASSO_DA_MIRA,
   penalidadesDaArmaNaReacao,
-  penalidadesDasCondicoes,
+  penalidadesNoCombate,
   periciaDaReacao,
   podeMirar,
   prepararTeste,
@@ -404,7 +406,11 @@ export function ModalAtaque({
   // A afinidade do alvo (Cap. 6; só o mestre a vê): o dano do elemento que a vence dobra, e as
   // criaturas do mesmo elemento hesitam na 1ª rodada.
   const elementoDoAtaque = arma.elemento ?? atacante.ficha?.elemento;
-  const fracoPelaAfinidadeDoAlvo = fracoPelaAfinidade(alvo?.afinidade, elementoDoAtaque);
+  // Os rituais ativos na arma e em quem ataca (Cap. 6): dados e bônus de dano, o elemento.
+  const doRitual = bonusDeDanoDosRituais(combate.rituaisAtivos, atacante.id, arma);
+  const fracoPelaAfinidadeDoAlvo =
+    fracoPelaAfinidade(alvo?.afinidade, elementoDoAtaque) ||
+    fracoPelaAfinidade(alvo?.afinidade, doRitual.elemento);
   const hesita = hesitaPelaAfinidade(alvo?.afinidade, atacante.ficha?.elemento, combate.rodada);
   const bonus = Number(bonusDano);
   const bonusValido = Number.isInteger(bonus) && bonus >= -20 && bonus <= 40;
@@ -422,7 +428,9 @@ export function ModalAtaque({
   const dadosDeDano = dadosDeDanoDoAtaque(arma, {
     disparoLetal: letal,
     furiaRubra: atacante.furiaRubra === true,
+    extras: doRitual.dados,
   });
+  const textoDosRituais = textoDoBonusDosRituais(doRitual);
   const textoDaMira = mirando
     ? `. Mirou: +1 passo em Pontaria e não anda mais neste turno${temMiraDeElite(fichaDoAtacante) ? '; Mira de elite: +1 de dano' : ''}${letal ? `; Disparo letal: ${String(custoDoDisparo)} PD, +d6 de dano` : ''}`
     : '';
@@ -432,7 +440,8 @@ export function ModalAtaque({
 
   // As condições de quem ataca e o alvo Caído sob tiro tiram passos (issue 237).
   const penalidades = [
-    ...penalidadesDasCondicoes(atacante.condicoes, { periciaId: periciaDoAtaque, ataque: true }),
+    // As condições e os rituais ativos (Ódio incontrolável) de quem ataca.
+    ...penalidadesNoCombate(combate, atacante, { periciaId: periciaDoAtaque, ataque: true }),
     ...(alvo ? penalidadesContraOAlvo(alvo.condicoes, { aDistancia: ehADistancia(arma) }) : []),
     // Só derrubar com arma: −1 passo (Cap. 4, "Dano não letal").
     ...(naoLetal ? penalidadeDoNaoLetal(arma) : []),
@@ -476,7 +485,7 @@ export function ModalAtaque({
         dadosDeDano={dadosDeDano}
         explicacao={
           alvo
-            ? `Ataque com ${arma.nome} contra ${alvo.nome}: ${nomeDaPericia(periciaDoAtaque)} contra a reação de ${alvo.nome} ou, sem reação, contra DT ${String(dtDoAtaque(arma, { cobertura, patrulha: alvo.patrulha ?? false }))}${ehADistancia(arma) && alvo.patrulha && !cobertura ? ` (Patrulha de ${alvo.nome})` : ''}. Acertando, ${textoDoDano(arma)}${naoLetal ? ', não letal: a 0 PV, o alvo fica Inconsciente' : ''}${textoDaPrecisa}${textoDaMira}.`
+            ? `Ataque com ${arma.nome} contra ${alvo.nome}: ${nomeDaPericia(periciaDoAtaque)} contra a reação de ${alvo.nome} ou, sem reação, contra DT ${String(dtDoAtaque(arma, { cobertura, patrulha: alvo.patrulha ?? false }))}${ehADistancia(arma) && alvo.patrulha && !cobertura ? ` (Patrulha de ${alvo.nome})` : ''}. Acertando, ${textoDoDano(arma)}${naoLetal ? ', não letal: a 0 PV, o alvo fica Inconsciente' : ''}${textoDaPrecisa}${textoDaMira}${textoDosRituais}.`
             : ''
         }
         penalidades={penalidades}
@@ -777,6 +786,22 @@ export function JanelaDeReacao({
   }
 
   const periciaPedida = pedindoDados && periciaDaReacao(pedindoDados);
+  // O revide fere com a arma de corpo a corpo de quem reage: os dados de dano dela, como num
+  // ataque (Fúria rubra, Arma Precisa no crítico, rituais ativos).
+  const revide =
+    pedindoDados === 'revidar' && quemReage
+      ? (() => {
+          const arma = armaDoRevide(quemReage);
+          const doRitual = bonusDeDanoDosRituais(combate.rituaisAtivos, quemReage.id, arma);
+          return {
+            dados: dadosDeDanoDoAtaque(arma, {
+              furiaRubra: quemReage.furiaRubra === true,
+              extras: doRitual.dados,
+            }),
+            texto: ` (${arma.nome})${textoDoBonusDosRituais(doRitual)}`,
+          };
+        })()
+      : null;
   if (open && pedindoDados && periciaPedida && quemReage) {
     return (
       <PedirDados
@@ -784,13 +809,15 @@ export function JanelaDeReacao({
         fonte={fonte}
         periciaId={periciaPedida}
         gastos={gastosDaRolagem(ficha, periciaPedida, armados)}
+        {...(revide && { dadosDeDano: revide.dados })}
         explicacao={
           pedindoDados === 'revidar'
-            ? `Revide contra o ataque de ${atacante} (${ataque.arma.nome}): Luta contra Luta. Quem tiver o maior total fere o outro; o empate é seu.`
+            ? `Revide contra o ataque de ${atacante} (${ataque.arma.nome}): Luta contra Luta. Quem tiver o maior total fere o outro; o empate é seu${revide?.texto ?? ''}.`
             : `Esquiva contra o ataque de ${atacante} (${ataque.arma.nome}): o ataque precisa passar o seu total de Acrobacia; o empate é seu.`
         }
         penalidades={[
-          ...penalidadesDasCondicoes(quemReage.condicoes, {
+          // As condições e os rituais ativos (Ódio incontrolável) de quem reage.
+          ...penalidadesNoCombate(combate, quemReage, {
             periciaId: periciaPedida,
             esquiva: pedindoDados === 'esquivar',
           }),
@@ -1027,4 +1054,15 @@ export function ModalLutaPelaVida({
       aoCancelar={aoFechar}
     />
   );
+}
+
+/** "; Arma atroz: +2 de dano; Amaldiçoar arma: +d6" — os rituais ativos no golpe. */
+function textoDoBonusDosRituais(r: ReturnType<typeof bonusDeDanoDosRituais>): string {
+  const partes = [
+    ...r.fixos.map((b) => `${b.origem}: +${String(b.valor)} de dano`),
+    ...r.dados.map((d) => `${d.origem}: +d6 de dano`),
+    ...(r.sangraNoCritico ? ['no crítico, o alvo fica Sangrando'] : []),
+    ...(r.semCarga ? ['não gasta carga'] : []),
+  ];
+  return partes.length > 0 ? `; ${partes.join('; ')}` : '';
 }

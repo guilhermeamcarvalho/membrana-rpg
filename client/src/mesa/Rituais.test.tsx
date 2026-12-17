@@ -279,6 +279,124 @@ describe('o teste do ritual e os alvos (Cap. 6)', () => {
   });
 });
 
+describe('os rituais de bônus no combate (Cap. 6)', () => {
+  const COM_ARMAS: EstadoDoCombate = {
+    ...NO_COMBATE,
+    participantes: [
+      {
+        ...PARTICIPANTE,
+        id: 'p_davi',
+        tipo: 'jogador',
+        nome: 'Davi',
+        donoId: 'usr_bia',
+        personagemId: 'chr_davi',
+        armas: [
+          {
+            nome: 'Desarmado',
+            base: 'RB',
+            bonus: 0,
+            alcance: 'corpo',
+            quadrados: 1,
+            dispersa: false,
+          },
+          { nome: 'Faca', base: 'RA', bonus: 1, alcance: 'corpo', quadrados: 1, dispersa: false },
+        ],
+      },
+      {
+        ...PARTICIPANTE,
+        id: 'p_lia',
+        tipo: 'jogador',
+        nome: 'Lia',
+        donoId: 'usr_caio',
+        personagemId: 'chr_lia',
+        armasAVista: [
+          { nome: 'Desarmado', alcance: 'corpo' },
+          { nome: 'Machete', alcance: 'corpo' },
+          { nome: 'Revólver', alcance: 'curto' },
+        ],
+      },
+    ],
+  };
+  const ficha = (rituais: string[]) => ({ ...fichaDoDavi(), nex: 3, pd: 10, rituais });
+
+  it('Arma atroz: escolhe o aliado e uma arma de corpo a corpo dele', async () => {
+    const { enviar } = abrirNoCombate(ficha(['arma-atroz']), COM_ARMAS);
+    fireEvent.click(screen.getByRole('button', { name: 'Conjurar Arma atroz' }));
+    const [quem, arma] = screen.getAllByRole('combobox');
+    if (!quem || !arma) throw new Error('faltam os seletores');
+    // Davi: só a faca serve (desarmado, não).
+    expect([...arma.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      'Escolha…',
+      'Faca',
+    ]);
+    expect(screen.getByRole('button', { name: 'Conjurar' })).toHaveProperty('disabled', true);
+    fireEvent.change(quem, { target: { value: 'p_lia' } });
+    expect([...arma.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      'Escolha…',
+      'Machete',
+    ]);
+    fireEvent.change(arma, { target: { value: 'Machete' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Conjurar' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'ritual.cast',
+        ritualId: 'arma-atroz',
+        personagemId: 'chr_davi',
+        alvos: [{ participanteId: 'p_lia' }],
+        arma: 'Machete',
+      });
+    });
+  });
+
+  it('Amaldiçoar arma pede o elemento; tecnologia aceita um aparelho', async () => {
+    const { enviar } = abrirNoCombate(
+      ficha(['amaldicoar-arma', 'amaldicoar-tecnologia']),
+      COM_ARMAS,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Conjurar Amaldiçoar arma' }));
+    const [, arma, elemento] = screen.getAllByRole('combobox');
+    if (!arma || !elemento) throw new Error('faltam os seletores');
+    fireEvent.change(arma, { target: { value: 'Faca' } });
+    expect(screen.getByRole('button', { name: 'Conjurar' })).toHaveProperty('disabled', true);
+    expect([...elemento.querySelectorAll('option')].map((o) => o.textContent)).not.toContain(
+      'Medo',
+    );
+    fireEvent.change(elemento, { target: { value: 'sangue' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Conjurar' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith(
+        expect.objectContaining({ ritualId: 'amaldicoar-arma', arma: 'Faca', elemento: 'sangue' }),
+      );
+    });
+    cleanup();
+
+    const outro = abrirNoCombate(ficha(['amaldicoar-tecnologia']), COM_ARMAS);
+    fireEvent.click(screen.getByRole('button', { name: 'Conjurar Amaldiçoar tecnologia' }));
+    expect(screen.getByText('Um aparelho (o mestre narra)')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Conjurar' }));
+    await waitFor(() => {
+      expect(outro.enviar).toHaveBeenCalledWith({
+        type: 'ritual.cast',
+        ritualId: 'amaldicoar-tecnologia',
+        personagemId: 'chr_davi',
+        alvos: [{ participanteId: 'p_davi' }],
+      });
+    });
+  });
+
+  it('Armadura de sangue é pessoal: conjura direto', async () => {
+    const { enviar } = abrirNoCombate(ficha(['armadura-de-sangue']), COM_ARMAS);
+    fireEvent.click(screen.getByRole('button', { name: 'Conjurar Armadura de sangue' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'ritual.cast',
+        ritualId: 'armadura-de-sangue',
+        personagemId: 'chr_davi',
+      });
+    });
+  });
+});
+
 describe('o ritual que saiu errado (Cap. 6)', () => {
   const ERRADO: EstadoDoCombate = {
     ...NO_COMBATE,

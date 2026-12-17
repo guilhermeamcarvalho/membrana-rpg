@@ -63,10 +63,11 @@ export const esquemaDadosInformados = z
     falhaCritica: esquemaFalhaCriticaInformada.optional(),
     /**
      * Os dados de dano rolados com o ataque, na ordem de `dadosDeDanoPedidos`: o d6 da Arma Precisa
-     * (só pedido no crítico), o do Disparo letal, os 2d6 do Toque do tempo e o da Fúria rubra.
+     * (só pedido no crítico), o do Disparo letal, os 2d6 do Toque do tempo, o da Fúria rubra e os
+     * dos rituais ativos (Arma atroz ampliada, Amaldiçoar arma). No revide, os da arma de quem revida.
      * Não entram no teste.
      */
-    dano: z.array(numeroDeDado).max(4, { error: 'No máximo 4 dados de dano.' }).optional(),
+    dano: z.array(numeroDeDado).max(6, { error: 'No máximo 6 dados de dano.' }).optional(),
     origem: z.enum(ORIGENS_DOS_DADOS, {
       error: 'Diga se os dados foram rolados no app ou na mão.',
     }),

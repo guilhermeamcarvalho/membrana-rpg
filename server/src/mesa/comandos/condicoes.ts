@@ -9,7 +9,7 @@
 import {
   expirarCondicoes,
   penalidadesContraOAlvo,
-  penalidadesDasCondicoes,
+  penalidadesNoCombate,
   podeConduzirMesa,
   rolarFaces,
   semCondicao,
@@ -50,12 +50,12 @@ export function participanteDoPersonagem(
 /** Os passos que as condições de quem rola tiram desta rolagem; nenhum no modo manual. */
 export function penalidadesDe(
   ctx: Contexto,
-  p: Pick<ParticipanteDoCombate, 'condicoes'> | null,
+  p: Pick<ParticipanteDoCombate, 'id' | 'condicoes'> | null,
   contexto: ContextoDaRolagem,
   ignorar: readonly string[] = [],
 ): PenalidadeDeCondicao[] {
-  if (!p || !automacaoLigada(ctx.estado.combate)) return [];
-  return penalidadesDasCondicoes(p.condicoes, contexto, ignorar);
+  // As condições e os rituais ativos (Ódio incontrolável, Cap. 6).
+  return penalidadesNoCombate(ctx.estado.combate, p, contexto, ignorar);
 }
 
 /** O que o alvo põe em quem ataca (tiro em quem está Caído); nada no modo manual. */

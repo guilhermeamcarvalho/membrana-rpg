@@ -79,6 +79,8 @@ export function ativarRitual(
   personagemId: string,
   teste: LadoDoTeste | null,
   alvos: readonly string[],
+  /** Os rituais de bônus: em quem, a arma e o elemento; e se foi ampliado. */
+  extra: Pick<RitualAtivo, 'alvoId' | 'arma' | 'elemento' | 'ampliado'> = {},
 ): EventoDaMesaSemSeq[] {
   const duracao = duracaoDoRitual(ritual);
   const combate = ctx.estado.combate;
@@ -98,6 +100,7 @@ export function ativarRitual(
     total: teste?.total ?? null,
     ...(teste?.critico && { critico: true as const }),
     ...(alvos.length > 0 && { alvos: [...alvos] }),
+    ...extra,
   };
   return [gravar(ctx, { ...combate, rituaisAtivos: [...(combate.rituaisAtivos ?? []), ativo] })];
 }

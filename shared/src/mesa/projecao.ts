@@ -275,6 +275,9 @@ function participanteParaJogador(
   return {
     ...resto,
     ...(pv !== undefined && pvMax !== undefined && { saude: estadoDeSaude(pv, pvMax) }),
+    // Os rituais de arma vão na arma de um aliado (Cap. 6): só o nome e o alcance de cada uma.
+    ...(p.tipo === 'jogador' &&
+      armas && { armasAVista: armas.map((a) => ({ nome: a.nome, alcance: a.alcance })) }),
   };
 }
 

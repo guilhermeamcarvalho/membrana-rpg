@@ -9,9 +9,13 @@
 // (Flagelador); o que o app não aplica aparece como lembrete no topo.
 // Dissipar ritual, no combate com rituais ativos, escolhe qual encerrar (ampliado, vários) e rola o
 // teste contra o total de quem conjurou (Cap. 6).
-import { useState } from 'react';
+// Os rituais de bônus (Arma atroz, Amaldiçoar arma e tecnologia, Ódio incontrolável, Desacelerar
+// impacto), no combate, pedem em quem vão, a arma dele e o elemento da maldição; a Armadura de
+// sangue vai em quem conjura.
+import { useState, type ReactNode } from 'react';
 import {
   ALVOS_DA_AREA,
+  armaServeAoRitual,
   ATRIBUTO_DO_RITUAL,
   CUSTO_DO_ACELERAR_RITUAL,
   CUSTO_DO_AMPLIAR_RITUAL,
@@ -31,13 +35,14 @@ import {
   nomeDoElementoDoRitual,
   PERICIA_DO_RITUAL,
   pedidoDoRitual,
-  penalidadesDasCondicoes,
+  penalidadesNoCombate,
   prepararConjuracao,
   prepararTeste,
   ritualPorId,
   type ComandoDaMesa,
   type ConjuracaoDoRitual,
   type ContextoDaRolagem,
+  type ElementoOp2,
   type DadosInformados,
   type EfeitoDoRitual,
   type EstadoDoCombate,
@@ -45,6 +50,7 @@ import {
   type OpcoesDaConjuracao,
   type ParticipanteDoCombate,
   type RespostaDoComando,
+  type RitualDeBonus,
   type RitualOp2,
 } from '@membrana/shared';
 import { Button, Checkbox, Input, Modal, ModalDaRolagem, Select, useToast } from '../ui/index.ts';
@@ -120,15 +126,12 @@ type Rolagem = 'ritual' | 'disciplina';
 
 const nomeDoElemento = (id: string) => ELEMENTOS_OP2.find((e) => e.id === id)?.nome ?? id;
 
-/** Os passos que as condições de quem conjura tiram do teste, como o servidor vai tirar. */
-function penalidadesNoTeste(
+/** Os passos das condições e dos rituais ativos de quem conjura, como o servidor vai tirar. */
+const penalidadesNoTeste = (
   combate: EstadoDoCombate | null,
   eu: ParticipanteDoCombate | null,
   contexto: ContextoDaRolagem,
-) {
-  if (!combate || !eu || (combate.modoAutomacao ?? 'assistido') === 'manual') return [];
-  return penalidadesDasCondicoes(eu.condicoes, contexto);
-}
+) => penalidadesNoCombate(combate, eu, contexto);
 
 type ExtraDoRitual = Partial<Extract<ComandoDaMesa, { type: 'ritual.cast' }>>;
 
@@ -211,9 +214,13 @@ export function JanelaDeRituais({
       setEscolha({ ritual, ampliado, custo, ampliarConduite, efeito: null, medo, dissipar: true });
       return;
     }
-    // Sem efeito na mesa, ou cura fora do combate: só paga (a cura sai rolada no registro); o Medo
-    // ainda pede a Disciplina.
-    if (!efeito || (!ativo && efeito.tipo !== 'resistencia')) {
+    // Sem efeito na mesa, cura ou bônus fora do combate, ou o bônus pessoal: só paga (a cura sai
+    // rolada no registro); o Medo ainda pede a Disciplina.
+    if (
+      !efeito ||
+      (!ativo && efeito.tipo !== 'resistencia') ||
+      (efeito.tipo === 'bonus' && efeito.alvo === 'pessoal')
+    ) {
       if (medo) {
         setEscolha({ ritual, ampliado, custo, ampliarConduite, efeito: null, medo });
         setRolando('disciplina');
@@ -692,6 +699,19 @@ function AlvosDoRitual({
     );
   }
 
+  if (efeito.tipo === 'bonus') {
+    return (
+      <AlvoDoBonus
+        efeito={efeito}
+        todos={[...(eu ? [eu] : []), ...outros]}
+        cabecalho={cabecalho}
+        voltar={voltar}
+        enviando={enviando}
+        aoConjurar={aoConjurar}
+      />
+    );
+  }
+
   const partes = outros.flatMap((p) => {
     const pv = Number(transfusao[p.id] ?? '');
     return Number.isInteger(pv) && pv > 0 ? [{ participanteId: p.id, pv }] : [];
@@ -829,5 +849,119 @@ export function CartaoDoRitualErrado({
         </div>
       </div>
     </section>
+  );
+}
+
+/** As armas de um participante: as da ficha (o dono e o mestre) ou só o nome e o alcance. */
+const armasDe = (p: ParticipanteDoCombate) => p.armas ?? p.armasAVista ?? [];
+
+/** Os elementos da maldição: o Medo não entra (o ritual é "de qualquer elemento"). */
+const ELEMENTOS_DA_MALDICAO = ELEMENTOS_OP2.filter((e) => e.id !== 'medo');
+
+/**
+ * O passo do ritual de bônus (Cap. 6): em quem vai (você ou um aliado), a arma dele que serve e,
+ * no Amaldiçoar arma, o elemento.
+ */
+function AlvoDoBonus({
+  efeito,
+  todos,
+  cabecalho,
+  voltar,
+  enviando,
+  aoConjurar,
+}: {
+  efeito: RitualDeBonus;
+  todos: readonly ParticipanteDoCombate[];
+  cabecalho: ReactNode;
+  voltar: ReactNode;
+  enviando: boolean;
+  aoConjurar: (extra: Extra) => void;
+}) {
+  const [alvoId, setAlvoId] = useState(todos[0]?.id ?? '');
+  const [arma, setArma] = useState('');
+  const [elemento, setElemento] = useState<Exclude<ElementoOp2, 'medo'> | ''>('');
+  const alvo = todos.find((p) => p.id === alvoId);
+  const armas =
+    efeito.alvo === 'arma' && alvo ? armasDe(alvo).filter((a) => armaServeAoRitual(efeito, a)) : [];
+  const faltaArma = efeito.alvo === 'arma' && !arma && !efeito.semArma;
+  const faltaElemento = efeito.elemento === true && !elemento;
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      {cabecalho}
+      {efeito.aviso && <span className="small muted">{efeito.aviso}</span>}
+      <label className="col small" style={{ gap: 4 }}>
+        {efeito.alvo === 'arma' ? 'De quem é a arma' : 'Em quem'}
+        <Select
+          value={alvoId}
+          onChange={(e) => {
+            setAlvoId(e.target.value);
+            setArma('');
+          }}
+        >
+          {todos.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.nome}
+            </option>
+          ))}
+        </Select>
+      </label>
+      {efeito.alvo === 'arma' && (
+        <label className="col small" style={{ gap: 4 }}>
+          A arma
+          <Select
+            value={arma}
+            onChange={(e) => {
+              setArma(e.target.value);
+            }}
+          >
+            <option value="">{efeito.semArma ? 'Um aparelho (o mestre narra)' : 'Escolha…'}</option>
+            {armas.map((a) => (
+              <option key={a.nome} value={a.nome}>
+                {a.nome}
+              </option>
+            ))}
+          </Select>
+          {armas.length === 0 && (
+            <span className="muted">{alvo?.nome ?? 'O alvo'} não tem arma que sirva.</span>
+          )}
+        </label>
+      )}
+      {efeito.elemento && (
+        <label className="col small" style={{ gap: 4 }}>
+          O elemento
+          <Select
+            value={elemento}
+            onChange={(e) => {
+              setElemento(e.target.value as Exclude<ElementoOp2, 'medo'> | '');
+            }}
+          >
+            <option value="">Escolha…</option>
+            {ELEMENTOS_DA_MALDICAO.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.nome}
+              </option>
+            ))}
+          </Select>
+        </label>
+      )}
+      <div className="row between">
+        {voltar}
+        <Button
+          size="sm"
+          variant="primary"
+          loading={enviando}
+          disabled={!alvo || faltaArma || faltaElemento}
+          onClick={() => {
+            aoConjurar({
+              alvos: [{ participanteId: alvoId }],
+              ...(arma && { arma }),
+              ...(elemento && { elemento }),
+            });
+          }}
+        >
+          Conjurar
+        </Button>
+      </div>
+    </div>
   );
 }

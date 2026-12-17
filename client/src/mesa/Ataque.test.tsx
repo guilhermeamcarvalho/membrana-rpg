@@ -939,3 +939,101 @@ describe('poderes no ataque (Cap. 6)', () => {
     expect(screen.queryByRole('button', { name: /Pele de cicatriz/ })).toBeNull();
   });
 });
+
+describe('rituais ativos no ataque e no revide (Cap. 6)', () => {
+  const comRituais: EstadoDoCombate = {
+    ...COMBATE,
+    rituaisAtivos: [
+      {
+        id: 'rat_1',
+        ritualId: 'arma-atroz',
+        ritualNome: 'Arma atroz',
+        participanteId: 'p_davi',
+        personagemId: 'chr_davi',
+        nome: 'Davi',
+        duracao: 'cena',
+        desdeRodada: 1,
+        sustentadoNaRodada: 1,
+        total: null,
+        arma: 'Faca',
+        ampliado: true,
+      },
+      {
+        id: 'rat_2',
+        ritualId: 'odio-incontrolavel',
+        ritualNome: 'Ódio incontrolável',
+        participanteId: 'p_davi',
+        personagemId: 'chr_davi',
+        nome: 'Davi',
+        duracao: 'cena',
+        desdeRodada: 1,
+        sustentadoNaRodada: 1,
+        total: null,
+      },
+    ],
+  };
+
+  it('o golpe com a faca pede o d6 da Arma atroz, soma o Ódio e sobe a Luta', async () => {
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    comToast(
+      <ModalAtaque
+        open
+        onClose={vi.fn()}
+        combate={comRituais}
+        atacanteId="p_davi"
+        mestre={false}
+        tokens={[token('tok_davi', 25), token('tok_z', 75)]}
+        celula={50}
+        enviar={enviar}
+        ficha={DAVI}
+        armaInicial={1}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Atacar' }));
+    expect(
+      screen.getByText(
+        /Ódio incontrolável: \+2 de dano; Arma atroz: \+d6 de dano; no crítico, o alvo fica Sangrando/,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Ódio incontrolável: +1 passo.')).toBeTruthy();
+    informar('Valor do d8 de Físico', '6');
+    // Luta d8 sobe para d10.
+    informar('Valor do d10 de Luta', '9');
+    informar('Valor do d6 de Dano · Arma atroz', '4');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalled();
+    });
+    expect(enviar.mock.calls[0]?.[0]).toMatchObject({ dados: { valores: [6, 9], dano: [4] } });
+  });
+
+  it('o revide com a faca também pede o d6 da Arma atroz', async () => {
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    comToast(
+      <JanelaDeReacao
+        open
+        onClose={vi.fn()}
+        combate={comRituais}
+        ataque={ATAQUE}
+        enviar={enviar}
+        ficha={DAVI}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Revidar/ }));
+    expect(
+      screen.getByText(/o empate é seu \(Faca\); Ódio incontrolável: \+2 de dano/),
+    ).toBeTruthy();
+    informar('Valor do d8 de Físico', '6');
+    informar('Valor do d10 de Luta', '9');
+    informar('Valor do d6 de Dano · Arma atroz', '3');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'combat.attackReact',
+        ataqueId: 'atq_1',
+        reacao: 'revidar',
+        dados: { valores: [6, 9], dano: [3], origem: 'mao' },
+      });
+    });
+  });
+});

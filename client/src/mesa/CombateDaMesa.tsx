@@ -3,7 +3,7 @@
 // confere os valores contra ele). Fora do combate, ou no modo manual, nada pesa.
 import { createContext, useContext } from 'react';
 import {
-  penalidadesDasCondicoes,
+  penalidadesNoCombate,
   type EstadoDoCombate,
   type PenalidadeDeCondicao,
   type PericiaOp2,
@@ -17,15 +17,16 @@ export const CombateDaMesa = Contexto.Provider;
 /** O combate ativo da mesa, ou nulo. */
 export const useCombateDaMesa = () => useContext(Contexto);
 
-/** Os passos que as condições do personagem tiram deste teste, como o servidor vai tirar. */
+/**
+ * Os passos que as condições e os rituais ativos (Ódio incontrolável) do personagem põem neste
+ * teste, como o servidor vai pôr.
+ */
 export function penalidadesDoTesteNaMesa(
   combate: EstadoDoCombate | null,
   personagemId: string | null | undefined,
   periciaId: PericiaOp2,
 ): PenalidadeDeCondicao[] {
-  if (!combate?.ativo || !personagemId || (combate.modoAutomacao ?? 'assistido') === 'manual') {
-    return [];
-  }
+  if (!combate?.ativo || !personagemId) return [];
   const p = combate.participantes.find((x) => x.personagemId === personagemId);
-  return p ? penalidadesDasCondicoes(p.condicoes, { periciaId }) : [];
+  return penalidadesNoCombate(combate, p, { periciaId });
 }

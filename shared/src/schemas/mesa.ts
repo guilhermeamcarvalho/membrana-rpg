@@ -846,6 +846,10 @@ const ritualCast = comando('ritual.cast', {
     .array(z.object({ participanteId: id, fraco: z.boolean().optional() }).strict())
     .max(ALVOS_DA_AREA, { error: `No máximo ${String(ALVOS_DA_AREA)} alvos.` })
     .optional(),
+  /** Ritual de arma (Arma atroz, Amaldiçoar arma e tecnologia): o nome da arma do alvo. */
+  arma: z.string().trim().min(1).max(80).optional(),
+  /** Amaldiçoar arma: o elemento escolhido ao aprender. */
+  elemento: z.enum(['sangue', 'morte', 'conhecimento', 'energia']).optional(),
   /** Transfusão vital: quanto cada aliado recupera; a soma sai do PV de quem conjura. */
   transfusao: z
     .array(z.object({ participanteId: id, pv: z.int().min(1).max(15) }).strict())
@@ -1418,6 +1422,11 @@ export interface ParticipanteDoCombate {
   ficha?: FichaDeAmeaca | undefined;
   /** Personagem: as armas que a ficha carrega (0 = desarmado). Só o mestre e o dono. */
   armas?: ArmaOp2[];
+  /**
+   * Personagem: o nome e o alcance de cada arma, para quem conjura um ritual de arma nele (Cap. 6).
+   * Só na visão do jogador, no lugar das armas dos outros.
+   */
+  armasAVista?: Pick<ArmaOp2, 'nome' | 'alcance'>[];
   /** Personagem: carrega escudo (Bloquear; 1 de proteção passiva). */
   escudo?: boolean;
   /** A afinidade do personagem (Cap. 6), lida da ficha: a fraqueza e a hesitação. Só o mestre. */
@@ -1476,6 +1485,8 @@ export interface AtaqueNoCombate {
    * letal e o +1 da Mira de elite. Só o servidor e o mestre veem, como os dados.
    */
   bonusDoGolpe?: BonusDoGolpe[];
+  /** Arma atroz (Cap. 6): o sucesso crítico com a arma deixa o alvo Sangrando. */
+  sangraNoCritico?: true;
   fase: 'reacao' | 'resolvido';
   /** Na fase `resolvido`: o que saiu, esperando "Aplicar". */
   resolucao?: ResolucaoNoCombate;
@@ -1497,6 +1508,8 @@ export interface ResolucaoNoCombate {
   execucao?: boolean;
   /** O dano no alvo é não letal (só derrubar): a 0 PV, Inconsciente em vez de morrer. */
   naoLetal?: boolean;
+  /** Arma atroz (Cap. 6): o sucesso crítico deixou quem sofre Sangrando. */
+  sangrando?: boolean;
 }
 
 /** Um alvo do efeito em área (issue 238). */
@@ -1574,6 +1587,13 @@ export interface RitualAtivo {
   critico?: true;
   /** Quem o ritual atingiu, para a lista. */
   alvos?: string[];
+  /** Ritual de bônus (Cap. 6): em quem foi (o dono da arma); sem o campo, em quem conjurou. */
+  alvoId?: string;
+  /** Ritual de arma: o nome da arma. */
+  arma?: string;
+  /** Amaldiçoar arma: o elemento escolhido. */
+  elemento?: ElementoOp2;
+  ampliado?: true;
 }
 
 /** A Disciplina devida por quem sofreu dano sustentando um ritual: DT 7 + metade do dano. */
@@ -2163,6 +2183,8 @@ export type EventoDaMesaSemSeq =
       dano: number;
       automatico?: boolean;
       execucao?: boolean;
+      /** Arma atroz (Cap. 6): o crítico deixou quem sofre Sangrando. */
+      sangrando?: boolean;
       aplicado: boolean;
     }
   | {

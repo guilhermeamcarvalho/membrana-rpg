@@ -16,6 +16,9 @@
 //   o Inabalável sofre 2 a menos no dano mental do Medo e do ritual errado.
 // - Duração (Cap. 6): os de cena e os sustentados conjurados no combate ficam ativos
 //   (rituais-ativos.ts). Dissipar ritual, no combate, escolhe os ativos e rola o teste contra eles.
+// - Bônus (Arma atroz, Amaldiçoar arma e tecnologia, Ódio incontrolável, Armadura de sangue,
+//   Desacelerar impacto): no combate, quem conjura escolhe o alvo (e a arma dele, e o elemento da
+//   maldição); o ritual ativo guarda isso, e o ataque e a proteção leem (bonus-dos-rituais.ts).
 // Os outros rituais só pagam o custo: o efeito o mestre narra.
 import {
   DANO_MENTAL_DO_MEDO,
@@ -32,16 +35,20 @@ import {
   registrarTesteDoRitual,
   registrarTesteInformado,
   rolarExpressao,
+  armaServeAoRitual,
+  ELEMENTOS_OP2,
   ATRIBUTO_DO_RITUAL,
   PERICIA_DO_RITUAL,
   RITUAL_DISSIPAR,
   type AtributoOp2,
   type DadosInformados,
   type EfeitoDoRitual,
+  type ElementoOp2,
   type EventoDaMesaSemSeq,
   type FichaOp2,
   type ParticipanteDoCombate,
   type PericiaOp2,
+  type RitualDeBonus,
   type RitualDeResistencia,
   type RitualOp2,
   type TesteDaFicha,
@@ -101,6 +108,54 @@ interface PedidoDoRitual {
   disciplina?: DadosInformados | undefined;
   alvos?: readonly { participanteId: string; fraco?: boolean | undefined }[] | undefined;
   transfusao?: readonly { participanteId: string; pv: number }[] | undefined;
+  arma?: string | undefined;
+  elemento?: ElementoOp2 | undefined;
+}
+
+/** Em quem o ritual de bônus foi: o alvo (sem ele, quem conjurou), a arma e o elemento. */
+export interface AlvoDoBonus {
+  alvoId?: string;
+  arma?: string;
+  elemento?: ElementoOp2;
+}
+
+/**
+ * Confere, antes de gravar qualquer coisa, o alvo do ritual de bônus no combate: pessoal, em quem
+ * conjura; de toque, em um participante (você ou um aliado); de arma, numa arma dele que sirva.
+ */
+function conferirBonus(
+  ctx: Contexto,
+  efeito: RitualDeBonus,
+  conjurador: ParticipanteDoCombate,
+  cmd: PedidoDoRitual,
+): AlvoDoBonus {
+  if (efeito.alvo === 'pessoal') return {};
+  const combate = exigirCombateAtivo(ctx);
+  const [escolhido, ...mais] = cmd.alvos ?? [];
+  if (!escolhido) throw new Recusa('Escolha em quem vai o ritual.');
+  if (mais.length > 0) throw new Recusa('Esse ritual vai em um alvo só.');
+  const alvo = combate.participantes.find((p) => p.id === escolhido.participanteId);
+  if (!alvo) throw new Recusa('Esse alvo não está no combate.');
+  const alvoId = alvo.id === conjurador.id ? {} : { alvoId: alvo.id };
+  if (efeito.alvo === 'aliado') return alvoId;
+  if (efeito.elemento && !cmd.elemento) throw new Recusa('Escolha o elemento da maldição.');
+  const elemento = efeito.elemento && cmd.elemento ? { elemento: cmd.elemento } : {};
+  if (!cmd.arma) {
+    if (efeito.semArma) return { ...alvoId, ...elemento };
+    throw new Recusa(`Escolha a arma de ${alvo.nome}.`);
+  }
+  const arma = comVidaDaFicha(ctx, alvo).armas?.find((a) => a.nome === cmd.arma);
+  if (!arma) throw new Recusa(`${alvo.nome} não tem essa arma.`);
+  if (!armaServeAoRitual(efeito, arma)) {
+    throw new Recusa(
+      efeito.arma === 'corpo'
+        ? 'Esse ritual vai numa arma de corpo a corpo.'
+        : efeito.arma === 'distancia'
+          ? 'Esse ritual vai numa arma de fogo.'
+          : 'Esse ritual vai numa arma.',
+    );
+  }
+  return { ...alvoId, arma: arma.nome, ...elemento };
 }
 
 /** Confere, antes de gravar qualquer coisa, os alvos que o efeito pede. */
@@ -186,6 +241,9 @@ export const tratadoresDeRituais: Tratadores = {
     const efeito = efeitoDoRitual(ritual.id, conjuracao.ampliado);
     const conjurador = participanteDoPersonagem(ctx, personagemId);
     conferirAlvos(ctx, efeito, conjurador, ficha, cmd, conjuracao.medo, conjuracao.ampliarConduite);
+    // Ritual de bônus no combate: o alvo, a arma e o elemento, conferidos antes de gastar.
+    const bonus =
+      efeito?.tipo === 'bonus' && conjurador ? conferirBonus(ctx, efeito, conjurador, cmd) : null;
     // Dissipar ritual no combate: os rituais ativos escolhidos, e o teste contra eles.
     if (cmd.dissipar && ritual.id !== RITUAL_DISSIPAR) {
       throw new Recusa(`${ritual.nome} não encerra rituais.`);
@@ -362,10 +420,23 @@ export const tratadoresDeRituais: Tratadores = {
       cura = soma;
     }
 
+    if (bonus) {
+      // "Ana (Faca, Sangue)": em quem, a arma e o elemento da maldição, para a lista e o registro.
+      const em = nomeDe(ctx, bonus.alvoId ?? conjurador?.id ?? '');
+      const elemento = ELEMENTOS_OP2.find((e) => e.id === bonus.elemento)?.nome;
+      const detalhes = [bonus.arma, elemento].filter((d) => d !== undefined);
+      alvos.push(detalhes.length > 0 ? `${em} (${detalhes.join(', ')})` : em);
+    }
+
     // De cena ou sustentado, no combate: fica ativo (o que saiu errado, não).
     if (conjurador && !teste?.falhaCritica) {
       const lado = teste && { total: teste.total, critico: teste.critico };
-      saida.push(...ativarRitual(ctx, ritual, conjurador, personagemId, lado, alvos));
+      saida.push(
+        ...ativarRitual(ctx, ritual, conjurador, personagemId, lado, alvos, {
+          ...bonus,
+          ...(conjuracao.ampliado && { ampliado: true }),
+        }),
+      );
     }
 
     saida.push({
