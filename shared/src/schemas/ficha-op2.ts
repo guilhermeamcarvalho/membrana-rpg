@@ -17,7 +17,8 @@ import {
   IDS_DOS_CAMINHOS_PARANORMAIS,
 } from '../regras/op2/evolucao.ts';
 import { NEX_DO_PASSO, passosPeloNex } from '../regras/op2/caminho-paranormal.ts';
-import { RITUAIS_OP2 } from '../regras/op2/paranormal.ts';
+import { PODERES_PARANORMAIS_OP2, RITUAIS_OP2 } from '../regras/op2/paranormal.ts';
+import { faltaParaOPoder, poderPorId } from '../regras/op2/poderes.ts';
 import {
   IDS_DAS_PERICIAS_OP2,
   IDS_DOS_ATRIBUTOS_OP2,
@@ -186,6 +187,20 @@ export const esquemaFichaOp2 = z
       )
       .max(12, { error: 'No máximo 12 rituais.' })
       .default([]),
+    /**
+     * Os poderes paranormais (Cap. 6), pelo id dos 12 do livro: o II de um elemento exige o I; o
+     * III exige o II e NEX 3. Aprendidos ao Transcender (o Ocultista pode começar com um I).
+     */
+    poderes: z
+      .array(
+        z.string().refine((id) => PODERES_PARANORMAIS_OP2.some((p) => p.id === id), {
+          error: 'Esse poder não existe.',
+        }),
+      )
+      .max(12)
+      .default([]),
+    /** A sessão em que usou Adiar a morte (uma vez por sessão); nula se nunca. */
+    adiouAMorteNaSessao: z.int().min(0).nullable().default(null),
 
     itens: z.array(esquemaItemDaFicha).max(100),
     anotacoes: z.string().max(20000),
@@ -249,6 +264,14 @@ export const esquemaFichaOp2 = z
         path: ['caminho'],
         message: 'Esse caminho é de outro perfil.',
       });
+    }
+    if (new Set(f.poderes).size !== f.poderes.length) {
+      ctx.addIssue({ code: 'custom', path: ['poderes'], message: 'Esse poder já está na ficha.' });
+    }
+    for (const id of f.poderes) {
+      const poder = poderPorId(id);
+      const falta = poder ? faltaParaOPoder(f, poder) : null;
+      if (falta) ctx.addIssue({ code: 'custom', path: ['poderes'], message: falta });
     }
     if (new Set(f.rituais).size !== f.rituais.length) {
       ctx.addIssue({ code: 'custom', path: ['rituais'], message: 'Esse ritual já está na ficha.' });

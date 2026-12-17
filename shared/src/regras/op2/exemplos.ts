@@ -56,6 +56,8 @@ export function fichaDoDavi(): FichaOp2 {
     afinidade: null,
     caminhoParanormal: null,
     passosParanormais: 0,
+    poderes: [],
+    adiouAMorteNaSessao: null,
     rituais: [],
     itens: [
       {

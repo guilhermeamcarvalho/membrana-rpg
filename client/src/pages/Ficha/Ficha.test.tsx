@@ -460,3 +460,42 @@ describe('Caminho paranormal (Cap. 5)', () => {
     expect(armar.getAttribute('aria-pressed')).toBe('true');
   });
 });
+
+describe('Poderes paranormais (Cap. 6)', () => {
+  it('o II exige o I, o III exige NEX 3; tirar o I tira os de cima; o cartão mostra o custo', async () => {
+    const davi = personagem();
+    const chamadas = servidor({
+      'GET /api/personagens/chr_davi': json(200, { personagem: davi }),
+      'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe() }),
+      'PUT /api/personagens/chr_davi': (c: Chamada) =>
+        json(200, {
+          personagem: {
+            ...davi,
+            ficha: (c.corpo as { ficha: FichaOp2 }).ficha,
+            atualizadoEm: '2026-11-24T12:00:00.000Z',
+          },
+        }),
+    });
+    abrir('/personagens/chr_davi/ficha');
+    await editarDavi();
+    const caixa = (nome: RegExp) => screen.getByRole<HTMLInputElement>('checkbox', { name: nome });
+    expect(caixa(/Fúria rubra/).disabled).toBe(true);
+    fireEvent.click(caixa(/Pele de cicatriz/));
+    fireEvent.click(caixa(/Fúria rubra/));
+    expect(caixa(/Banquete/).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('NEX'), { target: { value: '3' } });
+    fireEvent.click(caixa(/Banquete/));
+    fireEvent.click(caixa(/Pele de cicatriz/));
+    expect(caixa(/Fúria rubra/).checked).toBe(false);
+    expect(caixa(/Banquete/).checked).toBe(false);
+    fireEvent.click(caixa(/Faísca/));
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar ficha' }));
+    await waitFor(() => {
+      expect(chamadas.find((c) => c.metodo === 'PUT')?.corpo).toMatchObject({
+        ficha: { nex: 3, poderes: ['faisca'] },
+      });
+    });
+    const cartao = await screen.findByLabelText('Poderes paranormais');
+    expect(within(cartao).getByText(/Faísca \(Ação \+ 1 PD\)/)).toBeDefined();
+  });
+});

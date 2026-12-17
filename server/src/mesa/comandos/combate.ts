@@ -17,6 +17,8 @@ import {
   rolarEsgotamentoMental,
   temHabilidade,
   temInabalavel,
+  conhecePoder,
+  TOQUE_DO_TEMPO,
   TURNO_NOVO,
   type AjusteDaVidaNoCombate,
   type EstadoDoCombate,
@@ -78,7 +80,11 @@ export function comVidaDaFicha(ctx: Contexto, p: ParticipanteDoCombate): Partici
     pvMax: ficha.pvMax,
     pd: ficha.pd,
     pdMax: ficha.pdMax,
-    armas: armasDosItens(ficha.itens),
+    // Toque do tempo (Morte II, Cap. 6) entra como um ataque a mais de quem tem o poder.
+    armas: [
+      ...armasDosItens(ficha.itens),
+      ...(conhecePoder(ficha, 'toque-do-tempo') ? [TOQUE_DO_TEMPO] : []),
+    ],
     protecao,
     escudo,
     // Lida a cada vez: se a ocupação mudar no meio do combate, a Patrulha acompanha.

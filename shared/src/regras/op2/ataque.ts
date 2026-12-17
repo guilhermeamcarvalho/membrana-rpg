@@ -80,7 +80,27 @@ export interface ArmaOp2 {
   mira?: true;
   /** O elemento do dano (arma amaldiçoada): quem tem afinidade vencida por ele sofre o dobro. */
   elemento?: ElementoOp2;
+  /** O ataque é um poder paranormal (Toque do tempo): paga o PD dele ao declarar. */
+  poder?: string;
+  /** O dano são só estes d6 (Toque do tempo: 2d6), sem a RA nem a RB. */
+  d6DoPoder?: number;
+  /** O dano ignora a proteção (e o escudo) do alvo. */
+  ignoraProtecao?: true;
 }
+
+/** Toque do tempo (Morte II, Cap. 6): Luta contra a esquiva, 2d6 de dano ignorando a proteção. */
+export const TOQUE_DO_TEMPO: ArmaOp2 = {
+  nome: 'Toque do tempo',
+  base: 'RB',
+  bonus: 0,
+  alcance: 'corpo',
+  quadrados: 1,
+  dispersa: false,
+  elemento: 'morte',
+  poder: 'toque-do-tempo',
+  d6DoPoder: 2,
+  ignoraProtecao: true,
+};
 
 export const DESARMADO: ArmaOp2 = {
   nome: 'Desarmado',
@@ -234,12 +254,21 @@ export interface DadoDeDano {
  * d6 do Disparo letal. Os pedidos de fato saem de `dadosDeDanoPedidos`.
  */
 export function dadosDeDanoDoAtaque(
-  arma: Pick<ArmaOp2, 'precisa'>,
-  { disparoLetal = false }: { disparoLetal?: boolean } = {},
+  arma: Pick<ArmaOp2, 'precisa' | 'd6DoPoder'> & { nome?: string },
+  {
+    disparoLetal = false,
+    furiaRubra = false,
+  }: { disparoLetal?: boolean; furiaRubra?: boolean | undefined } = {},
 ): DadoDeDano[] {
   return [
+    ...Array.from({ length: arma.d6DoPoder ?? 0 }, () => ({
+      tipo: 'd6' as const,
+      origem: arma.nome ?? 'Poder',
+    })),
     ...(arma.precisa ? [{ tipo: 'd6', origem: 'Arma Precisa', soNoCritico: true } as const] : []),
     ...(disparoLetal ? [{ tipo: 'd6', origem: 'Disparo letal' } as const] : []),
+    // Fúria rubra (Sangue II, Cap. 6): +d6 de dano em todo ataque até o fim da cena.
+    ...(furiaRubra ? [{ tipo: 'd6', origem: 'Fúria rubra' } as const] : []),
   ];
 }
 
@@ -378,11 +407,14 @@ export function reacoesPossiveis(alvo: {
   condicoes: readonly string[];
   /** Já gastou a reação desta rodada (revidou, esquivou ou bloqueou). */
   jaReagiu?: boolean | undefined;
+  /** Fúria rubra (Cap. 6): até o fim da cena, não pode esquivar. */
+  furiaRubra?: boolean | undefined;
 }): ReacaoOp2[] {
   const c = new Set(alvo.condicoes);
   if (alvo.incapacitado || alvo.jaReagiu || c.has('inconsciente')) return ['nenhuma'];
   const lista: ReacaoOp2[] = [];
-  const semEsquiva = c.has('cego') || c.has('paralisado') || c.has('surpreendido');
+  const semEsquiva =
+    c.has('cego') || c.has('paralisado') || c.has('surpreendido') || alvo.furiaRubra === true;
   if (!alvo.aDistancia && !semEsquiva) lista.push('esquivar');
   if (!alvo.aDistancia && !c.has('surpreendido')) lista.push('revidar');
   if (alvo.escudo) lista.push('bloquear');
@@ -495,6 +527,8 @@ export interface CalculoMostrado {
 export interface EntradaDoAtaque {
   reacao: ReacaoOp2;
   arma: ArmaOp2;
+  /** Pele de cicatriz (Cap. 6): +2 de proteção contra este golpe. */
+  protecaoDoPoder?: number;
   ataque: RolagemDoAtaque;
   /** O teste da reação (Esquivar ou Revidar); nulo nas outras. */
   defesa: RolagemDoAtaque | null;
@@ -548,11 +582,14 @@ function calcular(
 ): CalculoMostrado {
   // No acerto automático, o dano parte da soma dos dois dados do teste (a RA e a RB).
   const baseDe = somaDosDados ? 'dados' : arma.base;
-  const base = somaDosDados
-    ? rolagem.ra + rolagem.rb
-    : arma.base === 'RA'
-      ? rolagem.ra
-      : rolagem.rb;
+  // O poder com dano próprio (Toque do tempo) não parte da rolagem: só os d6 dele.
+  const base = arma.d6DoPoder
+    ? 0
+    : somaDosDados
+      ? rolagem.ra + rolagem.rb
+      : arma.base === 'RA'
+        ? rolagem.ra
+        : rolagem.rb;
   // Os bônus do golpe entram com os bônus de dano, no passo 1 da ordem do cálculo.
   // (O d6 da Arma Precisa só chega aqui se o ataque foi crítico: só então ele é pedido.)
   const valem = doGolpe.map(({ origem, valor }) => ({ origem, valor }));
@@ -594,7 +631,10 @@ function resolverComDano(e: EntradaDoAtaque): ResolucaoDoAtaque {
   const noAlvo = {
     metade: e.metade ?? false,
     bonusDano: e.bonusDano ?? 0,
-    protecao: (e.protecaoDoDefensor ?? 0) + reducaoDoEscudo,
+    // Toque do tempo ignora a proteção; Pele de cicatriz soma +2 a ela.
+    protecao: e.arma.ignoraProtecao
+      ? 0
+      : (e.protecaoDoDefensor ?? 0) + reducaoDoEscudo + (e.protecaoDoPoder ?? 0),
     fracoAoElemento: e.fracoAoElemento ?? false,
   };
   const doGolpe = e.bonusDoGolpe ?? [];

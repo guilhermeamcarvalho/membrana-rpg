@@ -19,6 +19,9 @@ import {
   ErroDeRegra,
   nomeDaPericia,
   NOMES_DAS_REACOES,
+  conhecePoder,
+  pdDoPoder,
+  PROTECAO_DA_PELE_DE_CICATRIZ,
   penalidadeDoNaoLetal,
   penalidadesContraOAlvo,
   PASSO_DA_MIRA,
@@ -253,7 +256,9 @@ export function PedirDados({
 const textoDoDano = (arma: ArmaOp2) =>
   arma.sonifero
     ? `não há dano: o alvo faz Vigor DT ${String(DT_DO_SONIFERO)} (falhou, dorme até o fim da cena; passou, fica Exposto por 1 rodada)`
-    : `o dano é a ${arma.base}${arma.bonus ? ` ${arma.bonus > 0 ? '+' : '−'} ${String(Math.abs(arma.bonus))}` : ''}${arma.rajada ? '. A rajada soma +d6 ao ataque e esvazia a arma' : ''}`;
+    : arma.d6DoPoder
+      ? `o dano é ${String(arma.d6DoPoder)}d6, que ignora a proteção (o poder custa PD ao declarar)`
+      : `o dano é a ${arma.base}${arma.bonus ? ` ${arma.bonus > 0 ? '+' : '−'} ${String(Math.abs(arma.bonus))}` : ''}${arma.rajada ? '. A rajada soma +d6 ao ataque e esvazia a arma' : ''}`;
 
 /**
  * O alvo que o ataque sugere: o da mira, se houver; senão o primeiro do outro lado (o jogador ataca
@@ -413,7 +418,11 @@ export function ModalAtaque({
   const custoDoDisparo = custoDoDisparoLetal(fichaDoAtacante);
   const semPdParaODisparo = (fichaDoAtacante?.pd ?? 0) < custoDoDisparo;
   const letal = mirando && disparoLetal && comDisparoLetal && !semPdParaODisparo;
-  const dadosDeDano = dadosDeDanoDoAtaque(arma, { disparoLetal: letal });
+  // Fúria rubra (Cap. 6): +d6 de dano em todo ataque de quem está em fúria.
+  const dadosDeDano = dadosDeDanoDoAtaque(arma, {
+    disparoLetal: letal,
+    furiaRubra: atacante.furiaRubra === true,
+  });
   const textoDaMira = mirando
     ? `. Mirou: +1 passo em Pontaria e não anda mais neste turno${temMiraDeElite(fichaDoAtacante) ? '; Mira de elite: +1 de dano' : ''}${letal ? `; Disparo letal: ${String(custoDoDisparo)} PD, +d6 de dano` : ''}`
     : '';
@@ -559,7 +568,7 @@ export function ModalAtaque({
           >
             {armas.map((a, i) => (
               <option key={`${a.nome}-${String(i)}`} value={String(i)}>
-                {a.nome} · {a.base}
+                {a.nome} · {a.d6DoPoder ? `${String(a.d6DoPoder)}d6` : a.base}
                 {a.bonus ? `${a.bonus > 0 ? '+' : ''}${String(a.bonus)}` : ''} ·{' '}
                 {NOMES_DO_ALCANCE[a.alcance]}
               </option>
@@ -739,13 +748,22 @@ export function JanelaDeReacao({
   const nome = (id: string) => combate.participantes.find((p) => p.id === id)?.nome;
   const atacante = nome(ataque.atacanteId) ?? 'Alguém';
   const alvo = nome(ataque.alvoId) ?? 'o alvo';
+  // Pele de cicatriz (Sangue I, Cap. 6): a reação vira +2 de proteção. Pede a reação livre.
+  const comPele =
+    ficha !== null && conhecePoder(ficha, 'pele-de-cicatriz') && ataque.reacoes.length > 1;
 
-  async function reagir(reacao: ReacaoOp2, dados?: DadosInformados, ignorar: string[] = []) {
+  async function reagir(
+    reacao: ReacaoOp2,
+    dados?: DadosInformados,
+    ignorar: string[] = [],
+    pele = false,
+  ) {
     setEnviando(reacao);
     const r = await enviar({
       type: 'combat.attackReact',
       ataqueId: ataque.id,
       reacao,
+      ...(pele && { peleDeCicatriz: true }),
       ...gastosDaRolagem(ficha, periciaDaReacao(reacao), armados),
       ...(ignorar.length > 0 && { ignorarCondicoes: ignorar }),
       ...(dados && { dados }),
@@ -818,6 +836,23 @@ export function JanelaDeReacao({
             </Button>
           ))}
         </div>
+        {comPele && (
+          <Button
+            variant="secondary"
+            className="ataque-reacao"
+            disabled={enviando !== null || ficha.pd < pdDoPoder(ficha, 'pele-de-cicatriz')}
+            onClick={() => void reagir('nenhuma', undefined, [], true)}
+          >
+            <span className="col" style={{ alignItems: 'flex-start', gap: 2 }}>
+              <b>Pele de cicatriz</b>
+              <span className="small muted">
+                {pdDoPoder(ficha, 'pele-de-cicatriz')} PD: a sua proteção sobe +
+                {PROTECAO_DA_PELE_DE_CICATRIZ} contra este golpe (gasta a reação; o ataque vai
+                contra DT 7).
+              </span>
+            </span>
+          </Button>
+        )}
         {ficha && pericias.length > 0 && (
           <ChipsDeGastos ficha={ficha} pericias={pericias} armados={armados} aoMudar={setArmados} />
         )}

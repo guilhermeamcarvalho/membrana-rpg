@@ -29,6 +29,8 @@ import {
   type ExtraDeTeste,
   type FichaOp2,
   PASSO_DA_MIRA,
+  prepararPoder,
+  PROTECAO_DA_PELE_DE_CICATRIZ,
   penalidadesDaArmaNaReacao,
   podeMirar,
   temDisparoLetal,
@@ -344,6 +346,23 @@ function conferirMira(
   return { mirou, disparoLetal, ficha };
 }
 
+/** O PD do poder que um participante usa (pela ficha), conferido: conhece e tem PD. */
+function custoDoPoderDoAlvo(ctx: Contexto, p: ParticipanteDoCombate, poderId: string): number {
+  const noCaso = p.personagemId ? ctx.fichaNoCaso(p.personagemId) : null;
+  if (!noCaso) throw new Recusa(`${p.nome} não tem esse poder.`);
+  try {
+    return prepararPoder(migrarFicha(noCaso.ficha), poderId).pd;
+  } catch (erro) {
+    if (erro instanceof ErroDeRegra) throw new Recusa(erro.message);
+    throw erro;
+  }
+}
+
+/** A arma que é um poder (Toque do tempo): o PD dele, conferido; 0 nas armas comuns. */
+function conferirPoderDaArma(ctx: Contexto, atacante: ParticipanteDoCombate, arma: ArmaOp2) {
+  return arma.poder ? custoDoPoderDoAlvo(ctx, atacante, arma.poder) : 0;
+}
+
 /** Quem mirou na própria vez fica parado até o fim dela. */
 function marcarMira(ctx: Contexto, atacanteId: string): EventoDaMesaSemSeq[] {
   const combate = ctx.estado.combate;
@@ -470,6 +489,7 @@ function resolver(
     patrulhaDoAlvo: alvo.patrulha ?? false,
     bonusDoGolpe: ataque.bonusDoGolpe ?? [],
     protecaoDoDefensor: alvo.protecao ?? 0,
+    protecaoDoPoder: ataque.peleDeCicatriz ? PROTECAO_DA_PELE_DE_CICATRIZ : 0,
     escudoDoDefensor: alvo.escudo ?? false,
     protecaoDoAtacante: atacante.protecao ?? 0,
     automatico: ataque.automatico ?? false,
@@ -633,6 +653,7 @@ export const tratadoresDeAtaque: Tratadores = {
     const periciaDoAtaque = ehADistancia(arma) ? 'pontaria' : 'luta';
     conferirGastos(ctx, atacante, periciaDoAtaque, gastos);
     const mira = conferirMira(ctx, inicio, atacante, arma, cmd);
+    const custoDoPoder = conferirPoderDaArma(ctx, atacante, arma);
     // As condições de quem ataca e o alvo Caído sob tiro tiram passos (#237).
     conferirIgnorar(ctx, cmd.ignorarCondicoes);
     const penalidades = [
@@ -659,7 +680,10 @@ export const tratadoresDeAtaque: Tratadores = {
     // Os dados de dano vêm junto, um valor por dado, de 1 a 6: o do Disparo letal sempre, o da
     // Arma Precisa só quando o ataque sai crítico (Cap. 3).
     const dadosDeDano = dadosDeDanoPedidos(
-      dadosDeDanoDoAtaque(arma, { disparoLetal: mira.disparoLetal }),
+      dadosDeDanoDoAtaque(arma, {
+        disparoLetal: mira.disparoLetal,
+        furiaRubra: atacante.furiaRubra === true,
+      }),
       critico,
     );
     const valoresDoDano = dados.dano ?? [];
@@ -693,6 +717,11 @@ export const tratadoresDeAtaque: Tratadores = {
     const doDisparo = mira.disparoLetal
       ? aplicarNaVida(ctx, atacante.id, 'pd', -custoDoDisparoLetal(mira.ficha), 'Disparo letal')
       : [];
+    // O poder do ataque (Toque do tempo) paga o PD dele ao declarar.
+    const doPoder =
+      custoDoPoder > 0
+        ? aplicarNaVida(ctx, atacante.id, 'pd', -custoDoPoder, `Poder: ${arma.nome}`)
+        : [];
     const combate = ctx.estado.combate ?? inicio;
 
     // Alvo indefeso no corpo a corpo ou à queima-roupa: sem DT; em quem morre, é a execução.
@@ -719,6 +748,7 @@ export const tratadoresDeAtaque: Tratadores = {
         incapacitado: alvo.incapacitado,
         condicoes: alvo.condicoes,
         jaReagiu: (alvo.reacoes ?? 0) > 0,
+        furiaRubra: alvo.furiaRubra === true,
       }),
       ...gastos,
       dados,
@@ -732,7 +762,7 @@ export const tratadoresDeAtaque: Tratadores = {
     };
     const carga = () =>
       cargaDe ? gastarCargaDaArma(ctx, cargaDe.personagemId, cargaDe.itemId) : [];
-    const antes = [...doTurno, ...daMira, ...doDisparo];
+    const antes = [...doTurno, ...daMira, ...doDisparo, ...doPoder];
     // Sem reação possível (caído, tiro sem escudo), resolve na hora.
     if (ataque.reacoes.length === 1) {
       return [
@@ -781,17 +811,41 @@ export const tratadoresDeAtaque: Tratadores = {
         `${cmd.reacao === 'nenhuma' ? 'Sem reação' : 'Bloquear não rola'}: não há dados a informar.`,
       );
     }
+    // Pele de cicatriz (Sangue I, Cap. 6): a reação vira +2 de proteção contra este golpe, por 1 PD.
+    const pele = cmd.peleDeCicatriz === true;
+    let base = combate;
+    const doPoder: EventoDaMesaSemSeq[] = [];
+    if (pele) {
+      if (cmd.reacao !== 'nenhuma') {
+        throw new Recusa(
+          'Pele de cicatriz já é a reação: não dá para esquivar, revidar ou bloquear junto.',
+        );
+      }
+      if (ataque.reacoes.length < 2) throw new Recusa(`${alvo.nome} está sem reação.`);
+      const custo = custoDoPoderDoAlvo(ctx, alvo, 'pele-de-cicatriz');
+      doPoder.push(...aplicarNaVida(ctx, alvo.id, 'pd', -custo, 'Poder: Pele de cicatriz'));
+      base = ctx.estado.combate ?? combate;
+    }
     // A reação da rodada (Cap. 4, "Turno"): gasta, o alvo fica sem reação até a rodada virar.
     const comReacao: EstadoDoCombate =
-      cmd.reacao === 'nenhuma'
-        ? combate
+      cmd.reacao === 'nenhuma' && !pele
+        ? base
         : {
-            ...combate,
-            participantes: combate.participantes.map((p) =>
+            ...base,
+            participantes: base.participantes.map((p) =>
               p.id === alvo.id ? { ...p, reacoes: (p.reacoes ?? 0) + 1 } : p,
             ),
           };
-    return resolver(ctx, comReacao, ataque, cmd.reacao, defesa);
+    return [
+      ...doPoder,
+      ...resolver(
+        ctx,
+        comReacao,
+        pele ? { ...ataque, peleDeCicatriz: true } : ataque,
+        cmd.reacao,
+        defesa,
+      ),
+    ];
   },
 
   'combat.attackApply'(ctx, cmd) {

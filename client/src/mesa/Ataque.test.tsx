@@ -888,3 +888,54 @@ describe('afinidade do alvo no ataque (Cap. 6)', () => {
     expect(screen.queryByRole('note')).toBeNull();
   });
 });
+
+describe('poderes no ataque (Cap. 6)', () => {
+  it('Pele de cicatriz: com a reação livre, vira +2 de proteção por 1 PD', async () => {
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    comToast(
+      <JanelaDeReacao
+        open
+        onClose={vi.fn()}
+        combate={COMBATE}
+        ataque={ATAQUE}
+        enviar={enviar}
+        ficha={{ ...DAVI, poderes: ['pele-de-cicatriz'] }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Pele de cicatriz/ }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'combat.attackReact',
+        ataqueId: 'atq_1',
+        reacao: 'nenhuma',
+        peleDeCicatriz: true,
+      });
+    });
+  });
+
+  it('sem o poder, ou sem reação, a Pele de cicatriz não aparece', () => {
+    comToast(
+      <JanelaDeReacao
+        open
+        onClose={vi.fn()}
+        combate={COMBATE}
+        ataque={ATAQUE}
+        enviar={vi.fn()}
+        ficha={DAVI}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: /Pele de cicatriz/ })).toBeNull();
+    cleanup();
+    comToast(
+      <JanelaDeReacao
+        open
+        onClose={vi.fn()}
+        combate={COMBATE}
+        ataque={{ ...ATAQUE, reacoes: ['nenhuma'] }}
+        enviar={vi.fn()}
+        ficha={{ ...DAVI, poderes: ['pele-de-cicatriz'] }}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: /Pele de cicatriz/ })).toBeNull();
+  });
+});

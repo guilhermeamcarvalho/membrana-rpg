@@ -496,6 +496,8 @@ export function fichaNova({
     afinidade: null,
     caminhoParanormal: null,
     passosParanormais: 0,
+    poderes: [],
+    adiouAMorteNaSessao: null,
     rituais: [],
     itens: [],
     anotacoes: '',

@@ -12,6 +12,10 @@ import {
   MARCAS_OP2,
   NEX_DA_AFINIDADE,
   NEX_DO_PASSO,
+  NEX_DO_PODER_III,
+  PODERES_PARANORMAIS_OP2,
+  faltaParaOPoder,
+  poderPorId,
   type ElementoDosComponentes,
   OCUPACOES_OP2,
   PERFIS_OP2,
@@ -109,6 +113,70 @@ function CampoDosRituais({
           })}
         </fieldset>
       )}
+      {erro && <span className="ferr">{erro}</span>}
+    </Card>
+  );
+}
+
+/**
+ * Os poderes paranormais (Cap. 6): os 12, por elemento. O II pede o I; o III pede o II e NEX 3.
+ * Tirar um poder tira também os que dependem dele.
+ */
+function CampoDosPoderes({
+  ficha,
+  erro,
+  mudar,
+}: {
+  ficha: Pick<FichaOp2, 'nex' | 'poderes'>;
+  erro: string | undefined;
+  mudar: (poderes: string[]) => void;
+}) {
+  return (
+    <Card pad className="col">
+      <h2 className="h3">Poderes paranormais</h2>
+      <span className="help">
+        Aprendidos ao Transcender (o Ocultista pode começar com um poder I). O II de um elemento
+        exige o I; o III exige o II e NEX {NEX_DO_PODER_III}.
+      </span>
+      <fieldset className="col ficha-marcas">
+        <legend className="flabel">Poderes</legend>
+        {PODERES_PARANORMAIS_OP2.map((p) => {
+          const tem = ficha.poderes.includes(p.id);
+          const falta = faltaParaOPoder(ficha, p);
+          return (
+            <Checkbox
+              key={p.id}
+              checked={tem}
+              disabled={!tem && falta !== null}
+              title={falta ?? undefined}
+              onChange={(e) => {
+                if (e.target.checked) {
+                  mudar([...ficha.poderes, p.id]);
+                  return;
+                }
+                // Sem o grau anterior, os de cima do mesmo elemento saem junto.
+                mudar(
+                  ficha.poderes.filter((id) => {
+                    const outro = poderPorId(id);
+                    return (
+                      id !== p.id &&
+                      !(outro && outro.elemento === p.elemento && outro.grau > p.grau)
+                    );
+                  }),
+                );
+              }}
+              label={
+                <span>
+                  <b>
+                    {'I'.repeat(p.grau)} · {p.nome}
+                  </b>{' '}
+                  ({ELEMENTOS_OP2.find((e) => e.id === p.elemento)?.nome}) · {p.custo}
+                </span>
+              }
+            />
+          );
+        })}
+      </fieldset>
       {erro && <span className="ferr">{erro}</span>}
     </Card>
   );
@@ -773,6 +841,14 @@ export function EdicaoDaFicha({
             >
               {inteiro('nex', 'NEX')}
             </CampoDosRituais>
+
+            <CampoDosPoderes
+              ficha={{ ...f, nex: Number.isFinite(numero(f.nex)) ? numero(f.nex) : 0 }}
+              erro={erro('poderes')}
+              mudar={(poderes) => {
+                mudar({ poderes });
+              }}
+            />
 
             <Card pad className="col">
               {(permitirFisico || f.modoDados === 'fisico') && (

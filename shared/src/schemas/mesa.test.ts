@@ -218,6 +218,7 @@ describe('validarComando', () => {
         'template.remove',
         'ritual.cast',
         'ritual.mishap',
+        'power.use',
         'board.ping',
         'group.requestTest',
         'group.adjustPd',

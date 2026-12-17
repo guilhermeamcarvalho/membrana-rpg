@@ -53,6 +53,7 @@ import {
   Atributos,
   CartaoDaAfinidade,
   CartaoDoCaminhoParanormal,
+  CartaoDosPoderes,
   CartaoDoImpeto,
   CartaoDosRituais,
   CartoesDeHabilidade,
@@ -481,6 +482,7 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
                 setArmados((a) => ({ ...a, menteSa }));
               }}
             />
+            <CartaoDosPoderes ficha={ficha} />
             <CartaoDosRituais ficha={ficha} />
           </div>
 

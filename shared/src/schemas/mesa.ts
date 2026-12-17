@@ -813,6 +813,8 @@ const combatAttackDeclare = comando('combat.attackDeclare', {
 const combatAttackReact = comando('combat.attackReact', {
   ataqueId: id,
   reacao: z.enum(['esquivar', 'revidar', 'bloquear', 'nenhuma']),
+  /** Pele de cicatriz (Sangue I, Cap. 6): a reação vira +2 de proteção, por 1 PD. Só com 'nenhuma'. */
+  peleDeCicatriz: z.boolean().optional(),
   ...gastosDaRolagem,
 });
 /** Quantos aliados a Transfusão vital cura de uma vez. */
@@ -847,6 +849,19 @@ const ritualCast = comando('ritual.cast', {
   transfusao: z
     .array(z.object({ participanteId: id, pv: z.int().min(1).max(15) }).strict())
     .max(ALIADOS_DA_TRANSFUSAO)
+    .optional(),
+});
+/**
+ * Usar um poder paranormal (Cap. 6) pela mesa: paga o custo e aplica o que for regra. Pele de
+ * cicatriz e Toque do tempo vão pelo ataque.
+ */
+const powerUse = comando('power.use', {
+  poderId: z.string().trim().min(1).max(40),
+  personagemId: id.optional(),
+  /** No combate: os alvos (Faísca: um; Descarga: quem está na área). */
+  alvos: z
+    .array(id)
+    .max(ALVOS_DA_AREA, { error: `No máximo ${String(ALVOS_DA_AREA)} alvos.` })
     .optional(),
 });
 /** O que sai errado na falha crítica do teste do ritual (Cap. 6): o mestre escolhe. */
@@ -1034,6 +1049,7 @@ export const esquemaComando = z.discriminatedUnion(
     combatOngoingDismiss,
     ritualCast,
     ritualMishap,
+    powerUse,
     boardPing,
     groupRequestTest,
     groupAdjustPd,
@@ -1385,6 +1401,8 @@ export interface ParticipanteDoCombate {
   afinidade?: ElementoOp2 | undefined;
   /** Inabalável (Intuitivo 3, Cap. 5): o dano mental e o de rituais caem 2. */
   inabalavel?: boolean | undefined;
+  /** Fúria rubra (Cap. 6): até o fim do combate, +d6 de dano nos ataques e sem esquivar. */
+  furiaRubra?: true;
   /** Personagem Policial: Patrulha, tiros contra ele precisam de DT 8 (Cap. 1). Todos veem. */
   patrulha?: boolean | undefined;
   /** Personagem empunhando arma Pesada: −1 passo na esquiva (Cap. 3). Só o mestre e o dono. */
@@ -1401,6 +1419,8 @@ export interface ParticipanteDoCombate {
 /** Um ataque em andamento (#235): esperando a reação, ou resolvido esperando o mestre aplicar. */
 export interface AtaqueNoCombate {
   id: string;
+  /** O alvo usou Pele de cicatriz na reação: +2 de proteção contra este golpe. */
+  peleDeCicatriz?: true;
   atacanteId: string;
   alvoId: string;
   arma: ArmaOp2;
@@ -2138,6 +2158,25 @@ export type EventoDaMesaSemSeq =
       escolha: EscolhaDoRitualErrado;
       /** "O ritual atinge Bia.", "Davi sofre 4 de dano mental." */
       texto: string;
+      autorId: string;
+      em: string;
+    }
+  /** Alguém usou um poder paranormal (Cap. 6): vai a todos e ao registro. */
+  | {
+      type: 'power.used';
+      personagemId: string;
+      personagemNome: string;
+      poderId: string;
+      poderNome: string;
+      /** O PD e o PV pagos. */
+      pd: number;
+      pv: number;
+      /** O efeito, do livro. */
+      efeito: string;
+      /** Os nomes de quem o poder atingiu. */
+      alvos?: string[];
+      /** O que o mestre aplica à mão (o app não automatiza). */
+      aviso?: string;
       autorId: string;
       em: string;
     }

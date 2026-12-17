@@ -560,6 +560,7 @@ function projetarParaJogador(
     case 'session.ended':
     case 'item.used':
     case 'ritual.mishap':
+    case 'power.used':
       return [evento];
 
     // A DT e o veredito do teste do ritual são do mestre, como os do teste: o jogador vê o total.
@@ -854,6 +855,7 @@ export function projetarRegistro(
       case 'item.used':
       case 'ritual.performed':
       case 'ritual.mishap':
+      case 'power.used':
       case 'combat.initiativesRolled':
         return true;
       default:

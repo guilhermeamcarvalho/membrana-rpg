@@ -16,6 +16,7 @@ import { tratadoresDosMoldes } from './moldes.ts';
 import { tratadoresDePistas } from './pistas.ts';
 import { tratadoresDeProps } from './props.ts';
 import { tratadoresDeRituais } from './rituais.ts';
+import { tratadoresDePoderes } from './poderes.ts';
 import { tratadoresDeCombate } from './combate.ts';
 import { tratadoresDeCondicoes } from './condicoes.ts';
 import { tratadoresDeGrupo } from './grupo.ts';
@@ -53,6 +54,7 @@ const TRATADORES: Tratadores = {
   ...tratadoresDaCena,
   ...tratadoresDeItens,
   ...tratadoresDeRituais,
+  ...tratadoresDePoderes,
 };
 
 /** Se o comando já tem tratador (os testes conferem que todos do contrato têm). */

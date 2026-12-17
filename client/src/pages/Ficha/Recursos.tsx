@@ -9,6 +9,8 @@ import {
   ehLembrete,
   NEX_DO_PASSO,
   passosDoCaminhoParanormal,
+  poderPorId,
+  textoDoCustoDoPoder,
   temMenteSa,
   ELEMENTOS_OP2,
   elementoQueVence,
@@ -539,6 +541,30 @@ export function CartaoDoCaminhoParanormal({
           {armada ? 'Mente sã na próxima Disciplina' : '+1 passo em Disciplina (Mente sã)'}
         </Button>
       )}
+    </Card>
+  );
+}
+
+/** Os poderes paranormais do personagem (Cap. 6): o custo (com a Sobrecarga) e o efeito, do livro. */
+export function CartaoDosPoderes({ ficha }: { ficha: FichaOp2 }) {
+  const poderes = ficha.poderes.flatMap((id) => {
+    const p = poderPorId(id);
+    return p ? [p] : [];
+  });
+  if (poderes.length === 0) return null;
+  return (
+    <Card pad className="col" style={{ gap: 10 }} aria-label="Poderes paranormais">
+      <span className="lab">Poderes paranormais</span>
+      <ul className="col small" style={{ gap: 6, margin: 0, paddingLeft: 18 }}>
+        {poderes.map((p) => (
+          <li key={p.id}>
+            <b>
+              {p.nome} ({textoDoCustoDoPoder(ficha, p)}).
+            </b>{' '}
+            {p.efeito}
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }

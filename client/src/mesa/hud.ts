@@ -245,7 +245,11 @@ const NOMES_DO_ALCANCE = {
 export function dicaDaArma(arma: ArmaOp2): string {
   const bonus =
     arma.bonus === 0 ? '' : arma.bonus > 0 ? `+${String(arma.bonus)}` : `−${String(-arma.bonus)}`;
-  const dano = arma.sonifero ? 'Sonífero, sem dano' : `${arma.base}${bonus}`;
+  const dano = arma.sonifero
+    ? 'Sonífero, sem dano'
+    : arma.d6DoPoder
+      ? `${String(arma.d6DoPoder)}d6, ignora a proteção · poder`
+      : `${arma.base}${bonus}`;
   const partes = [arma.nome, NOMES_DO_ALCANCE[arma.alcance], dano];
   if (arma.rajada) partes.push('rajada +d6');
   return partes.join(' · ');
