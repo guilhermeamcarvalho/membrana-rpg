@@ -82,6 +82,13 @@ describe('o dano no golpe', () => {
         PISTOLA,
       ),
     ).toMatchObject({ dados: [{ tipo: 'd6' }], elemento: 'morte' });
+    // Em outra arma, nada; sem elemento escolhido, o dano não muda de elemento.
+    expect(
+      bonusDeDanoDosRituais([ativo('amaldicoar-arma', { arma: 'Faca' })], 'p_ana', PISTOLA).dados,
+    ).toEqual([]);
+    expect(
+      bonusDeDanoDosRituais([ativo('amaldicoar-arma', { arma: 'Pistola' })], 'p_ana', PISTOLA),
+    ).toMatchObject({ dados: [{ tipo: 'd6' }], elemento: null });
     expect(
       bonusDeDanoDosRituais(
         [ativo('amaldicoar-tecnologia', { arma: 'Pistola' })],

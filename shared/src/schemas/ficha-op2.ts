@@ -18,7 +18,7 @@ import {
 } from '../regras/op2/evolucao.ts';
 import { NEX_DO_PASSO, passosPeloNex } from '../regras/op2/caminho-paranormal.ts';
 import { PODERES_PARANORMAIS_OP2, RITUAIS_OP2 } from '../regras/op2/paranormal.ts';
-import { faltaParaOPoder, poderPorId } from '../regras/op2/poderes.ts';
+import { faltaParaOPoder } from '../regras/op2/poderes.ts';
 import { itensLigados, limiteDeItensLigados } from '../regras/op2/preco-do-nex.ts';
 import {
   IDS_DAS_PERICIAS_OP2,
@@ -281,9 +281,9 @@ export const esquemaFichaOp2 = z
     if (new Set(f.poderes).size !== f.poderes.length) {
       ctx.addIssue({ code: 'custom', path: ['poderes'], message: 'Esse poder já está na ficha.' });
     }
-    for (const id of f.poderes) {
-      const poder = poderPorId(id);
-      const falta = poder ? faltaParaOPoder(f, poder) : null;
+    // Só chega aqui com poderes que existem: o id desconhecido já foi recusado no campo.
+    for (const poder of PODERES_PARANORMAIS_OP2.filter((p) => f.poderes.includes(p.id))) {
+      const falta = faltaParaOPoder(f, poder);
       if (falta) ctx.addIssue({ code: 'custom', path: ['poderes'], message: falta });
     }
     if (new Set(f.rituais).size !== f.rituais.length) {

@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { esquemaFichaOp2, type FichaOp2 } from '../../schemas/ficha-op2.ts';
 import {
   bonusDoCaminhoNoRitual,
+  caminhoParanormalDa,
+  temPassoParanormal,
   danoDoInabalavel,
   ehLembrete,
   passosDoCaminhoParanormal,
@@ -80,6 +82,19 @@ describe('o custo de conjurar com o caminho', () => {
     expect(
       prepararConjuracao(conduite, ritual, { ampliarConduite: true, acelerar: true }).custo,
     ).toBe(7);
+  });
+
+  it('Ampliar pede o 1º passo do Conduíte', () => {
+    const semCaminho = { ...conduite, caminhoParanormal: null, passosParanormais: 0 };
+    expect(() => prepararConjuracao(semCaminho, ritual, { ampliarConduite: true })).toThrow(
+      'Ampliar ritual é do 1º passo do Conduíte.',
+    );
+  });
+
+  it('ficha parcial: caminho desconhecido é nenhum, e sem passos não há passo', () => {
+    expect(caminhoParanormalDa({ caminhoParanormal: 'perdido' as never })).toBeNull();
+    expect(passosDoCaminhoParanormal({ caminhoParanormal: 'conduite' })).toEqual([]);
+    expect(temPassoParanormal({ caminhoParanormal: 'conduite' }, 'conduite', 1)).toBe(false);
   });
 
   it('Acelerar pede o 2º passo', () => {

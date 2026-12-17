@@ -89,6 +89,24 @@ describe('preço do NEX (Cap. 5)', () => {
     );
   });
 
+  it('quem passa na Disciplina da transcendência não perde PD', () => {
+    const ficha = { ...fichaDoDavi(), nex: 5, disciplinasDoNex: 1 };
+    const pedido = { periciaId: 'disciplina' as const, transcendencia: true };
+    const teste = testarPericia(ficha, pedido, rngFila([6, 6], [5, 6]));
+    expect(teste.resultado.veredito).toBe('sucesso');
+    const depois = comPerdaDaTranscendencia(teste, pedido, () => {
+      throw new Error('não rola o d4');
+    });
+    expect(depois.ficha).toMatchObject({ pdMax: 13, pdPerdidoNoNex: 0, disciplinasDoNex: 0 });
+    expect(depois.efeitos.at(-1)).toBe('Transcendência: passou na Disciplina.');
+    // Outro teste passa direto.
+    expect(comPerdaDaTranscendencia(teste, {}, () => 4)).toBe(teste);
+  });
+
+  it('ficha parcial, sem NEX nem caminho: nenhum passo contra dano mental', () => {
+    expect(passosContraDanoMental({})).toEqual([]);
+  });
+
   it('sem pendência, ou fora da Disciplina, a transcendência é recusada', () => {
     const rng = rngComSemente(1);
     expect(() =>

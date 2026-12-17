@@ -12,6 +12,7 @@ import {
 import { fichaDoDavi } from './exemplos.ts';
 import {
   adiarAMorte,
+  conhecePoder,
   faltaParaOPoder,
   pdDoPoder,
   poderPorId,
@@ -45,6 +46,14 @@ describe('os poderes na ficha', () => {
       esquemaFichaOp2.safeParse(davi({ poderes: ['furia-rubra'] })).error?.issues[0]?.message,
     ).toBe('Fúria rubra exige Pele de cicatriz.');
     expect(esquemaFichaOp2.safeParse(comDois).success).toBe(true);
+  });
+
+  it('o mesmo poder duas vezes é recusado; ficha sem a lista não conhece nenhum', () => {
+    const repetido = esquemaFichaOp2.safeParse(
+      davi({ poderes: ['pele-de-cicatriz', 'pele-de-cicatriz'] }),
+    );
+    expect(repetido.error?.issues.map((i) => i.message)).toContain('Esse poder já está na ficha.');
+    expect(conhecePoder({}, 'pele-de-cicatriz')).toBe(false);
   });
 
   it('as fichas de antes ficam sem poderes', () => {
