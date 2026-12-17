@@ -21,6 +21,12 @@ export interface Preferencias {
   tema: Tema;
   /** Cor e acabamento dos dados na mesa, na ficha e nas rolagens. */
   estiloDados: EstiloDeDados;
+  /** Usa dados 3D com física quando a animação dos dados estiver ativa e houver WebGL. */
+  dados3d: boolean;
+  /** Quais rolagens 3D aparecem ao vivo na mesa: as de todos os jogadores ou só as próprias. */
+  verDadosDosOutros: VisibilidadeDados3d;
+  /** Como o modal de rolagem exibe os dados 3D: sobre o mapa ou na bandeja embutida. */
+  rolagemNoModal3d: ModoModalDados3d;
 }
 
 export const TEMAS = ['escuro', 'papel'] as const;
@@ -28,6 +34,12 @@ export type Tema = (typeof TEMAS)[number];
 
 export const ESTILOS_DE_DADOS = ['classico', 'osso', 'obsidiana', 'membrana'] as const;
 export type EstiloDeDados = (typeof ESTILOS_DE_DADOS)[number];
+
+export const VISIBILIDADES_DADOS_3D = ['todos', 'meus'] as const;
+export type VisibilidadeDados3d = (typeof VISIBILIDADES_DADOS_3D)[number];
+
+export const MODOS_MODAL_DADOS_3D = ['mapa', 'bandeja'] as const;
+export type ModoModalDados3d = (typeof MODOS_MODAL_DADOS_3D)[number];
 
 export const PREFERENCIAS_PADRAO: Preferencias = {
   fuso: null,
@@ -39,6 +51,9 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   fichasVisiveis: true,
   tema: 'escuro',
   estiloDados: 'classico',
+  dados3d: true,
+  verDadosDosOutros: 'todos',
+  rolagemNoModal3d: 'mapa',
 };
 
 /** Um fuso que o navegador e o Node conhecem ("America/Sao_Paulo"). */
@@ -61,6 +76,9 @@ const campos = {
   fichasVisiveis: z.boolean(),
   tema: z.enum(TEMAS),
   estiloDados: z.enum(ESTILOS_DE_DADOS),
+  dados3d: z.boolean(),
+  verDadosDosOutros: z.enum(VISIBILIDADES_DADOS_3D),
+  rolagemNoModal3d: z.enum(MODOS_MODAL_DADOS_3D),
 };
 
 /** Para gravar: só os campos que mudaram. */

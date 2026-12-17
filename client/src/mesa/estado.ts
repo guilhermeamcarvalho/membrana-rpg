@@ -83,6 +83,7 @@ export interface MesaNoCliente {
     expressao: string;
     dados: number[];
     total: number;
+    secreta: boolean;
   } | null;
   /** O último ponto marcado no mapa ao vivo (#79). */
   ultimoPulso: { seq: number; autorId: string; x: number; y: number } | null;
@@ -176,12 +177,12 @@ export function aplicarEvento(mesa: MesaNoCliente, evento: EventoDaMesa): MesaNo
   }
 
   if (evento.type === 'dice.rolled') {
-    const { autorId, expressao, dados, total } = evento;
+    const { autorId, expressao, dados, total, secreta } = evento;
     return {
       ...mesa,
       seq: Math.max(mesa.seq, evento.seq),
       eventos,
-      ultimaRolagem: { seq: evento.seq, autorId, expressao, dados, total },
+      ultimaRolagem: { seq: evento.seq, autorId, expressao, dados, total, secreta },
     };
   }
 

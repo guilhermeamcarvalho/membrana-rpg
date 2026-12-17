@@ -113,10 +113,13 @@ export function Modal({
   footer,
   closeLabel = 'Fechar',
   size = 'md',
+  esmaecido = false,
 }: JanelaProps & {
   footer?: ReactNode;
   /** `cheia`: no celular, ocupa a tela toda (o modal dos dados físicos na mesa, 4.16). */
   size?: 'md' | 'lg' | 'cheia';
+  /** Esmaece o modal temporariamente enquanto dados 3D rolam sobre o mapa. */
+  esmaecido?: boolean;
 }) {
   const { ref, aoTeclar } = useJanela(open, onClose);
   const idTitulo = useId();
@@ -124,7 +127,7 @@ export function Modal({
 
   return createPortal(
     <div
-      className={size === 'cheia' ? 'scrim cheia' : 'scrim'}
+      className={cx('scrim', size === 'cheia' && 'cheia', esmaecido && 'esmaecido')}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

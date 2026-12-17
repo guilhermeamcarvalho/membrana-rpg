@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { RegistroDeTeste } from '@membrana/shared';
+import { ProvedorDados3d } from '../dados3d/index.ts';
 import {
   RevelacaoDoDado,
   revelacaoDaIniciativa,
@@ -13,6 +14,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -76,6 +78,50 @@ describe('RevelacaoDoDado', () => {
     expect(screen.getByRole('status').textContent).toBe('2d6+1: 9');
     expect(screen.getByRole('img', { name: 'd6 de atributo: 5', hidden: true })).toBeDefined();
     expect(screen.queryByText(/DT/)).toBeNull();
+  });
+
+  it('rolagem secreta (/rs) exibe selo discreto de Rolagem secreta', () => {
+    const revelacao = revelacaoDaRolagem({
+      chave: 2,
+      expressao: 'd20',
+      dados: [18],
+      total: 18,
+      secreta: true,
+    });
+    render(<RevelacaoDoDado revelacao={revelacao} aoFechar={vi.fn()} />);
+    act(() => {
+      vi.advanceTimersByTime(700);
+    });
+    expect(screen.getByText('Rolagem secreta')).toBeDefined();
+  });
+
+  it('com WebGL ativo, aguarda o assentamento 3D (ou limite de segurança) antes de mostrar o resultado', () => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+      (() => ({})) as unknown as HTMLCanvasElement['getContext'],
+    );
+    const revelacao = revelacaoDaRolagem({
+      chave: 99,
+      expressao: '2d6',
+      dados: [4, 5],
+      total: 9,
+      secreta: true,
+    });
+
+    render(
+      <ProvedorDados3d>
+        <RevelacaoDoDado revelacao={revelacao} aoFechar={vi.fn()} />
+      </ProvedorDados3d>,
+    );
+
+    // Enquanto os dados 3D rolam no palco, o cartão central ainda não cobre a tela.
+    expect(screen.queryByRole('region', { name: 'Resultado da rolagem' })).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(4600);
+    });
+
+    expect(screen.getByRole('status').textContent).toBe('2d6: 9');
+    expect(screen.getByText('Rolagem secreta')).toBeDefined();
   });
 
   it('some sozinho depois de alguns segundos, e antes com Esc ou um clique', () => {

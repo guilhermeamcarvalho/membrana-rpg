@@ -1,40 +1,25 @@
 /*
  * MEMBRANA · atmosfera: o clima de horror por cima da interface.
- * Névoa lenta ao fundo, granulado de filme, vinheta nas bordas, brilho de sangue nos títulos e na
- * ação principal, e a fenda da marca que falha de vez em quando.
- * Regra: nada aqui pode atrapalhar a leitura nem o clique. Tudo é decoração, com
- * pointer-events: none, e quem pede menos movimento não vê animação (base.css).
+ * Névoa estática ao fundo, granulado sutil de filme, vinheta nas bordas e brilho de sangue nos
+ * títulos e na ação principal.
+ * Regra: nada aqui pode atrapalhar a leitura nem o clique. Tudo é decoração estática ou de entrada
+ * (sem loops contínuos que gastem GPU), com pointer-events: none, e quem pede menos movimento não
+ * vê animação (base.css).
  */
 
-/* ---------- Granulado de filme, sobre a tela inteira ---------- */
+/* ---------- Granulado de filme, sobre a tela inteira (estático para poupar GPU) ---------- */
 
 body::after {
   position: fixed;
-  inset: -50%;
+  inset: 0;
   z-index: 60;
   content: '';
   pointer-events: none;
-  opacity: 0.06;
+  opacity: 0.045;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
-  animation: atm-grao 0.9s steps(4) infinite;
 }
 
-@keyframes atm-grao {
-  0% {
-    transform: translate(0, 0);
-  }
-  25% {
-    transform: translate(-3%, 2%);
-  }
-  50% {
-    transform: translate(2%, -3%);
-  }
-  75% {
-    transform: translate(-2%, -1%);
-  }
-}
-
-/* ---------- Fundo das páginas: névoa que passa devagar e vinheta ---------- */
+/* ---------- Fundo das páginas: névoa suave (estática) e vinheta ---------- */
 
 .app {
   position: relative;
@@ -48,28 +33,18 @@ body::after {
   content: '';
   pointer-events: none;
 }
-/* Névoa: duas camadas de nuvem que atravessam a tela em ritmos diferentes. */
+/* Névoa: camadas suaves no fundo sem recomposição contínua. */
 .app::before {
-  inset: -20% -40%;
+  inset: 0;
   background-image:
     radial-gradient(ellipse 30% 22% at 20% 30%, var(--nevoa-fundo), transparent 70%),
     radial-gradient(ellipse 36% 26% at 70% 65%, var(--nevoa-fundo), transparent 70%),
     radial-gradient(ellipse 40% 30% at 45% 95%, var(--nevoa-fundo-2), transparent 70%),
     radial-gradient(ellipse 26% 20% at 88% 18%, var(--nevoa-fundo-2), transparent 70%);
-  animation: atm-nevoa 70s ease-in-out infinite alternate;
 }
 /* Vinheta: as bordas da tela somem no escuro. */
 .app::after {
   background: radial-gradient(ellipse 85% 75% at 55% 45%, transparent 45%, var(--vinheta) 100%);
-}
-
-@keyframes atm-nevoa {
-  from {
-    transform: translateX(-6%) translateY(0);
-  }
-  to {
-    transform: translateX(6%) translateY(-3%);
-  }
 }
 
 /* ---------- Títulos: tinta que sangra um pouco ---------- */
@@ -89,27 +64,14 @@ body::after {
   letter-spacing: 0.02em;
 }
 
-/* Sussurro: a frase do dia sob a saudação da Central. Tremula como uma lâmpada velha. */
+/* Sussurro: a frase do dia sob a saudação da Central. */
 .sussurro {
   color: var(--muted);
   font: 400 var(--t-md) var(--f-type);
-  animation: atm-lampada 7s linear infinite;
-}
-@keyframes atm-lampada {
-  0%,
-  88%,
-  90%,
-  94%,
-  100% {
-    opacity: 0.85;
-  }
-  89%,
-  93% {
-    opacity: 0.25;
-  }
+  opacity: 0.85;
 }
 
-/* A borda do menu é uma veia: uma linha de sangue que pulsa devagar, como um coração. */
+/* A borda do menu é uma veia: uma linha sutil de sangue ao lado do conteúdo. */
 .top::after {
   position: absolute;
   top: 0;
@@ -118,6 +80,7 @@ body::after {
   width: 1px;
   content: '';
   pointer-events: none;
+  opacity: 0.55;
   background: linear-gradient(
     180deg,
     transparent,
@@ -125,22 +88,6 @@ body::after {
     var(--red-dark) 70%,
     transparent
   );
-  animation: atm-batida 2.6s ease-in-out infinite;
-}
-@keyframes atm-batida {
-  0%,
-  100% {
-    opacity: 0.35;
-  }
-  12% {
-    opacity: 0.9;
-  }
-  24% {
-    opacity: 0.45;
-  }
-  34% {
-    opacity: 0.8;
-  }
 }
 
 /* ---------- Ação principal e item ativo: brilho de sangue ---------- */
@@ -187,7 +134,6 @@ a.card:hover {
   animation: atm-surge var(--dur-ui) var(--ease-out);
 }
 .scrim {
-  backdrop-filter: blur(3px) saturate(0.6);
   animation: atm-scrim var(--dur-micro) var(--ease-out);
 }
 @keyframes atm-scrim {
@@ -277,37 +223,6 @@ a.card:hover {
 
 .revelar-visivel {
   animation: atm-revela var(--dur-enter) var(--ease-out) both;
-}
-
-/* ---------- Marca: a fenda da Membrana falha de vez em quando ---------- */
-
-.brand-fenda,
-.brand-limiar {
-  animation: atm-falha 9s linear infinite;
-}
-.brand-nucleo {
-  animation: atm-pulsa 4.5s ease-in-out infinite;
-}
-@keyframes atm-falha {
-  0%,
-  91%,
-  93%,
-  96%,
-  100% {
-    opacity: 1;
-  }
-  92%,
-  95% {
-    opacity: 0.15;
-  }
-  94% {
-    opacity: 0.7;
-  }
-}
-@keyframes atm-pulsa {
-  50% {
-    opacity: 0.45;
-  }
 }
 
 /* ---------- Mesa: o mapa afunda no escuro pelas bordas ---------- */

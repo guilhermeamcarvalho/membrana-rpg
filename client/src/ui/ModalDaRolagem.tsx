@@ -28,7 +28,8 @@ import {
   type OrigemDosDados,
   type TesteOp2,
 } from '@membrana/shared';
-import { dadosAnimados, tocarSom } from '../app/preferencias.ts';
+import { dados3dAtivos, dadosAnimados, rolagemNoModal3d, tocarSom } from '../app/preferencias.ts';
+import { BandejaDados3d, ehTipoDado3d, useDados3d, type PedidoDado3d } from '../dados3d/index.ts';
 import { Button } from './Button.tsx';
 import { cx } from './cx.ts';
 import { Banner, Tag } from './Display.tsx';
@@ -86,6 +87,7 @@ const sortear = () => Math.random();
 /** O giro antes de parar, e a troca dos números enquanto gira (o mesmo do pop-up do resultado). */
 const GIRO_MS = 650;
 const TROCA_MS = 55;
+const LIMITE_3D_MS = 4500;
 
 /** Vazio é "não digitado"; o resto é conferido contra as faces do dado. */
 function erroDoValor(texto: string, dado: DadoDaRolagem | undefined): string | null {
@@ -143,12 +145,21 @@ export function ModalDaRolagem({
   const [origem, setOrigem] = useState<OrigemDosDados>('mao');
   const [d8, setD8] = useState<number | null>(null);
   const [d4, setD4] = useState('');
+  const ctxDados3d = useDados3d();
   // Tudo rolado no app: os valores ficam travados esperando o "Enviar resultado".
   const [rolado, setRolado] = useState<DadosInformados | null>(null);
   // Os números que aparecem enquanto os dados giram; nulo parado.
   const [giro, setGiro] = useState<string[] | null>(null);
-  const girando = giro !== null;
+  const [rolando3d, setRolando3d] = useState<'mapa' | 'bandeja' | null>(null);
+  const [bandeja3d, setBandeja3d] = useState<{
+    chave: string;
+    dados: PedidoDado3d[];
+    aoConcluir: () => void;
+  } | null>(null);
+  const girando = giro !== null || rolando3d !== null;
   const timers = useRef<number[]>([]);
+  const seq3d = useRef(0);
+  const chaveAtivaNoPalco = useRef<string | null>(null);
   const botaoRolar = useRef<HTMLButtonElement>(null);
   const botaoEnviar = useRef<HTMLButtonElement>(null);
 
@@ -162,8 +173,11 @@ export function ModalDaRolagem({
   useEffect(
     () => () => {
       for (const t of timers.current) window.clearTimeout(t);
+      if (chaveAtivaNoPalco.current) {
+        ctxDados3d?.cancelarNoPalco(chaveAtivaNoPalco.current);
+      }
     },
-    [],
+    [ctxDados3d],
   );
 
   /** Os índices pedidos na lista: os do teste, os de dano e, no crítico, o da Arma Precisa. */
@@ -217,13 +231,65 @@ export function ModalDaRolagem({
     };
   }
 
+  function disparar3d(pedidosLista: PedidoDado3d[], sufixo: string, aoFinalizar: () => void) {
+    seq3d.current += 1;
+    const chave = `${idBase}-${sufixo}-${String(seq3d.current)}`;
+    let concluiu = false;
+    const concluir = () => {
+      if (concluiu) return;
+      concluiu = true;
+      chaveAtivaNoPalco.current = null;
+      setRolando3d(null);
+      aoFinalizar();
+    };
+    timers.current.push(window.setTimeout(concluir, LIMITE_3D_MS));
+
+    if (rolagemNoModal3d() === 'mapa' && ctxDados3d) {
+      chaveAtivaNoPalco.current = chave;
+      setRolando3d('mapa');
+      ctxDados3d.rolarNoPalco({
+        chave,
+        dados: pedidosLista,
+        rotulo: titulo,
+        aoAssentar: concluir,
+      });
+      return;
+    }
+
+    setRolando3d('bandeja');
+    setBandeja3d({ chave, dados: pedidosLista, aoConcluir: concluir });
+  }
+
   function rolarTudo() {
     const rolados = dados.map((d) => rolar(d.tipo, sortear));
-    tocarSom('dado');
     if (!dadosAnimados()) {
+      tocarSom('dado');
       parar(rolados);
       return;
     }
+
+    const r = resolverTesteInformado(teste, rolados.slice(0, nDoTeste));
+    const indices = pedidos(r.veredito === 'critico');
+    const pedidos3d: PedidoDado3d[] = [];
+    for (const i of indices) {
+      const d = dados[i];
+      if (!d || !ehTipoDado3d(d.tipo)) continue;
+      pedidos3d.push({
+        tipo: d.tipo,
+        valor: rolados[i] ?? 1,
+        papel: d.papel,
+        ...(i < nDoTeste && r.dados[i]?.descartado ? { descartado: true } : {}),
+      });
+    }
+
+    if (dados3dAtivos() && pedidos3d.length > 0) {
+      disparar3d(pedidos3d, 'teste', () => {
+        parar(rolados);
+      });
+      return;
+    }
+
+    tocarSom('dado');
     const sortearOsVistos = () => {
       setGiro(dados.map((d) => String(rolar(d.tipo, sortear))));
     };
@@ -234,7 +300,7 @@ export function ModalDaRolagem({
       setGiro(null);
       parar(rolados);
     }, GIRO_MS);
-    timers.current = [troca, fim];
+    timers.current.push(troca, fim);
   }
 
   /** Os dados param: os valores ficam travados e, sem falha crítica, esperam o envio. */
@@ -251,22 +317,38 @@ export function ModalDaRolagem({
   }
 
   function rolarFalha() {
-    tocarSom('dado');
     const novoD8 = rolar('d8', sortear);
     const novoD4 = rolar('d4', sortear);
-    setD8(novoD8);
-    setD4(pedeD4(novoD8) ? String(novoD4) : '');
-    // Tudo veio do app só se os dados do teste também vieram.
-    setRolado({
-      ...separar(valores.map(Number), false),
-      origem,
-      falhaCritica: pedeD4(novoD8) ? { d8: novoD8, d4: novoD4 } : { d8: novoD8 },
-    });
+    const aplicarFalha = () => {
+      setD8(novoD8);
+      setD4(pedeD4(novoD8) ? String(novoD4) : '');
+      // Tudo veio do app só se os dados do teste também vieram.
+      setRolado({
+        ...separar(valores.map(Number), false),
+        origem,
+        falhaCritica: pedeD4(novoD8) ? { d8: novoD8, d4: novoD4 } : { d8: novoD8 },
+      });
+    };
+
+    if (dados3dAtivos()) {
+      const pedidosFalha: PedidoDado3d[] = [
+        { tipo: 'd8', valor: novoD8, papel: 'atributo' },
+        ...(pedeD4(novoD8)
+          ? [{ tipo: 'd4' as const, valor: novoD4, papel: 'bonus' as const }]
+          : []),
+      ];
+      disparar3d(pedidosFalha, 'falha', aplicarFalha);
+      return;
+    }
+
+    tocarSom('dado');
+    aplicarFalha();
   }
 
   return (
     <Modal
       open
+      esmaecido={rolando3d === 'mapa'}
       onClose={() => {
         if (!ocupado) aoCancelar();
       }}
@@ -335,6 +417,15 @@ export function ModalDaRolagem({
         maiores somam o total.
       </p>
       <div className="col fisico-painel">
+        {bandeja3d && (
+          <BandejaDados3d
+            key={bandeja3d.chave}
+            chave={bandeja3d.chave}
+            dados={bandeja3d.dados}
+            modo="bandeja"
+            aoAssentar={bandeja3d.aoConcluir}
+          />
+        )}
         <div className="fisico-dados">
           {dados.map((d, i) => {
             if (!visiveis.includes(i)) return null;

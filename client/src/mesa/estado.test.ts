@@ -352,8 +352,20 @@ describe('registro, testes e deduplicação por seq', () => {
       expressao: '2d6+1',
       dados: [3, 5],
       total: 9,
+      secreta: false,
     });
     expect(mesa.seq).toBe(3);
     expect(mesa.eventos.map((e) => e.type)).toEqual(['dice.rolled']);
+
+    const secreta = aplicar(mesa, {
+      type: 'dice.rolled',
+      autorId: 'usr_2',
+      expressao: 'd20',
+      dados: [17],
+      total: 17,
+      secreta: true,
+      seq: 4,
+    });
+    expect(secreta.ultimaRolagem?.secreta).toBe(true);
   });
 });

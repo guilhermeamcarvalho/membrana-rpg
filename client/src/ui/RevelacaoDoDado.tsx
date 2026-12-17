@@ -11,7 +11,8 @@ import {
   type RegistroDeTeste,
   type Veredito,
 } from '@membrana/shared';
-import { dadosAnimados, tocarSom } from '../app/preferencias.ts';
+import { dados3dAtivos, dadosAnimados, tocarSom } from '../app/preferencias.ts';
+import { BandejaDados3d, dados3dDaRevelacao, useDados3d } from '../dados3d/index.ts';
 import { cx } from './cx.ts';
 import { Die, type TipoDeDado } from './Display.tsx';
 import { textoDaDt, textoDoTotal, textoDoVeredito } from './ResultadoTeste.tsx';
@@ -39,6 +40,8 @@ export interface Revelacao {
   dt?: number | null;
   /** Dados físicos já foram rolados na mão: aparece direto, sem giro. */
   girar: boolean;
+  /** Rolagem secreta (ex.: `/rs`): só o autor e o mestre veem. */
+  secreta?: boolean;
 }
 
 const TIPOS: readonly TipoDeDado[] = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20'];
@@ -82,6 +85,7 @@ export function revelacaoDaRolagem(rolagem: {
   expressao: string;
   dados: number[];
   total: number;
+  secreta?: boolean;
 }): Revelacao {
   let tipo: TipoDeDado | null = null;
   try {
@@ -96,6 +100,7 @@ export function revelacaoDaRolagem(rolagem: {
     dados: rolagem.dados.map((valor) => ({ tipo, valor, papel: 'atributo' })),
     total: rolagem.total,
     girar: true,
+    ...(rolagem.secreta && { secreta: true }),
   };
 }
 
@@ -133,6 +138,7 @@ const COR_DO_VEREDITO = {
 
 const GIRO_MS = 650;
 const VISIVEL_MS = 4500;
+const LIMITE_3D_MS = 4500;
 
 export function RevelacaoDoDado({
   revelacao,
@@ -141,23 +147,64 @@ export function RevelacaoDoDado({
   revelacao: Revelacao;
   aoFechar: () => void;
 }) {
+  const ctxDados3d = useDados3d();
+  const pedidos3d = dados3dDaRevelacao(revelacao.dados);
+  const usar3d = revelacao.girar && dados3dAtivos() && pedidos3d.length > 0;
   // Sem giro com "Animação dos dados" desligada no Perfil ou "menos movimento" no sistema.
-  const girar = revelacao.girar && dadosAnimados();
-  const [girando, setGirando] = useState(girar);
+  const girar2d = !usar3d && revelacao.girar && dadosAnimados();
+
+  const [esperando3d, setEsperando3d] = useState(usar3d);
+  const [terminou3dLocal, setTerminou3dLocal] = useState(!usar3d);
+  const [girando2d, setGirando2d] = useState(girar2d);
   const [sorteado, setSorteado] = useState<number | undefined>(revelacao.total);
+  const girando = usar3d ? esperando3d : girando2d;
+
   const fechar = useRef(aoFechar);
   useEffect(() => {
     fechar.current = aoFechar;
   }, [aoFechar]);
 
-  // Com "Som dos dados" ligado no Perfil, um estalo a cada rolagem.
+  const esperando3dRef = useRef(esperando3d);
   useEffect(() => {
-    tocarSom('dado');
-  }, [revelacao.chave]);
+    esperando3dRef.current = esperando3d;
+  }, [esperando3d]);
 
-  // O giro: números ao acaso até parar no total.
+  // No modo 2D (ou sem animação), toca o som ao revelar; no 3D o motor toca nos impactos.
   useEffect(() => {
-    if (!girar) return;
+    if (!usar3d) tocarSom('dado');
+  }, [revelacao.chave, usar3d]);
+
+  // Quando na Mesa (com ProvedorDados3d), dispara os dados 3D no palco e revela o cartão ao assentar.
+  useEffect(() => {
+    if (!usar3d) return;
+    const limite = window.setTimeout(() => {
+      setEsperando3d(false);
+    }, LIMITE_3D_MS);
+
+    if (ctxDados3d) {
+      ctxDados3d.rolarNoPalco({
+        chave: revelacao.chave,
+        dados: pedidos3d,
+        ...(revelacao.secreta && { rotulo: 'Rolagem secreta', secreta: true }),
+        aoAssentar: () => {
+          setEsperando3d(false);
+        },
+      });
+    }
+
+    return () => {
+      window.clearTimeout(limite);
+      if (ctxDados3d && esperando3dRef.current) {
+        ctxDados3d.cancelarNoPalco(revelacao.chave);
+      }
+    };
+    // `revelacao.chave` identifica uma rolagem única.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revelacao.chave, usar3d, ctxDados3d]);
+
+  // O giro 2D: números ao acaso até parar no total.
+  useEffect(() => {
+    if (!girar2d) return;
     const teto = Math.max(revelacao.total ?? 0, 6);
     const troca = window.setInterval(() => {
       setSorteado(1 + Math.floor(Math.random() * teto));
@@ -165,13 +212,13 @@ export function RevelacaoDoDado({
     const fim = window.setTimeout(() => {
       window.clearInterval(troca);
       setSorteado(revelacao.total);
-      setGirando(false);
+      setGirando2d(false);
     }, GIRO_MS);
     return () => {
       window.clearInterval(troca);
       window.clearTimeout(fim);
     };
-  }, [girar, revelacao.total]);
+  }, [girar2d, revelacao.total]);
 
   // Some sozinho depois de um tempo, mesmo se o cursor estiver no centro da tela.
   useEffect(() => {
@@ -197,64 +244,93 @@ export function RevelacaoDoDado({
     };
   }, []);
 
-  const { veredito, dt } = revelacao;
+  const { veredito, dt, secreta } = revelacao;
   const cor = veredito ? COR_DO_VEREDITO[veredito] : null;
   const anuncio = veredito
     ? `${revelacao.titulo}: ${textoDoTotal(revelacao.total)}, ${textoDoVeredito(veredito)}${dt === null || dt === undefined ? '' : ` contra DT ${String(dt)}`}`
     : `${revelacao.titulo}: ${textoDoTotal(revelacao.total)}`;
 
+  const bandejaLocal3d =
+    usar3d && !ctxDados3d && !terminou3dLocal ? (
+      <BandejaDados3d
+        key={`local-${String(revelacao.chave)}`}
+        chave={revelacao.chave}
+        dados={pedidos3d}
+        modo="sobreposicao"
+        {...(secreta && { rotulo: 'Rolagem secreta', secreta: true })}
+        aoAssentar={() => {
+          setEsperando3d(false);
+        }}
+        aoTerminar={() => {
+          setTerminou3dLocal(true);
+        }}
+      />
+    ) : null;
+
+  const mostrarCartao = !usar3d || !esperando3d;
+
   return createPortal(
-    <div
-      className="revelacao-veu"
-      onClick={() => {
-        fechar.current();
-      }}
-    >
-      <section
-        className={cx('revelacao', !girando && cor, !girando && 'pronta')}
-        aria-label="Resultado da rolagem"
-      >
-        <span className="sr-only" role="status">
-          {girando ? '' : anuncio}
-        </span>
-        <span className="revelacao-titulo" aria-hidden="true">
-          {revelacao.titulo}
-        </span>
-        <span className={cx('revelacao-total', !girando && cor)} aria-hidden="true">
-          {textoDoTotal(sorteado)}
-        </span>
-        {veredito && (
-          <span className={cx('revelacao-veredito', cor)} aria-hidden="true">
-            {girando ? ' ' : textoDoVeredito(veredito)}
-          </span>
-        )}
-        {dt !== undefined && (
-          <span className="revelacao-dt" aria-hidden="true">
-            {textoDaDt(dt)}
-          </span>
-        )}
-        <span className={cx('revelacao-dados', girando && 'girando')} aria-hidden="true">
-          {revelacao.dados.map((d, i) => (
-            <span key={i} className="die">
-              {d.tipo ? (
-                <Die
-                  type={d.tipo}
-                  value={d.valor}
-                  role={d.papel}
-                  discarded={Boolean(d.descartado)}
-                />
-              ) : (
-                <b className="revelacao-numero">{girando ? '?' : d.valor}</b>
-              )}
-              {d.rotulo}
+    <>
+      {bandejaLocal3d}
+      {mostrarCartao && (
+        <div
+          className="revelacao-veu"
+          onClick={() => {
+            fechar.current();
+          }}
+        >
+          <section
+            className={cx('revelacao', !girando && cor, !girando && 'pronta')}
+            aria-label="Resultado da rolagem"
+          >
+            <span className="sr-only" role="status">
+              {girando ? '' : anuncio}
             </span>
-          ))}
-        </span>
-        <span className="revelacao-dica" aria-hidden="true">
-          Clique ou Esc para fechar
-        </span>
-      </section>
-    </div>,
+            {secreta && (
+              <span className="revelacao-secreta" aria-hidden="true">
+                Rolagem secreta
+              </span>
+            )}
+            <span className="revelacao-titulo" aria-hidden="true">
+              {revelacao.titulo}
+            </span>
+            <span className={cx('revelacao-total', !girando && cor)} aria-hidden="true">
+              {textoDoTotal(sorteado)}
+            </span>
+            {veredito && (
+              <span className={cx('revelacao-veredito', cor)} aria-hidden="true">
+                {girando ? ' ' : textoDoVeredito(veredito)}
+              </span>
+            )}
+            {dt !== undefined && (
+              <span className="revelacao-dt" aria-hidden="true">
+                {textoDaDt(dt)}
+              </span>
+            )}
+            <span className={cx('revelacao-dados', girando && 'girando')} aria-hidden="true">
+              {revelacao.dados.map((d, i) => (
+                <span key={i} className="die">
+                  {d.tipo ? (
+                    <Die
+                      type={d.tipo}
+                      value={d.valor}
+                      role={d.papel}
+                      discarded={Boolean(d.descartado)}
+                    />
+                  ) : (
+                    <b className="revelacao-numero">{girando ? '?' : d.valor}</b>
+                  )}
+                  {d.rotulo}
+                </span>
+              ))}
+            </span>
+            <span className="revelacao-dica" aria-hidden="true">
+              Clique ou Esc para fechar
+            </span>
+          </section>
+        </div>
+      )}
+    </>,
     document.body,
   );
 }

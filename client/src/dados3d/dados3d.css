@@ -1,0 +1,61 @@
+/* Camada e bandeja dos dados 3D (somente tokens de client/src/styles/tokens.css). */
+
+.dados3d-caixa {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.dados3d-caixa.bandeja {
+  height: 180px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  background: var(--bg-2);
+}
+
+.dados3d-caixa.sobreposicao {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-modal) + 15);
+}
+
+.dados3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: opacity 0.35s ease-out;
+}
+
+.dados3d-canvas.saindo {
+  opacity: 0;
+}
+
+.dados3d-rotulo {
+  position: absolute;
+  top: var(--s3);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - var(--s5));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 6px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--panel-glass);
+  color: var(--text-forte);
+  font: 700 var(--t-sm) var(--f-ui);
+  white-space: nowrap;
+  box-shadow: var(--shadow-md);
+}
+
+.dados3d-rotulo.secreta {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+@media (max-width: 720px) {
+  .dados3d-caixa.bandeja {
+    height: 150px;
+  }
+}

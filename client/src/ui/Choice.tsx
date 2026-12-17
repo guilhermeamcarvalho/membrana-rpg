@@ -15,6 +15,7 @@ export interface SegmentedProps<T extends string> {
   options: SegmentedOption<T>[];
   value: T;
   onChange: (value: T) => void;
+  disabled?: boolean;
 }
 
 export function Segmented<T extends string>({
@@ -22,6 +23,7 @@ export function Segmented<T extends string>({
   options,
   value,
   onChange,
+  disabled,
 }: SegmentedProps<T>) {
   return (
     <div className="seg" role="group" aria-label={label}>
@@ -29,6 +31,7 @@ export function Segmented<T extends string>({
         <button
           key={opcao.value}
           type="button"
+          disabled={disabled ?? false}
           className={cx(opcao.value === value && 'on')}
           aria-pressed={opcao.value === value}
           onClick={() => {
