@@ -498,6 +498,8 @@ export function fichaNova({
     passosParanormais: 0,
     poderes: [],
     adiouAMorteNaSessao: null,
+    disciplinasDoNex: 0,
+    pdPerdidoNoNex: 0,
     rituais: [],
     itens: [],
     anotacoes: '',
@@ -513,6 +515,7 @@ export function comRecursosCheios(ficha: FichaOp2): FichaOp2 {
     ajustePvPd: ficha.ajustePvPd,
     ganhosEmPv: ficha.ganhosEmPv,
     nex: ficha.nex,
+    pdPerdidoNoNex: ficha.pdPerdidoNoNex,
   });
   return { ...ficha, pv: pvMax, pvMax, pd: pdMax, pdMax };
 }

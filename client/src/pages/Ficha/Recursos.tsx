@@ -12,6 +12,11 @@ import {
   poderPorId,
   textoDoCustoDoPoder,
   temMenteSa,
+  DT_DA_TRANSCENDENCIA,
+  NEX_DA_DISCIPLINA_AO_TRANSCENDER,
+  NEX_DO_LEMBRETE_DA_PERSUASAO,
+  NEX_DO_PASSO_CONTRA_DANO_MENTAL,
+  passosContraDanoMental,
   ELEMENTOS_OP2,
   elementoQueVence,
   IMPETO_MAXIMO,
@@ -538,7 +543,95 @@ export function CartaoDoCaminhoParanormal({
             aoArmar(!armada);
           }}
         >
-          {armada ? 'Mente sã na próxima Disciplina' : '+1 passo em Disciplina (Mente sã)'}
+          {armada
+            ? 'Contra dano mental na próxima Disciplina'
+            : textoDoPassoContraDanoMental(ficha)}
+        </Button>
+      )}
+    </Card>
+  );
+}
+
+/** "+1 passo em Disciplina (Mente sã)", "+2 passos em Disciplina (Mente sã e NEX 7)". */
+function textoDoPassoContraDanoMental(ficha: FichaOp2): string {
+  const passos = passosContraDanoMental(ficha);
+  const n = passos.length;
+  return `+${String(n)} ${n > 1 ? 'passos' : 'passo'} em Disciplina (${passos.map((p) => p.origem).join(' e ')})`;
+}
+
+/**
+ * O preço do NEX (Cap. 5): o lembrete da Persuasão (NEX 3), a Disciplina DT 10 de cada
+ * transcendência (NEX 5, com o botão que rola as pendentes) e o passo contra dano mental (NEX 7).
+ */
+export function CartaoDoPrecoDoNex({
+  ficha,
+  armada,
+  podeMudar,
+  aoArmar,
+  aoTranscender,
+}: {
+  ficha: FichaOp2;
+  armada: boolean;
+  podeMudar: boolean;
+  aoArmar: (armada: boolean) => void;
+  aoTranscender: () => void;
+}) {
+  const pendentes = ficha.disciplinasDoNex;
+  if (ficha.nex < NEX_DO_LEMBRETE_DA_PERSUASAO && pendentes === 0 && ficha.pdPerdidoNoNex === 0) {
+    return null;
+  }
+  const dt = String(DT_DA_TRANSCENDENCIA);
+  const passoDoNex = ficha.nex >= NEX_DO_PASSO_CONTRA_DANO_MENTAL;
+  return (
+    <Card pad className="col" style={{ gap: 10 }} aria-label="Preço do NEX">
+      <div className="row between">
+        <span className="lab">Preço do NEX</span>
+        <Chip>NEX {ficha.nex}</Chip>
+      </div>
+      <ul className="col small" style={{ gap: 6, margin: 0, paddingLeft: 18 }}>
+        {ficha.nex >= NEX_DO_LEMBRETE_DA_PERSUASAO && (
+          <li>
+            −1 passo em Persuasão com quem não conhece o paranormal.{' '}
+            <span className="muted">Lembrete: a mesa aplica.</span>
+          </li>
+        )}
+        {(ficha.nex >= NEX_DA_DISCIPLINA_AO_TRANSCENDER || pendentes > 0) && (
+          <li>Cada transcendência nova pede Disciplina DT {dt}; se falhar, perde d4 PD máximos.</li>
+        )}
+        {ficha.pdPerdidoNoNex > 0 && (
+          <li>PD máximos perdidos ao transcender: {ficha.pdPerdidoNoNex}.</li>
+        )}
+        {passoDoNex && <li>+1 passo em Disciplina contra dano mental.</li>}
+      </ul>
+      {pendentes > 0 && (
+        <div className="row between wrapx" style={{ gap: 8 }}>
+          <span className="small">
+            <b>{pendentes}</b> {pendentes > 1 ? 'Disciplinas pendentes' : 'Disciplina pendente'}
+          </span>
+          {podeMudar && (
+            <Button
+              size="sm"
+              variant="primary"
+              icon={<Icon name="dice" size="sm" />}
+              onClick={aoTranscender}
+            >
+              Testar Disciplina DT {dt}
+            </Button>
+          )}
+        </div>
+      )}
+      {podeMudar && passoDoNex && !temMenteSa(ficha) && (
+        <Button
+          size="sm"
+          aria-pressed={armada}
+          icon={<Icon name={armada ? 'check' : 'plus'} size="sm" />}
+          onClick={() => {
+            aoArmar(!armada);
+          }}
+        >
+          {armada
+            ? 'Contra dano mental na próxima Disciplina'
+            : textoDoPassoContraDanoMental(ficha)}
         </Button>
       )}
     </Card>

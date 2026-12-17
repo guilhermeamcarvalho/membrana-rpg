@@ -14,6 +14,7 @@ import {
   acoesUsaveis,
   ajustarVida,
   alternarLigado,
+  beneficioDoItem,
   devolverCarga,
   ErroDeRegra,
   gastarCarga,
@@ -402,6 +403,10 @@ export const tratadoresDeItens: Tratadores = {
     const { ficha, item } = lerItem(ctx, personagemId, cmd.itemId);
     const acao = acoesUsaveis(item)[cmd.acaoIndex];
     if (!acao) throw new Recusa(`${item.nome} não tem essa ação.`);
+    // Item amaldiçoado só dá o benefício a quem se ligou a ele (Cap. 6).
+    if (!beneficioDoItem(item)) {
+      throw new Recusa(`${item.nome} é amaldiçoado: ligue-se a ele na ficha antes de usar.`);
+    }
     if (!temCargaPara(item, acao)) throw new Recusa(`${item.nome} está sem carga.`);
 
     switch (acao.tipo) {

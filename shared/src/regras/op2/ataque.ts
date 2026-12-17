@@ -12,12 +12,13 @@ import {
   REDUCAO_ESCUDO_BLOQUEAR,
   REDUCAO_ESCUDO_PASSIVA,
 } from './combate.ts';
-import type { FichaOp2 } from '../../schemas/ficha-op2.ts';
+import type { FichaOp2, ItemDaFicha } from '../../schemas/ficha-op2.ts';
 import { itemVestido, MAX_VESTIDOS } from './carga.ts';
 import type { Dado } from '../dados.ts';
 import type { PenalidadeDeCondicao } from './condicoes-no-combate.ts';
 import type { ExtraDeTeste, Veredito } from './teste.ts';
 import { comSobrecarga } from './vida.ts';
+import { beneficioDoItem } from './preco-do-nex.ts';
 import type { ElementoOp2 } from './paranormal.ts';
 import {
   textoDosDadosDoItem,
@@ -129,6 +130,9 @@ export interface ItemParaOCombate {
   passivo?: PassivoDoItem | undefined;
   equipado?: boolean | undefined;
   vestido?: boolean | undefined;
+  /** Amaldiçoado sem a ligação (Cap. 6), o item não é arma nem protege. */
+  maldicao?: ItemDaFicha['maldicao'];
+  ligado?: boolean | undefined;
 }
 
 /**
@@ -341,7 +345,7 @@ export function penalidadesDaArmaNaReacao(
  * uma arma por ação ("Fuzil (Rajada)"); sem elas, vale o texto do item.
  */
 export function armasDosItens(itens: readonly ItemParaOCombate[]): ArmaOp2[] {
-  const armas = itens.flatMap((item) => {
+  const armas = itens.filter(beneficioDoItem).flatMap((item) => {
     const ataques = (item.acoes ?? []).filter((a): a is AcaoDeAtacar => a.tipo === 'atacar');
     if (ataques.length === 0) {
       const arma = armaDoItem(item);
@@ -376,6 +380,7 @@ export function protecaoDosItens(itens: readonly ItemParaOCombate[]): {
   let vestidos = 0;
   for (const item of itens) {
     if (item.equipado === true && itemVestido(item) && ++vestidos > MAX_VESTIDOS) continue;
+    if (!beneficioDoItem(item)) continue;
     if (item.passivo) {
       if (item.equipado !== true) continue;
       escudo ||= item.passivo.escudo ?? false;

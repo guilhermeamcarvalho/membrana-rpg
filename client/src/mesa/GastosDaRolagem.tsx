@@ -8,7 +8,7 @@ import {
   maximoDaBarraDePerfil,
   recursoDoPerfil,
   temImpeto,
-  temMenteSa,
+  passosContraDanoMental,
   type FichaOp2,
   type PericiaOp2,
 } from '@membrana/shared';
@@ -34,7 +34,9 @@ export function ChipsDeGastos({
     ficha.afinidade !== null && (!pericias || pericias.includes('ocultismo'))
       ? (ELEMENTOS_OP2.find((e) => e.id === ficha.afinidade)?.nome ?? ficha.afinidade)
       : null;
-  const menteSa = temMenteSa(ficha) && (!pericias || pericias.includes('disciplina'));
+  // Contra dano mental: Mente sã (Intuitivo 1) e o NEX 7 (Cap. 5), +1 passo cada.
+  const contraDanoMental = passosContraDanoMental(ficha);
+  const menteSa = contraDanoMental.length > 0 && (!pericias || pericias.includes('disciplina'));
   if (!temImpeto(ficha) && habilidades.length === 0 && afinidade === null && !menteSa) return null;
   return (
     <div className="row wrapx prontos-categorias">
@@ -101,12 +103,13 @@ export function ChipsDeGastos({
           type="button"
           className={cx('chip', armados.menteSa && 'on')}
           aria-pressed={armados.menteSa === true}
-          title="Disciplina contra efeitos paranormais e dano mental (Intuitivo, Cap. 5)"
+          title={`Disciplina contra dano mental (${contraDanoMental.map((p) => p.origem).join(' e ')}, Cap. 5)`}
           onClick={() => {
             aoMudar({ ...armados, menteSa: !armados.menteSa });
           }}
         >
-          Mente sã +1 passo
+          Contra dano mental +{contraDanoMental.length}{' '}
+          {contraDanoMental.length > 1 ? 'passos' : 'passo'}
         </button>
       )}
     </div>

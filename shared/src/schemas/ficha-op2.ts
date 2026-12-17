@@ -19,6 +19,7 @@ import {
 import { NEX_DO_PASSO, passosPeloNex } from '../regras/op2/caminho-paranormal.ts';
 import { PODERES_PARANORMAIS_OP2, RITUAIS_OP2 } from '../regras/op2/paranormal.ts';
 import { faltaParaOPoder, poderPorId } from '../regras/op2/poderes.ts';
+import { itensLigados, limiteDeItensLigados } from '../regras/op2/preco-do-nex.ts';
 import {
   IDS_DAS_PERICIAS_OP2,
   IDS_DOS_ATRIBUTOS_OP2,
@@ -66,6 +67,11 @@ export const esquemaItemDaFicha = z
     dados: z.array(esquemaDadoDoItem).max(MAX_DADOS_DO_ITEM).optional(),
     /** Vestido ou empunhado. */
     equipado: z.boolean().optional(),
+    /**
+     * Item amaldiçoado (com maldição): quem carrega se ligou a ele (Cap. 6). Só ligado ele dá o
+     * benefício; no máximo NEX + 1 itens ligados.
+     */
+    ligado: z.boolean().optional(),
     ...camposDaEstruturaDoItem,
   })
   .strict();
@@ -201,6 +207,13 @@ export const esquemaFichaOp2 = z
       .default([]),
     /** A sessão em que usou Adiar a morte (uma vez por sessão); nula se nunca. */
     adiouAMorteNaSessao: z.int().min(0).nullable().default(null),
+    /**
+     * O preço do NEX (Cap. 5): as Disciplinas DT 10 que as transcendências a partir do NEX 5 ainda
+     * pedem. O servidor soma quando o NEX sobe; cada teste tira uma.
+     */
+    disciplinasDoNex: z.int().min(0).max(20).default(0),
+    /** Os PD máximos perdidos nas Disciplinas da transcendência: o recálculo dos máximos os tira. */
+    pdPerdidoNoNex: z.int().min(0).max(80).default(0),
 
     itens: z.array(esquemaItemDaFicha).max(100),
     anotacoes: z.string().max(20000),
@@ -275,6 +288,13 @@ export const esquemaFichaOp2 = z
     }
     if (new Set(f.rituais).size !== f.rituais.length) {
       ctx.addIssue({ code: 'custom', path: ['rituais'], message: 'Esse ritual já está na ficha.' });
+    }
+    if (itensLigados(f.itens) > limiteDeItensLigados(f.nex)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['itens'],
+        message: `Com NEX ${String(f.nex)}, você se liga a no máximo ${String(limiteDeItensLigados(f.nex))} itens amaldiçoados.`,
+      });
     }
     const ids = f.itens.map((i) => i.id);
     if (new Set(ids).size !== ids.length) {

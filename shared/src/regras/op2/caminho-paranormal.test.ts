@@ -152,10 +152,10 @@ describe('o caminho nos testes', () => {
     const { teste } = prepararTeste(ficha, { periciaId: 'disciplina', dt: 10, menteSa: true });
     expect(teste.pericia).toBe('d8');
     expect(() => prepararTeste(ficha, { periciaId: 'luta', menteSa: true })).toThrow(
-      'Mente sã vale só em Disciplina.',
+      'O passo contra dano mental vale só em Disciplina.',
     );
     expect(() => prepararTeste(davi(), { periciaId: 'disciplina', menteSa: true })).toThrow(
-      'Davi Rocha não tem Mente sã (Intuitivo).',
+      'Davi Rocha não tem passo contra dano mental (Mente sã ou NEX 7).',
     );
   });
 

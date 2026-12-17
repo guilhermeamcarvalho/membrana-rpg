@@ -24,7 +24,7 @@ import {
   DANO_MENTAL_DO_MEDO,
   danoDoInabalavel,
   temInabalavel,
-  temMenteSa,
+  temPassoContraDanoMental,
   DT_DA_DISCIPLINA_DO_MEDO,
   dtDoRitual,
   efeitoDoRitual,
@@ -295,8 +295,9 @@ export const tratadoresDeRituais: Tratadores = {
             periciaId: 'disciplina',
             dt: DT_DA_DISCIPLINA_DO_MEDO,
             ...(penalidades.length > 0 && { penalidades }),
-            // Mente sã (Intuitivo 1): a Disciplina contra o dano mental do Medo sobe 1 passo.
-            ...(temMenteSa(fichaAtual) && { menteSa: true }),
+            // Mente sã (Intuitivo 1) e NEX 7 (Cap. 5): a Disciplina contra o dano mental do
+            // Medo sobe 1 passo cada.
+            ...(temPassoContraDanoMental(fichaAtual) && { menteSa: true }),
           },
           {
             resultado: { modo: 'dados', valores: dados.valores },

@@ -141,7 +141,9 @@ export function botaoDaAcao(acao: AcaoDoItem): { rotulo: string; detalhe: string
 }
 
 /** As etiquetas do item nas listas: vestido, ações, cargas, passivo e maldição. */
-export function etiquetasDaEstrutura(item: EstruturaDoItem & { equipado?: boolean | undefined }) {
+export function etiquetasDaEstrutura(
+  item: EstruturaDoItem & { equipado?: boolean | undefined; ligado?: boolean | undefined },
+) {
   const etiquetas: string[] = [];
   if (item.equipado) etiquetas.push('Equipado');
   if (itemVestido(item)) etiquetas.push('Vestido');
@@ -150,6 +152,6 @@ export function etiquetasDaEstrutura(item: EstruturaDoItem & { equipado?: boolea
     etiquetas.push(`Cargas ${String(item.cargas.atual)}/${String(item.cargas.maxima)}`);
   }
   etiquetas.push(...etiquetasDoPassivo(item.passivo));
-  if (item.maldicao) etiquetas.push('Amaldiçoado');
+  if (item.maldicao) etiquetas.push(item.ligado ? 'Amaldiçoado · ligado' : 'Amaldiçoado');
   return etiquetas;
 }

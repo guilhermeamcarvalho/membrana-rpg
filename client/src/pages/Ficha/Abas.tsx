@@ -7,6 +7,7 @@ import {
   espacosDeItens,
   espacosOcupados,
   estadoDaCarga,
+  itensLigados,
   MAX_VESTIDOS,
   nomeDaPericia,
   textoDaCarga,
@@ -182,6 +183,8 @@ function Itens({
         <EdicaoDoItem
           item={editando}
           vestidosDosOutros={vestidosEquipados(ficha.itens.filter((i) => i.id !== editando.id))}
+          nex={ficha.nex}
+          ligadosDosOutros={itensLigados(ficha.itens.filter((i) => i.id !== editando.id))}
           aoFechar={() => {
             setEditando(null);
           }}

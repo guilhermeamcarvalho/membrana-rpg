@@ -6,12 +6,13 @@ import type { AcaoDoItem, DadoDoItem } from '../../schemas/itens.ts';
 import { ErroDeRegra, faces, type Dado } from '../dados.ts';
 import { itemVestido, MAX_VESTIDOS } from './carga.ts';
 import { nomeDaPericia, type PericiaOp2 } from './pericias.ts';
+import { beneficioDoItem } from './preco-do-nex.ts';
 import type { ExtraDeTeste } from './teste.ts';
 
 /** O que estas regras leem de um item. */
 type Item = Pick<
   ItemDaFicha,
-  'nome' | 'equipado' | 'vestido' | 'passivo' | 'acoes' | 'dados' | 'cargas'
+  'nome' | 'equipado' | 'vestido' | 'passivo' | 'acoes' | 'dados' | 'cargas' | 'maldicao' | 'ligado'
 >;
 
 /** Vestido ou empunhado: só assim o passivo do item vale. */
@@ -57,15 +58,17 @@ export function passivosAtivos(itens: readonly Item[]): PassivosAtivos {
     if (!itemEquipado(item)) continue;
     if (itemVestido(item) && ++vestidos > MAX_VESTIDOS) continue;
     if (!passivo) continue;
+    // O peso do item amaldiçoado vale sempre; o benefício, só com a ligação (Cap. 6).
+    for (const p of passivo.penalidades ?? []) {
+      ativos.penalidades[p.periciaId] = (ativos.penalidades[p.periciaId] ?? 0) + p.passos;
+    }
+    if (!beneficioDoItem(item)) continue;
     ativos.itens.push(item.nome);
     ativos.protecao = Math.max(ativos.protecao, passivo.protecao ?? 0);
     ativos.escudo ||= passivo.escudo ?? false;
     ativos.luzQuadrados = Math.max(ativos.luzQuadrados, passivo.luzQuadrados ?? 0);
     if (passivo.bonusPericia) {
       ativos.bonus.push({ ...passivo.bonusPericia, origem: item.nome });
-    }
-    for (const p of passivo.penalidades ?? []) {
-      ativos.penalidades[p.periciaId] = (ativos.penalidades[p.periciaId] ?? 0) + p.passos;
     }
   }
   return ativos;

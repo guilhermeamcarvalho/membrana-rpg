@@ -5,13 +5,18 @@
 //   POST /api/personagens/:id/testes/informado   dados físicos: o jogador informa o que rolou e o
 //                                      servidor aplica as mesmas regras (origem "fisico")
 //   GET  /api/personagens/:id/testes   o histórico, do mais novo para o mais antigo
+// A Disciplina da transcendência (o preço do NEX, Cap. 5) vai pelas mesmas rotas, com
+// `transcendencia`: DT 10, e quem falha perde o d4 de PD máximos (rolado aqui).
 // O histórico fica em `test_log` até a Fase 2, quando os testes passam a ir para `session_log`.
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
   atributoDaPericia,
   calcularPagina,
+  comPerdaDaTranscendencia,
   ErroDeRegra,
+  PERDA_DA_TRANSCENDENCIA,
+  rolarExpressao,
   esquemaPaginaPedida,
   inicioDaPagina,
   esquemaPedidoDeTeste,
@@ -182,6 +187,18 @@ function gravarTeste(
   });
 }
 
+/** A Disciplina da transcendência que falhou: o d4 de PD máximos sai rolado pelo servidor. */
+const comPerda = (
+  app: FastifyInstance,
+  teste: TesteDaFicha,
+  pedido: { transcendencia?: boolean | undefined },
+) =>
+  comPerdaDaTranscendencia(
+    teste,
+    pedido,
+    () => rolarExpressao(PERDA_DA_TRANSCENDENCIA, app.sorteio).total,
+  );
+
 export function rotasDeTestes(app: FastifyInstance) {
   app.post<{ Params: { id: string } }>('/personagens/:id/testes', (request, reply) => {
     const { ficha, ...quem } = paraTestar(app, request);
@@ -195,7 +212,7 @@ export function rotasDeTestes(app: FastifyInstance) {
     }
     const dt = dtDoTeste(app, quem, pedido.periciaId, pedido.dt);
     const teste = aplicarRegra(() => testarPericia(ficha, { ...pedido, dt }, app.sorteio));
-    return gravarTeste(app, reply, quem, pedido.periciaId, teste, 'virtual');
+    return gravarTeste(app, reply, quem, pedido.periciaId, comPerda(app, teste, pedido), 'virtual');
   });
 
   // Dados físicos (RF-84 a RF-87): o jogador rolou na mão e informa os valores ou só o veredito.
@@ -225,7 +242,7 @@ export function rotasDeTestes(app: FastifyInstance) {
         { resultado, ...(falhaCritica && { falhaCritica }) },
       ),
     );
-    return gravarTeste(app, reply, quem, pedido.periciaId, teste, 'fisico');
+    return gravarTeste(app, reply, quem, pedido.periciaId, comPerda(app, teste, pedido), 'fisico');
   });
 
   // A DT nunca é automática: o mestre define a de um teste rolado sem ela (como `test.judge`

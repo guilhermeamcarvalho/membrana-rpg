@@ -30,6 +30,11 @@ export const esquemaPedidoDeTeste = z
     afinidade: z.boolean().optional(),
     /** Disciplina contra efeito paranormal ou dano mental, com Mente sã (Intuitivo): +1 passo. */
     menteSa: z.boolean().optional(),
+    /**
+     * A Disciplina DT 10 de uma transcendência (o preço do NEX, Cap. 5): só com uma pendente na
+     * ficha; se falhar, o servidor rola o d4 de PD máximos perdidos.
+     */
+    transcendencia: z.boolean().optional(),
     /** Habilidades usadas neste teste, como ["gambiarra"]. */
     habilidades: z.array(z.string().trim().min(1).max(40)).max(2).optional(),
   })

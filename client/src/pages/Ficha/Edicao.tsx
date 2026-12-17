@@ -509,6 +509,8 @@ export function EdicaoDaFicha({
       ajustePvPd: f.ajustePvPd,
       ganhosEmPv: Number(f.ganhosEmPv) || 0,
       nex: Number(f.nex) || 0,
+      // O preço do NEX: os PD máximos perdidos ao transcender não voltam no recálculo.
+      pdPerdidoNoNex: f.pdPerdidoNoNex,
     });
     mudar({ pv: String(pvMax), pvMax: String(pvMax), pd: String(pdMax), pdMax: String(pdMax) });
   }

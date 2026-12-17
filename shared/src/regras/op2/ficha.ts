@@ -18,6 +18,8 @@ export interface OpcoesDeRecursos {
   ganhosEmPv?: number;
   /** O NEX: cada ponto acima do inicial é um nível em que transcendeu, sem os +2. */
   nex?: number;
+  /** Os PD máximos perdidos nas Disciplinas da transcendência (o preço do NEX, Cap. 5). */
+  pdPerdidoNoNex?: number;
 }
 
 /** O que cada nível acima do 1 soma, em PV ou em PD, à escolha (Cap. 5, "O que se ganha"). */
@@ -31,10 +33,18 @@ export const GANHO_DE_PV_OU_PD_POR_NIVEL = 2;
  *   vão para o PV, o resto para o PD.
  * - Quem transcende não ganha os +2 naquele nível, e o NEX sobe 1 (Cap. 5): os níveis sem ganho
  *   são o NEX acima do inicial (0, ou 1 do Ocultista).
+ * - O preço do NEX (Cap. 5): quem falhou na Disciplina de uma transcendência perdeu d4 PD máximos.
  */
 export function maximosDeRecursos(
   atributos: FichaOp2['atributos'],
-  { nivel = 1, ocupacao = '', ajustePvPd = 0, ganhosEmPv = 0, nex }: OpcoesDeRecursos = {},
+  {
+    nivel = 1,
+    ocupacao = '',
+    ajustePvPd = 0,
+    ganhosEmPv = 0,
+    nex,
+    pdPerdidoNoNex = 0,
+  }: OpcoesDeRecursos = {},
 ): {
   pvMax: number;
   pdMax: number;
@@ -53,7 +63,13 @@ export function maximosDeRecursos(
 
   return {
     pvMax: Math.max(1, pvBase + GANHO_DE_PV_OU_PD_POR_NIVEL * emPv),
-    pdMax: Math.max(1, pdBase + GANHO_DE_PV_OU_PD_POR_NIVEL * (niveisComGanho - emPv) - ocultista),
+    pdMax: Math.max(
+      1,
+      pdBase +
+        GANHO_DE_PV_OU_PD_POR_NIVEL * (niveisComGanho - emPv) -
+        ocultista -
+        Math.max(0, pdPerdidoNoNex),
+    ),
   };
 }
 

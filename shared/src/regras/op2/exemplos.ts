@@ -58,6 +58,8 @@ export function fichaDoDavi(): FichaOp2 {
     passosParanormais: 0,
     poderes: [],
     adiouAMorteNaSessao: null,
+    disciplinasDoNex: 0,
+    pdPerdidoNoNex: 0,
     rituais: [],
     itens: [
       {

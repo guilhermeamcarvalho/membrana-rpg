@@ -15,7 +15,13 @@ import {
   type PenalidadeDeCondicao,
 } from './condicoes-no-combate.ts';
 import { montarTeste, type PassosDaAjuda } from './ficha.ts';
-import { bonusDoCaminhoNoRitual, temMenteSa } from './caminho-paranormal.ts';
+import { bonusDoCaminhoNoRitual } from './caminho-paranormal.ts';
+import {
+  DT_DA_TRANSCENDENCIA,
+  passosContraDanoMental,
+  perderPdAoTranscender,
+  temPassoContraDanoMental,
+} from './preco-do-nex.ts';
 import { bonusDosItens } from './itens.ts';
 import {
   gastarImpetoNoTeste,
@@ -55,20 +61,65 @@ export interface PedidoDeTesteOp2 {
   atributo?: AtributoOp2 | undefined;
   /** Ocultismo sobre o elemento da afinidade: +1 passo (Cap. 6). */
   afinidade?: boolean | undefined;
-  /** Mente sã (Intuitivo 1): +1 passo em Disciplina contra efeitos paranormais e dano mental. */
+  /**
+   * Disciplina contra dano mental: +1 passo da Mente sã (Intuitivo 1) e +1 da marca do NEX 7
+   * (o preço do NEX, Cap. 5), que somam.
+   */
   menteSa?: boolean | undefined;
+  /** A Disciplina DT 10 de uma transcendência pendente (o preço do NEX, Cap. 5). */
+  transcendencia?: boolean | undefined;
   /** Passos que vêm da regra, não do jogador (Rituais eficientes no teste do ritual). */
   passos?: readonly { passos: number; origem: string }[] | undefined;
 }
 
-/** Mente sã vale só em Disciplina, e só para quem tem o passo (Cap. 5). */
+/** O passo contra dano mental vale só em Disciplina, e só para quem tem Mente sã ou NEX 7 (Cap. 5). */
 function conferirMenteSa(ficha: FichaOp2, periciaId: PericiaOp2) {
-  if (!temMenteSa(ficha)) {
-    throw new ErroDeRegra('menteSa', `${ficha.nome} não tem Mente sã (Intuitivo).`);
+  if (!temPassoContraDanoMental(ficha)) {
+    throw new ErroDeRegra(
+      'menteSa',
+      `${ficha.nome} não tem passo contra dano mental (Mente sã ou NEX 7).`,
+    );
   }
   if (periciaId !== 'disciplina') {
-    throw new ErroDeRegra('menteSa', 'Mente sã vale só em Disciplina.');
+    throw new ErroDeRegra('menteSa', 'O passo contra dano mental vale só em Disciplina.');
   }
+}
+
+/** A Disciplina da transcendência: em Disciplina, com uma pendente na ficha. */
+function conferirTranscendencia(ficha: FichaOp2, periciaId: PericiaOp2) {
+  if (periciaId !== 'disciplina') {
+    throw new ErroDeRegra('transcendencia', 'A transcendência pede Disciplina.');
+  }
+  if (ficha.disciplinasDoNex <= 0) {
+    throw new ErroDeRegra('transcendencia', `${ficha.nome} não tem transcendência a testar.`);
+  }
+}
+
+/**
+ * Depois da Disciplina da transcendência: quem falhou perde o d4 de PD máximos. O d4 vem de quem
+ * chama (o servidor rola). Outro teste passa direto.
+ */
+export function comPerdaDaTranscendencia(
+  teste: TesteDaFicha,
+  pedido: Pick<PedidoDeTesteOp2, 'transcendencia'>,
+  rolarD4: () => number,
+): TesteDaFicha {
+  if (!pedido.transcendencia) return teste;
+  const v = teste.resultado.veredito;
+  if (v === 'sucesso' || v === 'critico') {
+    return { ...teste, efeitos: [...teste.efeitos, 'Transcendência: passou na Disciplina.'] };
+  }
+  const d4 = rolarD4();
+  const ficha = perderPdAoTranscender(teste.ficha, d4);
+  const perdeu = teste.ficha.pdMax - ficha.pdMax;
+  return {
+    ...teste,
+    ficha,
+    efeitos: [
+      ...teste.efeitos,
+      `Transcendência: falhou na Disciplina, d4 = ${String(d4)}: −${String(perdeu)} PD máximos.`,
+    ],
+  };
 }
 
 /** O passo da afinidade vale só em Ocultismo, e só para quem tem afinidade (Cap. 6). */
@@ -121,13 +172,18 @@ export interface TestePreparado {
 export function prepararTeste(ficha: FichaOp2, pedido: PedidoDeTesteOp2): TestePreparado {
   if (pedido.afinidade) conferirAfinidade(ficha, pedido.periciaId);
   if (pedido.menteSa) conferirMenteSa(ficha, pedido.periciaId);
+  if (pedido.transcendencia) conferirTranscendencia(ficha, pedido.periciaId);
   const daRegra = [
     ...(pedido.passos ?? []),
-    ...(pedido.menteSa ? [{ passos: 1, origem: 'Mente sã' }] : []),
+    ...(pedido.menteSa ? passosContraDanoMental(ficha) : []),
   ];
-  let atual = ficha;
+  // A transcendência gasta a Disciplina pendente, e a DT é sempre 10.
+  let atual = pedido.transcendencia
+    ? { ...ficha, disciplinasDoNex: ficha.disciplinasDoNex - 1 }
+    : ficha;
+  const dt = pedido.transcendencia ? DT_DA_TRANSCENDENCIA : pedido.dt;
   let teste = montarTeste(ficha, pedido.periciaId, {
-    ...(pedido.dt !== undefined && { dt: pedido.dt }),
+    ...(dt !== undefined && { dt }),
     ajuda: pedido.ajuda ?? null,
     atributo: pedido.atributo,
     afinidade: pedido.afinidade,

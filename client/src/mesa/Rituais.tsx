@@ -24,7 +24,7 @@ import {
   PV_POR_PD_DO_FLAGELO,
   RITUAL_DISSIPAR,
   textoDaDuracao,
-  temMenteSa,
+  temPassoContraDanoMental,
   temPassoParanormal,
   DT_DA_DISCIPLINA_DO_MEDO,
   efeitoDoRitual,
@@ -285,8 +285,8 @@ export function JanelaDeRituais({
       periciaId: 'disciplina',
       dt: DT_DA_DISCIPLINA_DO_MEDO,
       penalidades,
-      // Mente sã (Intuitivo 1): +1 passo contra o dano mental do Medo, como o servidor.
-      ...(temMenteSa(ficha) && { menteSa: true }),
+      // Mente sã (Intuitivo 1) e NEX 7 (Cap. 5): +1 passo cada contra o dano mental do Medo.
+      ...(temPassoContraDanoMental(ficha) && { menteSa: true }),
     });
     return (
       <ModalDaRolagem
