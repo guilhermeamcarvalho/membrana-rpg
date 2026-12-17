@@ -77,12 +77,15 @@ describe('esqueci a senha', () => {
     expect((await entrar(a, MARTA.senha)).statusCode).toBe(401);
   });
 
-  it('e-mail sem conta: responde igual e não manda nada', async () => {
+  it('e-mail sem conta: avisa no campo e não manda nada', async () => {
     const { a, correio } = await montar();
     await cadastrar(a);
     correio.enviadas.length = 0;
     const r = await esqueci(a, 'ninguem@exemplo.com');
-    expect(r.statusCode).toBe(204);
+    expect(r.statusCode).toBe(404);
+    expect(r.json()).toMatchObject({
+      erro: { codigo: 'EMAIL_SEM_CONTA', campos: { email: expect.any(String) as string } },
+    });
     expect(correio.enviadas).toHaveLength(0);
   });
 
@@ -144,6 +147,7 @@ describe('esqueci a senha', () => {
 
   it('limita a 3 pedidos por 10 minutos', async () => {
     const { a } = await montar();
+    await cadastrar(a);
     for (let i = 0; i < 3; i++) expect((await esqueci(a, MARTA.email)).statusCode).toBe(204);
     expect((await esqueci(a, MARTA.email)).statusCode).toBe(429);
   });

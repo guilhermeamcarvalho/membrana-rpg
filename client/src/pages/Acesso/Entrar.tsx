@@ -47,7 +47,7 @@ const ERROS_DO_DISCORD: Record<string, string> = {
 
 /**
  * Visualização dedicada de "Recuperar senha" (4.21): substitui o formulário de login e manda
- * um link de uso único válido por 30 minutos. A resposta é a mesma exista a conta ou não.
+ * um link de uso único válido por 30 minutos. Se o e-mail não tem conta, o aviso aparece no campo.
  */
 function VistaRecuperarSenha({
   emailInicial,

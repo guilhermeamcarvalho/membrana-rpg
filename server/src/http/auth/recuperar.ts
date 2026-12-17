@@ -1,7 +1,7 @@
 // Esqueci a senha (4.21). Só com SMTP configurado; sem ele, o mestre segue usando o script
 // reset-senha. O link leva um código aleatório; o banco guarda só o hash, com validade de 30
 // minutos e a marca de uso: vale uma vez só.
-//   POST /api/auth/esqueci     { email }          responde 204 exista a conta ou não
+//   POST /api/auth/esqueci     { email }          204 e manda o link; 404 se o e-mail não tem conta
 //   POST /api/auth/redefinir   { token, senha }   troca a senha, derruba as sessões e já entra
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gt, isNull, lt } from 'drizzle-orm';
@@ -24,6 +24,12 @@ const LINK_INVALIDO = new ErroDaApi(
   'LINK_INVALIDO',
   'Este link venceu ou já foi usado. Peça outro em "Esqueci a senha".',
 );
+
+// O cadastro já diz quando um e-mail tem conta, então aqui também dizemos: quem errou o e-mail
+// fica sabendo na hora, em vez de esperar um link que nunca chega.
+const EMAIL_SEM_CONTA = new ErroDaApi(404, 'EMAIL_SEM_CONTA', 'Não há conta com este e-mail.', {
+  email: 'Não há conta com este e-mail. Confira o endereço ou crie uma conta.',
+});
 
 const EMAIL_DESLIGADO = new ErroDaApi(
   503,
@@ -94,17 +100,15 @@ export function rotasDeRecuperacao(app: FastifyInstance) {
       if (!app.correio) throw EMAIL_DESLIGADO;
       const { email } = validar(esquemaEsqueci, request.body);
       const userId = contaDoEmail(app.db, email);
-      // Sem conta, responde igual: a página não revela quais e-mails estão cadastrados.
-      if (userId) {
-        const usuario = buscarUsuario(app.db, userId);
-        const codigo = criarRedefinicao(app.db, userId);
-        const link = `${app.config.BASE_URL}/redefinir-senha?token=${codigo}`;
-        try {
-          await app.correio.enviar(mensagemDeRedefinicao(email, usuario?.nome ?? '', link));
-        } catch (erro) {
-          // Também não conta para quem pediu: o erro vai para o log.
-          request.log.error({ err: erro }, 'não deu para mandar o e-mail de redefinição');
-        }
+      if (!userId) throw EMAIL_SEM_CONTA;
+      const usuario = buscarUsuario(app.db, userId);
+      const codigo = criarRedefinicao(app.db, userId);
+      const link = `${app.config.BASE_URL}/redefinir-senha?token=${codigo}`;
+      try {
+        await app.correio.enviar(mensagemDeRedefinicao(email, usuario?.nome ?? '', link));
+      } catch (erro) {
+        // Não conta para quem pediu: o erro vai para o log.
+        request.log.error({ err: erro }, 'não deu para mandar o e-mail de redefinição');
       }
       return reply.status(204).send();
     },
