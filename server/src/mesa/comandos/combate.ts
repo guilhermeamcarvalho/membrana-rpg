@@ -16,6 +16,7 @@ import {
   podeConduzirMesa,
   rolarEsgotamentoMental,
   temHabilidade,
+  temInabalavel,
   TURNO_NOVO,
   type AjusteDaVidaNoCombate,
   type EstadoDoCombate,
@@ -84,6 +85,8 @@ export function comVidaDaFicha(ctx: Contexto, p: ParticipanteDoCombate): Partici
     patrulha: temHabilidade(ficha, PATRULHA) || undefined,
     // A afinidade (Cap. 6): o dano do elemento que vence o dela dobra.
     afinidade: ficha.afinidade ?? undefined,
+    // Inabalável (Intuitivo 3, Cap. 5): o dano mental e o de rituais caem 2.
+    inabalavel: temInabalavel(ficha) || undefined,
     // Arma Pesada empunhada (equipada): −1 passo na esquiva (Cap. 3).
     armaPesada: empunhaArmaPesada(ficha.itens) || undefined,
     // A carga limita o movimento no turno (Cap. 3); o servidor confere pela ficha na hora.

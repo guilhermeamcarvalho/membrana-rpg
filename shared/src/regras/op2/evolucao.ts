@@ -362,8 +362,18 @@ export const habilidadesDoCaminho = (id: CaminhoDePerfilId, nivel: number) =>
     c.habilidades.filter((h) => h.nivel <= nivel),
   );
 
+/** Os ids dos 5 caminhos paranormais, na ordem do livro: a ficha guarda um deles (ou nenhum). */
+export const IDS_DOS_CAMINHOS_PARANORMAIS = [
+  'conduite',
+  'flagelador',
+  'graduado',
+  'intuitivo',
+  'lamina-paranormal',
+] as const;
+export type CaminhoParanormalId = (typeof IDS_DOS_CAMINHOS_PARANORMAIS)[number];
+
 export interface CaminhoParanormal {
-  id: string;
+  id: CaminhoParanormalId;
   nome: string;
   resumo: string;
   passos: readonly { passo: 1 | 2 | 3; nexMinimo: 2 | 4 | 6; nome: string; regra: string }[];

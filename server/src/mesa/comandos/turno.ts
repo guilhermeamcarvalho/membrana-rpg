@@ -121,6 +121,32 @@ export function gastarAcaoImportante(
 }
 
 /**
+ * Acelerar ritual (Conduíte 2, Cap. 5): o ritual sai como ação menor, uma vez por rodada. No
+ * combate, só na sua vez, e não gasta a ação importante; fora dele, é livre.
+ */
+export function gastarAcaoMenorDoRitual(
+  ctx: Contexto,
+  personagemId: string | null | undefined,
+): EventoDaMesaSemSeq[] {
+  const s = situacao(ctx, peloPersonagem(personagemId));
+  if (s.tipo === 'fora') return [];
+  if (s.tipo === 'esperando') {
+    throw new Recusa('Não é o seu turno. Espere a sua vez no combate.');
+  }
+  const { combate, daVez } = s;
+  const turno = combate.turno ?? TURNO_NOVO;
+  if (turno.ritualAcelerado) {
+    throw new Recusa('Você já acelerou um ritual nesta rodada.');
+  }
+  if (automacaoLigada(combate) && travasDoTurno(daVez.condicoes).semAcao) {
+    throw new Recusa(`${daVez.nome} está Inconsciente: não age.`);
+  }
+  const atualizado: EstadoDoCombate = { ...combate, turno: { ...turno, ritualAcelerado: true } };
+  ctx.estado.combate = atualizado;
+  return [{ type: 'combat.updated', combate: atualizado }];
+}
+
+/**
  * Uma tentativa de Destrancar (#196): no combate, só na sua vez. A primeira do turno gasta a ação
  * importante; as seguintes vêm junto, até `limite` tentativas no turno. Fora do combate, é livre.
  */

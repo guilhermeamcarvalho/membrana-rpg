@@ -828,6 +828,12 @@ const ritualCast = comando('ritual.cast', {
   personagemId: id.optional(),
   /** A forma ampliada: paga o custo extra, se o NEX alcançar. */
   ampliado: z.boolean().optional(),
+  /** Ampliar ritual (Conduíte 1): +2 PD, o número de alvos dobra. */
+  ampliarConduite: z.boolean().optional(),
+  /** Acelerar ritual (Conduíte 2): +3 PD, conjura como ação menor, uma vez por rodada. */
+  acelerar: z.boolean().optional(),
+  /** Poder do flagelo (Flagelador 1): paga o custo com PV, 2 PV por PD. */
+  pagarComPv: z.boolean().optional(),
   /** O teste do ritual (Emoção + Ocultismo), do modal de rolagem. */
   dados: esquemaDadosInformados.optional(),
   /** Ritual de Medo: a Disciplina DT 10 de depois de conjurar (Cap. 6). */
@@ -1377,6 +1383,8 @@ export interface ParticipanteDoCombate {
   escudo?: boolean;
   /** A afinidade do personagem (Cap. 6), lida da ficha: a fraqueza e a hesitação. Só o mestre. */
   afinidade?: ElementoOp2 | undefined;
+  /** Inabalável (Intuitivo 3, Cap. 5): o dano mental e o de rituais caem 2. */
+  inabalavel?: boolean | undefined;
   /** Personagem Policial: Patrulha, tiros contra ele precisam de DT 8 (Cap. 1). Todos veem. */
   patrulha?: boolean | undefined;
   /** Personagem empunhando arma Pesada: −1 passo na esquiva (Cap. 3). Só o mestre e o dono. */
@@ -1485,6 +1493,8 @@ export interface EfeitoEmArea {
   condicaoNaFalha?: string;
   /** O que o app não faz sozinho e a mesa precisa saber (o toque da Decadência). */
   aviso?: string;
+  /** Dano de ritual: quem é Inabalável (Intuitivo 3, Cap. 5) sofre 2 a menos. */
+  paranormal?: true;
 }
 
 /**
@@ -1636,6 +1646,8 @@ export interface TurnoNoCombate {
   destrancar?: number;
   /** Mirou neste turno (Cap. 3, "Mira"): não se move mais até o fim dele. */
   mirou?: boolean;
+  /** Acelerou um ritual neste turno (Conduíte, Cap. 5): uma vez por rodada. */
+  ritualAcelerado?: boolean;
 }
 
 /** Um turno que acabou de começar: nada gasto. */
@@ -2094,6 +2106,10 @@ export type EventoDaMesaSemSeq =
       ritualNome: string;
       /** O PD pago. */
       custo: number;
+      /** Poder do flagelo: o PV pago no lugar do PD. */
+      custoPv?: number;
+      /** Acelerar ritual: saiu como ação menor. */
+      acelerado?: true;
       ampliado: boolean;
       semKit: boolean;
       autorId: string;

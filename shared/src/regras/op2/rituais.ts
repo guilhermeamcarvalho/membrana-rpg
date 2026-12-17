@@ -8,12 +8,22 @@
 // - Sobrecarga (Esgotamento mental 10, Cap. 4): o ritual custa +1 PD.
 // - Afinidade (Cap. 6): o ritual do elemento custa 1 PD a menos (mínimo 1) e não pede kit; o do
 //   elemento que vence o seu custa +1 PD.
+// - Caminho paranormal (Cap. 5): Ampliar ritual (Conduíte 1, +2 PD, alvos em dobro), Acelerar ritual
+//   (Conduíte 2, +3 PD, ação menor), Poder do flagelo (Flagelador 1, paga com PV, 2 PV por PD) e
+//   Lâmina maldita (Lâmina paranormal 1, Amaldiçoar arma custa 1 PD a menos, mínimo 1).
 // Na mesa: conjurar paga o custo e gasta a ação; o teste e o efeito estão em efeitos-dos-rituais.ts.
 import type { FichaOp2 } from '../../schemas/ficha-op2.ts';
 import { ErroDeRegra, faces } from '../dados.ts';
 import { ELEMENTOS_OP2, RITUAIS_OP2, type RitualOp2 } from './paranormal.ts';
 import { comSobrecarga } from './vida.ts';
 import { afinidadeNoRitual, type AfinidadeNoRitual } from './afinidade.ts';
+import {
+  CUSTO_DO_ACELERAR_RITUAL,
+  CUSTO_DO_AMPLIAR_RITUAL,
+  PV_POR_PD_DO_FLAGELO,
+  RITUAL_DA_LAMINA_MALDITA,
+  temPassoParanormal,
+} from './caminho-paranormal.ts';
 
 /** O NEX que cada círculo exige. */
 export const NEX_DO_CIRCULO: Record<RitualOp2['circulo'], number> = { 1: 1, 2: 2, 3: 4, 4: 6 };
@@ -99,8 +109,16 @@ export const nomeDoElementoDoRitual = (ritual: RitualOp2): string =>
 
 export interface ConjuracaoDoRitual {
   ritual: RitualOp2;
-  /** O PD que sai da ficha. */
+  /** O PD que sai da ficha (0 quando o Flagelador paga com PV). */
   custo: number;
+  /** Poder do flagelo: o PV que sai no lugar do PD (2 por PD); 0 sem ele. */
+  custoPv: number;
+  /** Ampliar ritual (Conduíte): +2 PD, o número de alvos dobra. */
+  ampliarConduite: boolean;
+  /** Acelerar ritual (Conduíte): +3 PD, conjura como ação menor. */
+  acelerado: boolean;
+  /** Lâmina maldita: Amaldiçoar arma custa 1 PD a menos. */
+  laminaMaldita: boolean;
   ampliado: boolean;
   /** Sem o kit de componentes do elemento: +1 PD. */
   semKit: boolean;
@@ -114,6 +132,18 @@ export interface ConjuracaoDoRitual {
   afinidade: AfinidadeNoRitual;
 }
 
+/** O que quem conjura escolhe além do ritual. */
+export interface OpcoesDaConjuracao {
+  /** A forma ampliada do ritual (Cap. 6). */
+  ampliado?: boolean | undefined;
+  /** Ampliar ritual, do Conduíte (Cap. 5). */
+  ampliarConduite?: boolean | undefined;
+  /** Acelerar ritual, do Conduíte (Cap. 5). */
+  acelerar?: boolean | undefined;
+  /** Poder do flagelo, do Flagelador (Cap. 5): paga com PV. */
+  pagarComPv?: boolean | undefined;
+}
+
 /**
  * Confere se a ficha conjura o ritual agora (conhece, tem NEX, tem PD) e calcula o custo. Não
  * mexe na ficha: quem chama desconta o PD.
@@ -121,7 +151,7 @@ export interface ConjuracaoDoRitual {
 export function prepararConjuracao(
   ficha: FichaOp2,
   ritualId: string,
-  opcoes: { ampliado?: boolean | undefined } = {},
+  opcoes: OpcoesDaConjuracao = {},
 ): ConjuracaoDoRitual {
   const ritual = ritualPorId(ritualId);
   if (!ritual || !ficha.rituais.includes(ritual.id)) {
@@ -140,21 +170,53 @@ export function prepararConjuracao(
   }
   const { semKit, kitSemElemento } = kitDoRitual(ficha, ritual);
   const afinidade = afinidadeNoRitual(ficha.afinidade, ritual.elemento);
+  const ampliarConduite = opcoes.ampliarConduite === true;
+  if (ampliarConduite && !temPassoParanormal(ficha, 'conduite', 1)) {
+    throw new ErroDeRegra('ampliarConduite', 'Ampliar ritual é do 1º passo do Conduíte.');
+  }
+  const acelerado = opcoes.acelerar === true;
+  if (acelerado && !temPassoParanormal(ficha, 'conduite', 2)) {
+    throw new ErroDeRegra('acelerar', 'Acelerar ritual é do 2º passo do Conduíte.');
+  }
+  const comPv = opcoes.pagarComPv === true;
+  if (comPv && !temPassoParanormal(ficha, 'flagelador', 1)) {
+    throw new ErroDeRegra('pagarComPv', 'Pagar com PV é do 1º passo do Flagelador.');
+  }
+  const laminaMaldita =
+    ritual.id === RITUAL_DA_LAMINA_MALDITA && temPassoParanormal(ficha, 'lamina-paranormal', 1);
   const base = ritual.custoPd + (ampliado ? forma.pd : 0);
+  // As reduções ficam no mínimo 1, como a da afinidade e a do Dissipar (Cap. 6).
+  const reducoes = (afinidade === 'mesma' ? 1 : 0) + (laminaMaldita ? 1 : 0);
   const comAfinidade =
-    afinidade === 'mesma' ? Math.max(1, base - 1) : afinidade === 'vencida' ? base + 1 : base;
-  const semSobrecarga = comAfinidade + (semKit ? 1 : 0);
-  const custo = comSobrecarga(ficha, semSobrecarga);
-  const sobrecarga = custo > semSobrecarga;
-  if (ficha.pd < custo) {
+    Math.max(Math.min(base, 1), base - reducoes) + (afinidade === 'vencida' ? 1 : 0);
+  const semSobrecarga =
+    comAfinidade +
+    (semKit ? 1 : 0) +
+    (ampliarConduite ? CUSTO_DO_AMPLIAR_RITUAL : 0) +
+    (acelerado ? CUSTO_DO_ACELERAR_RITUAL : 0);
+  const total = comSobrecarga(ficha, semSobrecarga);
+  const sobrecarga = total > semSobrecarga;
+  const detalhes = `${semKit ? ` (sem o kit de ${nomeDoElementoDoRitual(ritual)})` : ''}${sobrecarga ? ' (com a Sobrecarga)' : ''}`;
+  const custoPv = comPv ? total * PV_POR_PD_DO_FLAGELO : 0;
+  if (comPv && ficha.pv < custoPv) {
+    throw new ErroDeRegra(
+      'pv',
+      `Sem PV suficiente: ${ritual.nome} custa ${String(custoPv)} PV${detalhes}.`,
+    );
+  }
+  if (!comPv && ficha.pd < total) {
     throw new ErroDeRegra(
       'pd',
-      `Sem PD suficiente: ${ritual.nome} custa ${String(custo)} PD${semKit ? ` (sem o kit de ${nomeDoElementoDoRitual(ritual)})` : ''}${sobrecarga ? ' (com a Sobrecarga)' : ''}.`,
+      `Sem PD suficiente: ${ritual.nome} custa ${String(total)} PD${detalhes}.`,
     );
   }
   return {
     ritual,
-    custo,
+    custo: comPv ? 0 : total,
+    custoPv,
+    ampliarConduite,
+    acelerado,
+    laminaMaldita,
     ampliado,
     semKit,
     kitSemElemento,

@@ -11,7 +11,12 @@ import {
 } from './itens.ts';
 import { NEX_DA_AFINIDADE } from '../regras/op2/afinidade.ts';
 import { NIVEL_MAXIMO } from './campanha.ts';
-import { caminhosDoPerfil, IDS_DOS_CAMINHOS_DE_PERFIL } from '../regras/op2/evolucao.ts';
+import {
+  caminhosDoPerfil,
+  IDS_DOS_CAMINHOS_DE_PERFIL,
+  IDS_DOS_CAMINHOS_PARANORMAIS,
+} from '../regras/op2/evolucao.ts';
+import { NEX_DO_PASSO, passosPeloNex } from '../regras/op2/caminho-paranormal.ts';
 import { RITUAIS_OP2 } from '../regras/op2/paranormal.ts';
 import {
   IDS_DAS_PERICIAS_OP2,
@@ -137,6 +142,16 @@ export const esquemaFichaOp2 = z
       .enum(IDS_DOS_CAMINHOS_DE_PERFIL, { error: 'Esse caminho não existe.' })
       .nullable()
       .default(null),
+    /**
+     * O caminho paranormal (Cap. 5): um só, aberto a qualquer perfil, junto com o de perfil. Cada
+     * passo custa uma escolha de Transcender; `passosParanormais` diz até onde foi (1 a 3).
+     */
+    caminhoParanormal: z
+      .enum(IDS_DOS_CAMINHOS_PARANORMAIS, { error: 'Esse caminho paranormal não existe.' })
+      .nullable()
+      .default(null),
+    /** Os passos do caminho paranormal já tomados: 1º com NEX 2, 2º com NEX 4, 3º com NEX 6. */
+    passosParanormais: inteiro(0, 3, 'Os passos do caminho paranormal').default(0),
     /** Marcas permanentes (casa, Cap. 7), pelo nome: "Mão trêmula", "Insônia"... */
     marcas: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
     /**
@@ -191,6 +206,28 @@ export const esquemaFichaOp2 = z
         code: 'custom',
         path: ['afinidade'],
         message: `A afinidade vem com NEX ${String(NEX_DA_AFINIDADE)}.`,
+      });
+    }
+    if (f.caminhoParanormal === null && f.passosParanormais > 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['passosParanormais'],
+        message: 'Escolha o caminho paranormal dos passos.',
+      });
+    }
+    if (f.caminhoParanormal !== null && f.passosParanormais === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['passosParanormais'],
+        message: 'O caminho paranormal começa no 1º passo.',
+      });
+    }
+    if (f.passosParanormais > passosPeloNex(f.nex)) {
+      const nex = NEX_DO_PASSO[f.passosParanormais as 1 | 2 | 3];
+      ctx.addIssue({
+        code: 'custom',
+        path: ['passosParanormais'],
+        message: `O ${String(f.passosParanormais)}º passo do caminho paranormal exige NEX ${String(nex)}.`,
       });
     }
     if (f.pv > f.pvMax) {

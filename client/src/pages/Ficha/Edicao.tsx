@@ -5,11 +5,13 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   ATRIBUTOS_OP2,
+  CAMINHOS_PARANORMAIS_OP2,
   DADOS,
   ELEMENTOS_DOS_COMPONENTES,
   ELEMENTOS_OP2,
   MARCAS_OP2,
   NEX_DA_AFINIDADE,
+  NEX_DO_PASSO,
   type ElementoDosComponentes,
   OCUPACOES_OP2,
   PERFIS_OP2,
@@ -23,7 +25,9 @@ import {
   maximosDeRecursos,
   nexMinimoDoRitual,
   ocupacaoConhecida,
+  passosDoCaminhoParanormal,
   type CaminhoDePerfilId,
+  type CaminhoParanormalId,
   type Dado,
   type FichaOp2,
   type PerfilOp2,
@@ -644,6 +648,70 @@ export function EdicaoDaFicha({
                     </li>
                   ))}
                 </ul>
+              )}
+              <Field
+                label="Caminho paranormal"
+                error={erro('caminhoParanormal')}
+                help={
+                  f.caminhoParanormal === null
+                    ? `Escolhido ao Transcender, com NEX ${String(NEX_DO_PASSO[1])}+. Um só, junto com o de perfil.`
+                    : undefined
+                }
+              >
+                <Select
+                  value={f.caminhoParanormal ?? ''}
+                  disabled={f.caminhoParanormal === null && !(numero(f.nex) >= NEX_DO_PASSO[1])}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    mudar(
+                      id === ''
+                        ? { caminhoParanormal: null, passosParanormais: 0 }
+                        : {
+                            caminhoParanormal: id as CaminhoParanormalId,
+                            passosParanormais: Math.max(1, f.passosParanormais),
+                          },
+                    );
+                  }}
+                >
+                  <option value="">Nenhum</option>
+                  {CAMINHOS_PARANORMAIS_OP2.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nome}: {c.resumo.charAt(0).toLowerCase() + c.resumo.slice(1)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              {f.caminhoParanormal !== null && (
+                <>
+                  <Field
+                    label="Passos do caminho paranormal"
+                    error={erro('passosParanormais')}
+                    help="Cada passo custa uma escolha de Transcender."
+                  >
+                    <Select
+                      value={String(f.passosParanormais)}
+                      onChange={(e) => {
+                        mudar({ passosParanormais: Number(e.target.value) });
+                      }}
+                    >
+                      {([1, 2, 3] as const).map((p) => (
+                        <option key={p} value={p}>
+                          {p}º passo (NEX {NEX_DO_PASSO[p]})
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <ul className="help col">
+                    {passosDoCaminhoParanormal(f).map((p) => (
+                      <li key={p.passo}>
+                        <b>
+                          {String(p.passo)}º · {p.nome}.
+                        </b>{' '}
+                        {p.regra}
+                      </li>
+                    ))}
+                  </ul>
+                </>
               )}
               <Field
                 label="Afinidade"

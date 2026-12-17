@@ -418,3 +418,45 @@ describe('Afinidade (Cap. 6)', () => {
     expect(screen.getByLabelText<HTMLSelectElement>('Afinidade').disabled).toBe(false);
   });
 });
+
+describe('Caminho paranormal (Cap. 5)', () => {
+  it('só com NEX 2; os passos seguem o NEX, e o cartão mostra cada passo e arma a Mente sã', async () => {
+    const davi = personagem();
+    const chamadas = servidor({
+      'GET /api/personagens/chr_davi': json(200, { personagem: davi }),
+      'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe() }),
+      'PUT /api/personagens/chr_davi': (c: Chamada) =>
+        json(200, {
+          personagem: {
+            ...davi,
+            ficha: (c.corpo as { ficha: FichaOp2 }).ficha,
+            atualizadoEm: '2026-11-24T12:00:00.000Z',
+          },
+        }),
+    });
+    abrir('/personagens/chr_davi/ficha');
+    await editarDavi();
+    const caminho = screen.getByLabelText<HTMLSelectElement>('Caminho paranormal');
+    expect(caminho.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('NEX'), { target: { value: '2' } });
+    fireEvent.change(caminho, { target: { value: 'intuitivo' } });
+    fireEvent.change(screen.getByLabelText('Passos do caminho paranormal'), {
+      target: { value: '2' },
+    });
+    expect(screen.getByText('O 2º passo do caminho paranormal exige NEX 4.')).toBeDefined();
+    fireEvent.change(screen.getByLabelText('Passos do caminho paranormal'), {
+      target: { value: '1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar ficha' }));
+    await waitFor(() => {
+      expect(chamadas.find((c) => c.metodo === 'PUT')?.corpo).toMatchObject({
+        ficha: { nex: 2, caminhoParanormal: 'intuitivo', passosParanormais: 1 },
+      });
+    });
+    const cartao = await screen.findByLabelText('Caminho paranormal');
+    expect(within(cartao).getByText(/1º passo \(NEX 2\) · Mente sã/)).toBeDefined();
+    const armar = within(cartao).getByRole('button', { name: '+1 passo em Disciplina (Mente sã)' });
+    fireEvent.click(armar);
+    expect(armar.getAttribute('aria-pressed')).toBe('true');
+  });
+});

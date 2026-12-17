@@ -473,3 +473,75 @@ describe('Medo, kit do elemento e Sobrecarga (Cap. 4 e 6)', () => {
     expect(screen.getByText('+1 PD: Conhecimento vence a sua afinidade.')).toBeTruthy();
   });
 });
+
+describe('caminho paranormal ao conjurar (Cap. 5)', () => {
+  it('Conduíte: Ampliar dobra os alvos e Acelerar vai no comando, com o custo novo', async () => {
+    const { enviar } = abrirNoCombate({
+      ...fichaDoDavi(),
+      nex: 4,
+      pd: 13,
+      rituais: ['eletrocussao'],
+      caminhoParanormal: 'conduite',
+      passosParanormais: 2,
+    });
+    // 1 do círculo, +1 sem kit.
+    expect(screen.getByText(/1º círculo · 2 PD/)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(/^Ampliar ritual/));
+    fireEvent.click(screen.getByLabelText(/^Acelerar ritual/));
+    expect(screen.getByText(/1º círculo · 7 PD/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Conjurar Eletrocussão' }));
+    expect(screen.getByText('Até 2 alvos:')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Zumbi'));
+    fireEvent.click(screen.getByLabelText('Vulto'));
+    fireEvent.click(screen.getByRole('button', { name: 'Rolar o teste' }));
+    informarTodos('2');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalled();
+    });
+    expect(enviar.mock.calls[0]?.[0]).toMatchObject({
+      type: 'ritual.cast',
+      ritualId: 'eletrocussao',
+      ampliarConduite: true,
+      acelerar: true,
+      alvos: [{ participanteId: 'p_zumbi' }, { participanteId: 'p_vulto' }],
+    });
+  });
+
+  it('Acelerar só aparece no combate; os passos de lembrete aparecem no topo', () => {
+    abrir({
+      ...fichaDoDavi(),
+      nex: 6,
+      pd: 10,
+      rituais: [RITUAL.id],
+      caminhoParanormal: 'conduite',
+      passosParanormais: 3,
+    });
+    expect(screen.getByLabelText(/^Ampliar ritual/)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Acelerar ritual/)).toBeNull();
+    expect(screen.getByText('Anular ritual:')).toBeTruthy();
+  });
+
+  it('Flagelador: paga com PV e mostra o custo em PV', async () => {
+    const { enviar } = abrir({
+      ...fichaDoDavi(),
+      nex: 2,
+      pd: 0,
+      rituais: [RITUAL.id],
+      caminhoParanormal: 'flagelador',
+      passosParanormais: 1,
+    });
+    fireEvent.click(screen.getByLabelText(/^Poder do flagelo/));
+    const pv = (RITUAL.custoPd + 1) * 2;
+    expect(screen.getByText(new RegExp(`${String(pv)} PV`))).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: `Conjurar ${RITUAL.nome}` }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'ritual.cast',
+        ritualId: RITUAL.id,
+        personagemId: 'chr_davi',
+        pagarComPv: true,
+      });
+    });
+  });
+});

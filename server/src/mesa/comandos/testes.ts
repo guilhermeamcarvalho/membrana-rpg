@@ -83,6 +83,7 @@ export const tratadoresDeTestes: Tratadores = {
       ...(impeto !== undefined && { impeto }),
       ...(habilidades !== undefined && { habilidades }),
       ...(comando.afinidade !== undefined && { afinidade: comando.afinidade }),
+      ...(comando.menteSa !== undefined && { menteSa: comando.menteSa }),
       ...comPenalidades,
     };
     const alvo = carregarAlvo(ctx, personagemId);
@@ -160,6 +161,7 @@ export const tratadoresDeTestes: Tratadores = {
       ...(impeto !== undefined && { impeto }),
       ...(habilidades !== undefined && { habilidades }),
       ...(comando.afinidade !== undefined && { afinidade: comando.afinidade }),
+      ...(comando.menteSa !== undefined && { menteSa: comando.menteSa }),
       ...comPenalidades,
     };
     const alvo = carregarAlvo(ctx, personagemId);

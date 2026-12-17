@@ -231,7 +231,7 @@ function montarCombate(mudar: Partial<FichaOp2> = {}) {
   const fichaDaDavi = () =>
     migrarFicha(db.select().from(characters).where(eq(characters.id, pessoas.davi)).get()?.ficha);
   // Os dados do teste do ritual (Emoção + Ocultismo) da Davi, na ordem do modal.
-  const dados = dadosDoTeste(prepararTeste(fichaDaDavi(), pedidoDoRitual({})).teste);
+  const dados = dadosDoTeste(prepararTeste(fichaDaDavi(), pedidoDoRitual(fichaDaDavi(), {})).teste);
   return { mesa, fichaDaDavi, dados, ...pessoas };
 }
 
@@ -510,7 +510,9 @@ describe('o teste do ritual e o efeito (Cap. 6)', () => {
 
   it('fora do combate: o teste e a DT vão ao registro, sem área nem ritual errado', () => {
     const m = montar({ nex: 1, rituais: ['eletrocussao'] });
-    const dados = dadosDoTeste(prepararTeste(m.fichaDaDavi(), pedidoDoRitual({})).teste);
+    const dados = dadosDoTeste(
+      prepararTeste(m.fichaDaDavi(), pedidoDoRitual(m.fichaDaDavi(), {})).teste,
+    );
     const r = ok(m.mesa.aplicar(m.bia, { ...ELETROCUSSAO, dados: app(...dados.map(() => 1)) }));
     expect(doRitual(r)).toMatchObject({ teste: { falhaCritica: true } });
     expect(r.depois.combate ?? null).toBeNull();
@@ -581,5 +583,103 @@ describe('Medo, kit do elemento e Sobrecarga (Cap. 4 e 6)', () => {
     );
     expect(doRitual(r)).toMatchObject({ custo: 3, sobrecarga: true });
     expect(m.fichaDaDavi().pd).toBe(2);
+  });
+});
+
+describe('caminho paranormal na conjuração (Cap. 5)', () => {
+  const COMPREENSAO = { type: 'ritual.cast', ritualId: 'compreensao-paranormal' } as const;
+
+  it('Acelerar ritual (Conduíte 2): +3 PD, não gasta a ação importante, uma vez por rodada', () => {
+    const m = montarCombate({ nex: 4, caminhoParanormal: 'conduite', passosParanormais: 2 });
+    const r = ok(m.mesa.aplicar(m.bia, { ...COMPREENSAO, acelerar: true }));
+    expect(r.depois.combate?.turno).toMatchObject({
+      acaoImportante: false,
+      ritualAcelerado: true,
+    });
+    expect(doRitual(r)).toMatchObject({ custo: 5, acelerado: true });
+    // 1 do círculo, +1 sem o kit, +3 do Acelerar.
+    expect(m.fichaDaDavi().pd).toBe(fichaDoDavi().pd - 5);
+    expect(motivo(m.mesa.aplicar(m.bia, { ...COMPREENSAO, acelerar: true }))).toBe(
+      'Você já acelerou um ritual nesta rodada.',
+    );
+    // A ação importante segue livre.
+    const normal = ok(m.mesa.aplicar(m.bia, COMPREENSAO));
+    expect(normal.depois.combate?.turno?.acaoImportante).toBe(true);
+  });
+
+  it('Ampliar ritual (Conduíte 1): +2 PD e o número de alvos dobra', () => {
+    const m = montarCombate({ caminhoParanormal: 'conduite', passosParanormais: 1 });
+    const dois = {
+      ...ELETROCUSSAO,
+      dados: app(...m.dados.map(() => 2)),
+      alvos: [{ participanteId: 'p_zumbi' }, { participanteId: 'p_davi' }],
+    };
+    expect(motivo(m.mesa.aplicar(m.bia, dois))).toBe('Esse ritual afeta no máximo 1 alvo.');
+    const r = ok(m.mesa.aplicar(m.bia, { ...dois, ampliarConduite: true }));
+    expect(r.depois.combate?.area?.alvos).toHaveLength(2);
+    // 1 do círculo, +1 sem o kit, +2 do Ampliar.
+    expect(m.fichaDaDavi().pd).toBe(fichaDoDavi().pd - 4);
+  });
+
+  it('sem o passo, as opções do caminho são recusadas sem gastar nada', () => {
+    const m = montarCombate();
+    expect(motivo(m.mesa.aplicar(m.bia, { ...COMPREENSAO, acelerar: true }))).toBe(
+      'Acelerar ritual é do 2º passo do Conduíte.',
+    );
+    expect(motivo(m.mesa.aplicar(m.bia, { ...COMPREENSAO, pagarComPv: true }))).toBe(
+      'Pagar com PV é do 1º passo do Flagelador.',
+    );
+    expect(m.fichaDaDavi().pd).toBe(fichaDoDavi().pd);
+  });
+
+  it('Poder do flagelo (Flagelador 1): o custo sai do PV, 2 por PD', () => {
+    const m = montarCombate({ caminhoParanormal: 'flagelador', passosParanormais: 1 });
+    const r = ok(m.mesa.aplicar(m.bia, { ...COMPREENSAO, pagarComPv: true }));
+    expect(doRitual(r)).toMatchObject({ custo: 0, custoPv: 4 });
+    expect(r.eventos.find((e) => e.type === 'combat.vitalsChanged')).toMatchObject({
+      campo: 'pv',
+      aplicado: -4,
+    });
+    expect(m.fichaDaDavi()).toMatchObject({ pd: fichaDoDavi().pd, pv: fichaDoDavi().pv - 4 });
+  });
+
+  it('Inabalável (Intuitivo 3): o dano do ritual cai 2 na área', () => {
+    const m = montarCombate({ nex: 6, caminhoParanormal: 'intuitivo', passosParanormais: 3 });
+    const r = ok(
+      m.mesa.aplicar(m.bia, {
+        ...ELETROCUSSAO,
+        dados: app(...m.dados.map(() => 2)),
+        alvos: [{ participanteId: 'p_davi' }],
+      }),
+    );
+    const areaId = r.depois.combate?.area?.id ?? '';
+    const resistiu = ok(
+      m.mesa.aplicar(m.ana, {
+        type: 'combat.areaResist',
+        areaId,
+        participanteId: 'p_davi',
+        passou: false,
+      }),
+    );
+    // 2d6 no máximo: 12, menos 2.
+    expect(resistiu.depois.combate?.area?.alvos[0]?.dano).toBe(10);
+  });
+
+  it('Medo com Mente sã e Inabalável: a Disciplina sobe um passo e o dano mental cai 2', () => {
+    const m = montarCombate({
+      nex: 6,
+      rituais: ['cineraria'],
+      caminhoParanormal: 'intuitivo',
+      passosParanormais: 3,
+    });
+    const r = ok(
+      m.mesa.aplicar(m.bia, { type: 'ritual.cast', ritualId: 'cineraria', disciplina: app(2, 2) }),
+    );
+    const teste = r.eventos.find((e) => e.type === 'test.resolved');
+    expect(teste).toMatchObject({ registro: { periciaId: 'disciplina' } });
+    expect(JSON.stringify(teste)).toContain('Mente sã');
+    // d6 no máximo: 6, menos 2.
+    expect(doRitual(r)).toMatchObject({ medo: { total: 4, passou: false, dano: 4 } });
+    expect(m.fichaDaDavi().pd).toBe(fichaDoDavi().pd - 1 - 4);
   });
 });

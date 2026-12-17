@@ -718,7 +718,11 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
                       <div className="row between" style={{ gap: 8 }}>
                         <span className="small">
                           <b>{item.personagemNome}</b> conjurou <b>{item.ritualNome}</b>
-                          {item.ampliado ? ' (ampliado)' : ''} · −{item.custo} PD
+                          {item.ampliado ? ' (ampliado)' : ''}
+                          {item.acelerado ? ' (acelerado)' : ''} ·{' '}
+                          {item.custoPv
+                            ? `−${String(item.custoPv)} PV`
+                            : `−${String(item.custo)} PD`}
                           {item.semKit ? ' (sem o kit)' : ''}
                           {item.sobrecarga ? ' (Sobrecarga)' : ''}
                         </span>

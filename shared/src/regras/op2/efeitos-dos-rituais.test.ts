@@ -64,12 +64,12 @@ describe('efeitos dos rituais', () => {
 describe('o teste do ritual', () => {
   it('é Emoção + Ocultismo, sem DT, e a falha crítica não rola a tabela do d8', () => {
     const ficha = fichaDoDavi();
-    const { teste } = prepararTeste(ficha, pedidoDoRitual({}));
+    const { teste } = prepararTeste(ficha, pedidoDoRitual(ficha, {}));
     expect(teste.atributo).toBe(ficha.atributos.emocao);
     expect(teste.pericia).toBe(ficha.pericias.ocultismo);
     expect(teste.dt).toBeNull();
     const uns = dadosDoTeste(teste).map(() => 1);
-    const r = registrarTesteDoRitual(ficha, pedidoDoRitual({}), uns);
+    const r = registrarTesteDoRitual(ficha, pedidoDoRitual(ficha, {}), uns);
     expect(r.resultado.veredito).toBe('falhaCritica');
     expect(r.efeitos).toContain('Falha crítica: o ritual sai errado, e o mestre escolhe como.');
     expect(r.falhaCritica).toBeNull();
@@ -77,10 +77,10 @@ describe('o teste do ritual', () => {
 
   it('sem falha crítica, não há efeito do ritual errado', () => {
     const ficha = fichaDoDavi();
-    const { teste } = prepararTeste(ficha, pedidoDoRitual({}));
+    const { teste } = prepararTeste(ficha, pedidoDoRitual(ficha, {}));
     const r = registrarTesteDoRitual(
       ficha,
-      pedidoDoRitual({}),
+      pedidoDoRitual(ficha, {}),
       dadosDoTeste(teste).map(() => 2),
     );
     expect(r.efeitos).not.toContain('Falha crítica: o ritual sai errado, e o mestre escolhe como.');

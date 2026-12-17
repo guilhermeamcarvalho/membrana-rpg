@@ -54,6 +54,8 @@ export function fichaDoDavi(): FichaOp2 {
     morto: false,
     esgotamento: null,
     afinidade: null,
+    caminhoParanormal: null,
+    passosParanormais: 0,
     rituais: [],
     itens: [
       {

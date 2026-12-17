@@ -15,6 +15,7 @@ import {
   type PenalidadeDeCondicao,
 } from './condicoes-no-combate.ts';
 import { montarTeste, type PassosDaAjuda } from './ficha.ts';
+import { bonusDoCaminhoNoRitual, temMenteSa } from './caminho-paranormal.ts';
 import { bonusDosItens } from './itens.ts';
 import {
   gastarImpetoNoTeste,
@@ -54,6 +55,20 @@ export interface PedidoDeTesteOp2 {
   atributo?: AtributoOp2 | undefined;
   /** Ocultismo sobre o elemento da afinidade: +1 passo (Cap. 6). */
   afinidade?: boolean | undefined;
+  /** Mente sã (Intuitivo 1): +1 passo em Disciplina contra efeitos paranormais e dano mental. */
+  menteSa?: boolean | undefined;
+  /** Passos que vêm da regra, não do jogador (Rituais eficientes no teste do ritual). */
+  passos?: readonly { passos: number; origem: string }[] | undefined;
+}
+
+/** Mente sã vale só em Disciplina, e só para quem tem o passo (Cap. 5). */
+function conferirMenteSa(ficha: FichaOp2, periciaId: PericiaOp2) {
+  if (!temMenteSa(ficha)) {
+    throw new ErroDeRegra('menteSa', `${ficha.nome} não tem Mente sã (Intuitivo).`);
+  }
+  if (periciaId !== 'disciplina') {
+    throw new ErroDeRegra('menteSa', 'Mente sã vale só em Disciplina.');
+  }
 }
 
 /** O passo da afinidade vale só em Ocultismo, e só para quem tem afinidade (Cap. 6). */
@@ -105,15 +120,22 @@ export interface TestePreparado {
  */
 export function prepararTeste(ficha: FichaOp2, pedido: PedidoDeTesteOp2): TestePreparado {
   if (pedido.afinidade) conferirAfinidade(ficha, pedido.periciaId);
+  if (pedido.menteSa) conferirMenteSa(ficha, pedido.periciaId);
+  const daRegra = [
+    ...(pedido.passos ?? []),
+    ...(pedido.menteSa ? [{ passos: 1, origem: 'Mente sã' }] : []),
+  ];
   let atual = ficha;
   let teste = montarTeste(ficha, pedido.periciaId, {
     ...(pedido.dt !== undefined && { dt: pedido.dt }),
     ajuda: pedido.ajuda ?? null,
     atributo: pedido.atributo,
     afinidade: pedido.afinidade,
+    passos: daRegra.reduce((t, p) => t + p.passos, 0),
   });
   const efeitos: string[] = [];
   if (pedido.afinidade) efeitos.push('Afinidade: +1 passo em Ocultismo.');
+  for (const p of daRegra) efeitos.push(`${p.origem}: +${String(p.passos)} passo.`);
 
   if (pedido.penalidades?.length) {
     teste = aplicarPenalidades(teste, pedido.penalidades);
@@ -258,15 +280,26 @@ const atributoDoPedido = (pedido: PedidoDeTesteOp2): AtributoOp2 =>
 export const PERICIA_DO_RITUAL: PericiaOp2 = 'ocultismo';
 export const ATRIBUTO_DO_RITUAL: AtributoOp2 = 'emocao';
 
-/** O pedido do teste do ritual: Emoção + Ocultismo, com o que mais o personagem gastar. */
-export const pedidoDoRitual = (
+/**
+ * O pedido do teste do ritual: Emoção + Ocultismo, com o que mais o personagem gastar e o que o
+ * caminho paranormal da ficha dá (Rituais eficientes: +1 passo; Presença poderosa: +d4).
+ */
+export function pedidoDoRitual(
+  ficha: Pick<FichaOp2, 'caminhoParanormal' | 'passosParanormais'>,
   pedido: Omit<PedidoDeTesteOp2, 'periciaId' | 'atributo' | 'dt' | 'ajuda'> = {},
-): PedidoDeTesteOp2 => ({
-  ...pedido,
-  periciaId: PERICIA_DO_RITUAL,
-  atributo: ATRIBUTO_DO_RITUAL,
-  dt: null,
-});
+): PedidoDeTesteOp2 {
+  const caminho = bonusDoCaminhoNoRitual(ficha);
+  const extras = [...(pedido.extras ?? []), ...caminho.extras];
+  const passos = [...(pedido.passos ?? []), ...caminho.passos];
+  return {
+    ...pedido,
+    ...(extras.length > 0 && { extras }),
+    ...(passos.length > 0 && { passos }),
+    periciaId: PERICIA_DO_RITUAL,
+    atributo: ATRIBUTO_DO_RITUAL,
+    dt: null,
+  };
+}
 
 /**
  * O teste do ritual com os dados informados (Cap. 6, "Conjurar", 3). A falha crítica dele não usa a

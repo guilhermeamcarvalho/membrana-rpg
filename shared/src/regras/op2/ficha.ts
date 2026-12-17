@@ -81,16 +81,18 @@ export interface OpcoesDoTeste {
   atributo?: AtributoOp2 | undefined;
   /** Ocultismo sobre o elemento da afinidade: +1 passo na perícia (Cap. 6). */
   afinidade?: boolean | undefined;
+  /** Passos a mais na perícia que vêm da regra (o caminho paranormal: Rituais eficientes, Mente sã). */
+  passos?: number | undefined;
 }
 
 /** O teste de uma perícia da ficha, já com os modificadores da cena aplicados. */
 export function montarTeste(
   ficha: FichaOp2,
   periciaId: PericiaOp2,
-  { dt = null, ajuda = null, atributo, afinidade = false }: OpcoesDoTeste = {},
+  { dt = null, ajuda = null, atributo, afinidade = false, passos: aMais = 0 }: OpcoesDoTeste = {},
 ): TesteOp2 {
   const pericia = dadoEfetivo(ficha, periciaId);
-  const passos = (ajuda ?? 0) + (afinidade ? PASSOS_DA_AFINIDADE : 0);
+  const passos = (ajuda ?? 0) + (afinidade ? PASSOS_DA_AFINIDADE : 0) + aMais;
   return {
     atributo: dadoEfetivo(ficha, atributo ?? atributoDaPericia(periciaId)),
     pericia: passos > 0 ? mudarPasso(pericia, passos) : pericia,

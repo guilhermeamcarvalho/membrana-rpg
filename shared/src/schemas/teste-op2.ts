@@ -28,6 +28,8 @@ export const esquemaPedidoDeTeste = z
     impeto: z.boolean().optional(),
     /** Ocultismo sobre o elemento da afinidade: +1 passo (Cap. 6). */
     afinidade: z.boolean().optional(),
+    /** Disciplina contra efeito paranormal ou dano mental, com Mente sã (Intuitivo): +1 passo. */
+    menteSa: z.boolean().optional(),
     /** Habilidades usadas neste teste, como ["gambiarra"]. */
     habilidades: z.array(z.string().trim().min(1).max(40)).max(2).optional(),
   })

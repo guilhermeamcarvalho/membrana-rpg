@@ -4,7 +4,12 @@
 import { useState } from 'react';
 import {
   ATRIBUTOS_OP2,
+  caminhoParanormalDa,
   CUSTO_DA_ACAO_EXTRA,
+  ehLembrete,
+  NEX_DO_PASSO,
+  passosDoCaminhoParanormal,
+  temMenteSa,
   ELEMENTOS_OP2,
   elementoQueVence,
   IMPETO_MAXIMO,
@@ -481,6 +486,57 @@ export function CartaoDaAfinidade({
           }}
         >
           {armada ? 'Afinidade no próximo Ocultismo' : '+1 passo em Ocultismo sobre ' + nome}
+        </Button>
+      )}
+    </Card>
+  );
+}
+
+/**
+ * O caminho paranormal (Cap. 5): os passos tomados, com o NEX de cada um, o que o app aplica e o
+ * que fica de lembrete; com Mente sã, o botão do +1 passo na próxima Disciplina.
+ */
+export function CartaoDoCaminhoParanormal({
+  ficha,
+  armada,
+  podeMudar,
+  aoArmar,
+}: {
+  ficha: FichaOp2;
+  armada: boolean;
+  podeMudar: boolean;
+  aoArmar: (armada: boolean) => void;
+}) {
+  const caminho = caminhoParanormalDa(ficha);
+  if (!caminho || ficha.caminhoParanormal === null) return null;
+  const id = ficha.caminhoParanormal;
+  return (
+    <Card pad className="col" style={{ gap: 10 }} aria-label="Caminho paranormal">
+      <div className="row between">
+        <span className="lab">Caminho paranormal</span>
+        <Chip>{caminho.nome}</Chip>
+      </div>
+      <ul className="col small" style={{ gap: 6, margin: 0, paddingLeft: 18 }}>
+        {passosDoCaminhoParanormal(ficha).map((p) => (
+          <li key={p.passo}>
+            <b>
+              {p.passo}º passo (NEX {NEX_DO_PASSO[p.passo]}) · {p.nome}.
+            </b>{' '}
+            {p.regra}
+            {ehLembrete(id, p.passo) && <span className="muted"> Lembrete: a mesa aplica.</span>}
+          </li>
+        ))}
+      </ul>
+      {podeMudar && temMenteSa(ficha) && (
+        <Button
+          size="sm"
+          aria-pressed={armada}
+          icon={<Icon name={armada ? 'check' : 'plus'} size="sm" />}
+          onClick={() => {
+            aoArmar(!armada);
+          }}
+        >
+          {armada ? 'Mente sã na próxima Disciplina' : '+1 passo em Disciplina (Mente sã)'}
         </Button>
       )}
     </Card>

@@ -8,6 +8,7 @@ import {
   maximoDaBarraDePerfil,
   recursoDoPerfil,
   temImpeto,
+  temMenteSa,
   type FichaOp2,
   type PericiaOp2,
 } from '@membrana/shared';
@@ -33,7 +34,8 @@ export function ChipsDeGastos({
     ficha.afinidade !== null && (!pericias || pericias.includes('ocultismo'))
       ? (ELEMENTOS_OP2.find((e) => e.id === ficha.afinidade)?.nome ?? ficha.afinidade)
       : null;
-  if (!temImpeto(ficha) && habilidades.length === 0 && afinidade === null) return null;
+  const menteSa = temMenteSa(ficha) && (!pericias || pericias.includes('disciplina'));
+  if (!temImpeto(ficha) && habilidades.length === 0 && afinidade === null && !menteSa) return null;
   return (
     <div className="row wrapx prontos-categorias">
       {temImpeto(ficha) && (
@@ -91,6 +93,20 @@ export function ChipsDeGastos({
           }}
         >
           Afinidade ({afinidade}) +1 passo
+        </button>
+      )}
+      {menteSa && (
+        <button
+          key="mente-sa"
+          type="button"
+          className={cx('chip', armados.menteSa && 'on')}
+          aria-pressed={armados.menteSa === true}
+          title="Disciplina contra efeitos paranormais e dano mental (Intuitivo, Cap. 5)"
+          onClick={() => {
+            aoMudar({ ...armados, menteSa: !armados.menteSa });
+          }}
+        >
+          Mente sã +1 passo
         </button>
       )}
     </div>

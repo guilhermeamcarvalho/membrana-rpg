@@ -52,6 +52,7 @@ import { Pericias } from './Pericias.tsx';
 import {
   Atributos,
   CartaoDaAfinidade,
+  CartaoDoCaminhoParanormal,
   CartaoDoImpeto,
   CartaoDosRituais,
   CartoesDeHabilidade,
@@ -470,6 +471,14 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
               podeMudar={podeMudar}
               aoArmar={(afinidade) => {
                 setArmados((a) => ({ ...a, afinidade }));
+              }}
+            />
+            <CartaoDoCaminhoParanormal
+              ficha={ficha}
+              armada={armados.menteSa === true}
+              podeMudar={podeMudar}
+              aoArmar={(menteSa) => {
+                setArmados((a) => ({ ...a, menteSa }));
               }}
             />
             <CartaoDosRituais ficha={ficha} />

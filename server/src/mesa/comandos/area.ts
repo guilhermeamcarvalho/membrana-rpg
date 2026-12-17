@@ -11,6 +11,7 @@
 import {
   calcularDano,
   comCondicao,
+  danoDoInabalavel,
   fracoPelaAfinidade,
   type ElementoOp2,
   ErroDeRegra,
@@ -72,12 +73,14 @@ function danoDoAlvo(
   if (!area.dano) return 0;
   if (passou && area.sucesso === 'nada') return 0;
   const p = comVidaDaFicha(ctx, participante(combate, alvo.participanteId));
-  return calcularDano({
+  const dano = calcularDano({
     base: area.dano.total,
     metade: passou && !alvo.fraco,
     protecao: area.protecao ? (p.protecao ?? 0) : 0,
     fracoAoElemento: alvo.fraco && !passou,
   });
+  // Inabalável (Intuitivo 3): o dano de rituais cai 2, depois de tudo.
+  return danoDoInabalavel(dano, area.paranormal === true && p.inabalavel === true);
 }
 
 /**
@@ -113,6 +116,8 @@ export interface PedidoDeArea {
   aviso?: string | undefined;
   /** O elemento do dano (o do ritual): quem tem afinidade vencida por ele é fraco (Cap. 6). */
   elemento?: ElementoOp2 | undefined;
+  /** Dano de ritual: o Inabalável sofre 2 a menos. */
+  paranormal?: boolean | undefined;
 }
 
 /**
@@ -175,6 +180,7 @@ export function abrirArea(ctx: Contexto, pedido: PedidoDeArea): EventoDaMesaSemS
     })),
     ...(pedido.condicaoNaFalha && { condicaoNaFalha: pedido.condicaoNaFalha }),
     ...(pedido.aviso && { aviso: pedido.aviso }),
+    ...(pedido.paranormal && { paranormal: true as const }),
   };
   // Sem teste, todos sofrem o dano cheio desde já.
   if (pedido.periciaId === null) {

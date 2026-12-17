@@ -11,9 +11,15 @@
 // - Cura (Cicatrização) e Transfusão vital: sem teste, em quem aceita.
 // - Medo: sem componentes; depois de conjurar, Disciplina DT 10, e quem falha sofre d6 de dano
 //   mental. Com a Sobrecarga (Esgotamento mental 10), o ritual custa +1 PD.
+// - Caminho paranormal (Cap. 5): Acelerar ritual sai como ação menor (uma vez por rodada), Poder
+//   do flagelo paga com PV, Ampliar ritual dobra os alvos, Mente sã ajuda na Disciplina do Medo e
+//   o Inabalável sofre 2 a menos no dano mental do Medo e do ritual errado.
 // Os outros rituais só pagam o custo: o efeito o mestre narra.
 import {
   DANO_MENTAL_DO_MEDO,
+  danoDoInabalavel,
+  temInabalavel,
+  temMenteSa,
   DT_DA_DISCIPLINA_DO_MEDO,
   dtDoRitual,
   efeitoDoRitual,
@@ -43,7 +49,7 @@ import { aplicarNaVida, comVidaDaFicha, exigirCombateAtivo, exigirMestre } from 
 import { participanteDoPersonagem, penalidadesDe } from './condicoes.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
 import { resolverPersonagemId } from './investigar.ts';
-import { gastarAcaoImportante } from './turno.ts';
+import { gastarAcaoImportante, gastarAcaoMenorDoRitual } from './turno.ts';
 
 function pelaRegra<T>(regra: () => T): T {
   try {
@@ -101,6 +107,7 @@ function conferirAlvos(
   ficha: FichaOp2,
   cmd: PedidoDoRitual,
   medo: boolean,
+  ampliarConduite: boolean,
 ): void {
   if (efeito?.tipo === 'resistencia' && !cmd.dados) {
     throw new Recusa('Role o teste do ritual (Emoção + Ocultismo) antes de conjurar.');
@@ -119,9 +126,11 @@ function conferirAlvos(
   if (efeito?.tipo === 'resistencia' && cmd.alvos && cmd.alvos.length > 0) {
     exigirAutomacao(combate);
     if (combate.area) throw new Recusa('Já há uma área em andamento: encerre-a antes.');
-    if (efeito.alvos !== null && cmd.alvos.length > efeito.alvos) {
+    // Ampliar ritual (Conduíte): o número de alvos dobra.
+    const limite = efeito.alvos === null ? null : efeito.alvos * (ampliarConduite ? 2 : 1);
+    if (limite !== null && cmd.alvos.length > limite) {
       throw new Recusa(
-        `Esse ritual afeta no máximo ${String(efeito.alvos)} ${efeito.alvos === 1 ? 'alvo' : 'alvos'}.`,
+        `Esse ritual afeta no máximo ${String(limite)} ${limite === 1 ? 'alvo' : 'alvos'}.`,
       );
     }
     cmd.alvos.forEach((a) => {
@@ -162,15 +171,22 @@ export const tratadoresDeRituais: Tratadores = {
     if (!noCaso) throw new Recusa('Esse personagem não está neste caso.');
     const ficha = migrarFicha(noCaso.ficha);
     const conjuracao = pelaRegra(() =>
-      prepararConjuracao(ficha, cmd.ritualId, { ampliado: cmd.ampliado }),
+      prepararConjuracao(ficha, cmd.ritualId, {
+        ampliado: cmd.ampliado,
+        ampliarConduite: cmd.ampliarConduite,
+        acelerar: cmd.acelerar,
+        pagarComPv: cmd.pagarComPv,
+      }),
     );
-    const { ritual, custo } = conjuracao;
+    const { ritual, custo, custoPv } = conjuracao;
     const efeito = efeitoDoRitual(ritual.id, conjuracao.ampliado);
     const conjurador = participanteDoPersonagem(ctx, personagemId);
-    conferirAlvos(ctx, efeito, conjurador, ficha, cmd, conjuracao.medo);
+    conferirAlvos(ctx, efeito, conjurador, ficha, cmd, conjuracao.medo, conjuracao.ampliarConduite);
 
-    // Conjurar é a ação importante (Cap. 4, "Ações"); fora do combate, é livre.
-    const saida: EventoDaMesaSemSeq[] = gastarAcaoImportante(ctx, personagemId);
+    // Conjurar é a ação importante (Cap. 4, "Ações"); acelerado, a menor; fora do combate, é livre.
+    const saida: EventoDaMesaSemSeq[] = conjuracao.acelerado
+      ? gastarAcaoMenorDoRitual(ctx, personagemId)
+      : gastarAcaoImportante(ctx, personagemId);
     const origem = `Ritual: ${ritual.nome}`;
 
     // Os testes vêm antes do PD: cada um grava a ficha inteira, e o PD sai depois, por diferença.
@@ -184,7 +200,11 @@ export const tratadoresDeRituais: Tratadores = {
         atributo: ATRIBUTO_DO_RITUAL,
       });
       doRitual = pelaRegra(() =>
-        registrarTesteDoRitual(fichaAtual, pedidoDoRitual({ penalidades }), dados.valores),
+        registrarTesteDoRitual(
+          fichaAtual,
+          pedidoDoRitual(fichaAtual, { penalidades }),
+          dados.valores,
+        ),
       );
       fichaAtual = doRitual.ficha;
     }
@@ -200,6 +220,8 @@ export const tratadoresDeRituais: Tratadores = {
             periciaId: 'disciplina',
             dt: DT_DA_DISCIPLINA_DO_MEDO,
             ...(penalidades.length > 0 && { penalidades }),
+            // Mente sã (Intuitivo 1): a Disciplina contra o dano mental do Medo sobe 1 passo.
+            ...(temMenteSa(fichaAtual) && { menteSa: true }),
           },
           {
             resultado: { modo: 'dados', valores: dados.valores },
@@ -240,10 +262,12 @@ export const tratadoresDeRituais: Tratadores = {
     }
     if (doMedo && cmd.disciplina) gravar(doMedo, cmd.disciplina, 'disciplina');
 
+    // Poder do flagelo: o custo sai do PV (2 por PD).
+    const [recurso, valor] = custoPv > 0 ? (['pv', custoPv] as const) : (['pd', custo] as const);
     if (conjurador) {
-      saida.push(...aplicarNaVida(ctx, conjurador.id, 'pd', -custo, origem));
+      saida.push(...aplicarNaVida(ctx, conjurador.id, recurso, -valor, origem));
     } else {
-      ctx.ajustarRecurso?.(personagemId, 'pd', -custo);
+      ctx.ajustarRecurso?.(personagemId, recurso, -valor);
       saida.push({
         type: 'character.changed',
         campanhaId: ctx.campanha.id,
@@ -261,13 +285,15 @@ export const tratadoresDeRituais: Tratadores = {
       if (!passou) {
         const rolagem = rolarDoRitual(ctx, DANO_MENTAL_DO_MEDO);
         saida.push(rolagem.evento);
-        medo.dano = rolagem.total;
+        // Inabalável (Intuitivo 3): o dano mental cai 2.
+        const total = danoDoInabalavel(rolagem.total, temInabalavel(ficha));
+        medo.dano = total;
         const dano = `Medo: ${ritual.nome}`;
-        if (conjurador)
-          saida.push(
-            ...talvez(() => aplicarNaVida(ctx, conjurador.id, 'pd', -rolagem.total, dano)),
-          );
-        else ctx.ajustarRecurso?.(personagemId, 'pd', -rolagem.total);
+        if (total > 0) {
+          if (conjurador)
+            saida.push(...talvez(() => aplicarNaVida(ctx, conjurador.id, 'pd', -total, dano)));
+          else ctx.ajustarRecurso?.(personagemId, 'pd', -total);
+        }
       }
     }
 
@@ -321,6 +347,8 @@ export const tratadoresDeRituais: Tratadores = {
       ritualId: ritual.id,
       ritualNome: ritual.nome,
       custo,
+      ...(custoPv > 0 && { custoPv }),
+      ...(conjuracao.acelerado && { acelerado: true as const }),
       ampliado: conjuracao.ampliado,
       semKit: conjuracao.semKit,
       autorId: ctx.quem.id,
@@ -358,17 +386,20 @@ export const tratadoresDeRituais: Tratadores = {
     } else if (cmd.escolha === 'mental') {
       if (!conjurador) throw new Recusa('Quem conjurou não está mais no combate.');
       const rolagem = rolarDoRitual(ctx, '1d6');
-      saida.push(
-        rolagem.evento,
-        ...aplicarNaVida(
-          ctx,
-          conjurador.id,
-          'pd',
-          -rolagem.total,
-          `Ritual errado: ${errado.ritualNome}`,
-        ),
+      // Inabalável (Intuitivo 3): o dano mental cai 2.
+      const dano = danoDoInabalavel(
+        rolagem.total,
+        comVidaDaFicha(ctx, conjurador).inabalavel === true,
       );
-      texto = `${nome} sofre ${String(rolagem.total)} de dano mental.`;
+      saida.push(rolagem.evento);
+      if (dano > 0) {
+        saida.push(
+          ...aplicarNaVida(ctx, conjurador.id, 'pd', -dano, `Ritual errado: ${errado.ritualNome}`),
+        );
+      } else {
+        saida.push({ type: 'combat.updated', combate: ctx.estado.combate });
+      }
+      texto = `${nome} sofre ${String(dano)} de dano mental.`;
     } else {
       saida.push({ type: 'combat.updated', combate: ctx.estado.combate });
       texto = 'O ritual chama a atenção de algo do Outro Lado.';
@@ -407,5 +438,7 @@ function areaDoRitual(
     condicaoNaFalha: efeito.condicao,
     aviso: efeito.aviso,
     elemento: efeito.elemento,
+    // Dano de ritual: o Inabalável sofre 2 a menos.
+    paranormal: true,
   });
 }

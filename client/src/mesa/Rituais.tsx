@@ -5,10 +5,19 @@
 // que quem conjura escolhe, marcando quem é fraco ao elemento; a cura e a transfusão vão para quem
 // quem conjura escolhe, sem teste. Os outros rituais só pagam o custo: o mestre narra o efeito.
 // O ritual de Medo não pede kit e, depois, pede a Disciplina DT 10 (falhou: d6 de dano mental).
+// O caminho paranormal (Cap. 5) traz opções: Ampliar e Acelerar ritual (Conduíte) e pagar com PV
+// (Flagelador); o que o app não aplica aparece como lembrete no topo.
 import { useState } from 'react';
 import {
   ALVOS_DA_AREA,
   ATRIBUTO_DO_RITUAL,
+  CUSTO_DO_ACELERAR_RITUAL,
+  CUSTO_DO_AMPLIAR_RITUAL,
+  ehLembrete,
+  passosDoCaminhoParanormal,
+  PV_POR_PD_DO_FLAGELO,
+  temMenteSa,
+  temPassoParanormal,
   DT_DA_DISCIPLINA_DO_MEDO,
   efeitoDoRitual,
   ELEMENTOS_OP2,
@@ -29,6 +38,7 @@ import {
   type EfeitoDoRitual,
   type EstadoDoCombate,
   type FichaOp2,
+  type OpcoesDaConjuracao,
   type ParticipanteDoCombate,
   type RespostaDoComando,
   type RitualOp2,
@@ -39,10 +49,18 @@ type Conferida =
   | { custo: number; recusa: null; conjuracao: ConjuracaoDoRitual }
   | { custo: null; recusa: string; conjuracao: null };
 
+/** As opções do caminho paranormal, marcadas no topo da janela. */
+type OpcoesDoCaminho = Omit<OpcoesDaConjuracao, 'ampliado'>;
+
 /** O custo de conjurar agora, ou o motivo de não dar (sem PD, sem NEX). */
-function conferir(ficha: FichaOp2, ritualId: string, ampliado: boolean): Conferida {
+function conferir(
+  ficha: FichaOp2,
+  ritualId: string,
+  ampliado: boolean,
+  opcoes: OpcoesDoCaminho,
+): Conferida {
   try {
-    const conjuracao = prepararConjuracao(ficha, ritualId, { ampliado });
+    const conjuracao = prepararConjuracao(ficha, ritualId, { ampliado, ...opcoes });
     return { custo: conjuracao.custo, recusa: null, conjuracao };
   } catch (erro) {
     if (erro instanceof ErroDeRegra) return { custo: null, recusa: erro.message, conjuracao: null };
@@ -71,14 +89,22 @@ function notasDaConjuracao(c: ConjuracaoDoRitual): string[] {
     notas.push(`+1 PD: ${nomeDoElementoDoRitual(c.ritual)} vence a sua afinidade.`);
   }
   if (c.sobrecarga) notas.push('+1 PD: Sobrecarga (esgotamento mental).');
+  if (c.laminaMaldita) notas.push('−1 PD: Lâmina maldita.');
   return notas;
 }
+
+/** O custo para mostrar: "3 PD", ou "6 PV" pelo Poder do flagelo. */
+const textoDoCusto = (c: Pick<ConjuracaoDoRitual, 'custo' | 'custoPv'>) =>
+  c.custoPv > 0 ? `${String(c.custoPv)} PV` : `${String(c.custo)} PD`;
 
 /** O ritual escolhido, esperando os alvos (e o teste). */
 interface Escolha {
   ritual: RitualOp2;
   ampliado: boolean;
-  custo: number;
+  /** "3 PD" ou "6 PV". */
+  custo: string;
+  /** Ampliar ritual (Conduíte): os alvos dobram. */
+  ampliarConduite: boolean;
   /** Nulo: só o Medo pede rolagem (a Disciplina). */
   efeito: EfeitoDoRitual | null;
   medo: boolean;
@@ -126,6 +152,7 @@ export function JanelaDeRituais({
   const [alvos, setAlvos] = useState<Record<string, { fraco: boolean }>>({});
   const [curado, setCurado] = useState<string>('');
   const [transfusao, setTransfusao] = useState<Record<string, string>>({});
+  const [opcoes, setOpcoes] = useState<OpcoesDoCaminho>({});
   const rituais = ficha.rituais.flatMap((id) => {
     const r = ritualPorId(id);
     return r ? [r] : [];
@@ -137,7 +164,7 @@ export function JanelaDeRituais({
   async function mandar(
     ritual: RitualOp2,
     ampliado: boolean,
-    custo: number,
+    custo: string,
     extra: ExtraDoRitual = {},
   ) {
     setEnviando(ritual.id);
@@ -146,6 +173,9 @@ export function JanelaDeRituais({
       ritualId: ritual.id,
       personagemId,
       ...(ampliado && { ampliado: true }),
+      ...(opcoes.ampliarConduite && { ampliarConduite: true }),
+      ...(opcoes.acelerar && { acelerar: true }),
+      ...(opcoes.pagarComPv && { pagarComPv: true }),
       ...extra,
     });
     setEnviando(null);
@@ -157,13 +187,14 @@ export function JanelaDeRituais({
     avisos.show({
       type: 'ok',
       title: `${ritual.nome} conjurado`,
-      text: `−${String(custo)} PD`,
+      text: `−${custo}`,
     });
     onClose();
   }
 
   function conjurar(ritual: RitualOp2, ampliado: boolean, conjuracao: ConjuracaoDoRitual) {
-    const { custo, medo } = conjuracao;
+    const { medo, ampliarConduite } = conjuracao;
+    const custo = textoDoCusto(conjuracao);
     const efeito = efeitoDoRitual(ritual.id, ampliado);
     setErro(null);
     setJaRolado({});
@@ -171,7 +202,7 @@ export function JanelaDeRituais({
     // ainda pede a Disciplina.
     if (!efeito || (!ativo && efeito.tipo !== 'resistencia')) {
       if (medo) {
-        setEscolha({ ritual, ampliado, custo, efeito: null, medo });
+        setEscolha({ ritual, ampliado, custo, ampliarConduite, efeito: null, medo });
         setRolando('disciplina');
       } else void mandar(ritual, ampliado, custo);
       return;
@@ -179,7 +210,7 @@ export function JanelaDeRituais({
     setAlvos({});
     setCurado(eu?.id ?? '');
     setTransfusao({});
-    setEscolha({ ritual, ampliado, custo, efeito, medo });
+    setEscolha({ ritual, ampliado, custo, ampliarConduite, efeito, medo });
   }
 
   function cancelarRolagem() {
@@ -194,7 +225,7 @@ export function JanelaDeRituais({
       periciaId: PERICIA_DO_RITUAL,
       atributo: ATRIBUTO_DO_RITUAL,
     });
-    const { teste } = prepararTeste(ficha, pedidoDoRitual({ penalidades }));
+    const { teste } = prepararTeste(ficha, pedidoDoRitual(ficha, { penalidades }));
     const escolhidos = Object.entries(alvos).map(([participanteId, a]) => ({
       participanteId,
       ...(a.fraco && { fraco: true }),
@@ -226,6 +257,8 @@ export function JanelaDeRituais({
       periciaId: 'disciplina',
       dt: DT_DA_DISCIPLINA_DO_MEDO,
       penalidades,
+      // Mente sã (Intuitivo 1): +1 passo contra o dano mental do Medo, como o servidor.
+      ...(temMenteSa(ficha) && { menteSa: true }),
     });
     return (
       <ModalDaRolagem
@@ -273,10 +306,17 @@ export function JanelaDeRituais({
         <p className="small muted">{ficha.nome} não conhece rituais. Eles entram pela ficha.</p>
       ) : (
         <div className="col" style={{ gap: 10 }}>
+          <OpcoesDoCaminhoParanormal
+            ficha={ficha}
+            noCombate={ativo !== null}
+            opcoes={opcoes}
+            aoMudar={setOpcoes}
+          />
           {rituais.map((ritual) => {
-            const normal = conferir(ficha, ritual.id, false);
+            const normal = conferir(ficha, ritual.id, false, opcoes);
             const forma = formaAmpliada(ritual);
-            const ampliada = ficha.nex >= forma.nex ? conferir(ficha, ritual.id, true) : null;
+            const ampliada =
+              ficha.nex >= forma.nex ? conferir(ficha, ritual.id, true, opcoes) : null;
             return (
               <div key={ritual.id} className="col hud-ritual" style={{ gap: 4 }}>
                 <div className="row between" style={{ gap: 8 }}>
@@ -285,7 +325,7 @@ export function JanelaDeRituais({
                     <span className="muted">
                       {' '}
                       · {ritual.circulo}º círculo
-                      {normal.custo !== null && ` · ${String(normal.custo)} PD`}
+                      {normal.conjuracao && ` · ${textoDoCusto(normal.conjuracao)}`}
                     </span>
                   </span>
                   <div className="row" style={{ gap: 6 }}>
@@ -294,7 +334,9 @@ export function JanelaDeRituais({
                         size="sm"
                         variant="ghost"
                         aria-label={`Conjurar ${ritual.nome} ampliado`}
-                        title={ampliada.recusa ?? `${String(ampliada.custo)} PD`}
+                        title={
+                          ampliada.conjuracao ? textoDoCusto(ampliada.conjuracao) : ampliada.recusa
+                        }
                         disabled={ampliada.recusa !== null || enviando !== null}
                         onClick={() => {
                           if (ampliada.conjuracao) conjurar(ritual, true, ampliada.conjuracao);
@@ -334,6 +376,66 @@ export function JanelaDeRituais({
   );
 }
 
+/**
+ * O caminho paranormal na hora de conjurar (Cap. 5): as opções que mexem no custo e na ação, e os
+ * passos que a mesa lembra sozinha.
+ */
+function OpcoesDoCaminhoParanormal({
+  ficha,
+  noCombate,
+  opcoes,
+  aoMudar,
+}: {
+  ficha: FichaOp2;
+  noCombate: boolean;
+  opcoes: OpcoesDoCaminho;
+  aoMudar: (opcoes: OpcoesDoCaminho) => void;
+}) {
+  const passos = passosDoCaminhoParanormal(ficha);
+  if (passos.length === 0 || !ficha.caminhoParanormal) return null;
+  const caminho = ficha.caminhoParanormal;
+  const lembretes = passos.filter((p) => ehLembrete(caminho, p.passo));
+  const ampliar = temPassoParanormal(ficha, 'conduite', 1);
+  const acelerar = noCombate && temPassoParanormal(ficha, 'conduite', 2);
+  const comPv = temPassoParanormal(ficha, 'flagelador', 1);
+  return (
+    <div className="col" style={{ gap: 4 }} role="group" aria-label="Caminho paranormal">
+      {ampliar && (
+        <Checkbox
+          label={`Ampliar ritual (+${String(CUSTO_DO_AMPLIAR_RITUAL)} PD): alvos em dobro ou alcance maior`}
+          checked={opcoes.ampliarConduite === true}
+          onChange={(e) => {
+            aoMudar({ ...opcoes, ampliarConduite: e.target.checked });
+          }}
+        />
+      )}
+      {acelerar && (
+        <Checkbox
+          label={`Acelerar ritual (+${String(CUSTO_DO_ACELERAR_RITUAL)} PD): como ação menor, 1× por rodada`}
+          checked={opcoes.acelerar === true}
+          onChange={(e) => {
+            aoMudar({ ...opcoes, acelerar: e.target.checked });
+          }}
+        />
+      )}
+      {comPv && (
+        <Checkbox
+          label={`Poder do flagelo: pagar com PV (${String(PV_POR_PD_DO_FLAGELO)} PV por PD)`}
+          checked={opcoes.pagarComPv === true}
+          onChange={(e) => {
+            aoMudar({ ...opcoes, pagarComPv: e.target.checked });
+          }}
+        />
+      )}
+      {lembretes.map((p) => (
+        <span key={p.passo} className="small muted">
+          <b>{p.nome}:</b> {p.regra}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 type Extra = Partial<Extract<ComandoDaMesa, { type: 'ritual.cast' }>>;
 
 /** O passo dos alvos: quem resiste (e quem é fraco), quem é curado, ou quanto vai para cada aliado. */
@@ -368,7 +470,7 @@ function AlvosDoRitual({
   aoRolar: () => void;
   aoConjurar: (extra: Extra) => void;
 }) {
-  const { ritual, ampliado, custo, efeito } = escolha;
+  const { ritual, ampliado, custo, efeito, ampliarConduite } = escolha;
   const voltar = (
     <Button size="sm" variant="ghost" onClick={aoVoltar} disabled={enviando}>
       Voltar
@@ -376,13 +478,16 @@ function AlvosDoRitual({
   );
   const cabecalho = (
     <span className="small muted">
-      {ampliado ? `${ritual.efeito} Ampliado: ${ritual.ampliado}` : ritual.efeito} · {String(custo)}{' '}
-      PD
+      {ampliado ? `${ritual.efeito} Ampliado: ${ritual.ampliado}` : ritual.efeito} · {custo}
     </span>
   );
 
   if (efeito.tipo === 'resistencia') {
-    const limite = efeito.alvos ?? ALVOS_DA_AREA;
+    // Ampliar ritual (Conduíte): o número de alvos dobra.
+    const limite =
+      efeito.alvos === null
+        ? ALVOS_DA_AREA
+        : Math.min(ALVOS_DA_AREA, efeito.alvos * (ampliarConduite ? 2 : 1));
     const marcados = Object.keys(alvos).length;
     return (
       <div className="col" style={{ gap: 10 }}>

@@ -21,3 +21,24 @@ describe('chip da afinidade (Cap. 6)', () => {
     expect(screen.queryByRole('button', { name: /Afinidade/ })).toBeNull();
   });
 });
+
+describe('chip da Mente sã (Cap. 5)', () => {
+  const davi = {
+    ...fichaDoDavi(),
+    nex: 2,
+    caminhoParanormal: 'intuitivo' as const,
+    passosParanormais: 1,
+  };
+
+  it('arma +1 passo em Disciplina; some onde a Disciplina não entra', () => {
+    const aoMudar = vi.fn();
+    render(<ChipsDeGastos ficha={davi} armados={NADA_ARMADO} aoMudar={aoMudar} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mente sã +1 passo' }));
+    expect(aoMudar).toHaveBeenCalledWith({ ...NADA_ARMADO, menteSa: true });
+    cleanup();
+    render(
+      <ChipsDeGastos ficha={davi} pericias={['luta']} armados={NADA_ARMADO} aoMudar={aoMudar} />,
+    );
+    expect(screen.queryByRole('button', { name: /Mente sã/ })).toBeNull();
+  });
+});
