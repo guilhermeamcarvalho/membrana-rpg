@@ -2,6 +2,9 @@
 import { z } from 'zod';
 import { esquemaDado } from '../sistemas.ts';
 import type { Dado } from '../regras/dados.ts';
+import { ELEMENTOS_OP2, type ElementoOp2 } from '../regras/op2/paranormal.ts';
+
+const IDS_DOS_ELEMENTOS_OP2 = ELEMENTOS_OP2.map((e) => e.id) as [ElementoOp2, ...ElementoOp2[]];
 
 export interface FichaDeAmeaca {
   fisico: Dado;
@@ -22,6 +25,8 @@ export interface FichaDeAmeaca {
   /** Os golpes que a mesa rola (#236): cada um vira a arma do ataque. */
   golpes?: GolpeDaAmeaca[] | undefined;
   patamar?: 'capanga' | 'tenente' | 'chefe' | undefined;
+  /** O elemento da criatura (Cap. 8, cabeçalho): os golpes dela são desse elemento. */
+  elemento?: ElementoOp2 | undefined;
 }
 
 /**
@@ -105,6 +110,7 @@ export const esquemaFichaDeAmeaca = z.object({
   ataques: z.string().max(1000).optional(),
   golpes: z.array(esquemaGolpeDaAmeaca).max(6).optional(),
   patamar: z.enum(['capanga', 'tenente', 'chefe']).optional(),
+  elemento: z.enum(IDS_DOS_ELEMENTOS_OP2).optional(),
 });
 
 export const esquemaBlocoDoEscudo = z.object({

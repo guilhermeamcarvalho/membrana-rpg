@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import {
+  esgotamentoAtivo,
   gastarBarraEspecial,
   gastarImpetoNaAcaoExtra,
   gastarImpetoNoAtributo,
@@ -50,6 +51,10 @@ import { mensagemDe, useFichaAoVivo } from './gravacao.ts';
 import { Pericias } from './Pericias.tsx';
 import {
   Atributos,
+  CartaoDaAfinidade,
+  CartaoDoCaminhoParanormal,
+  CartaoDoPrecoDoNex,
+  CartaoDosPoderes,
   CartaoDoImpeto,
   CartaoDosRituais,
   CartoesDeHabilidade,
@@ -121,6 +126,7 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
   const vivo = useFichaAoVivo(inicial, falhar);
   const { personagem } = vivo;
   const { ficha } = personagem;
+  const esgotamento = esgotamentoAtivo(ficha);
 
   // Sem DT até o mestre escolher: ela nunca entra sozinha.
   const [dt, setDt] = useState<number | null>(null);
@@ -131,8 +137,10 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
   const [revelar, setRevelar] = useState<RegistroDeTeste | null>(null);
   const [versaoDoHistorico, setVersaoDoHistorico] = useState(0);
   const [editando, setEditando] = useState(false);
-  /** A perícia do modal de dados físicos aberto. */
-  const [fisico, setFisico] = useState<PericiaOp2 | null>(null);
+  /** A perícia do modal de dados físicos aberto (e se é a Disciplina da transcendência). */
+  const [fisico, setFisico] = useState<{ periciaId: PericiaOp2; transcendencia: boolean } | null>(
+    null,
+  );
   const [informando, setInformando] = useState(false);
   const [erroFisico, setErroFisico] = useState<string | null>(null);
   const [imagens, setImagens] = useState(false);
@@ -208,13 +216,13 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
   // Enquanto um teste espera o servidor, nada mais muda a ficha: a resposta dele é a nova ficha.
   const podeMudar = podeEditar && !vivo.testando;
 
-  async function testar(periciaId: PericiaOp2) {
+  async function testar(periciaId: PericiaOp2, transcendencia = false) {
     if (ficha.modoDados === 'fisico') {
       setErroFisico(null);
-      setFisico(periciaId);
+      setFisico({ periciaId, transcendencia });
       return;
     }
-    const { pedido } = previaDoTeste(ficha, periciaId, { dt, ajuda, armados });
+    const { pedido } = previaDoTeste(ficha, periciaId, { dt, ajuda, armados, transcendencia });
     const registro = await vivo.testar(pedido);
     if (!registro) return;
     setUltimo(registro);
@@ -309,6 +317,7 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
         contexto={etiquetas}
         rotuloDeSalvar="Salvar ficha"
         permitirFisico={caso?.dadosFisicos !== false}
+        mestre={caso?.papel === 'mestre'}
         salvando={envio.salvando}
         errosDoServidor={envio.erros}
         falha={envio.falha}
@@ -331,7 +340,14 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
   }
 
   const previaFisica =
-    fisico === null ? null : previaDoTeste(ficha, fisico, { dt, ajuda, armados });
+    fisico === null
+      ? null
+      : previaDoTeste(ficha, fisico.periciaId, {
+          dt,
+          ajuda,
+          armados,
+          transcendencia: fisico.transcendencia,
+        });
 
   const sistema = caso?.sistema.nome ?? NOME_DO_OP2;
   return (
@@ -416,6 +432,13 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
           </Banner>
         )}
 
+        {esgotamento && (
+          <Banner tone="warn">
+            Esgotamento mental (d12 = {esgotamento.d12}): <b>{esgotamento.nome}</b> ·{' '}
+            {esgotamento.efeito} Vale até o PD voltar à metade.
+          </Banner>
+        )}
+
         <div className="ficha-tres">
           <div className="col ficha-coluna">
             <Atributos ficha={ficha} />
@@ -453,6 +476,32 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
                 }));
               }}
             />
+            <CartaoDaAfinidade
+              ficha={ficha}
+              armada={armados.afinidade === true}
+              podeMudar={podeMudar}
+              aoArmar={(afinidade) => {
+                setArmados((a) => ({ ...a, afinidade }));
+              }}
+            />
+            <CartaoDoCaminhoParanormal
+              ficha={ficha}
+              armada={armados.menteSa === true}
+              podeMudar={podeMudar}
+              aoArmar={(menteSa) => {
+                setArmados((a) => ({ ...a, menteSa }));
+              }}
+            />
+            <CartaoDoPrecoDoNex
+              ficha={ficha}
+              armada={armados.menteSa === true}
+              podeMudar={podeMudar}
+              aoArmar={(menteSa) => {
+                setArmados((a) => ({ ...a, menteSa }));
+              }}
+              aoTranscender={() => void testar('disciplina', true)}
+            />
+            <CartaoDosPoderes ficha={ficha} />
             <CartaoDosRituais ficha={ficha} />
           </div>
 
@@ -514,9 +563,9 @@ export function FichaCompleta({ inicial, caso, noModal = false }: FichaCompletaP
 
         {previaFisica && fisico && (
           <ModalDadosFisicos
-            key={fisico}
+            key={fisico.periciaId}
             ficha={ficha}
-            pedido={{ ...previaFisica.pedido, dt }}
+            pedido={{ ...previaFisica.pedido, dt: previaFisica.pedido.dt ?? dt }}
             enviando={informando}
             erro={erroFisico}
             ocultarVeredito={caso?.papel !== 'mestre'}

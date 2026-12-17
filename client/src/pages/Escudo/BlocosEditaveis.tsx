@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import {
   DADOS,
+  ELEMENTOS_OP2,
   type BlocoDoEscudo,
   type Dado,
   type FichaDeAmeaca,
@@ -228,6 +229,7 @@ function CamposDeFicha({
                 ...PRESETS_PATAMAR[pat],
                 ataques: ficha.ataques ?? '',
                 ...(ficha.golpes && { golpes: ficha.golpes }),
+                ...(ficha.elemento && { elemento: ficha.elemento }),
               });
             }}
           >
@@ -267,6 +269,32 @@ function CamposDeFicha({
           </Field>
         ))}
       </div>
+
+      <Field
+        label="Elemento"
+        help="O dano dos golpes é desse elemento: quem tem afinidade com o elemento que ele vence sofre o dobro; com a mesma afinidade, a criatura hesita na 1ª rodada (Cap. 6)."
+      >
+        <Select
+          value={ficha.elemento ?? ''}
+          onChange={(e) => {
+            const resto = { ...ficha };
+            delete resto.elemento;
+            const id = e.target.value;
+            aoMudar(
+              id === ''
+                ? resto
+                : { ...resto, elemento: id as NonNullable<FichaDeAmeaca['elemento']> },
+            );
+          }}
+        >
+          <option value="">Nenhum (mundano)</option>
+          {ELEMENTOS_OP2.map((el) => (
+            <option key={el.id} value={el.id}>
+              {el.nome}
+            </option>
+          ))}
+        </Select>
+      </Field>
 
       <div className="g2">
         <Field label="PV máximo">

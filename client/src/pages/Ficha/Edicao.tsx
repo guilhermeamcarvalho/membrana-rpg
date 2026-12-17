@@ -5,8 +5,18 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   ATRIBUTOS_OP2,
+  CAMINHOS_PARANORMAIS_OP2,
   DADOS,
+  ELEMENTOS_DOS_COMPONENTES,
+  ELEMENTOS_OP2,
   MARCAS_OP2,
+  NEX_DA_AFINIDADE,
+  NEX_DO_PASSO,
+  NEX_DO_PODER_III,
+  PODERES_PARANORMAIS_OP2,
+  faltaParaOPoder,
+  poderPorId,
+  type ElementoDosComponentes,
   OCUPACOES_OP2,
   PERFIS_OP2,
   PERICIAS_OP2,
@@ -19,7 +29,9 @@ import {
   maximosDeRecursos,
   nexMinimoDoRitual,
   ocupacaoConhecida,
+  passosDoCaminhoParanormal,
   type CaminhoDePerfilId,
+  type CaminhoParanormalId,
   type Dado,
   type FichaOp2,
   type PerfilOp2,
@@ -101,6 +113,70 @@ function CampoDosRituais({
           })}
         </fieldset>
       )}
+      {erro && <span className="ferr">{erro}</span>}
+    </Card>
+  );
+}
+
+/**
+ * Os poderes paranormais (Cap. 6): os 12, por elemento. O II pede o I; o III pede o II e NEX 3.
+ * Tirar um poder tira também os que dependem dele.
+ */
+function CampoDosPoderes({
+  ficha,
+  erro,
+  mudar,
+}: {
+  ficha: Pick<FichaOp2, 'nex' | 'poderes'>;
+  erro: string | undefined;
+  mudar: (poderes: string[]) => void;
+}) {
+  return (
+    <Card pad className="col">
+      <h2 className="h3">Poderes paranormais</h2>
+      <span className="help">
+        Aprendidos ao Transcender (o Ocultista pode começar com um poder I). O II de um elemento
+        exige o I; o III exige o II e NEX {NEX_DO_PODER_III}.
+      </span>
+      <fieldset className="col ficha-marcas">
+        <legend className="flabel">Poderes</legend>
+        {PODERES_PARANORMAIS_OP2.map((p) => {
+          const tem = ficha.poderes.includes(p.id);
+          const falta = faltaParaOPoder(ficha, p);
+          return (
+            <Checkbox
+              key={p.id}
+              checked={tem}
+              disabled={!tem && falta !== null}
+              title={falta ?? undefined}
+              onChange={(e) => {
+                if (e.target.checked) {
+                  mudar([...ficha.poderes, p.id]);
+                  return;
+                }
+                // Sem o grau anterior, os de cima do mesmo elemento saem junto.
+                mudar(
+                  ficha.poderes.filter((id) => {
+                    const outro = poderPorId(id);
+                    return (
+                      id !== p.id &&
+                      !(outro && outro.elemento === p.elemento && outro.grau > p.grau)
+                    );
+                  }),
+                );
+              }}
+              label={
+                <span>
+                  <b>
+                    {'I'.repeat(p.grau)} · {p.nome}
+                  </b>{' '}
+                  ({ELEMENTOS_OP2.find((e) => e.id === p.elemento)?.nome}) · {p.custo}
+                </span>
+              }
+            />
+          );
+        })}
+      </fieldset>
       {erro && <span className="ferr">{erro}</span>}
     </Card>
   );
@@ -243,7 +319,7 @@ function CampoOcupacao({
 }
 
 /** Os campos como a tela os edita: números ainda como texto, do jeito que a pessoa digitou. */
-type CampoNumerico = 'nivel' | 'idade' | 'pv' | 'pvMax' | 'pd' | 'pdMax' | 'nex';
+type CampoNumerico = 'nivel' | 'idade' | 'pv' | 'pvMax' | 'pd' | 'pdMax' | 'nex' | 'ganhosEmPv';
 export type FormDaFicha = Omit<FichaOp2, CampoNumerico> & Record<CampoNumerico, string>;
 
 export function paraForm(ficha: FichaOp2): FormDaFicha {
@@ -256,6 +332,7 @@ export function paraForm(ficha: FichaOp2): FormDaFicha {
     pd: String(ficha.pd),
     pdMax: String(ficha.pdMax),
     nex: String(ficha.nex),
+    ganhosEmPv: String(ficha.ganhosEmPv),
   };
 }
 
@@ -272,6 +349,7 @@ export function daForm(f: FormDaFicha): FichaOp2 {
     pd: numero(f.pd),
     pdMax: numero(f.pdMax),
     nex: numero(f.nex),
+    ganhosEmPv: numero(f.ganhosEmPv),
   };
 }
 
@@ -362,6 +440,8 @@ export interface EdicaoProps {
   lateral?: ReactNode;
   /** A regra do caso: sem ela, os dados físicos ficam de fora (RF-83). */
   permitirFisico?: boolean;
+  /** O mestre do caso: troca a afinidade já escolhida (a do jogador é permanente). */
+  mestre?: boolean;
 }
 
 const SEM_ERROS: Record<string, string> = {};
@@ -385,6 +465,7 @@ export function EdicaoDaFicha({
   aoSalvar,
   lateral,
   permitirFisico = true,
+  mestre = false,
 }: EdicaoProps) {
   const [salvo] = useState(() => paraForm(inicial));
   const [f, setF] = useState<FormDaFicha>(salvo);
@@ -425,6 +506,13 @@ export function EdicaoDaFicha({
     const { pvMax, pdMax } = maximosDeRecursos(f.atributos, {
       nivel: Number(f.nivel) || 1,
       ocupacao: f.ocupacao,
+      ajustePvPd: f.ajustePvPd,
+      ganhosEmPv: Number(f.ganhosEmPv) || 0,
+      nex: Number(f.nex) || 0,
+      // O preço do NEX: os PD máximos perdidos ao transcender não voltam no recálculo.
+      pdPerdidoNoNex: f.pdPerdidoNoNex,
+      // Casca grossa (Tropa de choque, nível 4): +4 PV máximos e +1 por nível acima.
+      caminho: f.caminho,
     });
     mudar({ pv: String(pvMax), pvMax: String(pvMax), pd: String(pdMax), pdMax: String(pdMax) });
   }
@@ -567,6 +655,16 @@ export function EdicaoDaFicha({
                 {inteiro('pd', 'PD atual')}
                 {inteiro('pdMax', 'PD máximo', 1)}
               </div>
+              {/* Com escolha feita, o campo fica à vista mesmo no nível 1, para o erro aparecer. */}
+              {((Number(f.nivel) || 1) > 1 || Number(f.ganhosEmPv) > 0) && (
+                <div className="col" style={{ gap: 4 }}>
+                  {inteiro('ganhosEmPv', 'Níveis com +2 em PV')}
+                  <span className="help">
+                    Cada nível acima do 1 dá +2 em PV ou em PD, à escolha; os outros níveis vão para
+                    o PD. Nos níveis em que transcendeu (o NEX subiu), não há os +2.
+                  </span>
+                </div>
+              )}
             </Card>
 
             <Card pad className="col">
@@ -623,6 +721,98 @@ export function EdicaoDaFicha({
                   ))}
                 </ul>
               )}
+              <Field
+                label="Caminho paranormal"
+                error={erro('caminhoParanormal')}
+                help={
+                  f.caminhoParanormal === null
+                    ? `Escolhido ao Transcender, com NEX ${String(NEX_DO_PASSO[1])}+. Um só, junto com o de perfil.`
+                    : undefined
+                }
+              >
+                <Select
+                  value={f.caminhoParanormal ?? ''}
+                  disabled={f.caminhoParanormal === null && !(numero(f.nex) >= NEX_DO_PASSO[1])}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    mudar(
+                      id === ''
+                        ? { caminhoParanormal: null, passosParanormais: 0 }
+                        : {
+                            caminhoParanormal: id as CaminhoParanormalId,
+                            passosParanormais: Math.max(1, f.passosParanormais),
+                          },
+                    );
+                  }}
+                >
+                  <option value="">Nenhum</option>
+                  {CAMINHOS_PARANORMAIS_OP2.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nome}: {c.resumo.charAt(0).toLowerCase() + c.resumo.slice(1)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              {f.caminhoParanormal !== null && (
+                <>
+                  <Field
+                    label="Passos do caminho paranormal"
+                    error={erro('passosParanormais')}
+                    help="Cada passo custa uma escolha de Transcender."
+                  >
+                    <Select
+                      value={String(f.passosParanormais)}
+                      onChange={(e) => {
+                        mudar({ passosParanormais: Number(e.target.value) });
+                      }}
+                    >
+                      {([1, 2, 3] as const).map((p) => (
+                        <option key={p} value={p}>
+                          {p}º passo (NEX {NEX_DO_PASSO[p]})
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <ul className="help col">
+                    {passosDoCaminhoParanormal(f).map((p) => (
+                      <li key={p.passo}>
+                        <b>
+                          {String(p.passo)}º · {p.nome}.
+                        </b>{' '}
+                        {p.regra}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              <Field
+                label="Afinidade"
+                error={erro('afinidade')}
+                help={
+                  salvo.afinidade !== null && !mestre
+                    ? 'Permanente (Cap. 6): só o mestre do caso troca.'
+                    : `Com NEX ${String(NEX_DA_AFINIDADE)}+, num interlúdio. Rituais do elemento: −1 PD e sem kit; os do elemento que vence o seu, +1 PD, e o dano dele dobra.`
+                }
+              >
+                <Select
+                  value={f.afinidade ?? ''}
+                  disabled={
+                    (salvo.afinidade !== null && !mestre) ||
+                    (f.afinidade === null && !(numero(f.nex) >= NEX_DA_AFINIDADE))
+                  }
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    mudar({ afinidade: id === '' ? null : (id as ElementoDosComponentes) });
+                  }}
+                >
+                  <option value="">Nenhuma</option>
+                  {ELEMENTOS_DOS_COMPONENTES.map((id) => (
+                    <option key={id} value={id}>
+                      {ELEMENTOS_OP2.find((e) => e.id === id)?.nome ?? id}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
               <fieldset className="col ficha-marcas">
                 <legend className="flabel">Marcas permanentes</legend>
                 {MARCAS_OP2.map((m) => (
@@ -655,6 +845,14 @@ export function EdicaoDaFicha({
             >
               {inteiro('nex', 'NEX')}
             </CampoDosRituais>
+
+            <CampoDosPoderes
+              ficha={{ ...f, nex: Number.isFinite(numero(f.nex)) ? numero(f.nex) : 0 }}
+              erro={erro('poderes')}
+              mudar={(poderes) => {
+                mudar({ poderes });
+              }}
+            />
 
             <Card pad className="col">
               {(permitirFisico || f.modoDados === 'fisico') && (

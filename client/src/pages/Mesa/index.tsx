@@ -80,6 +80,7 @@ import { useFichaDoPersonagem } from '../../mesa/useFichaDoPersonagem.ts';
 import { useReacaoAoAtaque } from '../../mesa/useReacaoAoAtaque.ts';
 import { CartaoDoAtaque } from '../../mesa/CartaoDoAtaque.tsx';
 import { CartaoDaArea, ModalDoMolde, ModalResolverArea } from '../../mesa/Area.tsx';
+import { CartaoDoRitualErrado } from '../../mesa/Rituais.tsx';
 import { armaDaMira, ataquePeloToken, motivoNaMira, participanteNoPonto } from '../../mesa/hud.ts';
 import { useDesfazer } from '../../mesa/useDesfazer.ts';
 import { vidaPorToken } from '../../mesa/vidaNoToken.ts';
@@ -1848,6 +1849,10 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               meuPersonagemId={detalhe?.meuPersonagem?.id ?? null}
               enviar={enviar}
             />
+          )}
+          {/* Falha crítica no teste de um ritual: o mestre escolhe o que sai errado (Cap. 6). */}
+          {mestre && combate?.ritualErrado && (
+            <CartaoDoRitualErrado combate={combate} enviar={enviar} />
           )}
           {moldeAberto && !resolvendoMolde && (
             <ModalDoMolde

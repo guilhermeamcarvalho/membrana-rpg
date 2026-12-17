@@ -77,6 +77,53 @@ interface PropsDoPasso {
 
 /* ---------- 1 · Perfil ---------- */
 
+/** Para onde vão os +2 de cada nível acima do 1 (Cap. 5): quantos níveis no PV, o resto no PD. */
+function GanhosDeNivel({
+  niveis,
+  emPv,
+  mudar,
+}: {
+  niveis: number;
+  emPv: number;
+  mudar: (emPv: number) => void;
+}) {
+  const emPd = niveis - emPv;
+  return (
+    <div className="col" style={{ gap: 4 }}>
+      <span className="small muted">+2 de cada nível acima do 1</span>
+      <div className="criar-nivel-ctrl">
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={emPv <= 0}
+          aria-label="Mais um nível no PD"
+          title="Mais um nível no PD"
+          onClick={() => {
+            mudar(emPv - 1);
+          }}
+        >
+          −
+        </Button>
+        <span className="criar-nivel-valor" aria-live="polite">
+          +{String(2 * emPv)} PV · +{String(2 * emPd)} PD
+        </span>
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={emPd <= 0}
+          aria-label="Mais um nível no PV"
+          title="Mais um nível no PV"
+          onClick={() => {
+            mudar(emPv + 1);
+          }}
+        >
+          +
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function Perfil({
   r,
   mudar,
@@ -92,7 +139,7 @@ function Perfil({
           <span className="lab">Nível inicial</span>
           <span className="small muted">
             Nível 1 para campanha (7 passos, PV+PD = 28) ou nível 2 para one-shot (8 passos, PV+PD =
-            30). +2 PV/PD e +1 passo de perícia por nível acima do 1.
+            30). Cada nível acima do 1 dá +1 passo de perícia e +2 em PV ou em PD, à escolha.
           </span>
         </div>
         <div className="criar-nivel-ctrl">
@@ -124,6 +171,15 @@ function Perfil({
             +
           </Button>
         </div>
+        {nivel > 1 && (
+          <GanhosDeNivel
+            niveis={nivel - 1}
+            emPv={Math.min(r.ganhosEmPv, nivel - 1)}
+            mudar={(ganhosEmPv) => {
+              mudar({ ganhosEmPv });
+            }}
+          />
+        )}
       </Card>
       <fieldset
         className="col criar-opcoes"

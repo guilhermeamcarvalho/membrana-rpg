@@ -2,7 +2,7 @@
 // nome, perfil, ocupação e nível; à direita, Editar ficha, Jogar na mesa e o seletor de dados.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { urlDoArquivo, type CampanhaDetalhe, type FichaOp2 } from '@membrana/shared';
+import { ELEMENTOS_OP2, urlDoArquivo, type CampanhaDetalhe, type FichaOp2 } from '@membrana/shared';
 import { iniciais, linkDaCampanha } from '../../casos/formatos.ts';
 import {
   linhaDaFicha,
@@ -94,6 +94,9 @@ export function Topo({
         <h1 className="h1 ficha-titulo">{ficha.nome}</h1>
         <div className="row wrapx" style={{ gap: 10 }}>
           {ficha.morto && <Tag tone="ink">Morto</Tag>}
+          {ficha.afinidade !== null && (
+            <Tag>Afinidade: {ELEMENTOS_OP2.find((e) => e.id === ficha.afinidade)?.nome}</Tag>
+          )}
           <Tag tone={TOM_DO_PERFIL[ficha.perfil]}>{NOME_DO_PERFIL[ficha.perfil]}</Tag>
           <span className="lab ficha-linha">{linhaDaFicha(ficha)}</span>
         </div>

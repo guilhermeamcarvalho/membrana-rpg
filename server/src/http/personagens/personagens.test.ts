@@ -409,6 +409,55 @@ describe('PUT /api/personagens/:id', () => {
     expect(eventos).toEqual([]);
   });
 
+  it('a afinidade é permanente: o dono escolhe uma vez; só o mestre troca (Cap. 6)', async () => {
+    const { a, ana, bia, davi } = await mesaPronta();
+    const comNex = { ...fichaDoDavi(), nex: 3 };
+    expect((await editar(a, bia, davi.id, comNex)).statusCode).toBe(200);
+    const sangue = { ...comNex, afinidade: 'sangue' as const };
+    expect((await editar(a, bia, davi.id, sangue)).statusCode).toBe(200);
+    // Mexer no resto da ficha, com a mesma afinidade, segue livre.
+    expect((await editar(a, bia, davi.id, { ...sangue, pv: 7 })).statusCode).toBe(200);
+
+    const r = await editar(a, bia, davi.id, { ...sangue, afinidade: 'morte' });
+    expect(r.statusCode).toBe(403);
+    expect(r.json()).toMatchObject({ erro: { codigo: 'AFINIDADE_PERMANENTE' } });
+
+    const doMestre = await editar(a, ana, davi.id, { ...sangue, afinidade: null });
+    expect(doMestre.statusCode).toBe(200);
+    expect(doMestre.json<{ personagem: Personagem }>().personagem.ficha.afinidade).toBeNull();
+  });
+
+  it('o preço do NEX (Cap. 5): subir o NEX deixa Disciplinas pendentes, que o dono não apaga', async () => {
+    const { a, ana, bia, davi } = await mesaPronta();
+    const fichaDe = (r: Awaited<ReturnType<typeof editar>>) =>
+      r.json<{ personagem: Personagem }>().personagem.ficha;
+
+    // Do 0 ao 6: o 5 e o 6 pedem Disciplina.
+    const subiu = await editar(a, bia, davi.id, { ...fichaDoDavi(), nex: 6 });
+    expect(fichaDe(subiu).disciplinasDoNex).toBe(2);
+
+    // O dono não zera a pendência nem o PD perdido.
+    const zerou = await editar(a, bia, davi.id, {
+      ...fichaDoDavi(),
+      nex: 6,
+      disciplinasDoNex: 0,
+      pdPerdidoNoNex: 0,
+    });
+    expect(fichaDe(zerou).disciplinasDoNex).toBe(2);
+
+    // Descer o NEX (engano corrigido) tira as pendências do que desceu.
+    const desceu = await editar(a, bia, davi.id, { ...fichaDoDavi(), nex: 5 });
+    expect(fichaDe(desceu).disciplinasDoNex).toBe(1);
+
+    // O mestre corrige.
+    const doMestre = await editar(a, ana, davi.id, {
+      ...fichaDoDavi(),
+      nex: 5,
+      disciplinasDoNex: 0,
+    });
+    expect(fichaDe(doMestre).disciplinasDoNex).toBe(0);
+  });
+
   it('a morte do personagem só o mestre desfaz (403 para o dono)', async () => {
     const { a, ana, bia, davi } = await mesaPronta();
     const morta = { ...fichaDoDavi(), pv: 0, morto: true };

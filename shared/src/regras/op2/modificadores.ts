@@ -4,6 +4,7 @@ import type { FichaOp2, PerfilOp2 } from '../../schemas/ficha-op2.ts';
 import { ErroDeRegra, type Dado } from '../dados.ts';
 import { nomeDaPericia, PERICIAS_OP2, type PericiaOp2 } from './pericias.ts';
 import { MAX_DADOS_NO_TESTE, type TesteOp2 } from './teste.ts';
+import { comSobrecarga } from './vida.ts';
 
 export interface Habilidade {
   id: string;
@@ -200,7 +201,8 @@ export function aplicarModificador(
     throw new ErroDeRegra('habilidade', `${hab.nome} já foi usada nesta cena.`);
   }
   const custoPv = hab.custo.pv ?? 0;
-  const custoPd = hab.custo.pd ?? 0;
+  // Sobrecarga (Esgotamento mental 10, Cap. 4): habilidades custam +1 PD.
+  const custoPd = comSobrecarga(ficha, hab.custo.pd ?? 0);
   if (ficha.pv < custoPv) {
     throw new ErroDeRegra(
       'pv',

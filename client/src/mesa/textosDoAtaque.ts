@@ -33,6 +33,8 @@ export function textoDoDesfecho(item: {
   dano: number;
   aplicado: boolean;
   execucao?: boolean | undefined;
+  /** Arma atroz (Cap. 6): o crítico deixou quem sofre Sangrando. */
+  sangrando?: boolean | undefined;
 }): string {
   if (item.execucao && item.sofreNome) {
     const estado = item.aplicado ? 'morreu' : 'esperando o mestre';
@@ -43,7 +45,8 @@ export function textoDoDesfecho(item: {
   }
   const quem = item.sofreId === item.atacanteId ? `${item.sofreNome} (revide)` : item.sofreNome;
   const estado = item.aplicado ? 'aplicado' : 'esperando o mestre';
-  return `${quem} sofre ${String(item.dano)} de dano · ${estado}.`;
+  const sangra = item.sangrando ? ` ${item.sofreNome} fica Sangrando (Arma atroz).` : '';
+  return `${quem} sofre ${String(item.dano)} de dano · ${estado}.${sangra}`;
 }
 
 /** O passo a passo: "(RA 8 + arma 1) → metade → − proteção 1 → ×2 (fraqueza) = 8". */

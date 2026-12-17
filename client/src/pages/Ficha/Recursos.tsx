@@ -4,7 +4,21 @@
 import { useState } from 'react';
 import {
   ATRIBUTOS_OP2,
+  caminhoParanormalDa,
   CUSTO_DA_ACAO_EXTRA,
+  ehLembrete,
+  NEX_DO_PASSO,
+  passosDoCaminhoParanormal,
+  poderPorId,
+  textoDoCustoDoPoder,
+  temMenteSa,
+  DT_DA_TRANSCENDENCIA,
+  NEX_DA_DISCIPLINA_AO_TRANSCENDER,
+  NEX_DO_LEMBRETE_DA_PERSUASAO,
+  NEX_DO_PASSO_CONTRA_DANO_MENTAL,
+  passosContraDanoMental,
+  ELEMENTOS_OP2,
+  elementoQueVence,
   IMPETO_MAXIMO,
   PERICIAS_OP2,
   custoEspecialDaBarra,
@@ -438,6 +452,214 @@ export function CartoesDeHabilidade({
       </Card>
     );
   });
+}
+
+const nomeDoElemento = (id: string) => ELEMENTOS_OP2.find((e) => e.id === id)?.nome ?? id;
+
+/** A afinidade com um elemento (Cap. 6): os benefícios, os custos e o +1 passo em Ocultismo. */
+export function CartaoDaAfinidade({
+  ficha,
+  armada,
+  podeMudar,
+  aoArmar,
+}: {
+  ficha: FichaOp2;
+  armada: boolean;
+  podeMudar: boolean;
+  aoArmar: (armada: boolean) => void;
+}) {
+  if (ficha.afinidade === null) return null;
+  const nome = nomeDoElemento(ficha.afinidade);
+  const vence = elementoQueVence(ficha.afinidade);
+  return (
+    <Card pad className="col" style={{ gap: 10 }} aria-label="Afinidade">
+      <div className="row between">
+        <span className="lab">Afinidade</span>
+        <Chip>{nome}</Chip>
+      </div>
+      <p className="small muted">
+        Rituais de {nome}: −1 PD (mínimo 1) e sem componentes. Criaturas de {nome} hesitam na 1ª
+        rodada.
+        {vence &&
+          ` Rituais de ${nomeDoElemento(vence)}: +1 PD; o dano de ${nomeDoElemento(vence)} dobra.`}
+      </p>
+      {podeMudar && (
+        <Button
+          size="sm"
+          aria-pressed={armada}
+          icon={<Icon name={armada ? 'check' : 'plus'} size="sm" />}
+          onClick={() => {
+            aoArmar(!armada);
+          }}
+        >
+          {armada ? 'Afinidade no próximo Ocultismo' : '+1 passo em Ocultismo sobre ' + nome}
+        </Button>
+      )}
+    </Card>
+  );
+}
+
+/**
+ * O caminho paranormal (Cap. 5): os passos tomados, com o NEX de cada um, o que o app aplica e o
+ * que fica de lembrete; com Mente sã, o botão do +1 passo na próxima Disciplina.
+ */
+export function CartaoDoCaminhoParanormal({
+  ficha,
+  armada,
+  podeMudar,
+  aoArmar,
+}: {
+  ficha: FichaOp2;
+  armada: boolean;
+  podeMudar: boolean;
+  aoArmar: (armada: boolean) => void;
+}) {
+  const caminho = caminhoParanormalDa(ficha);
+  if (!caminho || ficha.caminhoParanormal === null) return null;
+  const id = ficha.caminhoParanormal;
+  return (
+    <Card pad className="col" style={{ gap: 10 }} aria-label="Caminho paranormal">
+      <div className="row between">
+        <span className="lab">Caminho paranormal</span>
+        <Chip>{caminho.nome}</Chip>
+      </div>
+      <ul className="col small" style={{ gap: 6, margin: 0, paddingLeft: 18 }}>
+        {passosDoCaminhoParanormal(ficha).map((p) => (
+          <li key={p.passo}>
+            <b>
+              {p.passo}º passo (NEX {NEX_DO_PASSO[p.passo]}) · {p.nome}.
+            </b>{' '}
+            {p.regra}
+            {ehLembrete(id, p.passo) && <span className="muted"> Lembrete: a mesa aplica.</span>}
+          </li>
+        ))}
+      </ul>
+      {podeMudar && temMenteSa(ficha) && (
+        <Button
+          size="sm"
+          aria-pressed={armada}
+          icon={<Icon name={armada ? 'check' : 'plus'} size="sm" />}
+          onClick={() => {
+            aoArmar(!armada);
+          }}
+        >
+          {armada
+            ? 'Contra dano mental na próxima Disciplina'
+            : textoDoPassoContraDanoMental(ficha)}
+        </Button>
+      )}
+    </Card>
+  );
+}
+
+/** "+1 passo em Disciplina (Mente sã)", "+2 passos em Disciplina (Mente sã e NEX 7)". */
+function textoDoPassoContraDanoMental(ficha: FichaOp2): string {
+  const passos = passosContraDanoMental(ficha);
+  const n = passos.length;
+  return `+${String(n)} ${n > 1 ? 'passos' : 'passo'} em Disciplina (${passos.map((p) => p.origem).join(' e ')})`;
+}
+
+/**
+ * O preço do NEX (Cap. 5): o lembrete da Persuasão (NEX 3), a Disciplina DT 10 de cada
+ * transcendência (NEX 5, com o botão que rola as pendentes) e o passo contra dano mental (NEX 7).
+ */
+export function CartaoDoPrecoDoNex({
+  ficha,
+  armada,
+  podeMudar,
+  aoArmar,
+  aoTranscender,
+}: {
+  ficha: FichaOp2;
+  armada: boolean;
+  podeMudar: boolean;
+  aoArmar: (armada: boolean) => void;
+  aoTranscender: () => void;
+}) {
+  const pendentes = ficha.disciplinasDoNex;
+  if (ficha.nex < NEX_DO_LEMBRETE_DA_PERSUASAO && pendentes === 0 && ficha.pdPerdidoNoNex === 0) {
+    return null;
+  }
+  const dt = String(DT_DA_TRANSCENDENCIA);
+  const passoDoNex = ficha.nex >= NEX_DO_PASSO_CONTRA_DANO_MENTAL;
+  return (
+    <Card pad className="col" style={{ gap: 10 }} aria-label="Preço do NEX">
+      <div className="row between">
+        <span className="lab">Preço do NEX</span>
+        <Chip>NEX {ficha.nex}</Chip>
+      </div>
+      <ul className="col small" style={{ gap: 6, margin: 0, paddingLeft: 18 }}>
+        {ficha.nex >= NEX_DO_LEMBRETE_DA_PERSUASAO && (
+          <li>
+            −1 passo em Persuasão com quem não conhece o paranormal.{' '}
+            <span className="muted">Lembrete: a mesa aplica.</span>
+          </li>
+        )}
+        {(ficha.nex >= NEX_DA_DISCIPLINA_AO_TRANSCENDER || pendentes > 0) && (
+          <li>Cada transcendência nova pede Disciplina DT {dt}; se falhar, perde d4 PD máximos.</li>
+        )}
+        {ficha.pdPerdidoNoNex > 0 && (
+          <li>PD máximos perdidos ao transcender: {ficha.pdPerdidoNoNex}.</li>
+        )}
+        {passoDoNex && <li>+1 passo em Disciplina contra dano mental.</li>}
+      </ul>
+      {pendentes > 0 && (
+        <div className="row between wrapx" style={{ gap: 8 }}>
+          <span className="small">
+            <b>{pendentes}</b> {pendentes > 1 ? 'Disciplinas pendentes' : 'Disciplina pendente'}
+          </span>
+          {podeMudar && (
+            <Button
+              size="sm"
+              variant="primary"
+              icon={<Icon name="dice" size="sm" />}
+              onClick={aoTranscender}
+            >
+              Testar Disciplina DT {dt}
+            </Button>
+          )}
+        </div>
+      )}
+      {podeMudar && passoDoNex && !temMenteSa(ficha) && (
+        <Button
+          size="sm"
+          aria-pressed={armada}
+          icon={<Icon name={armada ? 'check' : 'plus'} size="sm" />}
+          onClick={() => {
+            aoArmar(!armada);
+          }}
+        >
+          {armada
+            ? 'Contra dano mental na próxima Disciplina'
+            : textoDoPassoContraDanoMental(ficha)}
+        </Button>
+      )}
+    </Card>
+  );
+}
+
+/** Os poderes paranormais do personagem (Cap. 6): o custo (com a Sobrecarga) e o efeito, do livro. */
+export function CartaoDosPoderes({ ficha }: { ficha: FichaOp2 }) {
+  const poderes = ficha.poderes.flatMap((id) => {
+    const p = poderPorId(id);
+    return p ? [p] : [];
+  });
+  if (poderes.length === 0) return null;
+  return (
+    <Card pad className="col" style={{ gap: 10 }} aria-label="Poderes paranormais">
+      <span className="lab">Poderes paranormais</span>
+      <ul className="col small" style={{ gap: 6, margin: 0, paddingLeft: 18 }}>
+        {poderes.map((p) => (
+          <li key={p.id}>
+            <b>
+              {p.nome} ({textoDoCustoDoPoder(ficha, p)}).
+            </b>{' '}
+            {p.efeito}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
 }
 
 /** Os rituais que o personagem conhece (issue 236): o uso, o efeito e a forma ampliada, do livro. */

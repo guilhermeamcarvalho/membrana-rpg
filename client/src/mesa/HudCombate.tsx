@@ -10,6 +10,7 @@ import {
   DESARMADO,
   maximoDaBarraDePerfil,
   motivoParaNaoAtacar,
+  motivoParaNaoConjurar,
   recursoDoPerfil,
   temImpeto,
   TURNO_NOVO,
@@ -32,6 +33,7 @@ import {
   quemAHudConduz,
 } from './hud.ts';
 import { JanelaDeRituais } from './Rituais.tsx';
+import { JanelaDePoderes } from './Poderes.tsx';
 
 /**
  * A arma na mira: uma da ficha (índice em `armas`), um golpe da ameaça, a descrita na hora, ou a
@@ -84,6 +86,7 @@ export function HudCombate({
   const avisos = useToast();
   const [impeto, setImpeto] = useState(false);
   const [rituais, setRituais] = useState(false);
+  const [poderes, setPoderes] = useState(false);
   const [recolhida, setRecolhida] = useState(false);
   const conduz = quemAHudConduz(combate, { mestre, meuId, meuPersonagemId });
   if (!conduz) return null;
@@ -205,18 +208,40 @@ export function HudCombate({
 
   const habilidades: ReactNode[] = [];
   if (!mestre && ficha && ficha.rituais.length > 0 && p.personagemId) {
+    // Conjurar é a ação importante: como no ataque, o botão esmaece e o clique avisa o porquê.
+    const naoConjura = motivoParaNaoConjurar(combate, p);
     habilidades.push(
       <Button
         key="rituais"
         size="sm"
         variant="secondary"
         icon={<Icon name="brilho" size="sm" />}
-        disabled={p.incapacitado}
+        aria-disabled={naoConjura !== null || undefined}
         onClick={() => {
+          if (naoConjura) {
+            avisos.show({ type: 'warn', title: 'Não dá para conjurar', text: naoConjura });
+            return;
+          }
           setRituais(true);
         }}
       >
         Rituais
+      </Button>,
+    );
+  }
+  if (!mestre && ficha && ficha.poderes.length > 0 && p.personagemId) {
+    // Cada poder diz o que custa; o servidor confere a ação e a reação.
+    habilidades.push(
+      <Button
+        key="poderes"
+        size="sm"
+        variant="secondary"
+        icon={<Icon name="brilho" size="sm" />}
+        onClick={() => {
+          setPoderes(true);
+        }}
+      >
+        Poderes
       </Button>,
     );
   }
@@ -387,6 +412,19 @@ export function HudCombate({
           }}
           ficha={ficha}
           personagemId={p.personagemId}
+          combate={combate}
+          enviar={enviar}
+        />
+      )}
+      {poderes && ficha && p.personagemId && (
+        <JanelaDePoderes
+          open
+          onClose={() => {
+            setPoderes(false);
+          }}
+          ficha={ficha}
+          personagemId={p.personagemId}
+          combate={combate}
           enviar={enviar}
         />
       )}

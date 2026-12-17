@@ -40,6 +40,7 @@ export function fichaDoDavi(): FichaOp2 {
     pd: 11,
     pdMax: 13,
     ajustePvPd: 0,
+    ganhosEmPv: 0,
     xp: 0,
     nex: 0,
     impeto: 1,
@@ -51,6 +52,14 @@ export function fichaDoDavi(): FichaOp2 {
     caminho: null,
     marcas: [],
     morto: false,
+    esgotamento: null,
+    afinidade: null,
+    caminhoParanormal: null,
+    passosParanormais: 0,
+    poderes: [],
+    adiouAMorteNaSessao: null,
+    disciplinasDoNex: 0,
+    pdPerdidoNoNex: 0,
     rituais: [],
     itens: [
       {

@@ -332,6 +332,42 @@ describe('Ficha: 20 perícias com prévia de teste (#46)', () => {
   });
 });
 
+describe('Ficha: o preço do NEX (Cap. 5)', () => {
+  it('Disciplinas pendentes: o botão pede a transcendência ao servidor, com DT 10', async () => {
+    const { chamadas } = await abrirDavi(
+      { nex: 5, disciplinasDoNex: 1, pdPerdidoNoNex: 2 },
+      {
+        'POST /api/personagens/chr_davi/testes': json(201, {
+          teste: registro(),
+          personagem: personagem({}, { nex: 5 }),
+        }),
+      },
+    );
+    const cartao = screen.getByLabelText('Preço do NEX');
+    expect(within(cartao).getByText(/−1 passo em Persuasão/)).toBeDefined();
+    expect(within(cartao).getByText('PD máximos perdidos ao transcender: 2.')).toBeDefined();
+    fireEvent.click(within(cartao).getByRole('button', { name: 'Testar Disciplina DT 10' }));
+
+    await screen.findByRole('region', { name: 'Resultado do teste' });
+    expect(chamadas.find((c) => c.metodo === 'POST')?.corpo).toEqual({
+      periciaId: 'disciplina',
+      dt: 10,
+      transcendencia: true,
+    });
+  });
+
+  it('NEX 7 sem Mente sã: o cartão arma o passo contra dano mental na Disciplina', async () => {
+    await abrirDavi({ nex: 7 });
+    const cartao = screen.getByLabelText('Preço do NEX');
+    fireEvent.click(within(cartao).getByRole('button', { name: '+1 passo em Disciplina (NEX 7)' }));
+    expect(
+      screen.getByRole('button', {
+        name: 'Testar Disciplina: d6 de atributo e d8 de perícia (+1 passo contra dano mental: NEX 7)',
+      }),
+    ).toBeDefined();
+  });
+});
+
 describe('Ficha: modal de dados físicos (#50, #51)', () => {
   const URL_INFORMADO = 'POST /api/personagens/chr_davi/testes/informado';
 

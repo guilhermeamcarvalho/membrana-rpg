@@ -198,6 +198,18 @@ describe('HUD do jogador (issue 236)', () => {
     expect(screen.getByRole('button', { name: `Conjurar ${RITUAL.nome}` })).toBeTruthy();
   });
 
+  it('com a ação importante já usada, os rituais esmaecem e o clique avisa, sem abrir', async () => {
+    const { hud } = montar(combate(0, { turno: { acaoImportante: true, inicio: null } }));
+    const rituais = within(hud).getByRole('button', { name: 'Rituais' });
+    expect(rituais.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(rituais);
+    expect(await screen.findByText('Não dá para conjurar')).toBeTruthy();
+    expect(
+      screen.getByText('Você já usou a ação importante deste turno. Mova-se ou encerre o turno.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: `Conjurar ${RITUAL.nome}` })).toBeNull();
+  });
+
   it('fora da vez: compacta, só a reação', () => {
     const { hud } = montar(combate(1));
     expect(within(hud).getByText('Reação usada')).toBeTruthy();

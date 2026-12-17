@@ -69,6 +69,20 @@ describe('schema da ficha de Ordem Paranormal', () => {
     ]);
   });
 
+  it('os níveis com +2 em PV não passam dos níveis acima do 1; ficha antiga fica com 0', () => {
+    const davi = fichaDoDavi(); // nível 2: um nível acima do 1.
+    expect(erros({ ...davi, ganhosEmPv: 1 })).toEqual([]);
+    expect(erros({ ...davi, ganhosEmPv: 2 })).toEqual([
+      {
+        campo: 'ganhosEmPv',
+        msg: 'Os níveis com +2 em PV não podem passar dos níveis acima do 1.',
+      },
+    ]);
+    const antiga: Record<string, unknown> = { ...davi };
+    delete antiga['ganhosEmPv'];
+    expect(esquemaFichaOp2.parse(antiga).ganhosEmPv).toBe(0);
+  });
+
   it('dados só de d4 a d12; Ímpeto de 0 a 4; perfil conhecido', () => {
     expect(
       erros({ ...fichaDoDavi(), atributos: { fisico: 'd20', mente: 'd6', emocao: 'd6' } }),

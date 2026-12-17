@@ -327,6 +327,14 @@ export const PASSOS_DE_PERICIA_NIVEL_2 = 8;
 /** Na criação, nenhuma perícia passa de d8. */
 export const LIMITE_DE_PERICIA: Dado = 'd8';
 
+/**
+ * A troca da criação (Cap. 1, "Distribuição"): "uma vez, você pode trocar 1 passo de atributo por 1
+ * de perícia, ou o contrário. O total de passos não muda."
+ */
+export const PASSOS_DA_TROCA = 1;
+/** Os níveis em que se cria o personagem (Cap. 1, "Nível inicial"): 1 (campanha) ou 2 (one shot). */
+export const NIVEL_MAXIMO_DA_CRIACAO = 2;
+
 export const passosDePericiaParaNivel = (nivel: number): number =>
   PASSOS_DE_PERICIA + Math.max(0, nivel - 1);
 
@@ -409,13 +417,26 @@ export function avisosDaCriacao(ficha: FichaOp2): AvisoDaCriacao[] {
     if (passosA > PASSOS_DE_ATRIBUTO) {
       avisos.push({
         campo: 'atributos',
-        mensagem: `Os atributos usam ${String(passosA)} passos; a regra dá ${String(PASSOS_DE_ATRIBUTO)} (ou troca 1-por-1 com perícias).`,
+        mensagem: `Os atributos usam ${String(passosA)} passos; a regra dá ${String(PASSOS_DE_ATRIBUTO)} (ou 1 a mais, trocando 1 passo com as perícias, uma vez).`,
       });
     }
     if (passosP > metaPericias) {
       avisos.push({
         campo: 'pericias',
-        mensagem: `As perícias usam ${String(passosP)} passos; no nível ${String(ficha.nivel)} a regra dá ${String(metaPericias)} (ou troca 1-por-1 com atributos).`,
+        mensagem: `As perícias usam ${String(passosP)} passos; no nível ${String(ficha.nivel)} a regra dá ${String(metaPericias)} (ou 1 a mais, trocando 1 passo com os atributos, uma vez).`,
+      });
+    }
+  } else if (ficha.nivel <= NIVEL_MAXIMO_DA_CRIACAO) {
+    // O total fecha, mas a troca entre atributos e perícias é de 1 passo só.
+    if (passosA > PASSOS_DE_ATRIBUTO + PASSOS_DA_TROCA) {
+      avisos.push({
+        campo: 'atributos',
+        mensagem: `Os atributos usam ${String(passosA)} passos: a troca com as perícias vale 1 passo, uma vez (até ${String(PASSOS_DE_ATRIBUTO + PASSOS_DA_TROCA)}).`,
+      });
+    } else if (passosP > metaPericias + PASSOS_DA_TROCA) {
+      avisos.push({
+        campo: 'pericias',
+        mensagem: `As perícias usam ${String(passosP)} passos: a troca com os atributos vale 1 passo, uma vez (até ${String(metaPericias + PASSOS_DA_TROCA)}).`,
       });
     }
   }
@@ -459,6 +480,7 @@ export function fichaNova({
     pd: 0,
     pdMax: 1,
     ajustePvPd: 0,
+    ganhosEmPv: 0,
     xp: 0,
     nex: ehOcultista ? 1 : 0,
     impeto: 0,
@@ -470,6 +492,14 @@ export function fichaNova({
     caminho: null,
     marcas: [],
     morto: false,
+    esgotamento: null,
+    afinidade: null,
+    caminhoParanormal: null,
+    passosParanormais: 0,
+    poderes: [],
+    adiouAMorteNaSessao: null,
+    disciplinasDoNex: 0,
+    pdPerdidoNoNex: 0,
     rituais: [],
     itens: [],
     anotacoes: '',
@@ -483,6 +513,10 @@ export function comRecursosCheios(ficha: FichaOp2): FichaOp2 {
     nivel: ficha.nivel,
     ocupacao: ficha.ocupacao,
     ajustePvPd: ficha.ajustePvPd,
+    ganhosEmPv: ficha.ganhosEmPv,
+    nex: ficha.nex,
+    pdPerdidoNoNex: ficha.pdPerdidoNoNex,
+    caminho: ficha.caminho,
   });
   return { ...ficha, pv: pvMax, pvMax, pd: pdMax, pdMax };
 }

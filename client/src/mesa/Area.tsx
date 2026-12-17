@@ -6,6 +6,7 @@
 //     diz se passou); o mestre aplica um por um ou todos de uma vez, desfaz e encerra.
 import { useState } from 'react';
 import {
+  CONDICOES_OP2,
   alvosNaArea,
   nomeDaPericia,
   PERICIAS_OP2,
@@ -35,6 +36,10 @@ import {
 } from '../ui/index.ts';
 import { ehMeu, PedirDados, useFonteDosDados } from './Ataque.tsx';
 import { textoDoMolde } from './moldes.ts';
+
+/** O nome da condição, minúsculo para a frase ("fica exposto"). */
+const nomeDaCondicao = (id: string) =>
+  (CONDICOES_OP2.find((c) => c.id === id)?.nome ?? id).toLowerCase();
 
 type Enviar = (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
 
@@ -446,6 +451,12 @@ export function CartaoDaArea({
         </span>
       </div>
       <div className="col cartao-ataque-corpo">
+        {area.condicaoNaFalha && (
+          <span className="small muted">
+            Quem falha fica {nomeDaCondicao(area.condicaoNaFalha)}.
+          </span>
+        )}
+        {area.aviso && <span className="small muted">{area.aviso}</span>}
         {area.alvos.map((alvo) => {
           const p = participante(alvo.participanteId);
           if (!p) return null;

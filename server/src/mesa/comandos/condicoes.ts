@@ -9,7 +9,7 @@
 import {
   expirarCondicoes,
   penalidadesContraOAlvo,
-  penalidadesDasCondicoes,
+  penalidadesNoCombate,
   podeConduzirMesa,
   rolarFaces,
   semCondicao,
@@ -24,6 +24,7 @@ import {
 import { novoId } from '../../db/ids.ts';
 import { aplicarNaVida, avancarTurno, exigirCombateAtivo, exigirMestre } from './combate.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
+import { fimDaRodadaDosRituais } from './rituais-ativos.ts';
 
 /** A automação do combate está ligada: as condições têm efeito, não são só etiquetas. */
 export const automacaoLigada = (combate: EstadoDoCombate | null | undefined) =>
@@ -49,12 +50,12 @@ export function participanteDoPersonagem(
 /** Os passos que as condições de quem rola tiram desta rolagem; nenhum no modo manual. */
 export function penalidadesDe(
   ctx: Contexto,
-  p: Pick<ParticipanteDoCombate, 'condicoes'> | null,
+  p: Pick<ParticipanteDoCombate, 'id' | 'condicoes'> | null,
   contexto: ContextoDaRolagem,
   ignorar: readonly string[] = [],
 ): PenalidadeDeCondicao[] {
-  if (!p || !automacaoLigada(ctx.estado.combate)) return [];
-  return penalidadesDasCondicoes(p.condicoes, contexto, ignorar);
+  // As condições e os rituais ativos (Ódio incontrolável, Cap. 6).
+  return penalidadesNoCombate(ctx.estado.combate, p, contexto, ignorar);
 }
 
 /** O que o alvo põe em quem ataca (tiro em quem está Caído); nada no modo manual. */
@@ -214,6 +215,7 @@ export function passarAVez(ctx: Contexto, atual: EstadoDoCombate): EventoDaMesaS
   if (mudouRodada) {
     eventos.push({ type: 'combat.roundChanged', rodada: combate.rodada });
     eventos.push(...fimDaRodada(ctx, atual.rodada));
+    eventos.push(...fimDaRodadaDosRituais(ctx, atual.rodada));
   }
   eventos.push(...inicioDaVez(ctx));
   return eventos;

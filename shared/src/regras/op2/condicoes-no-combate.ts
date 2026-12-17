@@ -6,7 +6,7 @@
 // ao lado, por id. Sem duração guardada, a condição fica até o mestre tirar.
 import { CONDICOES_OP2 } from './condicoes.ts';
 import { mudarPasso } from './passos.ts';
-import { atributoDaPericia, type PericiaOp2 } from './pericias.ts';
+import { atributoDaPericia, type AtributoOp2, type PericiaOp2 } from './pericias.ts';
 import type { TesteOp2 } from './teste.ts';
 
 /**
@@ -133,6 +133,8 @@ export interface PenalidadeDeCondicao {
 /** O que a rolagem é, para saber quais condições pesam nela. */
 export interface ContextoDaRolagem {
   periciaId: PericiaOp2;
+  /** Outro atributo que o da perícia (o teste do ritual: Emoção + Ocultismo). */
+  atributo?: AtributoOp2;
   /** É um ataque (Cego: −2 passos). */
   ataque?: boolean;
   /** É a esquiva (Caído: −1 passo). */
@@ -163,7 +165,7 @@ export function penalidadesDasCondicoes(
     if (ignorar.includes(id)) continue;
     switch (id) {
       case 'abalado':
-        if (atributoDaPericia(ctx.periciaId) === 'emocao')
+        if ((ctx.atributo ?? atributoDaPericia(ctx.periciaId)) === 'emocao')
           lista.push(penalidade(id, -1, 'atributo'));
         break;
       case 'agarrado':

@@ -26,6 +26,15 @@ export const esquemaPedidoDeTeste = z
       .optional(),
     /** Gasta 1 de Ímpeto (Executor) para somar um d4. */
     impeto: z.boolean().optional(),
+    /** Ocultismo sobre o elemento da afinidade: +1 passo (Cap. 6). */
+    afinidade: z.boolean().optional(),
+    /** Disciplina contra efeito paranormal ou dano mental, com Mente sã (Intuitivo): +1 passo. */
+    menteSa: z.boolean().optional(),
+    /**
+     * A Disciplina DT 10 de uma transcendência (o preço do NEX, Cap. 5): só com uma pendente na
+     * ficha; se falhar, o servidor rola o d4 de PD máximos perdidos.
+     */
+    transcendencia: z.boolean().optional(),
     /** Habilidades usadas neste teste, como ["gambiarra"]. */
     habilidades: z.array(z.string().trim().min(1).max(40)).max(2).optional(),
   })
@@ -59,9 +68,11 @@ export const esquemaDadosInformados = z
     falhaCritica: esquemaFalhaCriticaInformada.optional(),
     /**
      * Os dados de dano rolados com o ataque, na ordem de `dadosDeDanoPedidos`: o d6 da Arma Precisa
-     * (só pedido no crítico) e o do Disparo letal. Não entram no teste.
+     * (só pedido no crítico), o do Disparo letal, os 2d6 do Toque do tempo, o da Fúria rubra e os
+     * dos rituais ativos (Arma atroz ampliada, Amaldiçoar arma). No revide, os da arma de quem revida.
+     * Não entram no teste.
      */
-    dano: z.array(numeroDeDado).max(2, { error: 'No máximo 2 dados de dano.' }).optional(),
+    dano: z.array(numeroDeDado).max(6, { error: 'No máximo 6 dados de dano.' }).optional(),
     origem: z.enum(ORIGENS_DOS_DADOS, {
       error: 'Diga se os dados foram rolados no app ou na mão.',
     }),

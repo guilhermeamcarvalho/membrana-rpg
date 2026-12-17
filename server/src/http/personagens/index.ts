@@ -7,7 +7,13 @@
 //   POST   /api/personagens/:id/testes, GET …/testes   testes de perícia e histórico (testes.ts)
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyPluginAsync } from 'fastify';
-import { esquemaEdicaoDePersonagem, esquemaNovoPersonagem, ID_OP2 } from '@membrana/shared';
+import {
+  disciplinasAoTranscender,
+  esquemaEdicaoDePersonagem,
+  esquemaNovoPersonagem,
+  type FichaOp2,
+  ID_OP2,
+} from '@membrana/shared';
 import { characters, gameSystems } from '../../db/schema.ts';
 import { exigirLogin, usuarioLogado } from '../auth/sessao.ts';
 import { campanhaVisivel } from '../campanhas/dados.ts';
@@ -47,6 +53,31 @@ function sistema(app: FastifyInstance, id: string) {
     });
   }
   return linha;
+}
+
+type FichaGravada = { nex?: unknown; disciplinasDoNex?: unknown; pdPerdidoNoNex?: unknown };
+const inteiroOuZero = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) ? v : 0);
+
+/**
+ * O preço do NEX (Cap. 5): as Disciplinas pendentes da transcendência e o PD perdido nelas
+ * são do servidor. Quem joga não os troca (só o mestre corrige); subir o NEX soma uma
+ * Disciplina por NEX novo a partir do 5, e descer o NEX (um engano corrigido) as tira.
+ */
+function comPrecoDoNex<F extends FichaOp2>(ficha: F, gravada: unknown, mestre: boolean): F {
+  const antes = (gravada ?? {}) as FichaGravada;
+  const nexAntes = inteiroOuZero(antes.nex);
+  const base = mestre
+    ? ficha
+    : {
+        ...ficha,
+        disciplinasDoNex: inteiroOuZero(antes.disciplinasDoNex),
+        pdPerdidoNoNex: inteiroOuZero(antes.pdPerdidoNoNex),
+      };
+  const pendentes =
+    base.disciplinasDoNex +
+    disciplinasAoTranscender(nexAntes, ficha.nex) -
+    disciplinasAoTranscender(ficha.nex, nexAntes);
+  return { ...base, disciplinasDoNex: Math.min(20, Math.max(0, pendentes)) };
 }
 
 export const rotas: FastifyPluginAsync = (app) => {
@@ -119,7 +150,11 @@ export const rotas: FastifyPluginAsync = (app) => {
       );
     }
     const dados = validar(esquemaEdicaoDePersonagem, request.body);
-    const ficha = validarFicha(dados.ficha);
+    const ficha = comPrecoDoNex(
+      validarFicha(dados.ficha),
+      linha.personagem.ficha,
+      ehMestreDoPersonagem(app.db, usuarioLogado(request), linha),
+    );
     // Ficha que já estava no modo físico (o caso mudou depois) pode ser salva como está.
     const virouFisica =
       ficha.modoDados === 'fisico' &&
@@ -135,6 +170,19 @@ export const rotas: FastifyPluginAsync = (app) => {
       !ehMestreDoPersonagem(app.db, usuarioLogado(request), linha)
     ) {
       throw new ErroDaApi(403, 'SO_O_MESTRE', 'Só o mestre do caso desfaz a morte do personagem.');
+    }
+    // A afinidade é permanente (Cap. 6): escolhida, só o mestre do caso troca ou tira.
+    const afinidadeAntes = (linha.personagem.ficha as { afinidade?: unknown }).afinidade ?? null;
+    if (
+      afinidadeAntes !== null &&
+      ficha.afinidade !== afinidadeAntes &&
+      !ehMestreDoPersonagem(app.db, usuarioLogado(request), linha)
+    ) {
+      throw new ErroDaApi(
+        403,
+        'AFINIDADE_PERMANENTE',
+        'A afinidade é permanente: só o mestre do caso troca.',
+      );
     }
 
     app.db

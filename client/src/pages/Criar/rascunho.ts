@@ -34,6 +34,8 @@ export const OUTRA = 'outra';
 export interface Rascunho {
   passo: number;
   nivel: number | null;
+  /** Em quantos níveis acima do 1 os +2 vão para o PV; os outros, para o PD (Cap. 5). */
+  ganhosEmPv: number;
   perfil: PerfilOp2 | null;
   /** O id de uma ocupação conhecida, `OUTRA` ou vazio. */
   ocupacao: string;
@@ -52,6 +54,7 @@ export interface Rascunho {
 export const RASCUNHO_VAZIO: Rascunho = {
   passo: 0,
   nivel: null,
+  ganhosEmPv: 0,
   perfil: null,
   ocupacao: '',
   ocupacaoLivre: '',
@@ -102,12 +105,17 @@ export function lerRascunho(
     const nivel = l['nivel'];
     const perfil = l['perfil'];
     const ocupacao = l['ocupacao'];
+    const ganhosEmPv = l['ganhosEmPv'];
     return {
       passo: Number.isInteger(passo) ? Math.min(Math.max(passo as number, 0), ULTIMO) : 0,
       nivel:
         Number.isInteger(nivel) && (nivel as number) >= 1 && (nivel as number) <= NIVEL_MAXIMO
           ? (nivel as number)
           : null,
+      ganhosEmPv:
+        Number.isInteger(ganhosEmPv) && (ganhosEmPv as number) >= 0
+          ? Math.min(ganhosEmPv as number, NIVEL_MAXIMO - 1)
+          : 0,
       perfil: (PERFIS_OP2 as readonly unknown[]).includes(perfil) ? (perfil as PerfilOp2) : null,
       ocupacao:
         ehTexto(ocupacao) && (ocupacao === OUTRA || OCUPACOES_OP2.some((o) => o.id === ocupacao))
@@ -169,6 +177,8 @@ export function fichaDoRascunho(r: Rascunho, nivel: number): FichaOp2 {
       perfil: r.perfil ?? 'executor',
       ocupacao: textoDaOcupacao(r),
     }),
+    // Baixou o nível depois de escolher: o que passa dos níveis acima do 1 não conta.
+    ganhosEmPv: Math.min(r.ganhosEmPv, Math.max(0, nivel - 1)),
     idade: idadeDoTexto(r.idade),
     origem: r.origem,
     modoDados: r.modoDados,

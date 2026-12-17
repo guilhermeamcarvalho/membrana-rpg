@@ -174,6 +174,29 @@ describe('permissões', () => {
   });
 });
 
+describe('itens amaldiçoados (Cap. 6)', () => {
+  it('sem a ligação, o item não é usado; ligado, funciona', () => {
+    const { mesa, bia, mudar, ficha, davi: daviId } = montar();
+    const maldita = (ligado: boolean) =>
+      ficha(daviId).itens.map((i) =>
+        i.id === 'lanterna'
+          ? {
+              ...i,
+              maldicao: { gatilho: 'ao-usar' as const, descricao: 'Sussurra seu nome.' },
+              ...(ligado && { ligado: true }),
+            }
+          : i,
+      );
+    mudar(daviId, { itens: maldita(false) });
+    expect(motivo(mesa.aplicar(bia, { type: 'item.use', itemId: 'lanterna', acaoIndex: 0 }))).toBe(
+      'Lanterna é amaldiçoado: ligue-se a ele na ficha antes de usar.',
+    );
+
+    mudar(daviId, { itens: maldita(true) });
+    ok(mesa.aplicar(bia, { type: 'item.use', itemId: 'lanterna', acaoIndex: 0 }));
+  });
+});
+
 describe('equipar', () => {
   it('equipar muda a proteção no combate e a perícia na ficha', () => {
     const { mesa, ana, bia, davi: daviId, ficha } = montar();

@@ -823,3 +823,217 @@ describe('Precisa, Mira e Pesada (Cap. 3) no ataque', () => {
     expect(screen.getByLabelText('Valor do d4 de Acrobacia')).toBeTruthy();
   });
 });
+
+describe('afinidade do alvo no ataque (Cap. 6)', () => {
+  const ZUMBI_DE_SANGUE = {
+    fisico: 'd8',
+    mente: 'd4',
+    emocao: 'd4',
+    acrobacia: 'd4',
+    luta: 'd10',
+    pontaria: 'd4',
+    pvMax: 12,
+    elemento: 'sangue',
+  } as const;
+  const combateCom = (afinidade: 'sangue' | 'conhecimento', rodada = 1): EstadoDoCombate => ({
+    ...COMBATE,
+    rodada,
+    turnoIndex: 1,
+    participantes: [
+      { ...BASE, afinidade },
+      {
+        ...BASE,
+        id: 'p_zumbi',
+        tipo: 'npc',
+        nome: 'Zumbi',
+        tokenId: 'tok_z',
+        donoId: null,
+        personagemId: null,
+        ficha: ZUMBI_DE_SANGUE,
+      },
+    ],
+  });
+  const abrirAtaque = (combate: EstadoDoCombate) => {
+    comToast(
+      <ModalAtaque
+        open
+        onClose={vi.fn()}
+        combate={combate}
+        atacanteId="p_zumbi"
+        mestre
+        tokens={[token('tok_davi', 25), token('tok_z', 75)]}
+        celula={50}
+        enviar={vi.fn().mockResolvedValue({ ok: true })}
+      />,
+    );
+  };
+
+  it('a criatura do elemento da afinidade hesita na 1ª rodada: o mestre é avisado', () => {
+    abrirAtaque(combateCom('sangue'));
+    expect(screen.getByRole('note').textContent).toContain(
+      'Davi tem afinidade com Sangue: na 1ª rodada',
+    );
+    cleanup();
+    abrirAtaque(combateCom('sangue', 2));
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  it('o elemento que vence a afinidade marca o alvo fraco sozinho', () => {
+    abrirAtaque(combateCom('conhecimento'));
+    const fraco = screen.getByLabelText<HTMLInputElement>(
+      'Alvo fraco ao elemento (dobra · afinidade)',
+    );
+    expect(fraco.checked).toBe(true);
+    expect(fraco.disabled).toBe(true);
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+});
+
+describe('poderes no ataque (Cap. 6)', () => {
+  it('Pele de cicatriz: com a reação livre, vira +2 de proteção por 1 PD', async () => {
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    comToast(
+      <JanelaDeReacao
+        open
+        onClose={vi.fn()}
+        combate={COMBATE}
+        ataque={ATAQUE}
+        enviar={enviar}
+        ficha={{ ...DAVI, poderes: ['pele-de-cicatriz'] }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Pele de cicatriz/ }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'combat.attackReact',
+        ataqueId: 'atq_1',
+        reacao: 'nenhuma',
+        peleDeCicatriz: true,
+      });
+    });
+  });
+
+  it('sem o poder, ou sem reação, a Pele de cicatriz não aparece', () => {
+    comToast(
+      <JanelaDeReacao
+        open
+        onClose={vi.fn()}
+        combate={COMBATE}
+        ataque={ATAQUE}
+        enviar={vi.fn()}
+        ficha={DAVI}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: /Pele de cicatriz/ })).toBeNull();
+    cleanup();
+    comToast(
+      <JanelaDeReacao
+        open
+        onClose={vi.fn()}
+        combate={COMBATE}
+        ataque={{ ...ATAQUE, reacoes: ['nenhuma'] }}
+        enviar={vi.fn()}
+        ficha={{ ...DAVI, poderes: ['pele-de-cicatriz'] }}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: /Pele de cicatriz/ })).toBeNull();
+  });
+});
+
+describe('rituais ativos no ataque e no revide (Cap. 6)', () => {
+  const comRituais: EstadoDoCombate = {
+    ...COMBATE,
+    rituaisAtivos: [
+      {
+        id: 'rat_1',
+        ritualId: 'arma-atroz',
+        ritualNome: 'Arma atroz',
+        participanteId: 'p_davi',
+        personagemId: 'chr_davi',
+        nome: 'Davi',
+        duracao: 'cena',
+        desdeRodada: 1,
+        sustentadoNaRodada: 1,
+        total: null,
+        arma: 'Faca',
+        ampliado: true,
+      },
+      {
+        id: 'rat_2',
+        ritualId: 'odio-incontrolavel',
+        ritualNome: 'Ódio incontrolável',
+        participanteId: 'p_davi',
+        personagemId: 'chr_davi',
+        nome: 'Davi',
+        duracao: 'cena',
+        desdeRodada: 1,
+        sustentadoNaRodada: 1,
+        total: null,
+      },
+    ],
+  };
+
+  it('o golpe com a faca pede o d6 da Arma atroz, soma o Ódio e sobe a Luta', async () => {
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    comToast(
+      <ModalAtaque
+        open
+        onClose={vi.fn()}
+        combate={comRituais}
+        atacanteId="p_davi"
+        mestre={false}
+        tokens={[token('tok_davi', 25), token('tok_z', 75)]}
+        celula={50}
+        enviar={enviar}
+        ficha={DAVI}
+        armaInicial={1}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Atacar' }));
+    expect(
+      screen.getByText(
+        /Ódio incontrolável: \+2 de dano; Arma atroz: \+d6 de dano; no crítico, o alvo fica Sangrando/,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Ódio incontrolável: +1 passo.')).toBeTruthy();
+    informar('Valor do d8 de Físico', '6');
+    // Luta d8 sobe para d10.
+    informar('Valor do d10 de Luta', '9');
+    informar('Valor do d6 de Dano · Arma atroz', '4');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalled();
+    });
+    expect(enviar.mock.calls[0]?.[0]).toMatchObject({ dados: { valores: [6, 9], dano: [4] } });
+  });
+
+  it('o revide com a faca também pede o d6 da Arma atroz', async () => {
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    comToast(
+      <JanelaDeReacao
+        open
+        onClose={vi.fn()}
+        combate={comRituais}
+        ataque={ATAQUE}
+        enviar={enviar}
+        ficha={DAVI}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Revidar/ }));
+    expect(
+      screen.getByText(/o empate é seu \(Faca\); Ódio incontrolável: \+2 de dano/),
+    ).toBeTruthy();
+    informar('Valor do d8 de Físico', '6');
+    informar('Valor do d10 de Luta', '9');
+    informar('Valor do d6 de Dano · Arma atroz', '3');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar valores' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'combat.attackReact',
+        ataqueId: 'atq_1',
+        reacao: 'revidar',
+        dados: { valores: [6, 9], dano: [3], origem: 'mao' },
+      });
+    });
+  });
+});

@@ -7,7 +7,9 @@ import {
   alcanceDoAtaque,
   aplicarPenalidades,
   armaDoGolpe,
-  CUSTO_DO_DISPARO_LETAL,
+  armaDoRevide,
+  bonusDeDanoDosRituais,
+  custoDoDisparoLetal,
   dadosDeDanoDoAtaque,
   DESARMADO,
   dtDoAtaque,
@@ -19,11 +21,14 @@ import {
   ErroDeRegra,
   nomeDaPericia,
   NOMES_DAS_REACOES,
+  conhecePoder,
+  pdDoPoder,
+  PROTECAO_DA_PELE_DE_CICATRIZ,
   penalidadeDoNaoLetal,
   penalidadesContraOAlvo,
   PASSO_DA_MIRA,
   penalidadesDaArmaNaReacao,
-  penalidadesDasCondicoes,
+  penalidadesNoCombate,
   periciaDaReacao,
   podeMirar,
   prepararTeste,
@@ -46,7 +51,12 @@ import {
   type RespostaDoComando,
   type TesteOp2,
   type TokenNaMesa,
+  ELEMENTOS_OP2,
+  fracoPelaAfinidade,
+  hesitaPelaAfinidade,
 } from '@membrana/shared';
+
+const nomeDoElementoOp2 = (id: string) => ELEMENTOS_OP2.find((e) => e.id === id)?.nome ?? id;
 import {
   Button,
   Checkbox,
@@ -248,7 +258,9 @@ export function PedirDados({
 const textoDoDano = (arma: ArmaOp2) =>
   arma.sonifero
     ? `não há dano: o alvo faz Vigor DT ${String(DT_DO_SONIFERO)} (falhou, dorme até o fim da cena; passou, fica Exposto por 1 rodada)`
-    : `o dano é a ${arma.base}${arma.bonus ? ` ${arma.bonus > 0 ? '+' : '−'} ${String(Math.abs(arma.bonus))}` : ''}${arma.rajada ? '. A rajada soma +d6 ao ataque e esvazia a arma' : ''}`;
+    : arma.d6DoPoder
+      ? `o dano é ${String(arma.d6DoPoder)}d6, que ignora a proteção (o poder custa PD ao declarar)`
+      : `o dano é a ${arma.base}${arma.bonus ? ` ${arma.bonus > 0 ? '+' : '−'} ${String(Math.abs(arma.bonus))}` : ''}${arma.rajada ? '. A rajada soma +d6 ao ataque e esvazia a arma' : ''}`;
 
 /**
  * O alvo que o ataque sugere: o da mira, se houver; senão o primeiro do outro lado (o jogador ataca
@@ -391,6 +403,15 @@ export function ModalAtaque({
   const alvo = alvos.find((p) => p.id === alvoId);
   const distancia = alvo ? distanciaEntre(atacante, alvo, tokens, celula) : null;
   const alcance = distancia === null ? null : alcanceDoAtaque(arma, distancia);
+  // A afinidade do alvo (Cap. 6; só o mestre a vê): o dano do elemento que a vence dobra, e as
+  // criaturas do mesmo elemento hesitam na 1ª rodada.
+  const elementoDoAtaque = arma.elemento ?? atacante.ficha?.elemento;
+  // Os rituais ativos na arma e em quem ataca (Cap. 6): dados e bônus de dano, o elemento.
+  const doRitual = bonusDeDanoDosRituais(combate.rituaisAtivos, atacante.id, arma);
+  const fracoPelaAfinidadeDoAlvo =
+    fracoPelaAfinidade(alvo?.afinidade, elementoDoAtaque) ||
+    fracoPelaAfinidade(alvo?.afinidade, doRitual.elemento);
+  const hesita = hesitaPelaAfinidade(alvo?.afinidade, atacante.ficha?.elemento, combate.rodada);
   const bonus = Number(bonusDano);
   const bonusValido = Number.isInteger(bonus) && bonus >= -20 && bonus <= 40;
 
@@ -400,11 +421,18 @@ export function ModalAtaque({
   const andou = daVez && (combate.turno ?? TURNO_NOVO).inicio !== null;
   const mirando = mirar && comMira && !andou;
   const comDisparoLetal = temDisparoLetal(fichaDoAtacante);
-  const semPdParaODisparo = (fichaDoAtacante?.pd ?? 0) < CUSTO_DO_DISPARO_LETAL;
+  const custoDoDisparo = custoDoDisparoLetal(fichaDoAtacante);
+  const semPdParaODisparo = (fichaDoAtacante?.pd ?? 0) < custoDoDisparo;
   const letal = mirando && disparoLetal && comDisparoLetal && !semPdParaODisparo;
-  const dadosDeDano = dadosDeDanoDoAtaque(arma, { disparoLetal: letal });
+  // Fúria rubra (Cap. 6): +d6 de dano em todo ataque de quem está em fúria.
+  const dadosDeDano = dadosDeDanoDoAtaque(arma, {
+    disparoLetal: letal,
+    furiaRubra: atacante.furiaRubra === true,
+    extras: doRitual.dados,
+  });
+  const textoDosRituais = textoDoBonusDosRituais(doRitual);
   const textoDaMira = mirando
-    ? `. Mirou: +1 passo em Pontaria e não anda mais neste turno${temMiraDeElite(fichaDoAtacante) ? '; Mira de elite: +1 de dano' : ''}${letal ? '; Disparo letal: 1 PD, +d6 de dano' : ''}`
+    ? `. Mirou: +1 passo em Pontaria e não anda mais neste turno${temMiraDeElite(fichaDoAtacante) ? '; Mira de elite: +1 de dano' : ''}${letal ? `; Disparo letal: ${String(custoDoDisparo)} PD, +d6 de dano` : ''}`
     : '';
   const textoDaPrecisa = arma.precisa
     ? '. Arma Precisa: se o ataque for crítico, soma +d6 ao dano (o d6 só é pedido nesse caso)'
@@ -412,7 +440,8 @@ export function ModalAtaque({
 
   // As condições de quem ataca e o alvo Caído sob tiro tiram passos (issue 237).
   const penalidades = [
-    ...penalidadesDasCondicoes(atacante.condicoes, { periciaId: periciaDoAtaque, ataque: true }),
+    // As condições e os rituais ativos (Ódio incontrolável) de quem ataca.
+    ...penalidadesNoCombate(combate, atacante, { periciaId: periciaDoAtaque, ataque: true }),
     ...(alvo ? penalidadesContraOAlvo(alvo.condicoes, { aDistancia: ehADistancia(arma) }) : []),
     // Só derrubar com arma: −1 passo (Cap. 4, "Dano não letal").
     ...(naoLetal ? penalidadeDoNaoLetal(arma) : []),
@@ -456,7 +485,7 @@ export function ModalAtaque({
         dadosDeDano={dadosDeDano}
         explicacao={
           alvo
-            ? `Ataque com ${arma.nome} contra ${alvo.nome}: ${nomeDaPericia(periciaDoAtaque)} contra a reação de ${alvo.nome} ou, sem reação, contra DT ${String(dtDoAtaque(arma, { cobertura, patrulha: alvo.patrulha ?? false }))}${ehADistancia(arma) && alvo.patrulha && !cobertura ? ` (Patrulha de ${alvo.nome})` : ''}. Acertando, ${textoDoDano(arma)}${naoLetal ? ', não letal: a 0 PV, o alvo fica Inconsciente' : ''}${textoDaPrecisa}${textoDaMira}.`
+            ? `Ataque com ${arma.nome} contra ${alvo.nome}: ${nomeDaPericia(periciaDoAtaque)} contra a reação de ${alvo.nome} ou, sem reação, contra DT ${String(dtDoAtaque(arma, { cobertura, patrulha: alvo.patrulha ?? false }))}${ehADistancia(arma) && alvo.patrulha && !cobertura ? ` (Patrulha de ${alvo.nome})` : ''}. Acertando, ${textoDoDano(arma)}${naoLetal ? ', não letal: a 0 PV, o alvo fica Inconsciente' : ''}${textoDaPrecisa}${textoDaMira}${textoDosRituais}.`
             : ''
         }
         penalidades={penalidades}
@@ -532,6 +561,12 @@ export function ModalAtaque({
             })}
           </Select>
         </Field>
+        {hesita && alvo?.afinidade && (
+          <p className="small muted" role="note">
+            {alvo.nome} tem afinidade com {nomeDoElementoOp2(alvo.afinidade)}: na 1ª rodada, as
+            criaturas desse elemento não o atacam se houver outro alvo (Cap. 6).
+          </p>
+        )}
 
         <Field label="Arma">
           <Select
@@ -542,7 +577,7 @@ export function ModalAtaque({
           >
             {armas.map((a, i) => (
               <option key={`${a.nome}-${String(i)}`} value={String(i)}>
-                {a.nome} · {a.base}
+                {a.nome} · {a.d6DoPoder ? `${String(a.d6DoPoder)}d6` : a.base}
                 {a.bonus ? `${a.bonus > 0 ? '+' : ''}${String(a.bonus)}` : ''} ·{' '}
                 {NOMES_DO_ALCANCE[a.alcance]}
               </option>
@@ -623,8 +658,13 @@ export function ModalAtaque({
             />
           </Field>
           <Checkbox
-            label="Alvo fraco ao elemento (dobra)"
-            checked={fraco}
+            label={
+              fracoPelaAfinidadeDoAlvo
+                ? 'Alvo fraco ao elemento (dobra · afinidade)'
+                : 'Alvo fraco ao elemento (dobra)'
+            }
+            checked={fraco || fracoPelaAfinidadeDoAlvo}
+            disabled={fracoPelaAfinidadeDoAlvo}
             onChange={(e) => {
               setFraco(e.target.checked);
             }}
@@ -659,7 +699,7 @@ export function ModalAtaque({
           )}
           {mirando && comDisparoLetal && (
             <Checkbox
-              label={`Disparo letal (${String(CUSTO_DO_DISPARO_LETAL)} PD · +d6 de dano)`}
+              label={`Disparo letal (${String(custoDoDisparo)} PD · +d6 de dano)`}
               checked={letal}
               disabled={semPdParaODisparo}
               onChange={(e) => {
@@ -717,13 +757,22 @@ export function JanelaDeReacao({
   const nome = (id: string) => combate.participantes.find((p) => p.id === id)?.nome;
   const atacante = nome(ataque.atacanteId) ?? 'Alguém';
   const alvo = nome(ataque.alvoId) ?? 'o alvo';
+  // Pele de cicatriz (Sangue I, Cap. 6): a reação vira +2 de proteção. Pede a reação livre.
+  const comPele =
+    ficha !== null && conhecePoder(ficha, 'pele-de-cicatriz') && ataque.reacoes.length > 1;
 
-  async function reagir(reacao: ReacaoOp2, dados?: DadosInformados, ignorar: string[] = []) {
+  async function reagir(
+    reacao: ReacaoOp2,
+    dados?: DadosInformados,
+    ignorar: string[] = [],
+    pele = false,
+  ) {
     setEnviando(reacao);
     const r = await enviar({
       type: 'combat.attackReact',
       ataqueId: ataque.id,
       reacao,
+      ...(pele && { peleDeCicatriz: true }),
       ...gastosDaRolagem(ficha, periciaDaReacao(reacao), armados),
       ...(ignorar.length > 0 && { ignorarCondicoes: ignorar }),
       ...(dados && { dados }),
@@ -737,6 +786,22 @@ export function JanelaDeReacao({
   }
 
   const periciaPedida = pedindoDados && periciaDaReacao(pedindoDados);
+  // O revide fere com a arma de corpo a corpo de quem reage: os dados de dano dela, como num
+  // ataque (Fúria rubra, Arma Precisa no crítico, rituais ativos).
+  const revide =
+    pedindoDados === 'revidar' && quemReage
+      ? (() => {
+          const arma = armaDoRevide(quemReage);
+          const doRitual = bonusDeDanoDosRituais(combate.rituaisAtivos, quemReage.id, arma);
+          return {
+            dados: dadosDeDanoDoAtaque(arma, {
+              furiaRubra: quemReage.furiaRubra === true,
+              extras: doRitual.dados,
+            }),
+            texto: ` (${arma.nome})${textoDoBonusDosRituais(doRitual)}`,
+          };
+        })()
+      : null;
   if (open && pedindoDados && periciaPedida && quemReage) {
     return (
       <PedirDados
@@ -744,13 +809,15 @@ export function JanelaDeReacao({
         fonte={fonte}
         periciaId={periciaPedida}
         gastos={gastosDaRolagem(ficha, periciaPedida, armados)}
+        {...(revide && { dadosDeDano: revide.dados })}
         explicacao={
           pedindoDados === 'revidar'
-            ? `Revide contra o ataque de ${atacante} (${ataque.arma.nome}): Luta contra Luta. Quem tiver o maior total fere o outro; o empate é seu.`
+            ? `Revide contra o ataque de ${atacante} (${ataque.arma.nome}): Luta contra Luta. Quem tiver o maior total fere o outro; o empate é seu${revide?.texto ?? ''}.`
             : `Esquiva contra o ataque de ${atacante} (${ataque.arma.nome}): o ataque precisa passar o seu total de Acrobacia; o empate é seu.`
         }
         penalidades={[
-          ...penalidadesDasCondicoes(quemReage.condicoes, {
+          // As condições e os rituais ativos (Ódio incontrolável) de quem reage.
+          ...penalidadesNoCombate(combate, quemReage, {
             periciaId: periciaPedida,
             esquiva: pedindoDados === 'esquivar',
           }),
@@ -796,6 +863,23 @@ export function JanelaDeReacao({
             </Button>
           ))}
         </div>
+        {comPele && (
+          <Button
+            variant="secondary"
+            className="ataque-reacao"
+            disabled={enviando !== null || ficha.pd < pdDoPoder(ficha, 'pele-de-cicatriz')}
+            onClick={() => void reagir('nenhuma', undefined, [], true)}
+          >
+            <span className="col" style={{ alignItems: 'flex-start', gap: 2 }}>
+              <b>Pele de cicatriz</b>
+              <span className="small muted">
+                {pdDoPoder(ficha, 'pele-de-cicatriz')} PD: a sua proteção sobe +
+                {PROTECAO_DA_PELE_DE_CICATRIZ} contra este golpe (gasta a reação; o ataque vai
+                contra DT 7).
+              </span>
+            </span>
+          </Button>
+        )}
         {ficha && pericias.length > 0 && (
           <ChipsDeGastos ficha={ficha} pericias={pericias} armados={armados} aoMudar={setArmados} />
         )}
@@ -970,4 +1054,15 @@ export function ModalLutaPelaVida({
       aoCancelar={aoFechar}
     />
   );
+}
+
+/** "; Arma atroz: +2 de dano; Amaldiçoar arma: +d6" — os rituais ativos no golpe. */
+function textoDoBonusDosRituais(r: ReturnType<typeof bonusDeDanoDosRituais>): string {
+  const partes = [
+    ...r.fixos.map((b) => `${b.origem}: +${String(b.valor)} de dano`),
+    ...r.dados.map((d) => `${d.origem}: +d6 de dano`),
+    ...(r.sangraNoCritico ? ['no crítico, o alvo fica Sangrando'] : []),
+    ...(r.semCarga ? ['não gasta carga'] : []),
+  ];
+  return partes.length > 0 ? `; ${partes.join('; ')}` : '';
 }

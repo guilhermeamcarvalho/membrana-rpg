@@ -16,6 +16,9 @@ import {
   podeConduzirMesa,
   rolarEsgotamentoMental,
   temHabilidade,
+  temInabalavel,
+  conhecePoder,
+  TOQUE_DO_TEMPO,
   TURNO_NOVO,
   type AjusteDaVidaNoCombate,
   type EstadoDoCombate,
@@ -27,6 +30,7 @@ import {
 import { novoId } from '../../db/ids.ts';
 import { automacaoLigada, passarAVez } from './condicoes.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
+import { pedirSustentacao } from './rituais-ativos.ts';
 
 export function exigirMestre(ctx: Contexto) {
   if (!podeConduzirMesa(ctx.quem, ctx.campanha)) {
@@ -77,11 +81,19 @@ export function comVidaDaFicha(ctx: Contexto, p: ParticipanteDoCombate): Partici
     pvMax: ficha.pvMax,
     pd: ficha.pd,
     pdMax: ficha.pdMax,
-    armas: armasDosItens(ficha.itens),
+    // Toque do tempo (Morte II, Cap. 6) entra como um ataque a mais de quem tem o poder.
+    armas: [
+      ...armasDosItens(ficha.itens),
+      ...(conhecePoder(ficha, 'toque-do-tempo') ? [TOQUE_DO_TEMPO] : []),
+    ],
     protecao,
     escudo,
     // Lida a cada vez: se a ocupação mudar no meio do combate, a Patrulha acompanha.
     patrulha: temHabilidade(ficha, PATRULHA) || undefined,
+    // A afinidade (Cap. 6): o dano do elemento que vence o dela dobra.
+    afinidade: ficha.afinidade ?? undefined,
+    // Inabalável (Intuitivo 3, Cap. 5): o dano mental e o de rituais caem 2.
+    inabalavel: temInabalavel(ficha) || undefined,
     // Arma Pesada empunhada (equipada): −1 passo na esquiva (Cap. 3).
     armaPesada: empunhaArmaPesada(ficha.itens) || undefined,
     // A carga limita o movimento no turno (Cap. 3); o servidor confere pela ficha na hora.
@@ -218,6 +230,7 @@ export function gravarNaVida(
   if (p.personagemId && ctx.fichaNoCaso(p.personagemId) && (r.aplicado !== 0 || mudouAMorte)) {
     if (r.aplicado !== 0) ctx.ajustarRecurso?.(p.personagemId, campo, r.aplicado);
     if (mudouAMorte) gravarMorteNaFicha(ctx, p.personagemId, r.vida.morto ?? false);
+    gravarEsgotamentoNaFicha(ctx, p.personagemId, esgotamento?.d12, r.efeitos);
     eventos.push({
       type: 'character.changed',
       campanhaId: ctx.campanha.id,
@@ -226,6 +239,23 @@ export function gravarNaVida(
     });
   }
   return eventos;
+}
+
+/**
+ * O Esgotamento mental fica na ficha (Cap. 4: "vale até os PD voltarem acima da metade"): o d12
+ * rolado ao ficar Perturbado entra; ao se recompor, sai.
+ */
+function gravarEsgotamentoNaFicha(
+  ctx: Contexto,
+  personagemId: string,
+  d12: number | undefined,
+  efeitos: readonly string[],
+) {
+  if (d12 !== undefined)
+    ctx.mudarFicha?.(personagemId, (ficha) => ({ ...ficha, esgotamento: d12 }));
+  else if (efeitos.includes('recomposto')) {
+    ctx.mudarFicha?.(personagemId, (ficha) => ({ ...ficha, esgotamento: null }));
+  }
 }
 
 /** A morte vai para a ficha: fica depois do combate e barra os próximos (só o mestre desfaz). */
@@ -262,7 +292,7 @@ export function aplicarNaVida(
   campo: 'pv' | 'pd',
   delta: number,
   origem: string | null,
-  opcoes: OpcoesDoAjuste = {},
+  { custo = false, ...opcoes }: OpcoesDoAjuste & { custo?: boolean } = {},
 ): EventoDaMesaSemSeq[] {
   const atual = exigirCombateAtivo(ctx);
   const achado = atual.participantes.find((p) => p.id === participanteId);
@@ -283,7 +313,11 @@ export function aplicarNaVida(
       delta < 0 ? `${p.nome} já está com 0 ${nome}.` : `${p.nome} já está com o ${nome} máximo.`,
     );
   }
-  return gravarNaVida(ctx, participanteId, campo, r, origem);
+  const eventos = gravarNaVida(ctx, participanteId, campo, r, origem);
+  // Dano em quem sustenta um ritual (Cap. 6): Disciplina DT 7 + metade do dano. O que ele mesmo paga
+  // (o PD do ritual, o PV do Flagelador) não é dano.
+  if (delta < 0 && !custo) eventos.push(...pedirSustentacao(ctx, participanteId, -delta));
+  return eventos;
 }
 
 /**

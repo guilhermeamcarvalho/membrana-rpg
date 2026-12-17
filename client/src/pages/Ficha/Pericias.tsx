@@ -97,6 +97,7 @@ export function Pericias({
               type="button"
               className="sk"
               aria-label={previa.descricao}
+              {...(previa.lembrete && { title: previa.lembrete })}
               disabled={!podeTestar || faltaDt}
               onClick={() => {
                 aoTestar(p.id);

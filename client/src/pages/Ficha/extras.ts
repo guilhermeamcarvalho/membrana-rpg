@@ -2,12 +2,16 @@
 // pessoa "arma" o bônus no cartão dele; o teste seguinte leva o bônus se ele valer para a perícia.
 // Quem decide de verdade é o servidor; aqui é a prévia e o pedido.
 import {
+  DT_DA_TRANSCENDENCIA,
   ehHabilidadePassiva,
   habilidadesDaFicha,
+  lembreteDaPersuasao,
   montarTeste,
   nomeDaPericia,
   recursoDoPerfil,
+  passosContraDanoMental,
   temImpeto,
+  temPassoContraDanoMental,
   type Dado,
   type FichaOp2,
   type Habilidade,
@@ -21,9 +25,26 @@ export interface Armados {
   impeto: boolean;
   /** Ids das habilidades ligadas para o próximo teste. */
   habilidades: readonly string[];
+  /** +1 passo em Ocultismo para entender o elemento da afinidade (Cap. 6). */
+  afinidade?: boolean;
+  /**
+   * Contra dano mental, em Disciplina: a Mente sã (Intuitivo 1) e a marca do NEX 7 (Cap. 5),
+   * +1 passo cada.
+   */
+  menteSa?: boolean;
 }
 
 export const NADA_ARMADO: Armados = { impeto: false, habilidades: [] };
+
+/** O passo da afinidade vai neste teste: armado, em Ocultismo, e a ficha tem afinidade. */
+export function comAfinidade(ficha: FichaOp2, periciaId: PericiaOp2, armados: Armados): boolean {
+  return armados.afinidade === true && periciaId === 'ocultismo' && ficha.afinidade !== null;
+}
+
+/** Os passos contra dano mental vão neste teste: armados, em Disciplina, e a ficha os tem. */
+export function comMenteSa(ficha: FichaOp2, periciaId: PericiaOp2, armados: Armados): boolean {
+  return armados.menteSa === true && periciaId === 'disciplina' && temPassoContraDanoMental(ficha);
+}
 
 /** Dá para usar agora: não foi usada nesta cena (se for de uma vez por cena) e há PV e PD. */
 export function habilidadeDisponivel(ficha: FichaOp2, hab: Habilidade): boolean {
@@ -76,28 +97,46 @@ export interface OpcoesDaPrevia {
   /** Os passos que a perícia de quem ajuda dá; nulo sem ajuda. */
   ajuda: PassosDaAjuda | null;
   armados: Armados;
+  /** A Disciplina da transcendência (o preço do NEX, Cap. 5): DT 10, sem os passos armados. */
+  transcendencia?: boolean;
 }
 
 /** A prévia do teste de uma perícia: os dados que vão rolar, já com a cena, a Ajuda e os bônus. */
 export function previaDoTeste(ficha: FichaOp2, periciaId: PericiaOp2, opcoes: OpcoesDaPrevia) {
-  const teste = montarTeste(ficha, periciaId, { dt: opcoes.dt, ajuda: opcoes.ajuda });
+  const transcendencia = opcoes.transcendencia === true && periciaId === 'disciplina';
+  const afinidade = comAfinidade(ficha, periciaId, opcoes.armados);
+  const menteSa = !transcendencia && comMenteSa(ficha, periciaId, opcoes.armados);
+  const contraDanoMental = menteSa ? passosContraDanoMental(ficha) : [];
+  const passos = contraDanoMental.reduce((n, p) => n + p.passos, 0);
+  const dt = transcendencia ? DT_DA_TRANSCENDENCIA : opcoes.dt;
+  const teste = montarTeste(ficha, periciaId, { dt, ajuda: opcoes.ajuda, afinidade, passos });
   const bonus = bonusDaPericia(ficha, periciaId, opcoes.armados);
   const armados = bonus.filter((b) => b.armado);
-  const descricao = `Testar ${nomeDaPericia(periciaId)}: ${emLista([
-    `${teste.atributo} de atributo`,
-    `${teste.pericia} de perícia`,
-    ...armados.map((b) => `${b.tipo} de ${b.origem}`),
-  ])}`;
+  const descricao = `${transcendencia ? 'Transcender, ' : ''}Testar ${nomeDaPericia(periciaId)}: ${emLista(
+    [
+      `${teste.atributo} de atributo`,
+      `${teste.pericia} de perícia`,
+      ...armados.map((b) => `${b.tipo} de ${b.origem}`),
+    ],
+  )}${afinidade ? ' (+1 passo da afinidade)' : ''}${
+    menteSa
+      ? ` (+${String(passos)} ${passos > 1 ? 'passos' : 'passo'} contra dano mental: ${contraDanoMental.map((p) => p.origem).join(' e ')})`
+      : ''
+  }`;
+  const lembrete = lembreteDaPersuasao(ficha, periciaId);
   const pedido: PedidoDeTeste = {
     periciaId,
-    ...(typeof opcoes.dt === 'number' && { dt: opcoes.dt }),
+    ...(typeof dt === 'number' && { dt }),
     ...(opcoes.ajuda !== null && { ajuda: opcoes.ajuda }),
     ...(armados.some((b) => !b.habilidade) && { impeto: true }),
     ...(armados.some((b) => b.habilidade) && {
       habilidades: armados.flatMap((b) => (b.habilidade ? [b.habilidade] : [])),
     }),
+    ...(afinidade && { afinidade: true }),
+    ...(menteSa && { menteSa: true }),
+    ...(transcendencia && { transcendencia: true }),
   };
-  return { teste, bonus, armados, descricao, pedido };
+  return { teste, bonus, armados, descricao, pedido, lembrete };
 }
 
 /**
@@ -106,5 +145,14 @@ export function previaDoTeste(ficha: FichaOp2, periciaId: PericiaOp2, opcoes: Op
  */
 export function depoisDoTeste(armados: Armados, pedido: PedidoDeTeste): Armados {
   const usadas = pedido.habilidades ?? [];
-  return { impeto: false, habilidades: armados.habilidades.filter((h) => !usadas.includes(h)) };
+  return {
+    impeto: false,
+    habilidades: armados.habilidades.filter((h) => !usadas.includes(h)),
+    ...(armados.afinidade !== undefined && {
+      afinidade: armados.afinidade && !pedido.afinidade,
+    }),
+    ...(armados.menteSa !== undefined && {
+      menteSa: armados.menteSa && !pedido.menteSa,
+    }),
+  };
 }

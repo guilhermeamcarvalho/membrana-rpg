@@ -275,6 +275,9 @@ function participanteParaJogador(
   return {
     ...resto,
     ...(pv !== undefined && pvMax !== undefined && { saude: estadoDeSaude(pv, pvMax) }),
+    // Os rituais de arma vão na arma de um aliado (Cap. 6): só o nome e o alcance de cada uma.
+    ...(p.tipo === 'jogador' &&
+      armas && { armasAVista: armas.map((a) => ({ nome: a.nome, alcance: a.alcance })) }),
   };
 }
 
@@ -355,6 +358,9 @@ function combatParaJogador(
     ...(ultimo && { ultimoAtaque: ultimo }),
     // A área em andamento (issue 238): sem a DT (como no teste em grupo) e só com os alvos à vista.
     ...(combate.area && { area: areaParaJogador(combate.area, visiveis) }),
+    // Rituais são vistos (Cap. 6): os ativos e quem deve a Disciplina de sustentar vão a todos.
+    ...(combate.rituaisAtivos && { rituaisAtivos: combate.rituaisAtivos }),
+    ...(combate.sustentacao && { sustentacao: combate.sustentacao }),
     participantes: visiveis.map((p) => participanteParaJogador(quem, p)),
     turnoIndex,
   };
@@ -559,8 +565,15 @@ function projetarParaJogador(
     case 'session.started':
     case 'session.ended':
     case 'item.used':
-    case 'ritual.performed':
+    case 'ritual.mishap':
+    case 'ritual.ended':
+    case 'power.used':
       return [evento];
+
+    // A DT e o veredito do teste do ritual são do mestre, como os do teste: o jogador vê o total.
+    case 'ritual.performed':
+      if (!evento.teste) return [evento];
+      return [{ ...evento, teste: { total: evento.teste.total } }];
 
     // DT e veredito são do mestre: o jogador vê o total e os dados (decisão A da revisão).
     case 'test.resolved':
@@ -848,6 +861,9 @@ export function projetarRegistro(
       case 'portal.lockChanged':
       case 'item.used':
       case 'ritual.performed':
+      case 'ritual.mishap':
+      case 'ritual.ended':
+      case 'power.used':
       case 'combat.initiativesRolled':
         return true;
       default:

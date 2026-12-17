@@ -250,6 +250,50 @@ describe('Criação guiada', () => {
 });
 
 describe('rascunho', () => {
+  it('acima do nível 1, os +2 de cada nível vão para o PV ou para o PD, à escolha', async () => {
+    montar();
+    abrir('/personagens/novo?caso=cmp_1');
+    await titulo('Que tipo de sobrevivente');
+    // No nível 1 não há o que escolher.
+    expect(screen.queryByRole('button', { name: 'Mais um nível no PV' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aumentar nível' }));
+    expect(screen.getByText('+0 PV · +2 PD')).toBeDefined();
+    expect(
+      screen.getByRole('button', { name: 'Mais um nível no PD' }).hasAttribute('disabled'),
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Mais um nível no PV' }));
+    expect(screen.getByText('+2 PV · +0 PD')).toBeDefined();
+    expect(
+      screen.getByRole('button', { name: 'Mais um nível no PV' }).hasAttribute('disabled'),
+    ).toBe(true);
+
+    fireEvent.click(screen.getByRole('radio', { name: /Analista/ }));
+    fireEvent.click(proximo());
+    await titulo('O que fazia antes disso');
+    fireEvent.click(screen.getByRole('radio', { name: /Investigador/ }));
+    fireEvent.click(proximo());
+    await titulo('Do que é feito');
+    // Físico d4: PV 12 e PD 16 no nível 1, mais os +2 no PV.
+    expect(screen.getByText(/PV 14 e PD 16 por enquanto/)).toBeDefined();
+  });
+
+  it('os +2 escolhidos não passam dos níveis acima do 1 (rascunho e ficha)', () => {
+    localStorage.setItem(
+      `membrana.criar.rascunho.v1:${MARTA.id}:sem-caso`,
+      JSON.stringify({ ganhosEmPv: 99 }),
+    );
+    expect(lerRascunho(MARTA.id, null).ganhosEmPv).toBe(9);
+    localStorage.setItem(
+      `membrana.criar.rascunho.v1:${MARTA.id}:sem-caso`,
+      JSON.stringify({ ganhosEmPv: -1 }),
+    );
+    expect(lerRascunho(MARTA.id, null).ganhosEmPv).toBe(0);
+    // Escolheu 3 no nível 4 e baixou para o 2: vale 1.
+    const r = { ...RASCUNHO_VAZIO, perfil: 'vigilante' as const, ganhosEmPv: 3 };
+    expect(fichaDoRascunho(r, 2)).toMatchObject({ ganhosEmPv: 1, pvMax: 14, pdMax: 16 });
+  });
+
   it('a ficha da criação tem a mesma estrutura da ficha em branco e passa no schema', () => {
     const r = {
       ...RASCUNHO_VAZIO,

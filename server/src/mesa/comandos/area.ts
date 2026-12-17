@@ -10,6 +10,11 @@
 //   - `combat.areaClose`: encerra; com `tirarMolde`, o molde sai do mapa junto.
 import {
   calcularDano,
+  comCondicao,
+  danoDoInabalavel,
+  fracoPelaAfinidade,
+  protecaoDosRituais,
+  type ElementoOp2,
   ErroDeRegra,
   podeConduzirMesa,
   rolarExpressao,
@@ -27,6 +32,7 @@ import {
   exigirCombateAtivo,
   exigirMestre,
 } from './combate.ts';
+import { automacaoLigada } from './condicoes.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
 
 function exigirArea(combate: EstadoDoCombate, areaId: string): EfeitoEmArea {
@@ -68,12 +74,17 @@ function danoDoAlvo(
   if (!area.dano) return 0;
   if (passou && area.sucesso === 'nada') return 0;
   const p = comVidaDaFicha(ctx, participante(combate, alvo.participanteId));
-  return calcularDano({
+  const dano = calcularDano({
     base: area.dano.total,
     metade: passou && !alvo.fraco,
-    protecao: area.protecao ? (p.protecao ?? 0) : 0,
+    // A Armadura de sangue soma a qualquer proteção; o Desacelerar impacto é só contra golpes e tiros.
+    protecao: area.protecao
+      ? (p.protecao ?? 0) + protecaoDosRituais(combate.rituaisAtivos, p.id, { golpe: false })
+      : 0,
     fracoAoElemento: alvo.fraco && !passou,
   });
+  // Inabalável (Intuitivo 3): o dano de rituais cai 2, depois de tudo.
+  return danoDoInabalavel(dano, area.paranormal === true && p.inabalavel === true);
 }
 
 /**
@@ -95,67 +106,122 @@ function aplicarNoAlvo(
   return { area: trocarAlvo(area, { ...alvo, aplicado: { ajusteId } }), eventos };
 }
 
+/** O que abre uma área: a declaração do mestre, ou um ritual com resistência. */
+export interface PedidoDeArea {
+  nome: string;
+  moldeId?: string | undefined;
+  alvos: readonly { participanteId: string; fraco?: boolean | undefined }[];
+  periciaId: EfeitoEmArea['periciaId'];
+  dt: number;
+  sucesso: EfeitoEmArea['sucesso'];
+  protecao: boolean;
+  dano?: string | undefined;
+  condicaoNaFalha?: string | undefined;
+  aviso?: string | undefined;
+  /** O elemento do dano (o do ritual): quem tem afinidade vencida por ele é fraco (Cap. 6). */
+  elemento?: ElementoOp2 | undefined;
+  /** Dano de ritual: o Inabalável sofre 2 a menos. */
+  paranormal?: boolean | undefined;
+}
+
+/**
+ * Abre a área no combate, sem conferir quem manda: confere os alvos, rola o dano (à vista de
+ * todos) e, sem teste, já dá o dano cheio a todos (no automático, aplicado na hora).
+ */
+export function abrirArea(ctx: Contexto, pedido: PedidoDeArea): EventoDaMesaSemSeq[] {
+  const combate = exigirCombateAtivo(ctx);
+  exigirAutomacao(combate);
+  if (combate.area) throw new Recusa('Já há uma área em andamento: encerre-a antes.');
+  if (pedido.moldeId && !ctx.estado.moldes?.some((m) => m.id === pedido.moldeId)) {
+    throw new Recusa('Esse molde não está mais no mapa.');
+  }
+  const ids = new Set<string>();
+  for (const a of pedido.alvos) {
+    participante(combate, a.participanteId);
+    if (ids.has(a.participanteId)) throw new Recusa('Um alvo apareceu duas vezes.');
+    ids.add(a.participanteId);
+  }
+
+  const eventos: EventoDaMesaSemSeq[] = [];
+  let dano: EfeitoEmArea['dano'] = null;
+  if (pedido.dano) {
+    let rolagem;
+    try {
+      rolagem = rolarExpressao(pedido.dano, ctx.sorteio);
+    } catch (erro) {
+      if (erro instanceof ErroDeRegra) throw new Recusa(erro.message);
+      throw erro;
+    }
+    dano = { expressao: rolagem.expressao, total: rolagem.total };
+    // O dano vai ao registro como uma rolagem da mesa, à vista de todos.
+    eventos.push({
+      type: 'dice.rolled',
+      autorId: ctx.quem.id,
+      expressao: rolagem.expressao,
+      dados: rolagem.dados,
+      total: rolagem.total,
+      secreta: false,
+    });
+  }
+
+  let area: EfeitoEmArea = {
+    id: novoId('are'),
+    nome: pedido.nome,
+    moldeId: pedido.moldeId ?? null,
+    periciaId: pedido.periciaId,
+    dt: pedido.dt,
+    sucesso: pedido.sucesso,
+    protecao: pedido.protecao,
+    dano,
+    alvos: pedido.alvos.map((a) => ({
+      participanteId: a.participanteId,
+      fraco:
+        (a.fraco ?? false) ||
+        fracoPelaAfinidade(
+          comVidaDaFicha(ctx, participante(combate, a.participanteId)).afinidade,
+          pedido.elemento,
+        ),
+    })),
+    ...(pedido.condicaoNaFalha && { condicaoNaFalha: pedido.condicaoNaFalha }),
+    ...(pedido.aviso && { aviso: pedido.aviso }),
+    ...(pedido.paranormal && { paranormal: true as const }),
+  };
+  // Sem teste, todos sofrem o dano cheio desde já.
+  if (pedido.periciaId === null) {
+    area = {
+      ...area,
+      alvos: area.alvos.map((a) => ({ ...a, dano: danoDoAlvo(ctx, combate, area, a, false) })),
+    };
+  }
+  eventos.unshift(gravarArea(ctx, area));
+  if (pedido.periciaId === null && combate.modoAutomacao === 'automatico') {
+    eventos.push(...aplicarTodos(ctx, area));
+  }
+  return eventos;
+}
+
+/** Quem falhou na resistência fica com a condição da área (com a automação ligada). */
+function condicaoDeQuemFalhou(
+  ctx: Contexto,
+  area: EfeitoEmArea,
+  participanteId: string,
+): EventoDaMesaSemSeq[] {
+  const combate = exigirCombateAtivo(ctx);
+  const condicao = area.condicaoNaFalha;
+  if (!condicao || !automacaoLigada(combate)) return [];
+  ctx.estado.combate = {
+    ...combate,
+    participantes: combate.participantes.map((p) =>
+      p.id === participanteId ? comCondicao(p, condicao, combate.rodada) : p,
+    ),
+  };
+  return [{ type: 'combat.updated', combate: ctx.estado.combate }];
+}
+
 export const tratadoresDeArea: Tratadores = {
   'combat.areaDeclare'(ctx, cmd) {
     exigirMestre(ctx);
-    const combate = exigirCombateAtivo(ctx);
-    exigirAutomacao(combate);
-    if (combate.area) throw new Recusa('Já há uma área em andamento: encerre-a antes.');
-    if (cmd.moldeId && !ctx.estado.moldes?.some((m) => m.id === cmd.moldeId)) {
-      throw new Recusa('Esse molde não está mais no mapa.');
-    }
-    const ids = new Set<string>();
-    for (const a of cmd.alvos) {
-      participante(combate, a.participanteId);
-      if (ids.has(a.participanteId)) throw new Recusa('Um alvo apareceu duas vezes.');
-      ids.add(a.participanteId);
-    }
-
-    const eventos: EventoDaMesaSemSeq[] = [];
-    let dano: EfeitoEmArea['dano'] = null;
-    if (cmd.dano) {
-      let rolagem;
-      try {
-        rolagem = rolarExpressao(cmd.dano, ctx.sorteio);
-      } catch (erro) {
-        if (erro instanceof ErroDeRegra) throw new Recusa(erro.message);
-        throw erro;
-      }
-      dano = { expressao: rolagem.expressao, total: rolagem.total };
-      // O dano vai ao registro como uma rolagem da mesa, à vista de todos.
-      eventos.push({
-        type: 'dice.rolled',
-        autorId: ctx.quem.id,
-        expressao: rolagem.expressao,
-        dados: rolagem.dados,
-        total: rolagem.total,
-        secreta: false,
-      });
-    }
-
-    let area: EfeitoEmArea = {
-      id: novoId('are'),
-      nome: cmd.nome,
-      moldeId: cmd.moldeId ?? null,
-      periciaId: cmd.periciaId,
-      dt: cmd.dt,
-      sucesso: cmd.sucesso,
-      protecao: cmd.protecao,
-      dano,
-      alvos: cmd.alvos.map((a) => ({ participanteId: a.participanteId, fraco: a.fraco ?? false })),
-    };
-    // Sem teste, todos sofrem o dano cheio desde já.
-    if (cmd.periciaId === null) {
-      area = {
-        ...area,
-        alvos: area.alvos.map((a) => ({ ...a, dano: danoDoAlvo(ctx, combate, area, a, false) })),
-      };
-    }
-    eventos.unshift(gravarArea(ctx, area));
-    if (cmd.periciaId === null && combate.modoAutomacao === 'automatico') {
-      eventos.push(...aplicarTodos(ctx, area));
-    }
-    return eventos;
+    return abrirArea(ctx, cmd);
   },
 
   'combat.areaResist'(ctx, cmd) {
@@ -195,6 +261,7 @@ export const tratadoresDeArea: Tratadores = {
     };
     let nova = trocarAlvo(area, resolvido);
     eventos.unshift(gravarArea(ctx, nova));
+    if (!resistencia.passou) eventos.push(...condicaoDeQuemFalhou(ctx, nova, alvo.participanteId));
     if (atual.modoAutomacao === 'automatico') {
       const aplicado = aplicarNoAlvo(ctx, nova, resolvido);
       nova = aplicado.area;

@@ -27,6 +27,8 @@ import {
   type PropriedadeDeArma,
   type RecargaDoItem,
   type TipoDeAcaoDoItem,
+  ELEMENTOS_DOS_COMPONENTES,
+  type ElementoDosComponentes,
 } from '@membrana/shared';
 import { Button, Checkbox, Field, Icon, Input, Select, Textarea } from '../ui/index.ts';
 import './itens.css';
@@ -977,6 +979,23 @@ export function EditorDaEstrutura({
           aoMudar({ ...valor, vestido: e.target.checked });
         }}
       />
+      {/* Kit de componentes (Cap. 6): sem o kit do elemento, o ritual custa +1 PD. */}
+      <Field label="Kit de componentes" error={erros['componentes']}>
+        <Select
+          value={valor.componentes ?? ''}
+          onChange={(e) => {
+            const elemento = e.target.value as ElementoDosComponentes | '';
+            aoMudar(elemento ? { ...valor, componentes: elemento } : sem(valor, 'componentes'));
+          }}
+        >
+          <option value="">Não é kit de componentes</option>
+          {ELEMENTOS_DOS_COMPONENTES.map((id) => (
+            <option key={id} value={id}>
+              Kit de {ELEMENTOS_OP2.find((e) => e.id === id)?.nome ?? id}
+            </option>
+          ))}
+        </Select>
+      </Field>
       <details className="item-estrutura" open={total > 0 || temErro}>
         <summary className="lab">
           Ações, cargas e efeitos{total > 0 && ` (${String(total)})`}

@@ -69,6 +69,30 @@ export interface AjusteDaVida<T extends VidaNoCombate> {
 /** Perturbado: PD abaixo da metade do máximo (Cap. 4, p. 31). */
 export const estaPerturbado = (pd: number, pdMax: number): boolean => pd < pdMax / 2;
 
+/** Sobrecarga (Esgotamento mental 10, Cap. 4): habilidades e rituais custam +1 PD. */
+export const ESGOTAMENTO_DA_SOBRECARGA = 10;
+
+/** O que a ficha guarda do Esgotamento mental: o d12 rolado e os PD. */
+interface EsgotamentoDaFicha {
+  esgotamento: number | null;
+  pd: number;
+  pdMax: number;
+}
+
+/**
+ * O Esgotamento mental que vale agora: o d12 guardado, enquanto o PD estiver abaixo da metade
+ * ("O efeito vale até os PD voltarem acima da metade", Cap. 4); nulo sem ele.
+ */
+export function esgotamentoAtivo(ficha: EsgotamentoDaFicha) {
+  if (ficha.esgotamento === null || !estaPerturbado(ficha.pd, ficha.pdMax)) return null;
+  return TABELA_ESGOTAMENTO_MENTAL_OP2.find((e) => e.d12 === ficha.esgotamento) ?? null;
+}
+
+/** Com Sobrecarga, o que custa PD custa +1. */
+export function comSobrecarga(ficha: EsgotamentoDaFicha, pd: number): number {
+  return pd > 0 && esgotamentoAtivo(ficha)?.d12 === ESGOTAMENTO_DA_SOBRECARGA ? pd + 1 : pd;
+}
+
 const com = (lista: string[], id: string) => (lista.includes(id) ? lista : [...lista, id]);
 const sem = (lista: string[], id: string) => lista.filter((c) => c !== id);
 

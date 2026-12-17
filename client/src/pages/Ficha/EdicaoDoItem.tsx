@@ -1,12 +1,14 @@
 // Edição de um item da ficha (issue 239): nome, categoria, espaços, descrição, se está equipado e a
 // estrutura (ações, cargas, passivo e maldição). Confere com o schema antes de devolver o item, e
 // mostra o erro no campo certo; os dados que vieram do Escudo seguem junto, sem mudar. Só 4 itens
-// vestidos ficam equipados ao mesmo tempo (Cap. 3).
+// vestidos ficam equipados ao mesmo tempo (Cap. 3). Do item amaldiçoado, só quem se liga a ele
+// recebe o benefício, e ninguém se liga a mais itens que NEX + 1 (Cap. 6).
 import { useState, type SyntheticEvent } from 'react';
 import {
   esquemaItemDaFicha,
   estruturaDoItem,
   itemVestido,
+  limiteDeItensLigados,
   MAX_VESTIDOS,
   type ItemDaFicha,
 } from '@membrana/shared';
@@ -17,12 +19,18 @@ import { Button, Checkbox, Field, Input, Modal, Textarea } from '../../ui/index.
 export function EdicaoDoItem({
   item,
   vestidosDosOutros = 0,
+  nex = 0,
+  ligadosDosOutros = 0,
   aoSalvar,
   aoFechar,
 }: {
   item: ItemDaFicha;
   /** Quantos outros itens da ficha estão vestidos e equipados. */
   vestidosDosOutros?: number;
+  /** O NEX da ficha: o limite de itens amaldiçoados ligados é NEX + 1. */
+  nex?: number;
+  /** Quantos outros itens amaldiçoados da ficha estão ligados. */
+  ligadosDosOutros?: number;
   aoSalvar: (item: ItemDaFicha) => void;
   aoFechar: () => void;
 }) {
@@ -31,6 +39,7 @@ export function EdicaoDoItem({
   const [espacos, setEspacos] = useState(String(item.espacos));
   const [descricao, setDescricao] = useState(item.descricao);
   const [equipado, setEquipado] = useState(item.equipado === true);
+  const [ligado, setLigado] = useState(item.ligado === true);
   const [estrutura, setEstrutura] = useState(estruturaDoItem(item));
   const [erros, setErros] = useState<Record<string, string>>({});
 
@@ -44,6 +53,7 @@ export function EdicaoDoItem({
       ...(categoria.trim() && { categoria }),
       ...(item.dados && { dados: item.dados }),
       ...(equipado && { equipado: true }),
+      ...(ligado && estrutura.maldicao && { ligado: true }),
       ...estruturaLimpa(estrutura),
     });
     if (!lido.success) {
@@ -53,6 +63,13 @@ export function EdicaoDoItem({
     if (lido.data.equipado && itemVestido(lido.data) && vestidosDosOutros >= MAX_VESTIDOS) {
       setErros({
         equipado: `Você já veste ${String(MAX_VESTIDOS)} itens: tire um antes de vestir este.`,
+      });
+      return;
+    }
+    const limite = limiteDeItensLigados(nex);
+    if (lido.data.ligado && ligadosDosOutros >= limite) {
+      setErros({
+        ligado: `Com NEX ${String(nex)}, você se liga a no máximo ${String(limite)} itens amaldiçoados.`,
       });
       return;
     }
@@ -119,6 +136,26 @@ export function EdicaoDoItem({
           </span>
         )}
         <EditorDaEstrutura valor={estrutura} erros={erros} aoMudar={setEstrutura} />
+        {estrutura.maldicao && (
+          <>
+            <Checkbox
+              label="Ligado (carregou por uma cena inteira e aceitou o item)"
+              checked={ligado}
+              onChange={(e) => {
+                setLigado(e.target.checked);
+              }}
+            />
+            <span className="small muted">
+              Sem a ligação, o item amaldiçoado não dá o benefício. Com NEX {nex}, até{' '}
+              {limiteDeItensLigados(nex)} itens ligados.
+            </span>
+            {erros['ligado'] && (
+              <span className="ferr" role="alert">
+                {erros['ligado']}
+              </span>
+            )}
+          </>
+        )}
         <div className="row end" style={{ gap: 6 }}>
           <Button size="sm" variant="ghost" onClick={aoFechar}>
             Cancelar

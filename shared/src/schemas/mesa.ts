@@ -21,6 +21,8 @@ import type {
 } from '../regras/op2/condicoes-no-combate.ts';
 import type { TipoDeAcaoDoItem } from './itens.ts';
 import type { Dado } from '../regras/dados.ts';
+import type { ElementoOp2 } from '../regras/op2/paranormal.ts';
+import type { FimDoRitual } from '../regras/op2/rituais-ativos.ts';
 import type {
   ArmaOp2,
   BonusDoGolpe,
@@ -812,17 +814,87 @@ const combatAttackDeclare = comando('combat.attackDeclare', {
 const combatAttackReact = comando('combat.attackReact', {
   ataqueId: id,
   reacao: z.enum(['esquivar', 'revidar', 'bloquear', 'nenhuma']),
+  /** Pele de cicatriz (Sangue I, Cap. 6): a reação vira +2 de proteção, por 1 PD. Só com 'nenhuma'. */
+  peleDeCicatriz: z.boolean().optional(),
   ...gastosDaRolagem,
 });
+/** Quantos aliados a Transfusão vital cura de uma vez. */
+export const ALIADOS_DA_TRANSFUSAO = 10;
 /**
- * Conjurar um ritual que o personagem conhece (#236): paga o PD (com o kit de componentes, ou +1)
- * e, no combate, gasta a ação importante. O efeito o mestre narra.
+ * Conjurar um ritual que o personagem conhece (#236, Cap. 6 "Conjurar"): paga o PD (com o kit de
+ * componentes, ou +1) e, no combate, gasta a ação importante. O ritual com resistência pede o teste
+ * de Emoção + Ocultismo (o total é a DT); no combate, os alvos que quem conjura escolheu resistem
+ * num efeito em área. A cura sai na hora. O resto o mestre narra.
  */
 const ritualCast = comando('ritual.cast', {
   ritualId: z.string().trim().min(1).max(60),
   personagemId: id.optional(),
   /** A forma ampliada: paga o custo extra, se o NEX alcançar. */
   ampliado: z.boolean().optional(),
+  /** Ampliar ritual (Conduíte 1): +2 PD, o número de alvos dobra. */
+  ampliarConduite: z.boolean().optional(),
+  /** Acelerar ritual (Conduíte 2): +3 PD, conjura como ação menor, uma vez por rodada. */
+  acelerar: z.boolean().optional(),
+  /** Poder do flagelo (Flagelador 1): paga o custo com PV, 2 PV por PD. */
+  pagarComPv: z.boolean().optional(),
+  /** O teste do ritual (Emoção + Ocultismo), do modal de rolagem. */
+  dados: esquemaDadosInformados.optional(),
+  /** Ritual de Medo: a Disciplina DT 10 de depois de conjurar (Cap. 6). */
+  disciplina: esquemaDadosInformados.optional(),
+  /** No combate: os alvos do ritual, com quem é fraco ao elemento dele. */
+  alvos: z
+    .array(z.object({ participanteId: id, fraco: z.boolean().optional() }).strict())
+    .max(ALVOS_DA_AREA, { error: `No máximo ${String(ALVOS_DA_AREA)} alvos.` })
+    .optional(),
+  /** Ritual de arma (Arma atroz, Amaldiçoar arma e tecnologia): o nome da arma do alvo. */
+  arma: z.string().trim().min(1).max(80).optional(),
+  /** Amaldiçoar arma: o elemento escolhido ao aprender. */
+  elemento: z.enum(['sangue', 'morte', 'conhecimento', 'energia']).optional(),
+  /** Transfusão vital: quanto cada aliado recupera; a soma sai do PV de quem conjura. */
+  transfusao: z
+    .array(z.object({ participanteId: id, pv: z.int().min(1).max(15) }).strict())
+    .max(ALIADOS_DA_TRANSFUSAO)
+    .optional(),
+  /** Dissipar ritual no combate: os rituais ativos que ele tenta encerrar (ampliado, vários). */
+  dissipar: z
+    .array(id)
+    .min(1)
+    .max(ALVOS_DA_AREA, { error: `No máximo ${String(ALVOS_DA_AREA)} rituais.` })
+    .optional(),
+});
+/** Sustentar um ritual ativo (Cap. 6): a ação menor da rodada, na vez de quem conjurou. */
+const ritualSustain = comando('ritual.sustain', { ativoId: id });
+/** Encerrar um ritual ativo: quem conjurou, ou o mestre. */
+const ritualEnd = comando('ritual.end', { ativoId: id });
+/**
+ * A Disciplina de quem sofreu dano sustentando um ritual (DT 7 + metade do dano): com os dados do
+ * modal, ou, sem eles, o mestre diz se passou (rolado na mão).
+ */
+const ritualConcentrate = comando('ritual.concentrate', {
+  pedidoId: id,
+  dados: esquemaDadosInformados.optional(),
+  passou: z.boolean().optional(),
+});
+/**
+ * Usar um poder paranormal (Cap. 6) pela mesa: paga o custo e aplica o que for regra. Pele de
+ * cicatriz e Toque do tempo vão pelo ataque.
+ */
+const powerUse = comando('power.use', {
+  poderId: z.string().trim().min(1).max(40),
+  personagemId: id.optional(),
+  /** No combate: os alvos (Faísca: um; Descarga: quem está na área). */
+  alvos: z
+    .array(id)
+    .max(ALVOS_DA_AREA, { error: `No máximo ${String(ALVOS_DA_AREA)} alvos.` })
+    .optional(),
+});
+/** O que sai errado na falha crítica do teste do ritual (Cap. 6): o mestre escolhe. */
+export const ESCOLHAS_DO_RITUAL_ERRADO = ['aliado', 'mental', 'outro-lado'] as const;
+export type EscolhaDoRitualErrado = (typeof ESCOLHAS_DO_RITUAL_ERRADO)[number];
+const ritualMishap = comando('ritual.mishap', {
+  escolha: z.enum(ESCOLHAS_DO_RITUAL_ERRADO),
+  /** Atinge um aliado: qual. */
+  aliadoId: id.optional(),
 });
 const combatAttackApply = comando('combat.attackApply', {
   ataqueId: id,
@@ -1000,6 +1072,11 @@ export const esquemaComando = z.discriminatedUnion(
     combatOngoingApply,
     combatOngoingDismiss,
     ritualCast,
+    ritualMishap,
+    ritualSustain,
+    ritualEnd,
+    ritualConcentrate,
+    powerUse,
     boardPing,
     groupRequestTest,
     groupAdjustPd,
@@ -1345,8 +1422,19 @@ export interface ParticipanteDoCombate {
   ficha?: FichaDeAmeaca | undefined;
   /** Personagem: as armas que a ficha carrega (0 = desarmado). Só o mestre e o dono. */
   armas?: ArmaOp2[];
+  /**
+   * Personagem: o nome e o alcance de cada arma, para quem conjura um ritual de arma nele (Cap. 6).
+   * Só na visão do jogador, no lugar das armas dos outros.
+   */
+  armasAVista?: Pick<ArmaOp2, 'nome' | 'alcance'>[];
   /** Personagem: carrega escudo (Bloquear; 1 de proteção passiva). */
   escudo?: boolean;
+  /** A afinidade do personagem (Cap. 6), lida da ficha: a fraqueza e a hesitação. Só o mestre. */
+  afinidade?: ElementoOp2 | undefined;
+  /** Inabalável (Intuitivo 3, Cap. 5): o dano mental e o de rituais caem 2. */
+  inabalavel?: boolean | undefined;
+  /** Fúria rubra (Cap. 6): até o fim do combate, +d6 de dano nos ataques e sem esquivar. */
+  furiaRubra?: true;
   /** Personagem Policial: Patrulha, tiros contra ele precisam de DT 8 (Cap. 1). Todos veem. */
   patrulha?: boolean | undefined;
   /** Personagem empunhando arma Pesada: −1 passo na esquiva (Cap. 3). Só o mestre e o dono. */
@@ -1363,6 +1451,8 @@ export interface ParticipanteDoCombate {
 /** Um ataque em andamento (#235): esperando a reação, ou resolvido esperando o mestre aplicar. */
 export interface AtaqueNoCombate {
   id: string;
+  /** O alvo usou Pele de cicatriz na reação: +2 de proteção contra este golpe. */
+  peleDeCicatriz?: true;
   atacanteId: string;
   alvoId: string;
   arma: ArmaOp2;
@@ -1395,6 +1485,8 @@ export interface AtaqueNoCombate {
    * letal e o +1 da Mira de elite. Só o servidor e o mestre veem, como os dados.
    */
   bonusDoGolpe?: BonusDoGolpe[];
+  /** Arma atroz (Cap. 6): o sucesso crítico com a arma deixa o alvo Sangrando. */
+  sangraNoCritico?: true;
   fase: 'reacao' | 'resolvido';
   /** Na fase `resolvido`: o que saiu, esperando "Aplicar". */
   resolucao?: ResolucaoNoCombate;
@@ -1416,6 +1508,8 @@ export interface ResolucaoNoCombate {
   execucao?: boolean;
   /** O dano no alvo é não letal (só derrubar): a 0 PV, Inconsciente em vez de morrer. */
   naoLetal?: boolean;
+  /** Arma atroz (Cap. 6): o sucesso crítico deixou quem sofre Sangrando. */
+  sangrando?: boolean;
 }
 
 /** Um alvo do efeito em área (issue 238). */
@@ -1451,6 +1545,64 @@ export interface EfeitoEmArea {
   /** O dano rolado na declaração; nulo quando a área não causa dano. */
   dano: { expressao: string; total: number } | null;
   alvos: AlvoDaArea[];
+  /** A condição de quem falha na resistência (o ritual: Eletrocussão deixa Exposto). */
+  condicaoNaFalha?: string;
+  /** O que o app não faz sozinho e a mesa precisa saber (o toque da Decadência). */
+  aviso?: string;
+  /** Dano de ritual: quem é Inabalável (Intuitivo 3, Cap. 5) sofre 2 a menos. */
+  paranormal?: true;
+}
+
+/**
+ * A falha crítica no teste do ritual, esperando o mestre escolher o que sai errado (Cap. 6): atinge
+ * um aliado, d6 de dano mental em quem conjurou, ou chama a atenção de algo do Outro Lado.
+ */
+export interface RitualErrado {
+  participanteId: string;
+  personagemId: string;
+  ritualId: string;
+  ritualNome: string;
+  ampliado: boolean;
+  /** O total do teste: a DT de quem resistir, se o ritual atingir um aliado. */
+  total: number;
+}
+
+/** Um ritual de cena ou sustentado em andamento no combate (Cap. 6, "Duração e sustentação"). */
+export interface RitualAtivo {
+  id: string;
+  ritualId: string;
+  ritualNome: string;
+  /** Quem conjurou. */
+  participanteId: string;
+  personagemId: string;
+  nome: string;
+  duracao: 'cena' | 'sustentada';
+  /** "máx. 3 rodadas". */
+  maxRodadas?: number;
+  desdeRodada: number;
+  /** A última rodada em que foi mantido; a do conjurar conta. */
+  sustentadoNaRodada: number;
+  /** O total do teste do ritual, contra o qual se dissipa; nulo se não houve teste (DT 10). */
+  total: number | null;
+  critico?: true;
+  /** Quem o ritual atingiu, para a lista. */
+  alvos?: string[];
+  /** Ritual de bônus (Cap. 6): em quem foi (o dono da arma); sem o campo, em quem conjurou. */
+  alvoId?: string;
+  /** Ritual de arma: o nome da arma. */
+  arma?: string;
+  /** Amaldiçoar arma: o elemento escolhido. */
+  elemento?: ElementoOp2;
+  ampliado?: true;
+}
+
+/** A Disciplina devida por quem sofreu dano sustentando um ritual: DT 7 + metade do dano. */
+export interface PedidoDeSustentacao {
+  id: string;
+  participanteId: string;
+  nome: string;
+  dano: number;
+  dt: number;
 }
 
 /** Um ajuste de PV/PD que ainda pode ser desfeito: guarda como o participante estava. */
@@ -1488,6 +1640,12 @@ export interface EstadoDoCombate {
   ataque?: AtaqueNoCombate | null;
   /** O efeito em área em andamento (issue 238): um por vez. */
   area?: EfeitoEmArea | null;
+  /** A falha crítica de um ritual, esperando o mestre escolher. Só o mestre recebe. */
+  ritualErrado?: RitualErrado | null;
+  /** Os rituais de cena e sustentados em andamento (Cap. 6); acabam com o combate. */
+  rituaisAtivos?: RitualAtivo[];
+  /** Quem sofreu dano sustentando um ritual e deve a Disciplina (Cap. 6). */
+  sustentacao?: PedidoDeSustentacao[];
   /** O desfecho do último ataque, para o cartão do resultado; sai quando outro é declarado. */
   ultimoAtaque?: UltimoAtaque | null;
   /**
@@ -1586,6 +1744,8 @@ export interface TurnoNoCombate {
   destrancar?: number;
   /** Mirou neste turno (Cap. 3, "Mira"): não se move mais até o fim dele. */
   mirou?: boolean;
+  /** Acelerou um ritual neste turno (Conduíte, Cap. 5): uma vez por rodada. */
+  ritualAcelerado?: boolean;
 }
 
 /** Um turno que acabou de começar: nada gasto. */
@@ -2023,6 +2183,8 @@ export type EventoDaMesaSemSeq =
       dano: number;
       automatico?: boolean;
       execucao?: boolean;
+      /** Arma atroz (Cap. 6): o crítico deixou quem sofre Sangrando. */
+      sangrando?: boolean;
       aplicado: boolean;
     }
   | {
@@ -2044,8 +2206,67 @@ export type EventoDaMesaSemSeq =
       ritualNome: string;
       /** O PD pago. */
       custo: number;
+      /** Poder do flagelo: o PV pago no lugar do PD. */
+      custoPv?: number;
+      /** Acelerar ritual: saiu como ação menor. */
+      acelerado?: true;
       ampliado: boolean;
       semKit: boolean;
+      autorId: string;
+      em: string;
+      /** O que o ritual faz, do livro: vai no aviso de quem conjurou e no registro. */
+      efeito?: string;
+      /**
+       * O teste do ritual (Emoção + Ocultismo), quando ele pede resistência. A DT e o veredito são
+       * do mestre: o jogador recebe só o total.
+       */
+      teste?: { total: number; dt?: number; critico?: boolean; falhaCritica?: boolean };
+      /** Os nomes de quem o ritual atingiu (resiste na área) ou curou. */
+      alvos?: string[];
+      /** A cura que saiu (Cicatrização, Transfusão vital). */
+      cura?: number;
+      /** Pagou +1 PD pela Sobrecarga (Esgotamento mental 10). */
+      sobrecarga?: true;
+      /** Ritual de Medo: a Disciplina DT 10 e o dano mental de quem falhou. */
+      medo?: { total: number; passou: boolean; dano?: number };
+      /** Dissipar ritual: os rituais ativos que encerrou e os que resistiram. */
+      dissipar?: { ritualNome: string; dissipado: boolean }[];
+    }
+  /** Um ritual ativo acabou (Cap. 6): sem sustentar, no máximo de rodadas, por dano, dissipado. */
+  | {
+      type: 'ritual.ended';
+      ritualNome: string;
+      personagemNome: string;
+      motivo: FimDoRitual;
+      em: string;
+    }
+  /** O mestre escolheu o que saiu errado na falha crítica de um ritual (Cap. 6). */
+  | {
+      type: 'ritual.mishap';
+      personagemNome: string;
+      ritualNome: string;
+      escolha: EscolhaDoRitualErrado;
+      /** "O ritual atinge Bia.", "Davi sofre 4 de dano mental." */
+      texto: string;
+      autorId: string;
+      em: string;
+    }
+  /** Alguém usou um poder paranormal (Cap. 6): vai a todos e ao registro. */
+  | {
+      type: 'power.used';
+      personagemId: string;
+      personagemNome: string;
+      poderId: string;
+      poderNome: string;
+      /** O PD e o PV pagos. */
+      pd: number;
+      pv: number;
+      /** O efeito, do livro. */
+      efeito: string;
+      /** Os nomes de quem o poder atingiu. */
+      alvos?: string[];
+      /** O que o mestre aplica à mão (o app não automatiza). */
+      aviso?: string;
       autorId: string;
       em: string;
     }

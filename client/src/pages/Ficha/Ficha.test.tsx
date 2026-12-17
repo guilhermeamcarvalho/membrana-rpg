@@ -45,8 +45,34 @@ describe('Ficha em branco', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Nível').value).toBe('3');
     expect(dadoDe('Físico')).toBe('d4');
     expect(dadoDe('Luta')).toBe('d4');
-    expect(screen.getByLabelText<HTMLInputElement>('PV máximo').value).toBe('14');
+    // Físico d4: PV 12 e PD 16 no nível 1; os +2 dos níveis 2 e 3 vão para o PD até a escolha.
+    expect(screen.getByLabelText<HTMLInputElement>('PV máximo').value).toBe('12');
+    expect(screen.getByLabelText<HTMLInputElement>('PD máximo').value).toBe('20');
     expect(screen.getByText('O Sinal de Santa Ermida')).toBeDefined();
+  });
+
+  it('os +2 de cada nível vão para o PV ou o PD, à escolha, e o recalcular usa a escolha', async () => {
+    servidor({
+      'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe({ nivelInicial: 3 }) }),
+    });
+    abrir('/personagens/novo/ficha?caso=cmp_1');
+    await screen.findByText('Ficha em branco');
+
+    fireEvent.change(screen.getByLabelText('Níveis com +2 em PV'), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Recalcular pelos atributos' }));
+    expect(screen.getByLabelText<HTMLInputElement>('PV máximo').value).toBe('16');
+    expect(screen.getByLabelText<HTMLInputElement>('PD máximo').value).toBe('16');
+
+    // Escolha a mais que os níveis é erro no campo.
+    fireEvent.change(screen.getByLabelText('Níveis com +2 em PV'), { target: { value: '3' } });
+    expect(
+      await screen.findByText('Os níveis com +2 em PV não podem passar dos níveis acima do 1.'),
+    ).toBeDefined();
+    fireEvent.change(screen.getByLabelText('Nível'), { target: { value: '1' } });
+    // Baixou o nível com escolha feita: o campo fica, com o erro, até voltar a 0.
+    expect(screen.getByLabelText('Níveis com +2 em PV')).toBeDefined();
+    fireEvent.change(screen.getByLabelText('Níveis com +2 em PV'), { target: { value: '0' } });
+    expect(screen.queryByLabelText('Níveis com +2 em PV')).toBeNull();
   });
 
   it('avisos RF-09 iguais aos da criação, sem bloquear', async () => {
@@ -307,5 +333,201 @@ describe('funções da edição', () => {
     const f = { ...paraForm(fichaDoDavi()), pvMax: '', idade: '' };
     expect(errosDaFicha(f)).toHaveProperty('pvMax');
     expect(daForm(f).idade).toBeNull();
+  });
+});
+
+describe('Esgotamento mental na ficha (Cap. 4)', () => {
+  it('com o PD abaixo da metade, a ficha mostra o d12 que vale; acima, nada', async () => {
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, {
+        personagem: personagem({}, { pd: 4, pdMax: 13, esgotamento: 10 }),
+      }),
+      'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe() }),
+    });
+    abrir('/personagens/chr_davi/ficha');
+    expect(await screen.findByText('Sobrecarga')).toBeDefined();
+    expect(screen.getByText(/Vale até o PD voltar à metade/)).toBeDefined();
+    cleanup();
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, {
+        personagem: personagem({}, { pd: 10, pdMax: 13, esgotamento: 10 }),
+      }),
+      'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe() }),
+    });
+    abrir('/personagens/chr_davi/ficha');
+    await screen.findByRole('button', { name: 'Editar ficha' });
+    expect(screen.queryByText(/Esgotamento mental \(d12/)).toBeNull();
+  });
+});
+
+describe('Afinidade (Cap. 6)', () => {
+  const ficaComAfinidade = (davi = personagem()) =>
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, { personagem: davi }),
+      'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe() }),
+      'PUT /api/personagens/chr_davi': (c: Chamada) =>
+        json(200, {
+          personagem: {
+            ...davi,
+            ficha: (c.corpo as { ficha: FichaOp2 }).ficha,
+            atualizadoEm: '2026-11-24T12:00:00.000Z',
+          },
+        }),
+    });
+
+  it('só com NEX 3; escolhida, aparece no topo e o cartão arma +1 passo em Ocultismo', async () => {
+    const chamadas = ficaComAfinidade();
+    abrir('/personagens/chr_davi/ficha');
+    await editarDavi();
+    const afinidade = screen.getByLabelText<HTMLSelectElement>('Afinidade');
+    expect(afinidade.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('NEX'), { target: { value: '3' } });
+    expect(afinidade.disabled).toBe(false);
+    fireEvent.change(afinidade, { target: { value: 'sangue' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar ficha' }));
+    await waitFor(() => {
+      expect(chamadas.find((c) => c.metodo === 'PUT')?.corpo).toMatchObject({
+        ficha: { nex: 3, afinidade: 'sangue' },
+      });
+    });
+    expect(await screen.findByText('Afinidade: Sangue')).toBeDefined();
+    const cartao = screen.getByLabelText('Afinidade');
+    expect(within(cartao).getByText(/Rituais de Morte: \+1 PD/)).toBeDefined();
+    const armar = within(cartao).getByRole('button', {
+      name: '+1 passo em Ocultismo sobre Sangue',
+    });
+    fireEvent.click(armar);
+    expect(armar.getAttribute('aria-pressed')).toBe('true');
+    expect(armar.textContent).toContain('Afinidade no próximo Ocultismo');
+  });
+
+  it('permanente: o jogador não troca; o mestre troca', async () => {
+    const comAfinidade = personagem({}, { nex: 3, afinidade: 'morte' });
+    ficaComAfinidade(comAfinidade);
+    abrir('/personagens/chr_davi/ficha');
+    await editarDavi();
+    expect(screen.getByLabelText<HTMLSelectElement>('Afinidade').disabled).toBe(true);
+    expect(screen.getByText('Permanente (Cap. 6): só o mestre do caso troca.')).toBeDefined();
+    cleanup();
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, { personagem: comAfinidade }),
+      'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe({ papel: 'mestre' }) }),
+    });
+    abrir('/personagens/chr_davi/ficha');
+    await editarDavi();
+    expect(screen.getByLabelText<HTMLSelectElement>('Afinidade').disabled).toBe(false);
+  });
+});
+
+describe('Caminho paranormal (Cap. 5)', () => {
+  it('só com NEX 2; os passos seguem o NEX, e o cartão mostra cada passo e arma a Mente sã', async () => {
+    const davi = personagem();
+    const chamadas = servidor({
+      'GET /api/personagens/chr_davi': json(200, { personagem: davi }),
+      'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe() }),
+      'PUT /api/personagens/chr_davi': (c: Chamada) =>
+        json(200, {
+          personagem: {
+            ...davi,
+            ficha: (c.corpo as { ficha: FichaOp2 }).ficha,
+            atualizadoEm: '2026-11-24T12:00:00.000Z',
+          },
+        }),
+    });
+    abrir('/personagens/chr_davi/ficha');
+    await editarDavi();
+    const caminho = screen.getByLabelText<HTMLSelectElement>('Caminho paranormal');
+    expect(caminho.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('NEX'), { target: { value: '2' } });
+    fireEvent.change(caminho, { target: { value: 'intuitivo' } });
+    fireEvent.change(screen.getByLabelText('Passos do caminho paranormal'), {
+      target: { value: '2' },
+    });
+    expect(screen.getByText('O 2º passo do caminho paranormal exige NEX 4.')).toBeDefined();
+    fireEvent.change(screen.getByLabelText('Passos do caminho paranormal'), {
+      target: { value: '1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar ficha' }));
+    await waitFor(() => {
+      expect(chamadas.find((c) => c.metodo === 'PUT')?.corpo).toMatchObject({
+        ficha: { nex: 2, caminhoParanormal: 'intuitivo', passosParanormais: 1 },
+      });
+    });
+    const cartao = await screen.findByLabelText('Caminho paranormal');
+    expect(within(cartao).getByText(/1º passo \(NEX 2\) · Mente sã/)).toBeDefined();
+    const armar = within(cartao).getByRole('button', { name: '+1 passo em Disciplina (Mente sã)' });
+    fireEvent.click(armar);
+    expect(armar.getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
+describe('Poderes paranormais (Cap. 6)', () => {
+  it('o II exige o I, o III exige NEX 3; tirar o I tira os de cima; o cartão mostra o custo', async () => {
+    const davi = personagem();
+    const chamadas = servidor({
+      'GET /api/personagens/chr_davi': json(200, { personagem: davi }),
+      'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe() }),
+      'PUT /api/personagens/chr_davi': (c: Chamada) =>
+        json(200, {
+          personagem: {
+            ...davi,
+            ficha: (c.corpo as { ficha: FichaOp2 }).ficha,
+            atualizadoEm: '2026-11-24T12:00:00.000Z',
+          },
+        }),
+    });
+    abrir('/personagens/chr_davi/ficha');
+    await editarDavi();
+    const caixa = (nome: RegExp) => screen.getByRole<HTMLInputElement>('checkbox', { name: nome });
+    expect(caixa(/Fúria rubra/).disabled).toBe(true);
+    fireEvent.click(caixa(/Pele de cicatriz/));
+    fireEvent.click(caixa(/Fúria rubra/));
+    expect(caixa(/Banquete/).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('NEX'), { target: { value: '3' } });
+    fireEvent.click(caixa(/Banquete/));
+    fireEvent.click(caixa(/Pele de cicatriz/));
+    expect(caixa(/Fúria rubra/).checked).toBe(false);
+    expect(caixa(/Banquete/).checked).toBe(false);
+    fireEvent.click(caixa(/Faísca/));
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar ficha' }));
+    await waitFor(() => {
+      expect(chamadas.find((c) => c.metodo === 'PUT')?.corpo).toMatchObject({
+        ficha: { nex: 3, poderes: ['faisca'] },
+      });
+    });
+    const cartao = await screen.findByLabelText('Poderes paranormais');
+    expect(within(cartao).getByText(/Faísca \(Ação \+ 1 PD\)/)).toBeDefined();
+  });
+});
+
+describe('Casca grossa (Tropa de choque, Cap. 5)', () => {
+  it('o recalcular soma +4 PV no nível 4 e +1 por nível acima', async () => {
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, { personagem: personagem() }),
+      'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe() }),
+    });
+    abrir('/personagens/chr_davi/ficha');
+    await editarDavi();
+    const pvMaximo = () => screen.getByLabelText<HTMLInputElement>('PV máximo').value;
+    const recalcular = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Recalcular pelos atributos' }));
+    };
+
+    // Físico d8: PV 16 de base; os +2 dos níveis vão para o PD.
+    fireEvent.change(screen.getByLabelText('Nível'), { target: { value: '5' } });
+    recalcular();
+    expect(pvMaximo()).toBe('16');
+
+    fireEvent.change(screen.getByLabelText('Caminho de perfil'), {
+      target: { value: 'tropa-de-choque' },
+    });
+    recalcular();
+    expect(pvMaximo()).toBe('21');
+
+    fireEvent.change(screen.getByLabelText('Caminho de perfil'), {
+      target: { value: 'insistente' },
+    });
+    recalcular();
+    expect(pvMaximo()).toBe('16');
   });
 });

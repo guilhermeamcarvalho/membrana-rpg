@@ -12,11 +12,14 @@ import {
   REDUCAO_ESCUDO_BLOQUEAR,
   REDUCAO_ESCUDO_PASSIVA,
 } from './combate.ts';
-import type { FichaOp2 } from '../../schemas/ficha-op2.ts';
+import type { FichaOp2, ItemDaFicha } from '../../schemas/ficha-op2.ts';
 import { itemVestido, MAX_VESTIDOS } from './carga.ts';
 import type { Dado } from '../dados.ts';
 import type { PenalidadeDeCondicao } from './condicoes-no-combate.ts';
 import type { ExtraDeTeste, Veredito } from './teste.ts';
+import { comSobrecarga } from './vida.ts';
+import { beneficioDoItem } from './preco-do-nex.ts';
+import type { ElementoOp2 } from './paranormal.ts';
 import {
   textoDosDadosDoItem,
   type AcaoDoItem,
@@ -76,7 +79,29 @@ export interface ArmaOp2 {
   pesada?: true;
   /** Mira (Cap. 3): "se você não se mover na rodada, a ação menor de mirar dá +1 passo em Pontaria". */
   mira?: true;
+  /** O elemento do dano (arma amaldiçoada): quem tem afinidade vencida por ele sofre o dobro. */
+  elemento?: ElementoOp2;
+  /** O ataque é um poder paranormal (Toque do tempo): paga o PD dele ao declarar. */
+  poder?: string;
+  /** O dano são só estes d6 (Toque do tempo: 2d6), sem a RA nem a RB. */
+  d6DoPoder?: number;
+  /** O dano ignora a proteção (e o escudo) do alvo. */
+  ignoraProtecao?: true;
 }
+
+/** Toque do tempo (Morte II, Cap. 6): Luta contra a esquiva, 2d6 de dano ignorando a proteção. */
+export const TOQUE_DO_TEMPO: ArmaOp2 = {
+  nome: 'Toque do tempo',
+  base: 'RB',
+  bonus: 0,
+  alcance: 'corpo',
+  quadrados: 1,
+  dispersa: false,
+  elemento: 'morte',
+  poder: 'toque-do-tempo',
+  d6DoPoder: 2,
+  ignoraProtecao: true,
+};
 
 export const DESARMADO: ArmaOp2 = {
   nome: 'Desarmado',
@@ -105,6 +130,9 @@ export interface ItemParaOCombate {
   passivo?: PassivoDoItem | undefined;
   equipado?: boolean | undefined;
   vestido?: boolean | undefined;
+  /** Amaldiçoado sem a ligação (Cap. 6), o item não é arma nem protege. */
+  maldicao?: ItemDaFicha['maldicao'];
+  ligado?: boolean | undefined;
 }
 
 /**
@@ -173,6 +201,7 @@ export function armaDaAcao(nome: string, acao: AcaoDeAtacar): ArmaOp2 {
     ...(acao.propriedades?.includes('precisa') && { precisa: true }),
     ...(acao.propriedades?.includes('pesada') && { pesada: true }),
     ...(acao.propriedades?.includes('mira') && { mira: true }),
+    ...(acao.elemento && { elemento: acao.elemento as ElementoOp2 }),
   };
 }
 
@@ -198,6 +227,10 @@ export const temDisparoLetal = (ficha: FichaDoAtirador | null): boolean =>
 /** O PD que o Disparo letal custa. */
 export const CUSTO_DO_DISPARO_LETAL = 1;
 
+/** O Disparo letal com a Sobrecarga (Esgotamento mental 10): +1 PD, como toda habilidade. */
+export const custoDoDisparoLetal = (ficha: FichaOp2 | null): number =>
+  ficha ? comSobrecarga(ficha, CUSTO_DO_DISPARO_LETAL) : CUSTO_DO_DISPARO_LETAL;
+
 /** Dá para mirar com a arma: ela tem Mira, ou é de tiro nas mãos de quem tem Mira de elite. */
 export const podeMirar = (
   arma: Pick<ArmaOp2, 'mira' | 'alcance'>,
@@ -221,16 +254,32 @@ export interface DadoDeDano {
 }
 
 /**
- * Os dados de dano que o ataque pode pedir, nesta ordem: o d6 da Arma Precisa (só no crítico) e o
- * d6 do Disparo letal. Os pedidos de fato saem de `dadosDeDanoPedidos`.
+ * Os dados de dano que o ataque pode pedir, nesta ordem: os d6 do poder, o d6 da Arma Precisa (só
+ * no crítico), o do Disparo letal, o da Fúria rubra e os dos rituais ativos (`extras`). Os pedidos
+ * de fato saem de `dadosDeDanoPedidos`.
  */
 export function dadosDeDanoDoAtaque(
-  arma: Pick<ArmaOp2, 'precisa'>,
-  { disparoLetal = false }: { disparoLetal?: boolean } = {},
+  arma: Pick<ArmaOp2, 'precisa' | 'd6DoPoder'> & { nome?: string },
+  {
+    disparoLetal = false,
+    furiaRubra = false,
+    extras = [],
+  }: {
+    disparoLetal?: boolean;
+    furiaRubra?: boolean | undefined;
+    extras?: readonly DadoDeDano[];
+  } = {},
 ): DadoDeDano[] {
   return [
+    ...Array.from({ length: arma.d6DoPoder ?? 0 }, () => ({
+      tipo: 'd6' as const,
+      origem: arma.nome ?? 'Poder',
+    })),
     ...(arma.precisa ? [{ tipo: 'd6', origem: 'Arma Precisa', soNoCritico: true } as const] : []),
     ...(disparoLetal ? [{ tipo: 'd6', origem: 'Disparo letal' } as const] : []),
+    // Fúria rubra (Sangue II, Cap. 6): +d6 de dano em todo ataque até o fim da cena.
+    ...(furiaRubra ? [{ tipo: 'd6', origem: 'Fúria rubra' } as const] : []),
+    ...extras,
   ];
 }
 
@@ -248,17 +297,21 @@ export interface BonusDoGolpe {
 }
 
 /**
- * Os bônus de dano do golpe: os dados de dano rolados (Arma Precisa, Disparo letal) e o +1 da
- * Mira de elite, quando mirou.
+ * Os bônus de dano do golpe: os dados de dano rolados (Arma Precisa, Disparo letal, rituais), o +1
+ * da Mira de elite, quando mirou, e os fixos dos rituais ativos (Arma atroz, Ódio incontrolável).
  */
 export function bonusDoGolpe(
   dados: readonly DadoDeDano[],
   valores: readonly number[],
-  { miraDeElite = false }: { miraDeElite?: boolean } = {},
+  {
+    miraDeElite = false,
+    fixos = [],
+  }: { miraDeElite?: boolean; fixos?: readonly BonusDoGolpe[] } = {},
 ): BonusDoGolpe[] {
   return [
     ...dados.map((d, i) => ({ origem: d.origem, valor: valores[i] ?? 0 })),
     ...(miraDeElite ? [{ origem: 'Mira de elite', valor: 1 }] : []),
+    ...fixos,
   ];
 }
 
@@ -292,7 +345,7 @@ export function penalidadesDaArmaNaReacao(
  * uma arma por ação ("Fuzil (Rajada)"); sem elas, vale o texto do item.
  */
 export function armasDosItens(itens: readonly ItemParaOCombate[]): ArmaOp2[] {
-  const armas = itens.flatMap((item) => {
+  const armas = itens.filter(beneficioDoItem).flatMap((item) => {
     const ataques = (item.acoes ?? []).filter((a): a is AcaoDeAtacar => a.tipo === 'atacar');
     if (ataques.length === 0) {
       const arma = armaDoItem(item);
@@ -327,6 +380,7 @@ export function protecaoDosItens(itens: readonly ItemParaOCombate[]): {
   let vestidos = 0;
   for (const item of itens) {
     if (item.equipado === true && itemVestido(item) && ++vestidos > MAX_VESTIDOS) continue;
+    if (!beneficioDoItem(item)) continue;
     if (item.passivo) {
       if (item.equipado !== true) continue;
       escudo ||= item.passivo.escudo ?? false;
@@ -369,11 +423,14 @@ export function reacoesPossiveis(alvo: {
   condicoes: readonly string[];
   /** Já gastou a reação desta rodada (revidou, esquivou ou bloqueou). */
   jaReagiu?: boolean | undefined;
+  /** Fúria rubra (Cap. 6): até o fim da cena, não pode esquivar. */
+  furiaRubra?: boolean | undefined;
 }): ReacaoOp2[] {
   const c = new Set(alvo.condicoes);
   if (alvo.incapacitado || alvo.jaReagiu || c.has('inconsciente')) return ['nenhuma'];
   const lista: ReacaoOp2[] = [];
-  const semEsquiva = c.has('cego') || c.has('paralisado') || c.has('surpreendido');
+  const semEsquiva =
+    c.has('cego') || c.has('paralisado') || c.has('surpreendido') || alvo.furiaRubra === true;
   if (!alvo.aDistancia && !semEsquiva) lista.push('esquivar');
   if (!alvo.aDistancia && !c.has('surpreendido')) lista.push('revidar');
   if (alvo.escudo) lista.push('bloquear');
@@ -486,6 +543,8 @@ export interface CalculoMostrado {
 export interface EntradaDoAtaque {
   reacao: ReacaoOp2;
   arma: ArmaOp2;
+  /** Pele de cicatriz (Cap. 6): +2 de proteção contra este golpe. */
+  protecaoDoPoder?: number;
   ataque: RolagemDoAtaque;
   /** O teste da reação (Esquivar ou Revidar); nulo nas outras. */
   defesa: RolagemDoAtaque | null;
@@ -505,6 +564,10 @@ export interface EntradaDoAtaque {
   automatico?: boolean;
   /** Os bônus de dano do golpe de quem ataca (`bonusDoGolpe`); os de crítico só valem nele. */
   bonusDoGolpe?: readonly BonusDoGolpe[];
+  /** Revidar: os bônus de dano do golpe de quem revida (Fúria rubra, rituais ativos). */
+  bonusDoRevide?: readonly BonusDoGolpe[];
+  /** Revidar: quem ataca é fraco ao elemento da arma de quem revida (afinidade, Cap. 6). */
+  fracoNoRevide?: boolean;
 }
 
 export interface ResolucaoDoAtaque {
@@ -539,11 +602,14 @@ function calcular(
 ): CalculoMostrado {
   // No acerto automático, o dano parte da soma dos dois dados do teste (a RA e a RB).
   const baseDe = somaDosDados ? 'dados' : arma.base;
-  const base = somaDosDados
-    ? rolagem.ra + rolagem.rb
-    : arma.base === 'RA'
-      ? rolagem.ra
-      : rolagem.rb;
+  // O poder com dano próprio (Toque do tempo) não parte da rolagem: só os d6 dele.
+  const base = arma.d6DoPoder
+    ? 0
+    : somaDosDados
+      ? rolagem.ra + rolagem.rb
+      : arma.base === 'RA'
+        ? rolagem.ra
+        : rolagem.rb;
   // Os bônus do golpe entram com os bônus de dano, no passo 1 da ordem do cálculo.
   // (O d6 da Arma Precisa só chega aqui se o ataque foi crítico: só então ele é pedido.)
   const valem = doGolpe.map(({ origem, valor }) => ({ origem, valor }));
@@ -585,7 +651,10 @@ function resolverComDano(e: EntradaDoAtaque): ResolucaoDoAtaque {
   const noAlvo = {
     metade: e.metade ?? false,
     bonusDano: e.bonusDano ?? 0,
-    protecao: (e.protecaoDoDefensor ?? 0) + reducaoDoEscudo,
+    // Toque do tempo ignora a proteção; Pele de cicatriz soma +2 a ela.
+    protecao: e.arma.ignoraProtecao
+      ? 0
+      : (e.protecaoDoDefensor ?? 0) + reducaoDoEscudo + (e.protecaoDoPoder ?? 0),
     fracoAoElemento: e.fracoAoElemento ?? false,
   };
   const doGolpe = e.bonusDoGolpe ?? [];
@@ -604,12 +673,18 @@ function resolverComDano(e: EntradaDoAtaque): ResolucaoDoAtaque {
     }
     // A defesa venceu (também no empate): na esquiva, ninguém sofre; no revide, ela fere.
     if (e.reacao === 'revidar') {
-      const calculo = calcular(e.defesa, e.armaDoDefensor ?? DESARMADO, {
-        metade: false,
-        bonusDano: 0,
-        protecao: e.protecaoDoAtacante ?? 0,
-        fracoAoElemento: false,
-      });
+      const calculo = calcular(
+        e.defesa,
+        e.armaDoDefensor ?? DESARMADO,
+        {
+          metade: false,
+          bonusDano: 0,
+          protecao: e.protecaoDoAtacante ?? 0,
+          fracoAoElemento: e.fracoNoRevide ?? false,
+        },
+        false,
+        e.bonusDoRevide ?? [],
+      );
       return { acertou: false, sofre: 'atacante', dt: null, calculo, dano: calculo.total };
     }
     return { acertou: false, sofre: null, dt: null, calculo: null, dano: 0 };

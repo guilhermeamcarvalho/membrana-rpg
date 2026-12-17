@@ -103,3 +103,28 @@ describe('depois do teste', () => {
     );
   });
 });
+
+describe('afinidade no teste (Cap. 6)', () => {
+  const davi = { ...fichaDoDavi(), nex: 3, afinidade: 'sangue' as const };
+  const armados = { ...NADA_ARMADO, afinidade: true };
+
+  it('armada, vale só em Ocultismo: +1 passo, a descrição e o pedido', () => {
+    const p = previaDoTeste(davi, 'ocultismo', { ajuda: null, armados });
+    expect(p.teste.pericia).toBe('d6');
+    expect(p.descricao).toContain('(+1 passo da afinidade)');
+    expect(p.pedido).toMatchObject({ periciaId: 'ocultismo', afinidade: true });
+    expect(previaDoTeste(davi, 'luta', { ajuda: null, armados }).pedido).not.toHaveProperty(
+      'afinidade',
+    );
+    expect(
+      previaDoTeste(fichaDoDavi(), 'ocultismo', { ajuda: null, armados }).pedido,
+    ).not.toHaveProperty('afinidade');
+  });
+
+  it('depois do Ocultismo, desarma; num teste sem ela, continua armada', () => {
+    expect(depoisDoTeste(armados, { periciaId: 'ocultismo', afinidade: true }).afinidade).toBe(
+      false,
+    );
+    expect(depoisDoTeste(armados, { periciaId: 'luta' }).afinidade).toBe(true);
+  });
+});

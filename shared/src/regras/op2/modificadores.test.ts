@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ErroDeRegra } from '../dados.ts';
 import { fichaDoDavi } from './exemplos.ts';
-import { maximosDeRecursos, montarTeste, passosDaAjuda } from './ficha.ts';
+import { maximosDeRecursos, montarTeste, passosDaAjuda, pvDaCascaGrossa } from './ficha.ts';
 import {
   aplicarModificador,
   ehHabilidadePassiva,
@@ -181,6 +181,46 @@ describe('montarTeste e recursos (exemplos das regras)', () => {
       pvMax: 20,
       pdMax: 8,
     });
+  });
+
+  it('cada nível acima do 1 dá +2 em PV ou em PD, à escolha; quem transcende não ganha (Cap. 5)', () => {
+    const d6 = { fisico: 'd6', mente: 'd8', emocao: 'd8' } as const; // PV 14 e PD 14 no nível 1.
+    // Sem escolha, os +2 vão para o PD.
+    expect(maximosDeRecursos(d6, { nivel: 3 })).toEqual({ pvMax: 14, pdMax: 18 });
+    expect(maximosDeRecursos(d6, { nivel: 3, ganhosEmPv: 1 })).toEqual({ pvMax: 16, pdMax: 16 });
+    expect(maximosDeRecursos(d6, { nivel: 3, ganhosEmPv: 2 })).toEqual({ pvMax: 18, pdMax: 14 });
+    // Escolha a mais que os níveis não conta.
+    expect(maximosDeRecursos(d6, { nivel: 3, ganhosEmPv: 5 })).toEqual({ pvMax: 18, pdMax: 14 });
+    // NEX 1 no nível 3: transcendeu uma vez, então só um nível dá os +2.
+    expect(maximosDeRecursos(d6, { nivel: 3, ganhosEmPv: 2, nex: 1 })).toEqual({
+      pvMax: 16,
+      pdMax: 14,
+    });
+    // NEX maior que os níveis: nenhum ganho, nunca negativo.
+    expect(maximosDeRecursos(d6, { nivel: 2, nex: 4 })).toEqual({ pvMax: 14, pdMax: 14 });
+    // O Ocultista começa com NEX 1: esse não é transcender. −2 PD de partida.
+    expect(maximosDeRecursos(d6, { nivel: 2, ocupacao: 'Ocultista', nex: 1 })).toEqual({
+      pvMax: 14,
+      pdMax: 14,
+    });
+    expect(maximosDeRecursos(d6, { nivel: 2, ocupacao: 'Ocultista' })).toEqual({
+      pvMax: 14,
+      pdMax: 14,
+    });
+  });
+
+  it('Casca grossa (Tropa de choque, Cap. 5): +4 PV no nível 4 e +1 por nível acima', () => {
+    expect(pvDaCascaGrossa('tropa-de-choque', 3)).toBe(0);
+    expect(pvDaCascaGrossa('tropa-de-choque', 4)).toBe(4);
+    expect(pvDaCascaGrossa('tropa-de-choque', 10)).toBe(10);
+    expect(pvDaCascaGrossa('insistente', 10)).toBe(0);
+    expect(pvDaCascaGrossa(null, 10)).toBe(0);
+    const d6 = { fisico: 'd6', mente: 'd8', emocao: 'd8' } as const; // PV 14 no nível 1.
+    expect(maximosDeRecursos(d6, { nivel: 5, caminho: 'tropa-de-choque' })).toEqual({
+      pvMax: 19,
+      pdMax: 22,
+    });
+    expect(maximosDeRecursos(d6, { nivel: 5, caminho: 'insistente' }).pvMax).toBe(14);
   });
 
   it('a Ajuda vem da perícia de quem ajuda: d4 não ajuda; d6–d8, +1 passo; d10–d12, +2 (Cap. 4)', () => {

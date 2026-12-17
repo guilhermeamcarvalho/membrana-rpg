@@ -3,10 +3,12 @@
 // quem confere de verdade é o servidor.
 import {
   ehHabilidadePassiva,
+  ELEMENTOS_OP2,
   habilidadesDaFicha,
   maximoDaBarraDePerfil,
   recursoDoPerfil,
   temImpeto,
+  passosContraDanoMental,
   type FichaOp2,
   type PericiaOp2,
 } from '@membrana/shared';
@@ -28,7 +30,14 @@ export function ChipsDeGastos({
   const habilidades = habilidadesDaFicha(ficha).filter(
     (h) => !pericias || h.pericias.some((p) => pericias.includes(p)),
   );
-  if (!temImpeto(ficha) && habilidades.length === 0) return null;
+  const afinidade =
+    ficha.afinidade !== null && (!pericias || pericias.includes('ocultismo'))
+      ? (ELEMENTOS_OP2.find((e) => e.id === ficha.afinidade)?.nome ?? ficha.afinidade)
+      : null;
+  // Contra dano mental: Mente sã (Intuitivo 1) e o NEX 7 (Cap. 5), +1 passo cada.
+  const contraDanoMental = passosContraDanoMental(ficha);
+  const menteSa = contraDanoMental.length > 0 && (!pericias || pericias.includes('disciplina'));
+  if (!temImpeto(ficha) && habilidades.length === 0 && afinidade === null && !menteSa) return null;
   return (
     <div className="row wrapx prontos-categorias">
       {temImpeto(ficha) && (
@@ -74,6 +83,35 @@ export function ChipsDeGastos({
           </button>
         );
       })}
+      {afinidade !== null && (
+        <button
+          key="afinidade"
+          type="button"
+          className={cx('chip', armados.afinidade && 'on')}
+          aria-pressed={armados.afinidade === true}
+          title="Ocultismo para entender coisas do elemento (Cap. 6)"
+          onClick={() => {
+            aoMudar({ ...armados, afinidade: !armados.afinidade });
+          }}
+        >
+          Afinidade ({afinidade}) +1 passo
+        </button>
+      )}
+      {menteSa && (
+        <button
+          key="mente-sa"
+          type="button"
+          className={cx('chip', armados.menteSa && 'on')}
+          aria-pressed={armados.menteSa === true}
+          title={`Disciplina contra dano mental (${contraDanoMental.map((p) => p.origem).join(' e ')}, Cap. 5)`}
+          onClick={() => {
+            aoMudar({ ...armados, menteSa: !armados.menteSa });
+          }}
+        >
+          Contra dano mental +{contraDanoMental.length}{' '}
+          {contraDanoMental.length > 1 ? 'passos' : 'passo'}
+        </button>
+      )}
     </div>
   );
 }

@@ -15,6 +15,13 @@ import {
   type PenalidadeDeCondicao,
 } from './condicoes-no-combate.ts';
 import { montarTeste, type PassosDaAjuda } from './ficha.ts';
+import { bonusDoCaminhoNoRitual } from './caminho-paranormal.ts';
+import {
+  DT_DA_TRANSCENDENCIA,
+  passosContraDanoMental,
+  perderPdAoTranscender,
+  temPassoContraDanoMental,
+} from './preco-do-nex.ts';
 import { bonusDosItens } from './itens.ts';
 import {
   gastarImpetoNoTeste,
@@ -50,6 +57,79 @@ export interface PedidoDeTesteOp2 {
   extras?: readonly ExtraDeTeste[] | undefined;
   /** Os passos que as condições do combate tiram (#237); o servidor calcula, a tela mostra. */
   penalidades?: readonly PenalidadeDeCondicao[] | undefined;
+  /** Outro atributo que o da perícia (o teste do ritual: Emoção + Ocultismo). */
+  atributo?: AtributoOp2 | undefined;
+  /** Ocultismo sobre o elemento da afinidade: +1 passo (Cap. 6). */
+  afinidade?: boolean | undefined;
+  /**
+   * Disciplina contra dano mental: +1 passo da Mente sã (Intuitivo 1) e +1 da marca do NEX 7
+   * (o preço do NEX, Cap. 5), que somam.
+   */
+  menteSa?: boolean | undefined;
+  /** A Disciplina DT 10 de uma transcendência pendente (o preço do NEX, Cap. 5). */
+  transcendencia?: boolean | undefined;
+  /** Passos que vêm da regra, não do jogador (Rituais eficientes no teste do ritual). */
+  passos?: readonly { passos: number; origem: string }[] | undefined;
+}
+
+/** O passo contra dano mental vale só em Disciplina, e só para quem tem Mente sã ou NEX 7 (Cap. 5). */
+function conferirMenteSa(ficha: FichaOp2, periciaId: PericiaOp2) {
+  if (!temPassoContraDanoMental(ficha)) {
+    throw new ErroDeRegra(
+      'menteSa',
+      `${ficha.nome} não tem passo contra dano mental (Mente sã ou NEX 7).`,
+    );
+  }
+  if (periciaId !== 'disciplina') {
+    throw new ErroDeRegra('menteSa', 'O passo contra dano mental vale só em Disciplina.');
+  }
+}
+
+/** A Disciplina da transcendência: em Disciplina, com uma pendente na ficha. */
+function conferirTranscendencia(ficha: FichaOp2, periciaId: PericiaOp2) {
+  if (periciaId !== 'disciplina') {
+    throw new ErroDeRegra('transcendencia', 'A transcendência pede Disciplina.');
+  }
+  if (ficha.disciplinasDoNex <= 0) {
+    throw new ErroDeRegra('transcendencia', `${ficha.nome} não tem transcendência a testar.`);
+  }
+}
+
+/**
+ * Depois da Disciplina da transcendência: quem falhou perde o d4 de PD máximos. O d4 vem de quem
+ * chama (o servidor rola). Outro teste passa direto.
+ */
+export function comPerdaDaTranscendencia(
+  teste: TesteDaFicha,
+  pedido: Pick<PedidoDeTesteOp2, 'transcendencia'>,
+  rolarD4: () => number,
+): TesteDaFicha {
+  if (!pedido.transcendencia) return teste;
+  const v = teste.resultado.veredito;
+  if (v === 'sucesso' || v === 'critico') {
+    return { ...teste, efeitos: [...teste.efeitos, 'Transcendência: passou na Disciplina.'] };
+  }
+  const d4 = rolarD4();
+  const ficha = perderPdAoTranscender(teste.ficha, d4);
+  const perdeu = teste.ficha.pdMax - ficha.pdMax;
+  return {
+    ...teste,
+    ficha,
+    efeitos: [
+      ...teste.efeitos,
+      `Transcendência: falhou na Disciplina, d4 = ${String(d4)}: −${String(perdeu)} PD máximos.`,
+    ],
+  };
+}
+
+/** O passo da afinidade vale só em Ocultismo, e só para quem tem afinidade (Cap. 6). */
+function conferirAfinidade(ficha: FichaOp2, periciaId: PericiaOp2) {
+  if (!ficha.afinidade) {
+    throw new ErroDeRegra('afinidade', `${ficha.nome} não tem afinidade com um elemento.`);
+  }
+  if (periciaId !== 'ocultismo') {
+    throw new ErroDeRegra('afinidade', 'O passo da afinidade vale só em Ocultismo.');
+  }
 }
 
 /** O efeito da falha crítica, com o d4 da perda quando houve. */
@@ -90,12 +170,28 @@ export interface TestePreparado {
  * pedir no modo físico; o resto do teste sai de `testarPericia` e `registrarTesteInformado`.
  */
 export function prepararTeste(ficha: FichaOp2, pedido: PedidoDeTesteOp2): TestePreparado {
-  let atual = ficha;
+  if (pedido.afinidade) conferirAfinidade(ficha, pedido.periciaId);
+  if (pedido.menteSa) conferirMenteSa(ficha, pedido.periciaId);
+  if (pedido.transcendencia) conferirTranscendencia(ficha, pedido.periciaId);
+  const daRegra = [
+    ...(pedido.passos ?? []),
+    ...(pedido.menteSa ? passosContraDanoMental(ficha) : []),
+  ];
+  // A transcendência gasta a Disciplina pendente, e a DT é sempre 10.
+  let atual = pedido.transcendencia
+    ? { ...ficha, disciplinasDoNex: ficha.disciplinasDoNex - 1 }
+    : ficha;
+  const dt = pedido.transcendencia ? DT_DA_TRANSCENDENCIA : pedido.dt;
   let teste = montarTeste(ficha, pedido.periciaId, {
-    ...(pedido.dt !== undefined && { dt: pedido.dt }),
+    ...(dt !== undefined && { dt }),
     ajuda: pedido.ajuda ?? null,
+    atributo: pedido.atributo,
+    afinidade: pedido.afinidade,
+    passos: daRegra.reduce((t, p) => t + p.passos, 0),
   });
   const efeitos: string[] = [];
+  if (pedido.afinidade) efeitos.push('Afinidade: +1 passo em Ocultismo.');
+  for (const p of daRegra) efeitos.push(`${p.origem}: +${String(p.passos)} passo.`);
 
   if (pedido.penalidades?.length) {
     teste = aplicarPenalidades(teste, pedido.penalidades);
@@ -141,13 +237,13 @@ export const pedeD4 = (d8: number): boolean => d8 === 5 || d8 === 6;
  */
 function concluirTeste(
   { ficha, teste, efeitos }: TestePreparado,
-  periciaId: PericiaOp2,
+  atributo: AtributoOp2,
   resultado: ResultadoDeTeste,
-  dadosDaFalha: () => { d8: number; d4?: number | undefined },
+  dadosDaFalha: (() => { d8: number; d4?: number | undefined }) | null,
 ): TesteDaFicha {
   let atual = ficha;
   let falhaCritica: FalhaCriticaDoTeste | null = null;
-  if (resultado.veredito === 'falhaCritica') {
+  if (resultado.veredito === 'falhaCritica' && dadosDaFalha) {
     const { d8, d4 } = dadosDaFalha();
     if (d8 === PERDA.d8 && atual.itens.length > 0) {
       // Quem perde escolhe o item: a ficha fica como está e a pessoa risca um na aba Itens.
@@ -162,7 +258,7 @@ function concluirTeste(
   }
 
   const impetoAntes = atual.impeto;
-  atual = registrarResultadoNoImpeto(atual, resultado.veredito, atributoDaPericia(periciaId));
+  atual = registrarResultadoNoImpeto(atual, resultado.veredito, atributo);
   if (atual.impeto > impetoAntes) {
     const nomeBarra = recursoDoPerfil(atual.perfil).nome;
     const maxBarra = maximoDaBarraDePerfil(atual);
@@ -175,7 +271,7 @@ function concluirTeste(
 export function testarPericia(ficha: FichaOp2, pedido: PedidoDeTesteOp2, rng: Rng): TesteDaFicha {
   const preparado = prepararTeste(ficha, pedido);
   const resultado = resolverTeste(preparado.teste, rng);
-  return concluirTeste(preparado, pedido.periciaId, resultado, () => {
+  return concluirTeste(preparado, atributoDoPedido(pedido), resultado, () => {
     const d8 = rolar('d8', rng);
     return pedeD4(d8) ? { d8, d4: rolar('d4', rng) } : { d8 };
   });
@@ -227,10 +323,55 @@ export function registrarTesteInformado(
   }
   return concluirTeste(
     preparado,
-    pedido.periciaId,
+    atributoDoPedido(pedido),
     resultado,
     () => falha as NonNullable<typeof falha>,
   );
+}
+
+const atributoDoPedido = (pedido: PedidoDeTesteOp2): AtributoOp2 =>
+  pedido.atributo ?? atributoDaPericia(pedido.periciaId);
+
+/** O teste do ritual (Cap. 6, "Conjurar"): Emoção + Ocultismo, sem DT (o total é a DT). */
+export const PERICIA_DO_RITUAL: PericiaOp2 = 'ocultismo';
+export const ATRIBUTO_DO_RITUAL: AtributoOp2 = 'emocao';
+
+/**
+ * O pedido do teste do ritual: Emoção + Ocultismo, com o que mais o personagem gastar e o que o
+ * caminho paranormal da ficha dá (Rituais eficientes: +1 passo; Presença poderosa: +d4).
+ */
+export function pedidoDoRitual(
+  ficha: Pick<FichaOp2, 'caminhoParanormal' | 'passosParanormais'>,
+  pedido: Omit<PedidoDeTesteOp2, 'periciaId' | 'atributo' | 'dt' | 'ajuda'> = {},
+): PedidoDeTesteOp2 {
+  const caminho = bonusDoCaminhoNoRitual(ficha);
+  const extras = [...(pedido.extras ?? []), ...caminho.extras];
+  const passos = [...(pedido.passos ?? []), ...caminho.passos];
+  return {
+    ...pedido,
+    ...(extras.length > 0 && { extras }),
+    ...(passos.length > 0 && { passos }),
+    periciaId: PERICIA_DO_RITUAL,
+    atributo: ATRIBUTO_DO_RITUAL,
+    dt: null,
+  };
+}
+
+/**
+ * O teste do ritual com os dados informados (Cap. 6, "Conjurar", 3). A falha crítica dele não usa a
+ * tabela do Cap. 4: "o PD já foi gasto e o ritual sai errado", e o mestre escolhe como.
+ */
+export function registrarTesteDoRitual(
+  ficha: FichaOp2,
+  pedido: PedidoDeTesteOp2,
+  valores: readonly number[],
+): TesteDaFicha {
+  const preparado = prepararTeste(ficha, pedido);
+  const resultado = resolverTesteInformado(preparado.teste, [...valores]);
+  if (resultado.veredito === 'falhaCritica') {
+    preparado.efeitos.push('Falha crítica: o ritual sai errado, e o mestre escolhe como.');
+  }
+  return concluirTeste(preparado, atributoDoPedido(pedido), resultado, null);
 }
 
 /**

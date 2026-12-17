@@ -654,6 +654,8 @@ describe('Precisa, Pesada e Mira (Cap. 3) e o Atirador de elite (Cap. 5)', () =>
 
   it('os dados de dano: o d6 da Arma Precisa só é pedido no crítico; o do Disparo letal, sempre', () => {
     expect(dadosDeDanoDoAtaque(FACA)).toEqual([]);
+    // Poder sem nome (o dano dele): os d6 levam a origem "Poder".
+    expect(dadosDeDanoDoAtaque({ d6DoPoder: 1 })).toEqual([{ tipo: 'd6', origem: 'Poder' }]);
     const dados = dadosDeDanoDoAtaque({ precisa: true }, { disparoLetal: true });
     expect(dados).toEqual([
       { tipo: 'd6', origem: 'Arma Precisa', soNoCritico: true },

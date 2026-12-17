@@ -237,6 +237,40 @@ describe('POST /api/personagens/:id/testes', () => {
     expect(r.json()).toMatchObject({ erro: { codigo: 'MODO_FISICO' } });
   });
 
+  it('transcendência (Cap. 5): Disciplina DT 10; na falha, o servidor rola o d4 dos PD máximos', async () => {
+    const { a, ana, bia, davi } = await mesaPronta({
+      ...fichaDoDavi(),
+      nex: 5,
+      disciplinasDoNex: 2,
+    });
+    // Emoção d6 e Disciplina d6: 2 + 2, abaixo da DT 10; o d4 dá 3.
+    rolar([2, 6], [2, 6], [3, 4]);
+
+    const r = await testar(a, bia, davi.id, { periciaId: 'disciplina', transcendencia: true });
+
+    expect(r.statusCode).toBe(201);
+    const { teste, personagem } = r.json<Resposta>();
+    expect(teste.efeitos).toContain('Transcendência: falhou na Disciplina, d4 = 3: −3 PD máximos.');
+    expect(personagem.ficha).toMatchObject({
+      disciplinasDoNex: 1,
+      pdMax: 10,
+      pd: 10,
+      pdPerdidoNoNex: 3,
+    });
+    expect(await doMestre(a, ana, davi.id)).toMatchObject({
+      resultado: { dt: 10, veredito: 'falha' },
+    });
+  });
+
+  it('transcendência sem pendência é recusada', async () => {
+    const { a, bia, davi } = await mesaPronta();
+    const r = await testar(a, bia, davi.id, { periciaId: 'disciplina', transcendencia: true });
+    expect(r.statusCode).toBe(422);
+    expect(r.json()).toMatchObject({
+      erro: { campos: { transcendencia: 'Davi Rocha não tem transcendência a testar.' } },
+    });
+  });
+
   it('pedido mal montado é 400', async () => {
     const { a, bia, davi } = await mesaPronta();
     const r = await testar(a, bia, davi.id, { periciaId: 'voar', total: 20 });
