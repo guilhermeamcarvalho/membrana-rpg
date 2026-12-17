@@ -50,7 +50,7 @@ export function caminhoSeguro(voltar: unknown): string {
 
 /* ---------- Recuperar a senha (4.21) ---------- */
 
-/** POST /api/auth/esqueci: só o e-mail. A resposta é a mesma exista a conta ou não. */
+/** POST /api/auth/esqueci: só o e-mail. Responde 404 (EMAIL_SEM_CONTA) se o e-mail não tem conta. */
 export const esquemaEsqueci = z.object({ email });
 
 /** POST /api/auth/redefinir: o código do link e a senha nova. */

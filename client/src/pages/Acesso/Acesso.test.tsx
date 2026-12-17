@@ -239,6 +239,38 @@ describe('Entrar', () => {
     expect(screen.getByLabelText('Senha')).toBeDefined();
   });
 
+  it('em Recuperar senha, e-mail sem conta mostra o aviso no campo e não diz que enviou', async () => {
+    servidor({
+      '/api/auth/opcoes': [{ status: 200, corpo: { discord: false, recuperarSenha: true } }],
+      '/api/auth/esqueci': [
+        {
+          status: 404,
+          corpo: {
+            erro: {
+              codigo: 'EMAIL_SEM_CONTA',
+              mensagem: 'Não há conta com este e-mail.',
+              campos: {
+                email: 'Não há conta com este e-mail. Confira o endereço ou crie uma conta.',
+              },
+            },
+          },
+        },
+      ],
+    });
+    abrir('/entrar');
+
+    fireEvent.click(await screen.findByRole('button', { name: /Esqueci/ }));
+    digitar('E-mail da conta', 'ninguem@exemplo.com');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar link' }));
+
+    expect(
+      await screen.findByText(
+        'Não há conta com este e-mail. Confira o endereço ou crie uma conta.',
+      ),
+    ).toBeDefined();
+    expect(screen.queryByText(/Link enviado/)).toBeNull();
+  });
+
   it('em Recuperar senha com e-mail vazio, foca o campo e só libera Enviar link com e-mail válido', async () => {
     servidor({
       '/api/auth/opcoes': [{ status: 200, corpo: { discord: false, recuperarSenha: true } }],
