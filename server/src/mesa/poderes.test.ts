@@ -245,7 +245,7 @@ describe('poderes paranormais pela mesa (Cap. 6)', () => {
     expect(m.fichaDaDavi().pd).toBe(fichaDoDavi().pd - 1);
   });
 
-  it('Faísca: d4 num alvo, com a proteção; Descarga: 2d6 em área, Acrobacia DT 10 para metade', () => {
+  it('Faísca: d4 num alvo, com a proteção; Descarga: 4d6 em área, Acrobacia DT 10 para metade', () => {
     const m = montar({ nex: 3, poderes: ['faisca', 'desvio', 'descarga'] });
     const r = ok(
       m.mesa.aplicar(m.bia, { type: 'power.use', poderId: 'faisca', alvos: ['p_zumbi'] }),
@@ -275,7 +275,7 @@ describe('poderes paranormais pela mesa (Cap. 6)', () => {
       periciaId: 'acrobacia',
       dt: 10,
       sucesso: 'metade',
-      dano: { expressao: '2d6', total: 12 },
+      dano: { expressao: '4d6', total: 24 },
     });
     expect(m.fichaDaDavi()).toMatchObject({
       pd: fichaDoDavi().pd - 1 - 4,

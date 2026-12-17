@@ -7,8 +7,8 @@
 // - Fúria rubra: até o fim da cena (o combate), +d6 de dano nos ataques e sem esquivar.
 // - Toque do tempo: um ataque de Luta contra a esquiva, 2d6 de dano que ignora a proteção.
 // - Faísca: d4 de dano a um alvo (ou o aparelho, narrado).
-// - Descarga: área de 2d6, Acrobacia DT 10 reduz à metade, aliados inclusive. O livro diz "RA +
-//   2d6", mas o poder não tem teste de onde tirar a RA: decidido ficar só com os 2d6.
+// - Descarga: área de 4d6, Acrobacia DT 10 reduz à metade, aliados inclusive. O livro diz "RA +
+//   2d6", mas o poder não tem teste de onde tirar a RA: regra da casa, 4d6 no lugar.
 // - Adiar a morte: quem morreu volta com 1 PV, perde o XP e sobe +1 de NEX; uma vez por sessão.
 // Os outros (Banquete, Passo lento, Ler intenções, Compreensão súbita, Ordem mental, Desvio) pagam
 // o custo e vão ao mestre como aviso.
@@ -49,8 +49,8 @@ export const USO_DOS_PODERES: Record<string, UsoDoPoder> = {
 export const PROTECAO_DA_PELE_DE_CICATRIZ = 2;
 /** Faísca: d4 de dano. */
 export const DANO_DA_FAISCA = '1d4';
-/** Descarga: 2d6 (sem a RA: o poder não tem teste), Acrobacia DT 10 reduz à metade. */
-export const DANO_DA_DESCARGA = '2d6';
+/** Descarga: 4d6 (regra da casa no lugar de RA + 2d6), Acrobacia DT 10 reduz à metade. */
+export const DANO_DA_DESCARGA = '4d6';
 export const DT_DA_DESCARGA = 10;
 /** Toque do tempo: 2d6 de dano, que ignora a proteção. */
 export const D6_DO_TOQUE_DO_TEMPO = 2;

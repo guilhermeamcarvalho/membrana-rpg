@@ -3,8 +3,8 @@
 // quando o poder pede ação. O que a mesa aplica:
 // - Fúria rubra: até o fim do combate, +d6 de dano nos ataques e sem esquivar (ataque.ts).
 // - Faísca: d4 de dano num alvo do combate (sem alvo, o aparelho fica com o mestre).
-// - Descarga: 2d6 em quem está na área, Acrobacia DT 10 reduz à metade (a RA do livro fica de fora:
-//   o poder não tem teste).
+// - Descarga: 4d6 em quem está na área, Acrobacia DT 10 reduz à metade (regra da casa: o livro diz
+//   RA + 2d6, mas o poder não tem teste de onde tirar a RA).
 // - Compreensão súbita: uma vez por cena.
 // - Adiar a morte: quem morreu volta com 1 PV, perde o XP e sobe +1 de NEX; uma vez por sessão.
 // Pele de cicatriz e Toque do tempo vão pelo ataque. Os outros pagam e vão ao mestre como aviso.

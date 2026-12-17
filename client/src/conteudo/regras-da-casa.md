@@ -89,11 +89,12 @@ etiquetas: Criação; Opcionais
 ## Detalhes do motor do app
 
 categoria: Motor
-resumo: empate no dado descartado, limites d4–d12, Perda e Fim da cena
+resumo: empate no dado descartado, limites d4–d12, Perda, Descarga e Fim da cena
 etiquetas: Motor; Dados físicos
 
 - **Com 4 dados, sai o menor:** se dois empatam no menor valor, sai o que veio por último (um bônus antes do atributo). O total não muda.
 - **Limites no teste:** somando modificadores, passos de cena e ajuda, nenhum dado passa de `d12` nem cai abaixo de `d4`.
 - **Perda (falha crítica 7):** quem perde escolhe qual item riscar na aba Itens da ficha.
 - **Dados físicos (só resultado):** sem a soma, sucesso conta como a DT exata e falha como DT − 1.
+- **Descarga (Energia III):** a área sofre **4d6** (Acrobacia DT 10 reduz à metade, aliados inclusive). O livro diz "RA + 2d6", mas o poder não tem teste de onde tirar a RA; a mesa usa 4d6 no lugar.
 - **Fim da cena:** o botão **Fim da cena** da ficha remove modificadores de cena (Machucado, Desatenção, Irritação, atributo subido por Ímpeto) e reativa habilidades de 1×/cena.

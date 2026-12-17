@@ -160,7 +160,7 @@ export const PODERES_PARANORMAIS_OP2: readonly PoderParanormalOp2[] = [
     nome: 'Descarga',
     custo: 'Ação + 4 PD + 1 PV',
     efeito:
-      'Uma área de 3 por 3 quadrados a até 6 de distância sofre RA + 2d6, aliados inclusive. Acrobacia DT 10 reduz à metade.',
+      'Uma área de 3 por 3 quadrados a até 6 de distância sofre 4d6, aliados inclusive. Acrobacia DT 10 reduz à metade. (Regra da casa: o livro diz RA + 2d6.)',
   },
 ];
 
