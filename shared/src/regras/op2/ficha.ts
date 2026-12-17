@@ -20,6 +20,21 @@ export interface OpcoesDeRecursos {
   nex?: number;
   /** Os PD máximos perdidos nas Disciplinas da transcendência (o preço do NEX, Cap. 5). */
   pdPerdidoNoNex?: number;
+  /** O caminho de perfil: a Tropa de choque traz a Casca grossa (Cap. 5). */
+  caminho?: FichaOp2['caminho'];
+}
+
+/** O caminho que traz a Casca grossa, e o nível dela (Executor, Tropa de choque, Cap. 5). */
+export const CAMINHO_DA_CASCA_GROSSA = 'tropa-de-choque';
+export const NIVEL_DA_CASCA_GROSSA = 4;
+
+/**
+ * Casca grossa (Cap. 5): "+4 PV máximos agora, e +1 PV a cada nível daqui em diante": +4 no
+ * nível 4 e +1 por nível acima dele. Sem o caminho, ou antes do 4, nada.
+ */
+export function pvDaCascaGrossa(caminho: FichaOp2['caminho'] | undefined, nivel: number): number {
+  if (caminho !== CAMINHO_DA_CASCA_GROSSA || nivel < NIVEL_DA_CASCA_GROSSA) return 0;
+  return 4 + (nivel - NIVEL_DA_CASCA_GROSSA);
 }
 
 /** O que cada nível acima do 1 soma, em PV ou em PD, à escolha (Cap. 5, "O que se ganha"). */
@@ -34,6 +49,7 @@ export const GANHO_DE_PV_OU_PD_POR_NIVEL = 2;
  * - Quem transcende não ganha os +2 naquele nível, e o NEX sobe 1 (Cap. 5): os níveis sem ganho
  *   são o NEX acima do inicial (0, ou 1 do Ocultista).
  * - O preço do NEX (Cap. 5): quem falhou na Disciplina de uma transcendência perdeu d4 PD máximos.
+ * - Casca grossa (Tropa de choque, nível 4): +4 PV máximos e +1 por nível acima do 4.
  */
 export function maximosDeRecursos(
   atributos: FichaOp2['atributos'],
@@ -44,6 +60,7 @@ export function maximosDeRecursos(
     ganhosEmPv = 0,
     nex,
     pdPerdidoNoNex = 0,
+    caminho = null,
   }: OpcoesDeRecursos = {},
 ): {
   pvMax: number;
@@ -62,7 +79,10 @@ export function maximosDeRecursos(
   const pdBase = 28 - (8 + faces(atributos.fisico)) - ajuste;
 
   return {
-    pvMax: Math.max(1, pvBase + GANHO_DE_PV_OU_PD_POR_NIVEL * emPv),
+    pvMax: Math.max(
+      1,
+      pvBase + GANHO_DE_PV_OU_PD_POR_NIVEL * emPv + pvDaCascaGrossa(caminho, nivel),
+    ),
     pdMax: Math.max(
       1,
       pdBase +

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ErroDeRegra } from '../dados.ts';
 import { fichaDoDavi } from './exemplos.ts';
-import { maximosDeRecursos, montarTeste, passosDaAjuda } from './ficha.ts';
+import { maximosDeRecursos, montarTeste, passosDaAjuda, pvDaCascaGrossa } from './ficha.ts';
 import {
   aplicarModificador,
   ehHabilidadePassiva,
@@ -207,6 +207,20 @@ describe('montarTeste e recursos (exemplos das regras)', () => {
       pvMax: 14,
       pdMax: 14,
     });
+  });
+
+  it('Casca grossa (Tropa de choque, Cap. 5): +4 PV no nível 4 e +1 por nível acima', () => {
+    expect(pvDaCascaGrossa('tropa-de-choque', 3)).toBe(0);
+    expect(pvDaCascaGrossa('tropa-de-choque', 4)).toBe(4);
+    expect(pvDaCascaGrossa('tropa-de-choque', 10)).toBe(10);
+    expect(pvDaCascaGrossa('insistente', 10)).toBe(0);
+    expect(pvDaCascaGrossa(null, 10)).toBe(0);
+    const d6 = { fisico: 'd6', mente: 'd8', emocao: 'd8' } as const; // PV 14 no nível 1.
+    expect(maximosDeRecursos(d6, { nivel: 5, caminho: 'tropa-de-choque' })).toEqual({
+      pvMax: 19,
+      pdMax: 22,
+    });
+    expect(maximosDeRecursos(d6, { nivel: 5, caminho: 'insistente' }).pvMax).toBe(14);
   });
 
   it('a Ajuda vem da perícia de quem ajuda: d4 não ajuda; d6–d8, +1 passo; d10–d12, +2 (Cap. 4)', () => {

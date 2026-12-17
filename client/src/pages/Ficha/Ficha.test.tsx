@@ -499,3 +499,35 @@ describe('Poderes paranormais (Cap. 6)', () => {
     expect(within(cartao).getByText(/Faísca \(Ação \+ 1 PD\)/)).toBeDefined();
   });
 });
+
+describe('Casca grossa (Tropa de choque, Cap. 5)', () => {
+  it('o recalcular soma +4 PV no nível 4 e +1 por nível acima', async () => {
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, { personagem: personagem() }),
+      'GET /api/campanhas/cmp_1': json(200, { campanha: detalhe() }),
+    });
+    abrir('/personagens/chr_davi/ficha');
+    await editarDavi();
+    const pvMaximo = () => screen.getByLabelText<HTMLInputElement>('PV máximo').value;
+    const recalcular = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Recalcular pelos atributos' }));
+    };
+
+    // Físico d8: PV 16 de base; os +2 dos níveis vão para o PD.
+    fireEvent.change(screen.getByLabelText('Nível'), { target: { value: '5' } });
+    recalcular();
+    expect(pvMaximo()).toBe('16');
+
+    fireEvent.change(screen.getByLabelText('Caminho de perfil'), {
+      target: { value: 'tropa-de-choque' },
+    });
+    recalcular();
+    expect(pvMaximo()).toBe('21');
+
+    fireEvent.change(screen.getByLabelText('Caminho de perfil'), {
+      target: { value: 'insistente' },
+    });
+    recalcular();
+    expect(pvMaximo()).toBe('16');
+  });
+});

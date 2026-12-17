@@ -516,6 +516,7 @@ export function comRecursosCheios(ficha: FichaOp2): FichaOp2 {
     ganhosEmPv: ficha.ganhosEmPv,
     nex: ficha.nex,
     pdPerdidoNoNex: ficha.pdPerdidoNoNex,
+    caminho: ficha.caminho,
   });
   return { ...ficha, pv: pvMax, pvMax, pd: pdMax, pdMax };
 }

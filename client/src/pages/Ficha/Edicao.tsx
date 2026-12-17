@@ -511,6 +511,8 @@ export function EdicaoDaFicha({
       nex: Number(f.nex) || 0,
       // O preço do NEX: os PD máximos perdidos ao transcender não voltam no recálculo.
       pdPerdidoNoNex: f.pdPerdidoNoNex,
+      // Casca grossa (Tropa de choque, nível 4): +4 PV máximos e +1 por nível acima.
+      caminho: f.caminho,
     });
     mudar({ pv: String(pvMax), pvMax: String(pvMax), pd: String(pdMax), pdMax: String(pdMax) });
   }
