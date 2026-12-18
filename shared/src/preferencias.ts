@@ -27,6 +27,8 @@ export interface Preferencias {
   verDadosDosOutros: VisibilidadeDados3d;
   /** Como o modal de rolagem exibe os dados 3D: sobre o mapa ou na bandeja embutida. */
   rolagemNoModal3d: ModoModalDados3d;
+  /** Exibe o cartão breve de transição com o título do local ao trocar de cena (#231). */
+  transicaoDeCena: boolean;
 }
 
 export const TEMAS = ['escuro', 'papel'] as const;
@@ -54,6 +56,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   dados3d: true,
   verDadosDosOutros: 'todos',
   rolagemNoModal3d: 'mapa',
+  transicaoDeCena: true,
 };
 
 /** Um fuso que o navegador e o Node conhecem ("America/Sao_Paulo"). */
@@ -79,6 +82,7 @@ const campos = {
   dados3d: z.boolean(),
   verDadosDosOutros: z.enum(VISIBILIDADES_DADOS_3D),
   rolagemNoModal3d: z.enum(MODOS_MODAL_DADOS_3D),
+  transicaoDeCena: z.boolean(),
 };
 
 /** Para gravar: só os campos que mudaram. */

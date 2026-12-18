@@ -14,6 +14,7 @@ import {
 } from 'drizzle-orm/sqlite-core';
 import {
   ACESSOS_DE_PASSAGEM,
+  ACESSOS_DE_PORTA,
   ICONES_DE_PASSAGEM,
   TIPOS_DE_CENA,
   TIPOS_DE_SISTEMA,
@@ -31,6 +32,7 @@ import {
   type EventoDaMesa,
   type Formato,
   type GradeDoMapa,
+  type IdDeAmbientePronto,
   type InformacaoDoPoi,
   type NotasDoEscudo,
   type PericiaDoPoi,
@@ -360,11 +362,10 @@ export const maps = sqliteTable(
     }),
     /** Tática (com grade) ou de exploração/fachada (sem grade). */
     tipo: text('tipo', { enum: TIPOS_DE_CENA }).notNull().default('tatico'),
-    /**
-     * A névoa da Membrana (0 a 100) da cena: a inicial e, depois, a que estava quando a mesa saiu
-     * dela. Nula nas cenas de antes do #229: a troca não mexe na névoa.
-     */
+    /** A névoa da Membrana (0 a 100) da cena: a inicial e, depois, a que estava quando a mesa saiu dela. */
     nevoa: integer('nevoa'),
+    /** Ambiente sonoro vinculado à cena (#231): entra automaticamente quando a trilha está ativa. */
+    ambiente: text('ambiente').$type<IdDeAmbientePronto>(),
     criadoEm: criadoEm(),
   },
   (t) => [
@@ -372,6 +373,10 @@ export const maps = sqliteTable(
     index('maps_parent').on(t.parentMapId),
     check('maps_tipo', sql`${t.tipo} in ('tatico', 'exploracao')`),
     check('maps_nevoa', sql`${t.nevoa} is null or (${t.nevoa} between 0 and 100)`),
+    check(
+      'maps_ambiente',
+      sql`${t.ambiente} is null or ${t.ambiente} in ('amb:estatica', 'amb:drone', 'amb:chuva', 'amb:coracao')`,
+    ),
     // Nunca dois mapas ativos no mesmo caso.
     uniqueIndex('maps_um_ativo')
       .on(t.campaignId)
@@ -514,6 +519,39 @@ export const mapPortals = sqliteTable(
       sql`${t.icone} in ('porta', 'escada', 'elevador', 'entrada', 'saida', 'passagem')`,
     ),
     check('map_portals_acesso', sql`${t.acesso} in ('mestre', 'pedir', 'livre')`),
+  ],
+);
+
+/**
+ * Portas internas ligadas ao Breu (#231): ponto clicável no mesmo mapa vinculado a uma sala ou a
+ * áreas de Breu; abrir a porta revela automaticamente o Breu vinculado.
+ */
+export const mapDoors = sqliteTable(
+  'map_doors',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => novoId('dor')),
+    mapId: text('map_id')
+      .notNull()
+      .references(() => maps.id, { onDelete: 'cascade' }),
+    rotulo: text('rotulo').notNull(),
+    x: real('x').notNull(),
+    y: real('y').notNull(),
+    aberta: integer('aberta', { mode: 'boolean' }).notNull().default(false),
+    oculto: integer('oculto', { mode: 'boolean' }).notNull().default(false),
+    acesso: text('acesso', { enum: ACESSOS_DE_PORTA }).notNull().default('livre'),
+    salaId: text('sala_id').references(() => rooms.id, { onDelete: 'set null' }),
+    breuIds: text('breu_ids', { mode: 'json' })
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'`),
+    tranca: text('tranca', { mode: 'json' }).$type<ConfigDaTranca>(),
+    estadoTranca: text('estado_tranca', { mode: 'json' }).$type<EstadoDaTranca>(),
+  },
+  (t) => [
+    index('map_doors_map').on(t.mapId),
+    check('map_doors_acesso', sql`${t.acesso} in ('mestre', 'livre')`),
   ],
 );
 

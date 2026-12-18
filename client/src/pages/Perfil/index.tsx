@@ -540,6 +540,18 @@ function Preferencias() {
             />
           </div>
         </Linha>
+        <Linha
+          titulo="Transição entre cenas"
+          ajuda="Cartão breve com o nome do local ao trocar de cena. Desliga com menos movimento"
+        >
+          <Interruptor
+            titulo="Transição entre cenas"
+            ligado={p.transicaoDeCena}
+            aoMudar={(transicaoDeCena) => {
+              mudar({ transicaoDeCena });
+            }}
+          />
+        </Linha>
         <Linha titulo="Abrir o celular direto na mesa" ajuda="Quando o mestre estiver na mesa">
           <Interruptor
             titulo="Abrir o celular direto na mesa"

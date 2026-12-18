@@ -10,6 +10,13 @@ export const AMBIENTES_PRONTOS = [
   { id: 'amb:coracao', nome: 'Coração acelerado' },
 ] as const;
 
+export const IDS_AMBIENTES_PRONTOS = [
+  'amb:estatica',
+  'amb:drone',
+  'amb:chuva',
+  'amb:coracao',
+] as const;
+
 export type IdDeAmbientePronto = (typeof AMBIENTES_PRONTOS)[number]['id'];
 
 const IDS_DE_AMBIENTES: ReadonlySet<string> = new Set(AMBIENTES_PRONTOS.map((a) => a.id));

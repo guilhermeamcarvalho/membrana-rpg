@@ -281,6 +281,20 @@
       "when": 1797339270561,
       "tag": "0039_catalogo_de_itens",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1797608510486,
+      "tag": "0040_clima_da_cena",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "6",
+      "when": 1797612921826,
+      "tag": "0041_portas_internas",
+      "breakpoints": true
     }
   ]
 }

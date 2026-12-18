@@ -12,6 +12,7 @@ describe('preferências do usuário', () => {
     expect(PREFERENCIAS_PADRAO.dados3d).toBe(true);
     expect(PREFERENCIAS_PADRAO.verDadosDosOutros).toBe('todos');
     expect(PREFERENCIAS_PADRAO.rolagemNoModal3d).toBe('mapa');
+    expect(PREFERENCIAS_PADRAO.transicaoDeCena).toBe(true);
     expect(VISIBILIDADES_DADOS_3D).toEqual(['todos', 'meus']);
     expect(MODOS_MODAL_DADOS_3D).toEqual(['mapa', 'bandeja']);
   });
@@ -38,6 +39,7 @@ describe('preferências do usuário', () => {
         dados3d: false,
         verDadosDosOutros: 'meus',
         rolagemNoModal3d: 'bandeja',
+        transicaoDeCena: false,
       }).success,
     ).toBe(true);
     expect(esquemaPreferencias.safeParse({ verDadosDosOutros: 'ninguem' }).success).toBe(false);

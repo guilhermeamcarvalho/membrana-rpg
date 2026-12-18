@@ -134,6 +134,9 @@ describe('Nova cena', () => {
     expect(within(modal).getByLabelText<HTMLInputElement>(caixa).checked).toBe(true);
     fireEvent.click(within(modal).getByRole('tab', { name: 'Mapas prontos' }));
     fireEvent.click(within(modal).getAllByRole('button', { pressed: false })[0] as HTMLElement);
+    fireEvent.change(within(modal).getByLabelText('Ambiente sonoro (opcional)'), {
+      target: { value: 'amb:chuva' },
+    });
     fireEvent.click(within(modal).getByRole('button', { name: 'Salvar no caso' }));
     await waitFor(() => {
       expect(aoCriar).toHaveBeenCalled();
@@ -141,6 +144,7 @@ describe('Nova cena', () => {
     expect(chamadas.find((c) => c.metodo === 'POST')?.corpo).toMatchObject({
       paiId: 'map_hosp',
       passagemNoPai: true,
+      ambiente: 'amb:chuva',
     });
 
     cleanup();

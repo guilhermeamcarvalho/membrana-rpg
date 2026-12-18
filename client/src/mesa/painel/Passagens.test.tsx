@@ -3,10 +3,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type {
+  AreaDoBreu,
   ComandoDaMesa,
   MapaNaMesa,
   PassagemNaMesa,
   PassagemParaJogador,
+  PortaNaMesa,
+  SalaNaMesa,
 } from '@membrana/shared';
 import { ToastProvider } from '../../ui/index.ts';
 import type { Ponto } from '../camera.ts';
@@ -468,5 +471,96 @@ describe('Cartão da passagem', () => {
       'textContent',
       'Esse mapa não existe mais.',
     );
+  });
+});
+
+describe('Portas internas no painel Passagens (issue 231)', () => {
+  it('cria porta vinculada a sala e área de breu, alterna aberta/fechada e apaga', async () => {
+    const enviar = vi.fn<(c: ComandoDaMesa) => Promise<{ ok: true }>>(() =>
+      Promise.resolve({ ok: true }),
+    );
+    let aoClicar: (ponto: Ponto) => void = () => undefined;
+    const sala: SalaNaMesa = {
+      id: 'rom_1',
+      nome: 'Arquivo',
+      area: [
+        { x: 10, y: 10 },
+        { x: 100, y: 10 },
+        { x: 100, y: 100 },
+      ],
+      notasMestre: '',
+    };
+    const breu: AreaDoBreu[] = [
+      {
+        id: 'nev_1',
+        modo: 'cobrir',
+        forma: { tipo: 'retangulo', x: 20, y: 20, largura: 80, altura: 60 },
+      },
+    ];
+    const porta: PortaNaMesa = {
+      id: 'dor_1',
+      rotulo: 'Porta do arquivo',
+      x: 50,
+      y: 60,
+      aberta: false,
+      oculto: false,
+      acesso: 'livre',
+      salaId: 'rom_1',
+      breuIds: ['nev_1'],
+      tranca: null,
+      estadoTranca: null,
+    };
+
+    render(
+      <ToastProvider>
+        <FerramentaDePassagens
+          passagens={[]}
+          portas={[porta]}
+          salas={[sala]}
+          breu={breu}
+          mapa={RUA}
+          cenas={CENAS}
+          enviar={enviar}
+          aoEscolherNoMapa={(cb) => {
+            aoClicar = cb;
+          }}
+          aoDesenharNoMapa={vi.fn()}
+        />
+      </ToastProvider>,
+    );
+
+    const seg = screen.getByRole('group', { name: 'Tipo no painel Passagens' });
+    fireEvent.click(within(seg).getByRole('button', { name: 'Portas internas' }));
+
+    expect(screen.getByText(/Revela: sala Arquivo \+ 1 área\(s\) de Breu\./)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir' }));
+    expect(enviar).toHaveBeenCalledWith({ type: 'door.toggle', portaId: 'dor_1' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nova porta' }));
+    const modal = screen.getByRole('dialog', { name: 'Nova porta interna' });
+    fireEvent.change(within(modal).getByLabelText('Nome da porta'), {
+      target: { value: 'Porta lateral' },
+    });
+    fireEvent.change(within(modal).getByLabelText('Sala vinculada (revela o Breu ao abrir)'), {
+      target: { value: 'rom_1' },
+    });
+    fireEvent.click(within(modal).getByRole('checkbox', { name: /Área 1/ }));
+    fireEvent.click(within(modal).getByRole('button', { name: 'Escolher o lugar no mapa' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Nova porta interna' })).toBeNull();
+    });
+
+    aoClicar({ x: 140, y: 260 });
+    expect(enviar).toHaveBeenCalledWith({
+      type: 'door.create',
+      rotulo: 'Porta lateral',
+      x: 140,
+      y: 260,
+      acesso: 'livre',
+      oculto: false,
+      salaId: 'rom_1',
+      breuIds: ['nev_1'],
+    });
   });
 });

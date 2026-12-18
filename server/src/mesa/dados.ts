@@ -16,6 +16,7 @@ import {
   type EstadoDaMesa,
   type EventoDaMesa,
   type FichaOp2,
+  type IdDeAmbientePronto,
   type MapaNaMesa,
   type PassagemNaMesa,
   type OrigemDoTeste,
@@ -26,6 +27,7 @@ import {
   type PistaComAlguem,
   type PistaNaMesa,
   type PoiNaMesa,
+  type PortaNaMesa,
   type PropNaMesa,
   type RegistroDeTeste,
   type SalaNaMesa,
@@ -38,6 +40,7 @@ import {
   characters,
   clueHolders,
   clues,
+  mapDoors,
   mapPortals,
   maps,
   memberships,
@@ -70,9 +73,12 @@ export interface ConteudoDoMapa {
   nevoaAreas: AreaDeNevoa[];
   /** A névoa da Membrana guardada na cena (#229), ou nula se ela não tem uma. */
   nevoa: number | null;
+  /** Ambiente sonoro vinculado à cena (#231), ou nulo. */
+  ambiente: IdDeAmbientePronto | null;
   salas: SalaNaMesa[];
   pois: PoiNaMesa[];
   passagens: PassagemNaMesa[];
+  portas: PortaNaMesa[];
   pistas: PistaNaMesa[];
 }
 
@@ -156,6 +162,13 @@ export function lerMapa(db: Banco, campanhaId: string, mapaId: string): Conteudo
     .orderBy(sql`"map_portals"."rowid"`)
     .all()
     .map(passagemDaLinha);
+  const portasDoMapa = db
+    .select()
+    .from(mapDoors)
+    .where(eq(mapDoors.mapId, mapaId))
+    .orderBy(sql`"map_doors"."rowid"`)
+    .all()
+    .map(portaDaLinha);
   const pistasDoMapa = db
     .select({
       id: clues.id,
@@ -174,6 +187,9 @@ export function lerMapa(db: Banco, campanhaId: string, mapaId: string): Conteudo
     .where(eq(clues.mapId, mapaId))
     .orderBy(sql`"clues"."rowid"`)
     .all();
+  const pai = linha.parentMapId
+    ? db.select({ nome: maps.nome }).from(maps).where(eq(maps.id, linha.parentMapId)).get()
+    : null;
   return {
     mapa: {
       id: linha.id,
@@ -183,15 +199,19 @@ export function lerMapa(db: Banco, campanhaId: string, mapaId: string): Conteudo
       altura: linha.altura,
       grade: linha.grade,
       tipo: linha.tipo,
+      paiNome: pai?.nome ?? null,
+      ambiente: linha.ambiente,
     },
     tokens: tokensDoMapa,
     props: propsDoMapa,
     breu: linha.breu,
     nevoaAreas: linha.nevoaAreas,
     nevoa: linha.nevoa,
+    ambiente: linha.ambiente,
     salas: salasDoMapa,
     pois: comProgressoDosPois(db, campanhaId, poisDoMapa),
     passagens: passagensDoMapa,
+    portas: portasDoMapa,
     pistas: pistasDoMapa,
   };
 }
@@ -235,6 +255,38 @@ function linhaDaPassagem(mapaId: string, p: PassagemNaMesa) {
     acesso: p.acesso,
     tranca: p.tranca,
     estadoTranca: p.estadoTranca,
+  };
+}
+
+function portaDaLinha(linha: typeof mapDoors.$inferSelect): PortaNaMesa {
+  return {
+    id: linha.id,
+    rotulo: linha.rotulo,
+    x: linha.x,
+    y: linha.y,
+    aberta: linha.aberta,
+    oculto: linha.oculto,
+    acesso: linha.acesso,
+    salaId: linha.salaId,
+    breuIds: linha.breuIds,
+    tranca: linha.tranca,
+    estadoTranca: linha.tranca ? linha.estadoTranca : null,
+  };
+}
+
+function linhaDaPorta(mapaId: string, d: PortaNaMesa) {
+  return {
+    mapId: mapaId,
+    rotulo: d.rotulo,
+    x: d.x,
+    y: d.y,
+    aberta: d.aberta,
+    oculto: d.oculto,
+    acesso: d.acesso,
+    salaId: d.salaId,
+    breuIds: d.breuIds,
+    tranca: d.tranca,
+    estadoTranca: d.estadoTranca,
   };
 }
 
@@ -311,6 +363,7 @@ function semOMapa(salvo: Partial<EstadoDaMesa>): Partial<RestoDaMesa> {
   delete resto.salas;
   delete resto.pois;
   delete resto.passagens;
+  delete resto.portas;
   delete resto.pistas;
   delete resto.comAlguem;
   // Um molde de forma que saiu do app (a linha, que o livro não traz) não volta para o mapa.
@@ -393,6 +446,7 @@ export function lerEstadoSalvo(db: Banco, campanhaId: string): EstadoSalvo | nul
       salas: conteudo?.salas ?? [],
       pois: conteudo?.pois ?? [],
       passagens: conteudo?.passagens ?? [],
+      portas: conteudo?.portas ?? [],
       pistas: conteudo?.pistas ?? [],
       comAlguem: lerPosseDasPistas(db, campanhaId),
     },
@@ -541,6 +595,30 @@ function escreverMapa(tx: Transacao, estado: EstadoDaMesa) {
     tx.insert(mapPortals)
       .values({ id: p.id, ...linha })
       .onConflictDoUpdate({ target: mapPortals.id, set: linha })
+      .run();
+  }
+
+  const portasAtuais = estado.portas ?? [];
+  tx.delete(mapDoors)
+    .where(
+      and(
+        eq(mapDoors.mapId, mapa.id),
+        notInArray(
+          mapDoors.id,
+          portasAtuais.map((d) => d.id),
+        ),
+      ),
+    )
+    .run();
+  for (const d of portasAtuais) {
+    const portaValida: PortaNaMesa = {
+      ...d,
+      salaId: d.salaId && salasDoMapa.has(d.salaId) ? d.salaId : null,
+    };
+    const linha = linhaDaPorta(mapa.id, portaValida);
+    tx.insert(mapDoors)
+      .values({ id: d.id, ...linha })
+      .onConflictDoUpdate({ target: mapDoors.id, set: linha })
       .run();
   }
 

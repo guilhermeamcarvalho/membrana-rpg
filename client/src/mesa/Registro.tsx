@@ -58,6 +58,7 @@ export type ItemDeAcontecimento = Extract<
       | 'poi.infoRevealed'
       | 'poi.lockChanged'
       | 'portal.lockChanged'
+      | 'door.lockChanged'
       | 'clue.presented'
       | 'map.activated'
       | 'round.started'
@@ -87,6 +88,7 @@ export function ehAcontecimento(evento: EventoDaMesa): evento is ItemDeAcontecim
     evento.type === 'poi.infoRevealed' ||
     evento.type === 'poi.lockChanged' ||
     evento.type === 'portal.lockChanged' ||
+    evento.type === 'door.lockChanged' ||
     evento.type === 'clue.presented' ||
     evento.type === 'map.activated' ||
     evento.type === 'round.started' ||
@@ -147,6 +149,7 @@ export function filtrarAcontecimentos(
           e.type === 'combat.initiativesRolled' ||
           e.type === 'poi.lockChanged' ||
           e.type === 'portal.lockChanged' ||
+          e.type === 'door.lockChanged' ||
           e.type === 'session.started' ||
           e.type === 'session.ended'
         );
@@ -174,6 +177,7 @@ function iconeDo(tipo: ItemDeAcontecimento['type']): NomeDoIcone {
       return 'clue';
     case 'poi.lockChanged':
     case 'portal.lockChanged':
+    case 'door.lockChanged':
       return 'lock';
     case 'map.activated':
       return 'map';
@@ -232,6 +236,7 @@ function categoriaDo(tipo: ItemDeAcontecimento['type']): string {
     case 'session.ended':
     case 'poi.lockChanged':
     case 'portal.lockChanged':
+    case 'door.lockChanged':
       return 'cena';
     case 'audio.changed':
       return 'trilha';
@@ -336,6 +341,7 @@ function horarioDoItem(item: ItemDeAcontecimento): string {
     item.type === 'session.ended' ||
     item.type === 'poi.lockChanged' ||
     item.type === 'portal.lockChanged' ||
+    item.type === 'door.lockChanged' ||
     item.type === 'ritual.performed' ||
     item.type === 'ritual.mishap' ||
     item.type === 'ritual.ended' ||
@@ -391,6 +397,7 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
             return item.texto.toLowerCase().includes(termo);
           case 'poi.lockChanged':
           case 'portal.lockChanged':
+          case 'door.lockChanged':
             return (
               (item.type === 'poi.lockChanged' ? item.poiNome : item.rotulo)
                 .toLowerCase()
@@ -581,7 +588,9 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
                     </div>
                   )}
 
-                  {(item.type === 'poi.lockChanged' || item.type === 'portal.lockChanged') && (
+                  {(item.type === 'poi.lockChanged' ||
+                    item.type === 'portal.lockChanged' ||
+                    item.type === 'door.lockChanged') && (
                     <div className="row between" style={{ gap: 8 }}>
                       <span className="small">
                         <b>{item.type === 'poi.lockChanged' ? item.poiNome : item.rotulo}</b>:{' '}

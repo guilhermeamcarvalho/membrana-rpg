@@ -540,13 +540,49 @@ describe('cenas (#229)', () => {
     expect(a.db.select().from(mapPortals).all()).toHaveLength(1);
   });
 
-  it('sem preparo, a cena nasce tática, na raiz, sem breu e sem névoa própria', async () => {
+  it('sem preparo, a cena nasce tática, na raiz, sem breu, sem ambiente e sem névoa própria', async () => {
     const { a, caso, ana } = await montar();
     const r = await enviarMapa(a, ana, caso, await jpeg(400, 300));
     const { mapa } = r.json<{ mapa: MapaDoCaso }>();
-    expect(mapa).toMatchObject({ tipo: 'tatico', paiId: null });
+    expect(mapa).toMatchObject({ tipo: 'tatico', paiId: null, nevoa: null, ambiente: null });
     const linha = a.db.select().from(maps).all()[0];
-    expect(linha).toMatchObject({ breu: [], nevoa: null });
+    expect(linha).toMatchObject({ breu: [], nevoa: null, ambiente: null });
+  });
+
+  it('preparo aceita ambiente sonoro e editar atualiza névoa e ambiente na cena ativa', async () => {
+    const { a, caso, ana } = await montar();
+    const r = await a.inject({
+      method: 'POST',
+      url: `/api/campanhas/${caso}/mapas/prontos`,
+      cookies: ana.cookies,
+      payload: {
+        id: 'mapa:porao',
+        nome: 'Porão',
+        nevoaInicial: 35,
+        ambiente: 'amb:chuva',
+      },
+    });
+    expect(r.statusCode).toBe(201);
+    const { mapa } = r.json<{ mapa: MapaDoCaso }>();
+    expect(mapa).toMatchObject({ nevoa: 35, ambiente: 'amb:chuva' });
+
+    // Ativa o mapa e liga a trilha para conferir a troca ao editar ao vivo.
+    const mesa = a.mesas.obter(caso);
+    mesa.aplicar(ana, { type: 'map.activate', mapaId: mapa.id });
+    mesa.aplicar(ana, { type: 'audio.play', faixaId: 'amb:estatica' });
+
+    const editado = await editar(a, ana, caso, mapa.id, {
+      nevoa: 70,
+      ambiente: 'amb:drone',
+    });
+    expect(editado.statusCode).toBe(200);
+    expect(editado.json<{ mapa: MapaDoCaso }>().mapa).toMatchObject({
+      nevoa: 70,
+      ambiente: 'amb:drone',
+    });
+    expect(mesa.estado.nevoa).toBe(70);
+    expect(mesa.estado.mapa?.ambiente).toBe('amb:drone');
+    expect(mesa.estado.trilha?.faixaId).toBe('amb:drone');
   });
 
   it('pai de outro caso ou névoa fora de 0–100 são recusados', async () => {

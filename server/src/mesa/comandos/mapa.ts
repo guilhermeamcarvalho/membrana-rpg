@@ -2,7 +2,7 @@
 // Na troca, o mapa que sai é gravado antes (Mesa.ts) e o que entra vem do banco, com os tokens,
 // os props, o breu e a névoa por área dele. A névoa geral também: cada cena lembra a sua (#229),
 // e a que não tem uma (as de antes) deixa a névoa como está.
-import { podeConduzirMesa, type EventoDaMesaSemSeq } from '@membrana/shared';
+import { nomeDoAmbiente, podeConduzirMesa, type EventoDaMesaSemSeq } from '@membrana/shared';
 import { novaCena } from './cena.ts';
 import { exigirMapa, Recusa, type Contexto, type Tratadores } from './contexto.ts';
 
@@ -28,6 +28,7 @@ export function ativarMapa(ctx: Contexto, mapaId: string): EventoDaMesaSemSeq[] 
   ctx.estado.salas = conteudo.salas;
   ctx.estado.pois = conteudo.pois;
   ctx.estado.passagens = conteudo.passagens;
+  ctx.estado.portas = conteudo.portas;
   ctx.estado.pistas = conteudo.pistas;
   // Os pedidos para atravessar eram das passagens da cena que saiu. Vão embora sem evento: o
   // `mesa.estado` que segue a troca já leva a lista vazia.
@@ -35,7 +36,23 @@ export function ativarMapa(ctx: Contexto, mapaId: string): EventoDaMesaSemSeq[] 
   // Os moldes de área eram do mapa que saiu (issue 238); também vão no `mesa.estado` que segue.
   ctx.estado.moldes = [];
   // Mapa novo é cena nova: Recapitular e Compartilhar voltam a valer (RF-34).
-  return [{ type: 'map.activated', mapa: conteudo.mapa }, ...novaCena(ctx)];
+  const eventos: EventoDaMesaSemSeq[] = [
+    { type: 'map.activated', mapa: conteudo.mapa },
+    ...novaCena(ctx),
+  ];
+  // Se a cena define um ambiente e a trilha já está ligada, troca mantendo o volume da mesa (#231).
+  if (conteudo.ambiente && ctx.estado.trilha && ctx.estado.trilha.faixaId !== conteudo.ambiente) {
+    const trilha = {
+      faixaId: conteudo.ambiente,
+      nome: nomeDoAmbiente(conteudo.ambiente) ?? 'Trilha',
+      arquivo: null,
+      volume: ctx.estado.trilha.volume,
+      iniciadaEm: new Date().toISOString(),
+    };
+    ctx.estado.trilha = trilha;
+    eventos.push({ type: 'audio.changed', trilha });
+  }
+  return eventos;
 }
 
 export const tratadoresDoMapa: Tratadores = {
@@ -44,11 +61,13 @@ export const tratadoresDoMapa: Tratadores = {
     return ativarMapa(ctx, mapaId);
   },
 
-  'map.update'(ctx, { nome, tipo }) {
+  'map.update'(ctx, { nome, tipo, paiNome, ambiente }) {
     exigirMestre(ctx);
     const mapa = exigirMapa(ctx);
     if (nome !== undefined) mapa.nome = nome;
     if (tipo !== undefined) mapa.tipo = tipo;
+    if (paiNome !== undefined) mapa.paiNome = paiNome;
+    if (ambiente !== undefined) mapa.ambiente = ambiente;
     return [{ type: 'map.changed', mapa }];
   },
 

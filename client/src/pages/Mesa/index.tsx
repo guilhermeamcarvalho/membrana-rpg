@@ -27,6 +27,7 @@ import { enviarImagemDaMesa, nomeDoArquivoSemExtensao } from '../../mesa/imagens
 import { dentroDoMapa } from '../../mesa/interacao.ts';
 import { CartaoPista } from '../../mesa/CartaoPista.tsx';
 import { CartaoPassagem } from '../../mesa/CartaoPassagem.tsx';
+import { CartaoPorta } from '../../mesa/CartaoPorta.tsx';
 import { CartaoPoi } from '../../mesa/CartaoPoi.tsx';
 import { PedidosDePassagem } from '../../mesa/PedidosDePassagem.tsx';
 import type { ModoDoPalco } from '../../mesa/medicao.ts';
@@ -41,8 +42,9 @@ import { filtrarAcontecimentos } from '../../mesa/Registro.tsx';
 import { Resultado } from '../../mesa/Resultado.tsx';
 import { type TracoDaSala } from '../../mesa/Salas.tsx';
 import { CartaoReconectando, FaixaSemConexao } from '../../mesa/SemConexao.tsx';
+import { TransicaoDeCena } from '../../mesa/TransicaoDeCena.tsx';
 import { useMesaAoVivo, type SituacaoDaConexao } from '../../mesa/useMesaAoVivo.ts';
-import { dados3dAtivos, verDadosDosOutros } from '../../app/preferencias.ts';
+import { dados3dAtivos, transicaoDeCenaAtiva, verDadosDosOutros } from '../../app/preferencias.ts';
 import { decidirRolagemAlheia3d, ProvedorDados3d, useDados3d } from '../../dados3d/index.ts';
 import {
   alvosParaVerComo,
@@ -264,6 +266,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     null,
   );
   const [passagemAbertaId, setPassagemAbertaId] = useState<string | null>(null);
+  const [portaAbertaId, setPortaAbertaId] = useState<string | null>(null);
   const [desenhandoPassagem, setDesenhandoPassagem] = useState<{
     traco: TracoDaSala;
     aoDesenhar: (area: Ponto[]) => void;
@@ -489,7 +492,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           desenhandoPassagem ||
           poiAbertoId ||
           pistaAbertaId ||
-          passagemAbertaId
+          passagemAbertaId ||
+          portaAbertaId
         ) {
           setEscolhendoGrupo(false);
           setEscolhendoPoi(null);
@@ -499,6 +503,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           setPoiAbertoId(null);
           setPistaAbertaId(null);
           setPassagemAbertaId(null);
+          setPortaAbertaId(null);
         } else if (painel === 'salas' && (adicionandoSala || salaEmReajusteId !== null)) {
           setAdicionandoSala(false);
           setSalaEmReajusteId(null);
@@ -595,6 +600,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     poiAbertoId,
     pistaAbertaId,
     passagemAbertaId,
+    portaAbertaId,
     gavetaAberta,
     detalhe,
     painel,
@@ -889,6 +895,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               if (poi) focarPonto(poi);
               setPistaAbertaId(null);
               setPassagemAbertaId(null);
+              setPortaAbertaId(null);
               setPoiAbertoId(poiId);
               setAbaCelular('mapa');
             },
@@ -1533,19 +1540,29 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                 }
                 setPistaAbertaId(null);
                 setPassagemAbertaId(null);
+                setPortaAbertaId(null);
                 setPoiAbertoId(id);
                 setAbaCelular('mapa');
               }}
               aoAbrirPassagem={(id) => {
                 setPoiAbertoId(null);
                 setPistaAbertaId(null);
+                setPortaAbertaId(null);
                 setPassagemAbertaId(id);
+                setAbaCelular('mapa');
+              }}
+              aoAbrirPorta={(id) => {
+                setPoiAbertoId(null);
+                setPistaAbertaId(null);
+                setPassagemAbertaId(null);
+                setPortaAbertaId(id);
                 setAbaCelular('mapa');
               }}
               nomesDasCenas={nomesDasCenas}
               aoAbrirPista={(id) => {
                 setPoiAbertoId(null);
                 setPassagemAbertaId(null);
+                setPortaAbertaId(null);
                 setPistaAbertaId(id);
                 setAbaCelular('mapa');
               }}
@@ -1634,6 +1651,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           )}
 
           {visao && <NevoaDaMembrana nivel={visao.nevoa} />}
+          <TransicaoDeCena mapa={visao?.mapa ?? null} ativa={transicaoDeCenaAtiva()} />
 
           {situacao.estado === 'caiu' && visao && (
             <CartaoReconectando
@@ -1817,6 +1835,32 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                   )}
                   aoFechar={() => {
                     setPassagemAbertaId(null);
+                  }}
+                />
+              );
+            })()}
+
+          {visaoNoPalco &&
+            portaAbertaId &&
+            (() => {
+              const porta = (visaoNoPalco.portas ?? []).find((p) => p.id === portaAbertaId);
+              if (!porta) return null;
+              const personagemId = vendoComo
+                ? vendoComo.personagemId
+                : (detalhe?.meuPersonagem?.id ?? null);
+              const salaNome =
+                'salaId' in porta && porta.salaId
+                  ? ((visaoNoPalco.salas ?? []).find((s) => s.id === porta.salaId)?.nome ?? null)
+                  : null;
+              return (
+                <CartaoPorta
+                  porta={porta}
+                  nomeDaSala={salaNome}
+                  meuPersonagemId={personagemId}
+                  versaoPersonagem={personagemId ? (mesa.versaoPersonagens[personagemId] ?? 0) : 0}
+                  enviar={enviar}
+                  aoFechar={() => {
+                    setPortaAbertaId(null);
                   }}
                 />
               );

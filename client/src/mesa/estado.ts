@@ -19,6 +19,7 @@ const TIPOS_REGISTRADOS: ReadonlySet<TipoDeEvento> = new Set([
   'poi.infoRevealed',
   'poi.lockChanged',
   'portal.lockChanged',
+  'door.lockChanged',
   'clue.presented',
   'map.activated',
   'audio.changed',
@@ -343,6 +344,13 @@ export function aplicarEvento(mesa: MesaNoCliente, evento: EventoDaMesa): MesaNo
       };
     case 'portal.requestsChanged':
       return { ...mesa, seq, eventos, visao: { ...visao, pedidosDePassagem: evento.pedidos } };
+    case 'door.changed':
+      return {
+        ...mesa,
+        seq,
+        eventos,
+        visao: { ...visao, portas: trocar(visao.portas ?? [], evento.portaId, evento.porta) },
+      };
     case 'poi.infoRevealed':
       return {
         ...mesa,

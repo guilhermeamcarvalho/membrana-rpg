@@ -791,3 +791,32 @@ describe('passagem trancada', () => {
     expect(salva?.estadoTranca).toEqual(porta.estadoTranca);
   });
 });
+
+describe('clima e paiNome ao ativar cena (#231)', () => {
+  it('troca o ambiente quando a trilha está tocando e preenche paiNome', () => {
+    const m = montar();
+    const sub = mapaDeTeste({ db: m.db }, m.caso, {
+      nome: 'Necrotério',
+      parentMapId: m.rua.id,
+      ambiente: 'amb:drone',
+    });
+
+    // Com a trilha parada, trocar de cena preenche paiNome mas não inicia áudio sozinha.
+    const evsSemTrilha = eventos(m.mesa.aplicar(m.ana, { type: 'map.activate', mapaId: sub.id }));
+    expect(m.mesa.estado.mapa?.paiNome).toBe('Rua');
+    expect(m.mesa.estado.trilha).toBeNull();
+    expect(evsSemTrilha.some((e) => e.type === 'audio.changed')).toBe(false);
+
+    // Liga a trilha com outro volume e outro ambiente, depois volta e entra no Necrotério.
+    eventos(m.mesa.aplicar(m.ana, { type: 'audio.play', faixaId: 'amb:chuva', volume: 0.35 }));
+    eventos(m.mesa.aplicar(m.ana, { type: 'map.activate', mapaId: m.rua.id }));
+    const evsComTrilha = eventos(m.mesa.aplicar(m.ana, { type: 'map.activate', mapaId: sub.id }));
+
+    expect(m.mesa.estado.trilha).toMatchObject({
+      faixaId: 'amb:drone',
+      nome: 'Drone do Outro Lado',
+      volume: 0.35,
+    });
+    expect(evsComTrilha.some((e) => e.type === 'audio.changed')).toBe(true);
+  });
+});

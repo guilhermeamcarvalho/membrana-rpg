@@ -258,6 +258,13 @@ describe('Perfil: preferências', () => {
           .disabled,
       ).toBe(true);
     });
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Transição entre cenas' }));
+    await waitFor(() => {
+      expect(chamadas.filter((c) => c.metodo === 'PATCH').at(-1)?.corpo).toEqual({
+        preferencias: { transicaoDeCena: false },
+      });
+    });
   });
 
   it('se o servidor recusar, a preferência volta e avisa', async () => {

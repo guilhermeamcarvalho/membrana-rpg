@@ -134,13 +134,22 @@ export function partesNoFuso(d: Date) {
 
 /* ---------- Dados ---------- */
 
-/** Se o dado gira antes do resultado: a preferência, e nunca com "menos movimento" no sistema. */
-export function dadosAnimados(): boolean {
-  const menosMovimento =
+function menosMovimentoNoSistema(): boolean {
+  return (
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  return atuais.animacaoDosDados && !menosMovimento;
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+/** Se o dado gira antes do resultado: a preferência, e nunca com "menos movimento" no sistema. */
+export function dadosAnimados(): boolean {
+  return atuais.animacaoDosDados && !menosMovimentoNoSistema();
+}
+
+/** Se o cartão breve de transição aparece ao trocar de cena (issue 231). */
+export function transicaoDeCenaAtiva(): boolean {
+  return atuais.transicaoDeCena && !menosMovimentoNoSistema();
 }
 
 let webglCache: { fn: unknown; suportado: boolean } | null = null;

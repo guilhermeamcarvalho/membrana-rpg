@@ -50,6 +50,7 @@ import { CamadaDoMapa } from './camadas/Mapa.tsx';
 import { CamadaDoBreu } from './camadas/Breu.tsx';
 import { CamadaDePistas, CamadaDePois, CamadaDeSalas } from './camadas/Elementos.tsx';
 import { CamadaDePassagens } from './camadas/Passagens.tsx';
+import { CamadaDePortas } from './camadas/Portas.tsx';
 import { CamadaDeMedicao, CamadaDePulsos } from './camadas/Ferramentas.tsx';
 import { CamadaDoAtaque } from './camadas/Ataque.tsx';
 import { CamadaDeDesenhoDaSala, type TracoDaSala } from './Salas.tsx';
@@ -126,6 +127,8 @@ export interface PalcoProps {
   aoAbrirPoi?: (poiId: string) => void;
   /** Clique numa passagem para outra cena (issue 230). */
   aoAbrirPassagem?: (passagemId: string) => void;
+  /** Clique numa porta interna ligada ao Breu (issue 231). */
+  aoAbrirPorta?: (portaId: string) => void;
   /** O nome de cada cena do caso, pelo id: a etiqueta da passagem diz para onde leva. */
   nomesDasCenas?: Readonly<Record<string, string>>;
   /** Clique em um marcador de pista no mapa para guardá-la ou editá-la (#87, #88). */
@@ -198,6 +201,7 @@ function doisToques(evento: TouchEvent, palco: HTMLElement): [Ponto, Ponto] | nu
 
 const SEM_CENAS: Readonly<Record<string, string>> = {};
 const SEM_MOLDES: readonly MoldeNaMesa[] = [];
+const SEM_SALAS_MAPA: Readonly<Record<string, string>> = {};
 
 /** Altura da barra do item, para ela ficar acima dele sem cobrir. */
 const ALTURA_DA_BARRA = 52;
@@ -223,6 +227,7 @@ export function Palco({
   aoMarcarPonto,
   aoAbrirPoi,
   aoAbrirPassagem,
+  aoAbrirPorta,
   nomesDasCenas = SEM_CENAS,
   aoAbrirPista,
   turnoTokenId = null,
@@ -903,6 +908,21 @@ export function Palco({
             {...(aoAbrirPassagem && { aoAbrirPassagem })}
             aoMoverPassagem={(passagemId, ponto) => {
               void enviar({ type: 'portal.update', passagemId, ...dentroDoMapa(ponto, mapa) });
+            }}
+          />
+          <CamadaDePortas
+            portas={visao.portas ?? []}
+            escala={camera.escala}
+            nomesSalas={
+              visao.salas
+                ? Object.fromEntries(visao.salas.map((s) => [s.id, s.nome]))
+                : SEM_SALAS_MAPA
+            }
+            mestre={mestre}
+            bloqueado={bloqueado}
+            {...(aoAbrirPorta && { aoAbrirPorta })}
+            aoMoverPorta={(portaId, ponto) => {
+              void enviar({ type: 'door.update', portaId, ...dentroDoMapa(ponto, mapa) });
             }}
           />
           <CamadaDosMoldes

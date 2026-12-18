@@ -34,6 +34,8 @@ export type PrefixoDeId =
   | 'uso'
   /** Passagem entre cenas (#230). */
   | 'prt'
+  /** Porta interna no mapa (#231). */
+  | 'dor'
   /** Pedido do jogador para atravessar uma passagem (#230). */
   | 'ppd'
   /** Dano de fim de rodada esperando o mestre (#237). */

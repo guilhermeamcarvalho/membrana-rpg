@@ -30,6 +30,7 @@ const REGISTRADOS: ReadonlySet<TipoDeEvento> = new Set([
   'poi.infoRevealed',
   'poi.lockChanged',
   'portal.lockChanged',
+  'door.lockChanged',
   'clue.presented',
   'map.activated',
   'audio.changed',
