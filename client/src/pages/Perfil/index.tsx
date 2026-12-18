@@ -13,7 +13,9 @@ import {
 import { ErroDaApi, pedir } from '../../auth/api.ts';
 import { usePreferencias } from '../../auth/preferencias.ts';
 import { useMe, type Usuario } from '../../auth/sessao.tsx';
+import { suportaWebGL } from '../../app/preferencias.ts';
 import { iniciais } from '../../casos/formatos.ts';
+import { BandejaDados3d, type PedidoDado3d } from '../../dados3d/index.ts';
 import {
   Avatar,
   Banner,
@@ -66,6 +68,12 @@ const ESTILOS_DADOS: readonly { id: EstiloDeDados; nome: string; descricao: stri
   { id: 'membrana', nome: 'Membrana', descricao: 'Esmeralda, abismo e âmbar' },
 ];
 
+const AMOSTRA_DADOS_3D: readonly PedidoDado3d[] = [
+  { tipo: 'd10', valor: 8, papel: 'atributo' },
+  { tipo: 'd8', valor: 6, papel: 'pericia' },
+  { tipo: 'd6', valor: 4, papel: 'bonus' },
+];
+
 const mensagemDoErro = (erro: unknown) =>
   erro instanceof ErroDaApi ? erro.message : 'Sem conexão. Tente de novo.';
 
@@ -96,14 +104,21 @@ function Linha({
 function Interruptor({
   titulo,
   ligado,
+  disabled,
   aoMudar,
 }: {
   titulo: string;
   ligado: boolean;
+  disabled?: boolean;
   aoMudar: (ligado: boolean) => void;
 }) {
   return (
-    <Switch checked={ligado} onChange={aoMudar} label={<span className="sr-only">{titulo}</span>} />
+    <Switch
+      checked={ligado}
+      disabled={disabled ?? false}
+      onChange={aoMudar}
+      label={<span className="sr-only">{titulo}</span>}
+    />
   );
 }
 
@@ -316,6 +331,18 @@ function Volume({ valor, aoSalvar }: { valor: number; aoSalvar: (volume: number)
 function Preferencias() {
   const avisos = useToast();
   const { preferencias: p, salvar } = usePreferencias();
+  const [previaChave, setPreviaChave] = useState(0);
+  const [previaAberta, setPreviaAberta] = useState(false);
+  const previaTimer = useRef<number | null>(null);
+  const [webglOk] = useState(() => suportaWebGL());
+  const usar3d = p.animacaoDosDados && p.dados3d;
+
+  useEffect(
+    () => () => {
+      if (previaTimer.current !== null) window.clearTimeout(previaTimer.current);
+    },
+    [],
+  );
   const mudar = (mudancas: Partial<Preferencias>) => {
     salvar(mudancas).catch((erro: unknown) => {
       avisos.show({
@@ -393,6 +420,46 @@ function Preferencias() {
               );
             })}
           </div>
+          <div className="col perfil-previa-3d">
+            <div className="row wrapx" style={{ gap: 10 }}>
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={<Icon name="dice" size="sm" />}
+                disabled={!webglOk}
+                onClick={() => {
+                  if (previaTimer.current !== null) {
+                    window.clearTimeout(previaTimer.current);
+                    previaTimer.current = null;
+                  }
+                  setPreviaAberta(true);
+                  setPreviaChave((n) => n + 1);
+                }}
+              >
+                Testar dados 3D
+              </Button>
+              {!webglOk && (
+                <span className="small muted">
+                  Seu navegador não tem WebGL ativo para mostrar os dados 3D.
+                </span>
+              )}
+            </div>
+            {previaAberta && previaChave > 0 && webglOk && (
+              <BandejaDados3d
+                chave={`perfil-${p.estiloDados}-${String(previaChave)}`}
+                dados={AMOSTRA_DADOS_3D}
+                estilo={p.estiloDados}
+                modo="bandeja"
+                aoTerminar={() => {
+                  if (previaTimer.current !== null) window.clearTimeout(previaTimer.current);
+                  previaTimer.current = window.setTimeout(() => {
+                    previaTimer.current = null;
+                    setPreviaAberta(false);
+                  }, 3500);
+                }}
+              />
+            )}
+          </div>
         </div>
       </Card>
 
@@ -424,6 +491,54 @@ function Preferencias() {
               mudar({ animacaoDosDados });
             }}
           />
+        </Linha>
+        <Linha
+          titulo="Dados em 3D"
+          ajuda="Arremesso com física na mesa. Sem WebGL, cai para a animação simples"
+        >
+          <Interruptor
+            titulo="Dados em 3D"
+            ligado={p.dados3d}
+            disabled={!p.animacaoDosDados}
+            aoMudar={(dados3d) => {
+              mudar({ dados3d });
+            }}
+          />
+        </Linha>
+        <Linha
+          titulo="Ver dados 3D na mesa"
+          ajuda="Rolagens secretas do mestre e de outros jogadores continuam ocultas"
+        >
+          <div className="perfil-controle">
+            <Segmented
+              label="Ver dados 3D na mesa"
+              disabled={!usar3d}
+              value={p.verDadosDosOutros}
+              options={[
+                { value: 'todos', label: 'Todos na mesa' },
+                { value: 'meus', label: 'Só os meus' },
+              ]}
+              onChange={(verDadosDosOutros) => {
+                mudar({ verDadosDosOutros });
+              }}
+            />
+          </div>
+        </Linha>
+        <Linha titulo="Rolagem 3D no modal" ajuda="Ao rolar ataques, reações e rituais pelo modal">
+          <div className="perfil-controle">
+            <Segmented
+              label="Rolagem 3D no modal"
+              disabled={!usar3d}
+              value={p.rolagemNoModal3d}
+              options={[
+                { value: 'mapa', label: 'Sobre o mapa' },
+                { value: 'bandeja', label: 'Bandeja no modal' },
+              ]}
+              onChange={(rolagemNoModal3d) => {
+                mudar({ rolagemNoModal3d });
+              }}
+            />
+          </div>
         </Linha>
         <Linha titulo="Abrir o celular direto na mesa" ajuda="Quando o mestre estiver na mesa">
           <Interruptor

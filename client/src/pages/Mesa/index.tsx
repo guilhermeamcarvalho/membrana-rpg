@@ -11,6 +11,7 @@ import {
   type MapaDoCaso,
   type MapaNaMesa,
   type PoiNaMesa,
+  type RegistroDeTeste,
   type RespostaDoRegistro,
   type VisaoDaMesa,
 } from '@membrana/shared';
@@ -41,6 +42,8 @@ import { Resultado } from '../../mesa/Resultado.tsx';
 import { type TracoDaSala } from '../../mesa/Salas.tsx';
 import { CartaoReconectando, FaixaSemConexao } from '../../mesa/SemConexao.tsx';
 import { useMesaAoVivo, type SituacaoDaConexao } from '../../mesa/useMesaAoVivo.ts';
+import { dados3dAtivos, verDadosDosOutros } from '../../app/preferencias.ts';
+import { decidirRolagemAlheia3d, ProvedorDados3d, useDados3d } from '../../dados3d/index.ts';
 import {
   alvosParaVerComo,
   FaixaVerComo,
@@ -1901,7 +1904,9 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               nomesDePersonagens={nomesDePersonagens}
               enviar={enviar}
               aoFechar={() => {
-                setSeqResultadoFechado(mesa.ultimoTeste?.seq ?? 0);
+                const seq = mesa.ultimoTeste?.seq ?? 0;
+                setSeqResultadoFechado(seq);
+                setSeqRevelacaoFechada((atual) => Math.max(atual, seq));
               }}
             />
           )}
@@ -2152,5 +2157,59 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     </div>
   );
   // Os painéis de teste leem o combate daqui (issue 237): as condições descem os dados físicos.
-  return <CombateDaMesa value={combate}>{tela}</CombateDaMesa>;
+  return (
+    <ProvedorDados3d>
+      <ObservadorDadosAlheios3d
+        ultimoTeste={mesa.ultimoTeste}
+        ultimaRolagem={mesa.ultimaRolagem}
+        meuId={meuId}
+        vendoComo={vendoComo !== null}
+        nomes={nomes}
+      />
+      <CombateDaMesa value={combate}>{tela}</CombateDaMesa>
+    </ProvedorDados3d>
+  );
+}
+
+function ObservadorDadosAlheios3d({
+  ultimoTeste,
+  ultimaRolagem,
+  meuId,
+  vendoComo,
+  nomes,
+}: {
+  ultimoTeste: { seq: number; registro: RegistroDeTeste } | null;
+  ultimaRolagem: {
+    seq: number;
+    autorId: string;
+    expressao: string;
+    dados: number[];
+    total: number;
+    secreta: boolean;
+  } | null;
+  meuId: string;
+  vendoComo: boolean;
+  nomes: Readonly<Record<string, string>>;
+}) {
+  const ctx = useDados3d();
+  const ultimoSeq = useRef(Math.max(ultimoTeste?.seq ?? 0, ultimaRolagem?.seq ?? 0));
+
+  useEffect(() => {
+    const seqAtual = Math.max(ultimoTeste?.seq ?? 0, ultimaRolagem?.seq ?? 0);
+    const pedido = decidirRolagemAlheia3d({
+      ultimoTeste,
+      ultimaRolagem,
+      meuId,
+      ultimoSeqVisto: ultimoSeq.current,
+      verOutros: verDadosDosOutros(),
+      vendoComo,
+      nomes,
+    });
+    if (seqAtual > ultimoSeq.current) ultimoSeq.current = seqAtual;
+    if (pedido && ctx && dados3dAtivos()) {
+      ctx.rolarNoPalco(pedido);
+    }
+  }, [ctx, meuId, nomes, ultimaRolagem, ultimoTeste, vendoComo]);
+
+  return null;
 }

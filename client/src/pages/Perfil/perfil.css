@@ -120,6 +120,10 @@
   font: 700 var(--t-sm) var(--f-ui);
 }
 
+.perfil-previa-3d {
+  gap: var(--s3);
+}
+
 @media (max-width: 720px) {
   .perfil-secoes {
     display: none;

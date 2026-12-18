@@ -7,10 +7,14 @@ import {
   aplicarEstiloDados,
   aplicarPreferencias,
   aplicarTema,
+  dados3dAtivos,
   dadosAnimados,
   estiloDadosGuardado,
   partesNoFuso,
+  rolagemNoModal3d,
+  suportaWebGL,
   temaGuardado,
+  verDadosDosOutros,
 } from './preferencias.ts';
 
 afterEach(() => {
@@ -53,6 +57,42 @@ describe('animação dos dados', () => {
     aplicarPreferencias(PREFERENCIAS_PADRAO);
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduced-motion') }));
     expect(dadosAnimados()).toBe(false);
+  });
+
+  it('dados 3D exigem animação ligada, preferência 3D e suporte a WebGL', () => {
+    expect(suportaWebGL()).toBe(false);
+    expect(dados3dAtivos()).toBe(false);
+
+    const espiao = vi
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockImplementation((() => ({})) as unknown as HTMLCanvasElement['getContext']);
+
+    expect(suportaWebGL()).toBe(true);
+    expect(suportaWebGL()).toBe(true);
+    expect(dados3dAtivos()).toBe(true);
+    expect(dados3dAtivos()).toBe(true);
+    expect(espiao).toHaveBeenCalledTimes(1);
+    expect(verDadosDosOutros()).toBe('todos');
+    expect(rolagemNoModal3d()).toBe('mapa');
+
+    aplicarPreferencias({
+      ...PREFERENCIAS_PADRAO,
+      dados3d: false,
+      verDadosDosOutros: 'meus',
+      rolagemNoModal3d: 'bandeja',
+    });
+    expect(dados3dAtivos()).toBe(false);
+    expect(verDadosDosOutros()).toBe('meus');
+    expect(rolagemNoModal3d()).toBe('bandeja');
+
+    aplicarPreferencias({ ...PREFERENCIAS_PADRAO, animacaoDosDados: false, dados3d: true });
+    expect(dados3dAtivos()).toBe(false);
+
+    aplicarPreferencias(PREFERENCIAS_PADRAO);
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduced-motion') }));
+    expect(dados3dAtivos()).toBe(false);
+
+    vi.restoreAllMocks();
   });
 });
 

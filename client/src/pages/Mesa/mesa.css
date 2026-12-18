@@ -160,7 +160,6 @@
   border: 1px solid var(--line-2);
   border-radius: var(--r-lg);
   background: var(--panel-glass);
-  backdrop-filter: blur(10px);
   box-shadow: var(--shadow-md);
 }
 
@@ -202,7 +201,6 @@
   border: 1px solid var(--line-2);
   border-radius: var(--r);
   background: var(--panel-glass);
-  backdrop-filter: blur(10px);
 }
 
 .mesa .zoom .tbtn {
@@ -297,7 +295,6 @@
   gap: 14px;
   width: min(360px, calc(100% - var(--barra-l) - 36px));
   padding: 16px;
-  backdrop-filter: blur(8px);
   overflow: auto;
   border: 1px solid var(--line-2);
   border-radius: var(--r-lg);
@@ -1897,37 +1894,23 @@
   transition: opacity var(--dur-enter) var(--ease-out);
 }
 
-/* Névoa por área: a mesma névoa, numa caixa no lugar da área sobre o mapa. O desfoque da caixa
-   esfuma a borda do recorte (o filtro vem antes do recorte de quem está dentro). */
+/* Névoa por área: a mesma névoa, numa caixa no lugar da área sobre o mapa. O desfoque leve
+   suaviza a borda do recorte. */
 .mesa-nevoa-area {
   position: absolute;
   z-index: 1;
-  filter: blur(14px);
+  filter: blur(6px);
   pointer-events: none;
 }
 
 .mesa-nevoa-camada {
   position: absolute;
-  inset: -25%;
+  inset: 0;
   background: var(--map-mist-clouds);
-  filter: blur(28px);
-  animation: nevoa-deriva 70s ease-in-out infinite alternate;
 }
 
 .mesa-nevoa-camada.funda {
   background: var(--map-mist-clouds-2);
-  animation-duration: 110s;
-  animation-direction: alternate-reverse;
-}
-
-@keyframes nevoa-deriva {
-  from {
-    transform: translate3d(-6%, -2%, 0) scale(1);
-  }
-
-  to {
-    transform: translate3d(6%, 3%, 0) scale(1.08);
-  }
 }
 
 .mesa-nevoa-regua {
@@ -2610,8 +2593,7 @@
   transform: translateX(-50%);
   border: 1px solid var(--white-a16);
   border-radius: var(--r-lg);
-  background: color-mix(in srgb, var(--panel) 84%, transparent);
-  backdrop-filter: blur(12px);
+  background: var(--panel-glass);
   box-shadow: var(--shadow-lg), var(--shadow-md);
 }
 
@@ -2809,7 +2791,6 @@
   border: 1px solid var(--line-2);
   border-radius: var(--r-lg);
   background: var(--panel-glass);
-  backdrop-filter: blur(10px);
   box-shadow: var(--shadow-md);
 }
 

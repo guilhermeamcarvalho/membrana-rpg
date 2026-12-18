@@ -5,8 +5,10 @@ import {
   ESTILOS_DE_DADOS,
   PREFERENCIAS_PADRAO,
   type EstiloDeDados,
+  type ModoModalDados3d,
   type Preferencias,
   type Tema,
+  type VisibilidadeDados3d,
 } from '@membrana/shared';
 
 let atuais: Preferencias = PREFERENCIAS_PADRAO;
@@ -139,6 +141,44 @@ export function dadosAnimados(): boolean {
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   return atuais.animacaoDosDados && !menosMovimento;
+}
+
+let webglCache: { fn: unknown; suportado: boolean } | null = null;
+
+/** Se o aparelho consegue abrir um contexto WebGL (necessário para a cena de dados 3D). */
+export function suportaWebGL(): boolean {
+  if (typeof document === 'undefined' || typeof HTMLCanvasElement === 'undefined') return false;
+  const fn = (HTMLCanvasElement.prototype as unknown as Record<string, unknown>)['getContext'];
+  if (webglCache && webglCache.fn === fn) return webglCache.suportado;
+
+  let suportado = false;
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
+    if (gl) {
+      (gl as { getExtension?: (nome: string) => { loseContext?: () => void } | null })
+        .getExtension?.('WEBGL_lose_context')
+        ?.loseContext?.();
+      suportado = true;
+    }
+  } catch {
+    suportado = false;
+  }
+  webglCache = { fn, suportado };
+  return suportado;
+}
+
+/** Se a rolagem usa dados 3D com física: animação ligada, preferência 3D ligada e WebGL ativo. */
+export function dados3dAtivos(): boolean {
+  return dadosAnimados() && atuais.dados3d && suportaWebGL();
+}
+
+export function verDadosDosOutros(): VisibilidadeDados3d {
+  return atuais.verDadosDosOutros;
+}
+
+export function rolagemNoModal3d(): ModoModalDados3d {
+  return atuais.rolagemNoModal3d;
 }
 
 /* ---------- Som ---------- */

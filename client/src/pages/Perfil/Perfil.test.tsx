@@ -217,6 +217,49 @@ describe('Perfil: preferências', () => {
     });
   });
 
+  it('preferências dos dados 3D salvam e ficam desabilitadas sem animação/3D', async () => {
+    const chamadas = servidor({
+      'PATCH /api/perfil': ({ corpo }) =>
+        json(200, {
+          usuario: {
+            ...MARTA,
+            preferencias: {
+              ...PREFERENCIAS_PADRAO,
+              ...(corpo as { preferencias: object }).preferencias,
+            },
+          },
+        }),
+    });
+    abrir('/perfil');
+    await perfilAberto();
+
+    const verOutros = screen.getByRole('group', { name: 'Ver dados 3D na mesa' });
+    const modoModal = screen.getByRole('group', { name: 'Rolagem 3D no modal' });
+    const chave3d = screen.getByRole('switch', { name: 'Dados em 3D' });
+
+    fireEvent.click(within(verOutros).getByRole('button', { name: 'Só os meus' }));
+    fireEvent.click(within(modoModal).getByRole('button', { name: 'Bandeja no modal' }));
+    fireEvent.click(chave3d);
+
+    await waitFor(() => {
+      expect(chamadas.filter((c) => c.metodo === 'PATCH').map((c) => c.corpo)).toEqual([
+        { preferencias: { verDadosDosOutros: 'meus' } },
+        { preferencias: { rolagemNoModal3d: 'bandeja' } },
+        { preferencias: { dados3d: false } },
+      ]);
+    });
+
+    await waitFor(() => {
+      expect(
+        within(verOutros).getByRole<HTMLButtonElement>('button', { name: 'Só os meus' }).disabled,
+      ).toBe(true);
+      expect(
+        within(modoModal).getByRole<HTMLButtonElement>('button', { name: 'Bandeja no modal' })
+          .disabled,
+      ).toBe(true);
+    });
+  });
+
   it('se o servidor recusar, a preferência volta e avisa', async () => {
     servidor({
       'PATCH /api/perfil': json(500, { erro: { codigo: 'ERRO', mensagem: 'Falhou.' } }),

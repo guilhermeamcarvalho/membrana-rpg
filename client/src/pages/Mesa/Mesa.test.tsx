@@ -1650,6 +1650,49 @@ describe('pop-up do resultado', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('region', { name: 'Resultado da rolagem' })).toBeNull();
   });
+
+  it('fechar o cartão de resultado dispensa também a revelação do teste', async () => {
+    await naMesa(visao());
+
+    act(() => {
+      socket().receber({
+        type: 'test.resolved',
+        seq: 7,
+        registro: {
+          id: 'tst_7',
+          personagemId: 'chr_davi',
+          personagemNome: 'Davi Rocha',
+          campanhaId: 'cmp_1',
+          autor: { id: MARTA.id, nome: 'Marta' },
+          periciaId: 'maquinas',
+          atributo: 'mente',
+          origem: 'virtual',
+          resultado: {
+            dados: [
+              { tipo: 'd6', valor: 5, papel: 'atributo', descartado: false },
+              { tipo: 'd10', valor: 6, papel: 'pericia', descartado: false },
+            ],
+            total: 11,
+            dt: 7,
+            ra: 6,
+            rb: 5,
+            veredito: 'sucesso',
+            informado: true,
+          },
+          falhaCritica: null,
+          efeitos: [],
+          em: '2026-11-26T21:10:00.000Z',
+        },
+      });
+    });
+
+    const cartao = await screen.findByRole('region', { name: 'Resultado do teste na mesa' });
+    expect(await screen.findByRole('region', { name: 'Resultado da rolagem' })).toBeDefined();
+
+    fireEvent.click(within(cartao).getByRole('button', { name: 'Fechar resultado' }));
+    expect(screen.queryByRole('region', { name: 'Resultado do teste na mesa' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Resultado da rolagem' })).toBeNull();
+  });
 });
 
 describe('pistas na mesa (#87, #88, #89)', () => {

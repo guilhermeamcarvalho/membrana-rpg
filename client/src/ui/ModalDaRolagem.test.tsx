@@ -9,6 +9,7 @@ import {
   type FichaDeAmeaca,
 } from '@membrana/shared';
 import { aplicarPreferencias } from '../app/preferencias.ts';
+import { ProvedorDados3d } from '../dados3d/index.ts';
 import { ModalDaRolagem } from './ModalDaRolagem.tsx';
 
 // Sem o giro ("Animação dos dados" desligada no Perfil), o Rolar mostra o resultado na hora.
@@ -228,5 +229,110 @@ describe('modal de rolagem', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Rolar' }));
     fireEvent.click(screen.getByRole('button', { name: 'Enviar resultado' }));
     expect(aoEnviar).toHaveBeenCalledWith({ valores: [8, 8], dano: [6], origem: 'app' });
+  });
+
+  it('3D no modo "mapa" esmaece o modal enquanto rola no palco e volta ao assentar', async () => {
+    aplicarPreferencias({
+      ...PREFERENCIAS_PADRAO,
+      animacaoDosDados: true,
+      rolagemNoModal3d: 'mapa',
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+      (() => ({})) as unknown as HTMLCanvasElement['getContext'],
+    );
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    vi.useFakeTimers();
+
+    const aoEnviar = vi.fn();
+    render(
+      <ProvedorDados3d>
+        <ModalDaRolagem
+          titulo="Davi · Luta"
+          explicacao="Ataque com Faca."
+          teste={LUTA_DA_DAVI}
+          pedeFalhaCritica
+          aoEnviar={aoEnviar}
+          aoCancelar={vi.fn()}
+        />
+      </ProvedorDados3d>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rolar' }));
+    expect(document.querySelector('.scrim.esmaecido')).not.toBeNull();
+    expect(screen.getByRole('status').textContent).toMatch(/Rolando/);
+
+    await act(async () => {
+      vi.advanceTimersByTime(4600);
+      await Promise.resolve();
+    });
+
+    expect(document.querySelector('.scrim.esmaecido')).toBeNull();
+    expect(screen.getByLabelText('Valor do d8 de Físico')).toHaveProperty('value', '8');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar resultado' }));
+    expect(aoEnviar).toHaveBeenCalledWith({ valores: [8, 8], origem: 'app' });
+  });
+
+  it('3D no modo "bandeja" não esmaece o modal e trava os valores após concluir', async () => {
+    aplicarPreferencias({
+      ...PREFERENCIAS_PADRAO,
+      animacaoDosDados: true,
+      rolagemNoModal3d: 'bandeja',
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+      (() => ({})) as unknown as HTMLCanvasElement['getContext'],
+    );
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    vi.useFakeTimers();
+
+    const { aoEnviar } = abrir();
+    fireEvent.click(screen.getByRole('button', { name: 'Rolar' }));
+    expect(document.querySelector('.scrim.esmaecido')).toBeNull();
+    expect(screen.getByRole('status').textContent).toMatch(/Rolando/);
+
+    await act(async () => {
+      vi.advanceTimersByTime(4600);
+      await Promise.resolve();
+    });
+
+    expect(screen.getByLabelText('Valor do d8 de Físico')).toHaveProperty('value', '8');
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar resultado' }));
+    expect(aoEnviar).toHaveBeenCalledWith({ valores: [8, 8], origem: 'app' });
+  });
+
+  it('falha crítica em 3D aguarda assentamento do d8/d4 antes de liberar envio', async () => {
+    aplicarPreferencias({
+      ...PREFERENCIAS_PADRAO,
+      animacaoDosDados: true,
+      rolagemNoModal3d: 'bandeja',
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+      (() => ({})) as unknown as HTMLCanvasElement['getContext'],
+    );
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+    vi.useFakeTimers();
+
+    const { aoEnviar } = abrir();
+    fireEvent.click(screen.getByRole('button', { name: 'Rolar' }));
+    await act(async () => {
+      vi.advanceTimersByTime(4600);
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText('Falha crítica')).toBeTruthy();
+    random.mockReturnValue(0.5);
+    fireEvent.click(screen.getByRole('button', { name: 'Rolar o d8' }));
+    expect(screen.getByRole('button', { name: 'Rolar o d8' })).toHaveProperty('disabled', true);
+
+    await act(async () => {
+      vi.advanceTimersByTime(4600);
+      await Promise.resolve();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar resultado' }));
+    expect(aoEnviar).toHaveBeenCalledWith({
+      valores: [1, 1],
+      origem: 'app',
+      falhaCritica: { d8: 5, d4: 3 },
+    });
   });
 });
