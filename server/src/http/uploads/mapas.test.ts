@@ -780,16 +780,36 @@ describe('resumo, conjuntos prontos e passagens REST (#232)', () => {
     expect(passagens[0]).toMatchObject({
       origemMapaId: rua.id,
       destinoMapaId: igreja.id,
+      rotulo: 'Rua → Igreja',
       icone: 'entrada',
       oculto: true,
     });
     expect(passagens[1]).toMatchObject({
       origemMapaId: igreja.id,
       destinoMapaId: rua.id,
+      rotulo: 'Igreja → Rua',
     });
 
     // Como a Rua está ativa na mesa, a passagem já entrou no estado em memória.
     expect(a.mesas.obter(caso).estado.passagens).toHaveLength(1);
+
+    // Segunda passagem automática no mesmo sentido recebe sufixo incremental para diferenciar.
+    const segunda = await a.inject({
+      method: 'POST',
+      url: `/api/campanhas/${caso}/mapas/${rua.id}/passagens`,
+      cookies: ana.cookies,
+      payload: { destinoMapaId: igreja.id, bidirecional: false },
+    });
+    expect(segunda.statusCode).toBe(201);
+    const { passagens: segundaLista } = segunda.json<{ passagens: ConexaoDeCena[] }>();
+    expect(segundaLista[0]?.rotulo).toBe('Rua → Igreja (2)');
+
+    const removidaSegunda = await a.inject({
+      method: 'DELETE',
+      url: `/api/campanhas/${caso}/mapas/${rua.id}/passagens/${segundaLista[0]?.id ?? ''}`,
+      cookies: ana.cookies,
+    });
+    expect(removidaSegunda.statusCode).toBe(204);
 
     const removidaAtiva = await a.inject({
       method: 'DELETE',

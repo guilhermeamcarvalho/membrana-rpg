@@ -1,7 +1,66 @@
-/* Mapa de conexões entre cenas (issue 232): só tokens de client/src/styles/tokens.css. */
+/* Mapa mental de conexões entre cenas (issue 232): só tokens de client/src/styles/tokens.css. */
 
 .grafo-cenas {
   gap: var(--s3);
+}
+
+.grafo-barra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel-2);
+}
+
+.grafo-barra-dica {
+  display: flex;
+  flex: 1 1 240px;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: center;
+  min-width: 0;
+  font-size: var(--t-xs);
+}
+
+.grafo-barra-dica.ativa {
+  color: var(--red-soft);
+}
+
+.grafo-barra-controles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
+  align-items: center;
+}
+
+.grafo-nova-conexao {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel-2);
+}
+
+.grafo-nova-conexao-campos {
+  display: flex;
+  flex: 1 1 260px;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.grafo-rotulo-input {
+  flex: 1 1 220px;
+  max-width: 280px;
 }
 
 .grafo-legenda {
@@ -18,16 +77,19 @@
 }
 
 .grafo-palco {
-  max-height: 440px;
+  max-height: 460px;
   overflow: auto;
   border: 1px solid var(--line-2);
   border-radius: var(--r);
-  background: var(--bg-2);
+  background-color: var(--bg-2);
+  background-image: radial-gradient(circle, var(--line) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
 .grafo-area {
   position: relative;
   margin: 0 auto;
+  user-select: none;
 }
 
 .grafo-linhas {
@@ -50,10 +112,21 @@
   fill: var(--gold);
 }
 
+.grafo-linha-alvo {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 16;
+  cursor: pointer;
+  pointer-events: stroke;
+}
+
 .grafo-linha {
   fill: none;
   stroke: var(--line-3);
   stroke-width: 2;
+  transition:
+    stroke var(--dur-micro) var(--ease-out),
+    stroke-width var(--dur-micro) var(--ease-out);
 }
 
 .grafo-linha.ativa {
@@ -69,20 +142,67 @@
   stroke-dasharray: 6 4;
 }
 
+.grafo-linha.previa {
+  stroke: var(--red-hi);
+  stroke-dasharray: 6 4;
+  stroke-width: 2.5;
+}
+
+.grafo-guia-rotulo {
+  opacity: 0.7;
+  stroke: var(--line-3);
+  stroke-dasharray: 3 3;
+  stroke-width: 1;
+}
+
 .grafo-selo-aresta {
   position: absolute;
   z-index: 2;
   display: inline-flex;
   gap: 4px;
   align-items: center;
-  padding: 2px 6px;
+  max-width: 210px;
+  padding: 2px 8px;
   transform: translate(-50%, -50%);
   border: 1px solid var(--line-2);
-  border-radius: 999px;
+  border-radius: var(--r-full);
   background: var(--panel);
   color: var(--text);
+  font: inherit;
   font-size: var(--t-2xs);
+  cursor: grab;
   box-shadow: var(--shadow-md);
+  transition:
+    border-color var(--dur-micro) var(--ease-out),
+    background var(--dur-micro) var(--ease-out);
+}
+
+.grafo-selo-aresta.acima {
+  transform: translate(-50%, -100%);
+}
+
+.grafo-selo-aresta.lado {
+  transform: translate(0, -50%);
+}
+
+.grafo-selo-aresta.custom {
+  transform: translate(-50%, -50%);
+}
+
+.grafo-selo-aresta.arrastando {
+  z-index: 4;
+  cursor: grabbing;
+  box-shadow: var(--shadow-lg);
+}
+
+.grafo-selo-aresta:hover {
+  border-color: var(--line-3);
+  background: var(--panel-3);
+}
+
+.grafo-selo-aresta:focus-visible {
+  outline: 2px solid var(--red-hi);
+  outline-offset: 2px;
 }
 
 .grafo-selo-aresta.trancada {
@@ -90,12 +210,34 @@
   color: var(--gold);
 }
 
-.grafo-no {
+.grafo-selo-aresta.selecionada {
+  border-color: var(--red-hi);
+  background: var(--red-a12);
+}
+
+.grafo-selo-rotulo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.grafo-no-wrap {
   position: absolute;
   z-index: 1;
+}
+
+.grafo-no-wrap:hover,
+.grafo-no-wrap:focus-within {
+  z-index: 3;
+}
+
+.grafo-no {
+  position: relative;
   display: grid;
   grid-template-rows: 48px 1fr;
   gap: 6px;
+  width: 100%;
+  height: 100%;
   padding: 6px;
   border: 1px solid var(--line-2);
   border-radius: var(--r-sm);
@@ -103,10 +245,11 @@
   color: var(--text);
   font: inherit;
   text-align: left;
-  cursor: pointer;
+  cursor: grab;
   box-shadow: var(--shadow-md);
   transition:
     border-color var(--dur-micro) var(--ease-out),
+    background var(--dur-micro) var(--ease-out),
     transform var(--dur-micro) var(--ease-out);
 }
 
@@ -127,6 +270,29 @@
 .grafo-no.selecionada {
   border-color: var(--red-hi);
   background: var(--panel-2);
+}
+
+.grafo-no.arrastando {
+  cursor: grabbing;
+  box-shadow: var(--shadow-lg);
+}
+
+.grafo-no.origem-conexao {
+  border-color: var(--red-hi);
+  box-shadow: var(--shadow-lg);
+}
+
+.grafo-no.destino-disponivel {
+  border-style: dashed;
+  border-color: var(--line-3);
+  cursor: crosshair;
+}
+
+.grafo-no.destino-disponivel:hover,
+.grafo-no.alvo-conexao {
+  border-style: solid;
+  border-color: var(--red-hi);
+  background: var(--red-a12);
 }
 
 .grafo-no img {
@@ -151,12 +317,83 @@
   white-space: nowrap;
 }
 
+.grafo-dica-alvo {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 7px;
+  border-radius: var(--r-full);
+  background: var(--veil);
+  color: var(--text);
+  font-size: var(--t-2xs);
+  pointer-events: none;
+}
+
+.grafo-no.alvo-conexao .grafo-dica-alvo {
+  background: var(--red);
+  color: var(--white);
+}
+
+.grafo-conector {
+  position: absolute;
+  top: 50%;
+  right: -13px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 1px solid var(--line-3);
+  border-radius: var(--r-full);
+  background: var(--panel-3);
+  color: var(--text);
+  cursor: crosshair;
+  box-shadow: var(--shadow-sm);
+  transition:
+    background var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out);
+}
+
+.grafo-conector:hover:not(:disabled),
+.grafo-conector.ativo {
+  transform: translateY(-50%) scale(1.08);
+  border-color: var(--red-hi);
+  background: var(--red);
+  color: var(--white);
+}
+
+.grafo-conector:focus-visible {
+  outline: 2px solid var(--red-hi);
+  outline-offset: 2px;
+}
+
+.grafo-conector:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .grafo-detalhe {
   gap: var(--s3);
   padding: var(--s3);
   border: 1px solid var(--line-2);
   border-radius: var(--r);
   background: var(--panel);
+}
+
+.grafo-detalhe-resumo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+}
+
+.grafo-detalhe-item {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
 }
 
 .grafo-passagens {
@@ -178,22 +415,12 @@
   background: var(--panel-2);
 }
 
-.grafo-form {
-  gap: var(--s2);
-  padding: var(--s3);
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  background: var(--panel-2);
-}
-
-.grafo-form-campos {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--s2);
-}
-
 @media (max-width: 680px) {
-  .grafo-form-campos {
-    grid-template-columns: minmax(0, 1fr);
+  .grafo-nova-conexao-campos {
+    justify-content: flex-start;
+  }
+
+  .grafo-rotulo-input {
+    max-width: none;
   }
 }

@@ -3,12 +3,14 @@ import type { ConexaoDeCena, MapaDoCaso } from '@membrana/shared';
 import {
   ALTURA_NO,
   LARGURA_NO,
+  acharNoNoPonto,
   agruparArestas,
   caminhoDaAresta,
+  caminhoParaPonto,
   posicionarGrafo,
 } from './layoutDoGrafo.ts';
 
-function cena(id: string, paiId: string | null = null): MapaDoCaso {
+function cena(id: string, paiId: string | null = null, ativo = false): MapaDoCaso {
   return {
     id,
     nome: id,
@@ -18,7 +20,7 @@ function cena(id: string, paiId: string | null = null): MapaDoCaso {
     grade: { celula: 80, deslocamentoX: 0, deslocamentoY: 0, opacidade: 25 },
     tipo: 'tatico',
     paiId,
-    ativo: false,
+    ativo,
     criadoEm: '2026-12-01T20:00:00.000Z',
   };
 }
@@ -42,9 +44,14 @@ function conexao(
   };
 }
 
-describe('grafoDeCenas (issue 232)', () => {
-  it('agrupa ida e volta como bidirecional, preserva mão única e sinaliza trancada/oculta', () => {
+describe('layoutDoGrafo (mapa mental, issue 232)', () => {
+  it('agrupa ida e volta como bidirecional, combina rótulos, preserva mão única e sinaliza trancada/oculta', () => {
     const validos = new Set(['a', 'b', 'c']);
+    const nomes = new Map([
+      ['a', 'Rua'],
+      ['b', 'Casa'],
+      ['c', 'Porão'],
+    ]);
     const arestas = agruparArestas(
       [
         conexao('p1', 'a', 'b', { trancada: true }),
@@ -54,6 +61,7 @@ describe('grafoDeCenas (issue 232)', () => {
         conexao('p5', 'a', 'a'),
       ],
       validos,
+      nomes,
     );
 
     expect(arestas).toHaveLength(2);
@@ -63,6 +71,7 @@ describe('grafoDeCenas (issue 232)', () => {
       bidirecional: true,
       trancada: true,
       oculta: false,
+      rotulo: 'Ir para b / Ir para a',
     });
     expect(arestas[1]).toMatchObject({
       de: 'b',
@@ -71,9 +80,19 @@ describe('grafoDeCenas (issue 232)', () => {
       trancada: false,
       oculta: true,
     });
+
+    const autoBidirecional = agruparArestas(
+      [
+        conexao('a1', 'a', 'b', { rotulo: 'Rua → Casa' }),
+        conexao('a2', 'b', 'a', { rotulo: 'Casa → Rua' }),
+      ],
+      validos,
+      nomes,
+    );
+    expect(autoBidirecional[0]?.rotulo).toBe('Rua ←→ Casa');
   });
 
-  it('posiciona nós por nível da árvore sem sobreposição e calcula caminho SVG', () => {
+  it('posiciona nós da esquerda para a direita sem sobreposição e calcula curvas Bézier cúbicas', () => {
     const layout = posicionarGrafo([
       cena('rua'),
       cena('casa', 'rua'),
@@ -89,8 +108,8 @@ describe('grafoDeCenas (issue 232)', () => {
     expect(rua && casa && porao).toBeTruthy();
     if (!rua || !casa || !porao) return;
 
-    expect(rua.y).toBeLessThan(casa.y);
-    expect(casa.y).toBeLessThan(porao.y);
+    expect(rua.x).toBeLessThan(casa.x);
+    expect(casa.x).toBeLessThan(porao.x);
 
     // Nenhum par de nós se sobrepõe.
     for (let i = 0; i < layout.nos.length; i++) {
@@ -104,9 +123,42 @@ describe('grafoDeCenas (issue 232)', () => {
       }
     }
 
-    const path = caminhoDaAresta(rua, casa);
-    expect(path.d).toMatch(/^M \d+ \d+ Q \d+ \d+ \d+ \d+$/);
-    expect(path.mx).toBeGreaterThan(0);
-    expect(path.my).toBeGreaterThan(0);
+    const pathHorizontal = caminhoDaAresta(rua, casa);
+    expect(pathHorizontal.d).toMatch(/^M \d+ \d+ C \d+ \d+, \d+ \d+, \d+ \d+$/);
+    expect(pathHorizontal.mx).toBeGreaterThan(0);
+    expect(pathHorizontal.my).toBeGreaterThan(0);
+    expect(pathHorizontal.posicaoRotulo).toBe('acima');
+    expect(pathHorizontal.rotuloY).toBeLessThanOrEqual(pathHorizontal.my);
+
+    const pathVertical = caminhoDaAresta(
+      { ...rua, x: 40, y: 30, cx: 40 + LARGURA_NO / 2, cy: 30 + ALTURA_NO / 2 },
+      { ...casa, x: 40, y: 260, cx: 40 + LARGURA_NO / 2, cy: 260 + ALTURA_NO / 2 },
+    );
+    expect(pathVertical.posicaoRotulo).toBe('lado');
+    expect(pathVertical.rotuloX).toBeGreaterThan(pathVertical.mx);
+
+    const livre = caminhoParaPonto(rua, { x: casa.cx, y: casa.cy });
+    expect(livre).toMatch(/^M \d+ \d+ C \d+ \d+, \d+ \d+, \d+ \d+$/);
+  });
+
+  it('ramifica cenas sem paiId pelas conexões e respeita posições personalizadas e hit-test', () => {
+    const layout = posicionarGrafo(
+      [cena('rua', null, true), cena('praca'), cena('beco')],
+      [conexao('c1', 'rua', 'praca'), conexao('c2', 'praca', 'beco')],
+      { beco: { x: 640, y: 210 } },
+    );
+    const byId = new Map(layout.nos.map((n) => [n.cena.id, n]));
+    const rua = byId.get('rua');
+    const praca = byId.get('praca');
+    const beco = byId.get('beco');
+    expect(rua && praca && beco).toBeTruthy();
+    if (!rua || !praca || !beco) return;
+
+    expect(rua.x).toBeLessThan(praca.x);
+    expect(beco.x).toBe(640);
+    expect(beco.y).toBe(210);
+
+    expect(acharNoNoPonto(layout.nos, { x: beco.cx, y: beco.cy }, 'rua')?.cena.id).toBe('beco');
+    expect(acharNoNoPonto(layout.nos, { x: beco.cx, y: beco.cy }, 'beco')).toBeNull();
   });
 });
