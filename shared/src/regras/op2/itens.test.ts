@@ -219,5 +219,54 @@ describe('ações e cargas', () => {
     expect(textoDosPassivos(passivosAtivos([oculos]))).toContain(
       'Visão térmica (ignora escuridão e fumaça)',
     );
+
+    // Branches extras de luzAcesaDosItens
+    const amaldicoada = {
+      ...alternarLigado(item('Lanterna'), 0),
+      maldicao: { gatilho: 'ao-usar' as const, descricao: 'teste' },
+      ligado: false,
+    };
+    expect(luzAcesaDosItens([amaldicoada])).toBe(0);
+    expect(luzAcesaDosItens([{ nome: 'Corda' }])).toBe(0);
+    expect(
+      luzAcesaDosItens([
+        {
+          nome: 'Bastão',
+          acoes: [{ tipo: 'alternar', nome: 'Acender', ligado: true }],
+        },
+      ]),
+    ).toBe(3);
+    expect(luzAcesaDosItens([alternarLigado(item('Óculos de visão térmica'), 0)])).toBe(0);
+    expect(luzAcesaDosItens([{ nome: 'Orbe', passivo: { luzQuadrados: 4 } }])).toBe(0);
+    expect(luzAcesaDosItens([{ nome: 'Orbe', equipado: true, passivo: { luzQuadrados: 4 } }])).toBe(
+      4,
+    );
+
+    // Branches extras de visaoTermicaAtiva
+    expect(visaoTermicaAtiva([{ nome: 'Corda', equipado: true }])).toBe(false);
+    const vestidos = Array.from({ length: 4 }, (_, i) => ({
+      nome: `Roupa ${String(i)}`,
+      equipado: true,
+      vestido: true,
+    }));
+    expect(visaoTermicaAtiva([...vestidos, oculos])).toBe(false);
+    expect(
+      visaoTermicaAtiva([
+        {
+          ...oculos,
+          maldicao: { gatilho: 'ao-usar' as const, descricao: 'teste' },
+          ligado: false,
+        },
+      ]),
+    ).toBe(false);
+    expect(
+      visaoTermicaAtiva([
+        {
+          nome: 'Visor especial',
+          descricao: 'Anula penalidades por escuridão.',
+          equipado: true,
+        },
+      ]),
+    ).toBe(true);
   });
 });

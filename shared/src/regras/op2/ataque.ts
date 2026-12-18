@@ -377,14 +377,15 @@ export function penalidadesDaArmaNaReacao(
  */
 export function armasDosItens(itens: readonly ItemParaOCombate[]): ArmaOp2[] {
   const armas = itens.filter(beneficioDoItem).flatMap((item) => {
-    const ataques = (item.acoes ?? []).filter((a): a is AcaoDeAtacar => a.tipo === 'atacar');
-    const tasers = (item.acoes ?? []).filter(ehAcaoTaser);
+    const acoes = item.acoes ?? [];
+    const ataques = acoes.filter((a): a is AcaoDeAtacar => a.tipo === 'atacar');
+    const tasers = acoes.filter(ehAcaoTaser);
     if (ataques.length === 0 && tasers.length === 0) {
       const arma = armaDoItem(item);
       return arma ? [arma] : [];
     }
     const lista: ArmaOp2[] = [];
-    for (const acao of item.acoes ?? []) {
+    for (const acao of acoes) {
       if (acao.tipo === 'atacar') {
         const arma = armaDaAcao(
           ataques.length === 1 ? item.nome : `${item.nome} (${acao.nome})`,
