@@ -117,6 +117,7 @@ export interface PedidoDeArea {
   protecao: boolean;
   dano?: string | undefined;
   condicaoNaFalha?: string | undefined;
+  duracaoCondicao?: string | undefined;
   aviso?: string | undefined;
   /** O elemento do dano (o do ritual): quem tem afinidade vencida por ele é fraco (Cap. 6). */
   elemento?: ElementoOp2 | undefined;
@@ -183,6 +184,7 @@ export function abrirArea(ctx: Contexto, pedido: PedidoDeArea): EventoDaMesaSemS
         ),
     })),
     ...(pedido.condicaoNaFalha && { condicaoNaFalha: pedido.condicaoNaFalha }),
+    ...(pedido.duracaoCondicao && { duracaoCondicao: pedido.duracaoCondicao }),
     ...(pedido.aviso && { aviso: pedido.aviso }),
     ...(pedido.paranormal && { paranormal: true as const }),
   };
@@ -200,22 +202,55 @@ export function abrirArea(ctx: Contexto, pedido: PedidoDeArea): EventoDaMesaSemS
   return eventos;
 }
 
+const DURACAO_DADO_RODADAS = /^(\d*d\d+(?:[+-]\d+)?)\s*rodadas?$/i;
+const DURACAO_FIXA_RODADAS = /^(\d+)\s*rodadas?$/i;
+
 /** Quem falhou na resistência fica com a condição da área (com a automação ligada). */
 function condicaoDeQuemFalhou(
   ctx: Contexto,
   area: EfeitoEmArea,
   participanteId: string,
-): EventoDaMesaSemSeq[] {
+): { eventos: EventoDaMesaSemSeq[]; rodadas?: number } {
   const combate = exigirCombateAtivo(ctx);
   const condicao = area.condicaoNaFalha;
-  if (!condicao || !automacaoLigada(combate)) return [];
+  if (!condicao || !automacaoLigada(combate)) return { eventos: [] };
+
+  const eventos: EventoDaMesaSemSeq[] = [];
+  let rodadas: number | undefined;
+  const textoDuracao = area.duracaoCondicao?.trim();
+  if (textoDuracao) {
+    const dado = DURACAO_DADO_RODADAS.exec(textoDuracao);
+    if (dado?.[1]) {
+      const r = rolarExpressao(dado[1], ctx.sorteio);
+      rodadas = Math.max(1, r.total);
+      eventos.push({
+        type: 'dice.rolled',
+        autorId: ctx.quem.id,
+        expressao: r.expressao,
+        dados: r.dados,
+        total: r.total,
+        secreta: false,
+      });
+    } else {
+      const fixa = DURACAO_FIXA_RODADAS.exec(textoDuracao);
+      if (fixa?.[1]) rodadas = Math.max(1, Number(fixa[1]));
+    }
+  }
+
   ctx.estado.combate = {
     ...combate,
-    participantes: combate.participantes.map((p) =>
-      p.id === participanteId ? comCondicao(p, condicao, combate.rodada) : p,
-    ),
+    participantes: combate.participantes.map((p) => {
+      if (p.id !== participanteId) return p;
+      return rodadas !== undefined
+        ? comCondicao(p, condicao, combate.rodada, {
+            tipo: 'rodadas',
+            ateRodada: combate.rodada + rodadas - 1,
+          })
+        : comCondicao(p, condicao, combate.rodada);
+    }),
   };
-  return [{ type: 'combat.updated', combate: ctx.estado.combate }];
+  eventos.push({ type: 'combat.updated', combate: ctx.estado.combate });
+  return { eventos, ...(rodadas !== undefined && { rodadas }) };
 }
 
 export const tratadoresDeArea: Tratadores = {
@@ -261,7 +296,14 @@ export const tratadoresDeArea: Tratadores = {
     };
     let nova = trocarAlvo(area, resolvido);
     eventos.unshift(gravarArea(ctx, nova));
-    if (!resistencia.passou) eventos.push(...condicaoDeQuemFalhou(ctx, nova, alvo.participanteId));
+    if (!resistencia.passou) {
+      const daCondicao = condicaoDeQuemFalhou(ctx, nova, alvo.participanteId);
+      eventos.push(...daCondicao.eventos);
+      if (daCondicao.rodadas !== undefined) {
+        nova = trocarAlvo(nova, { ...resolvido, rodadasCondicao: daCondicao.rodadas });
+        eventos.push(gravarArea(ctx, nova));
+      }
+    }
     if (atual.modoAutomacao === 'automatico') {
       const aplicado = aplicarNoAlvo(ctx, nova, resolvido);
       nova = aplicado.area;

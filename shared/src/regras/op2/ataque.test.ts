@@ -7,6 +7,7 @@ import {
   aneisDoAlcance,
   alvoIndefeso,
   armaDaAcao,
+  armaDoAlcanceDoItem,
   armaDoItem,
   armasDosItens,
   bonusDoGolpe,
@@ -14,7 +15,9 @@ import {
   dadosDeDanoPedidos,
   DESARMADO,
   DT_DO_SONIFERO,
+  DT_DO_TASER,
   dtDoAtaque,
+  ehAcaoTaser,
   empunhaArmaPesada,
   extrasDaArma,
   NOMES_DAS_REACOES,
@@ -732,5 +735,89 @@ describe('Precisa, Pesada e Mira (Cap. 3) e o Atirador de elite (Cap. 5)', () =>
     expect(penalidadesDaArmaNaReacao({ armaPesada: true }, 'esquivar', ['arma-pesada'])).toEqual(
       [],
     );
+  });
+});
+
+describe('itens táticos e maldições (issue 241)', () => {
+  it('armaDoAlcanceDoItem converte alcance tático em arma sintética', () => {
+    expect(armaDoAlcanceDoItem('Item')).toMatchObject({
+      nome: 'Item',
+      alcance: 'corpo',
+      quadrados: 1,
+    });
+    expect(armaDoAlcanceDoItem('Toque', 'corpo-a-corpo')).toMatchObject({
+      alcance: 'corpo',
+      quadrados: 1,
+    });
+    expect(armaDoAlcanceDoItem('Spray', '2-quadrados')).toMatchObject({
+      alcance: 'corpo',
+      quadrados: 2,
+    });
+    expect(armaDoAlcanceDoItem('Granada', 'curto')).toMatchObject({
+      alcance: 'curto',
+      quadrados: 1,
+    });
+  });
+
+  it('armasDosItens reconhece Taser, ações mistas e maldição fim-da-cena', () => {
+    const taser = pronto('Taser');
+    const acaoTaser = taser.acoes?.[0];
+    if (!acaoTaser) throw new Error('sem ação de taser');
+    expect(ehAcaoTaser(acaoTaser)).toBe(true);
+    expect(ehAcaoTaser({ tipo: 'alternar', nome: 'Luz' })).toBe(false);
+    expect(DT_DO_TASER).toBe(10);
+
+    const comId = armasDosItens([{ id: 't1', ...taser }])[1];
+    expect(comId).toMatchObject({
+      nome: 'Taser',
+      taser: true,
+      itemId: 't1',
+      consomeCarga: true,
+    });
+
+    const semId = armasDosItens([taser])[1];
+    expect(semId).toMatchObject({ nome: 'Taser', taser: true });
+    expect(semId).not.toHaveProperty('itemId');
+    expect(semId).not.toHaveProperty('consomeCarga');
+
+    const hibrido = armasDosItens([
+      {
+        id: 'h1',
+        nome: 'Bastão elétrico',
+        descricao: '',
+        acoes: [
+          {
+            tipo: 'atacar',
+            nome: 'Golpe',
+            pericia: 'luta',
+            alcance: 'corpo-a-corpo',
+            dano: 'RA+1',
+          },
+          acaoTaser,
+          { tipo: 'alternar', nome: 'Lanterna' },
+        ],
+      },
+    ]);
+    expect(hibrido.slice(1).map((a) => a.nome)).toEqual([
+      'Bastão elétrico',
+      'Bastão elétrico (Choque)',
+    ]);
+
+    const faca = pronto('Faca sedenta (Amaldiçoado · Sangue)');
+    const armaFaca = armasDosItens([{ id: 'f1', ...faca, ligado: true }])[1];
+    expect(armaFaca).toMatchObject({ itemId: 'f1' });
+    expect(armaFaca).not.toHaveProperty('consomeCarga');
+  });
+
+  it('resolverAtaque com taser acerta sem dano', () => {
+    const taser = armasDosItens([{ id: 't1', ...pronto('Taser') }])[1];
+    if (!taser) throw new Error('sem taser');
+    const r = resolverAtaque({
+      reacao: 'nenhuma',
+      arma: taser,
+      ataque: rolagem(9, 5, 4),
+      defesa: null,
+    });
+    expect(r).toMatchObject({ acertou: true, sofre: 'alvo', dano: 0, calculo: null });
   });
 });

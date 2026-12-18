@@ -5,8 +5,11 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import {
+  alcanceDoAtaque,
+  armaDoAlcanceDoItem,
   tituloDaPagina,
   type CampanhaDetalhe,
+  type ComandoDaMesa,
   type FormaDoBreu,
   type MapaDoCaso,
   type MapaNaMesa,
@@ -81,9 +84,11 @@ import { TrilhaNoTopo } from '../../mesa/trilha/TrilhaNoTopo.tsx';
 import { TrilhaDaCena } from '../../mesa/TrilhaDaCena.tsx';
 import { ehMinhaVez, turnoAtual } from '../../mesa/turno.ts';
 import { HudCombate, type Mira } from '../../mesa/HudCombate.tsx';
+import type { MiraDeItemPedido } from '../../mesa/Inventario.tsx';
 import { useFichaDoPersonagem } from '../../mesa/useFichaDoPersonagem.ts';
 import { useReacaoAoAtaque } from '../../mesa/useReacaoAoAtaque.ts';
 import { CartaoDoAtaque } from '../../mesa/CartaoDoAtaque.tsx';
+import { CartaoMaldicoes } from '../../mesa/CartaoMaldicoes.tsx';
 import { CartaoDaArea, ModalDoMolde, ModalResolverArea } from '../../mesa/Area.tsx';
 import { CartaoDoRitualErrado } from '../../mesa/Rituais.tsx';
 import { armaDaMira, ataquePeloToken, motivoNaMira, participanteNoPonto } from '../../mesa/hud.ts';
@@ -227,6 +232,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const [escolhendoGrupo, setEscolhendoGrupo] = useState(false);
   // A mira da HUD do turno (issue 236): o próximo clique no mapa escolhe o alvo do ataque.
   const [mira, setMira] = useState<Mira | null>(null);
+  // A mira de item tático em alvo único (issue 241): o próximo clique escolhe o alvo no mapa.
+  const [miraItem, setMiraItem] = useState<MiraDeItemPedido | null>(null);
   // A paleta de comandos (Ctrl+K) e o guia de atalhos (?), da issue 245.
   const [paletaAberta, setPaletaAberta] = useState(false);
   const [atalhosAbertos, setAtalhosAbertos] = useState(false);
@@ -482,8 +489,9 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
       if (e.key === 'Escape') {
         if (gavetaAberta) {
           setGavetaAberta(null);
-        } else if (mira) {
+        } else if (mira || miraItem) {
           setMira(null);
+          setMiraItem(null);
         } else if (
           escolhendoGrupo ||
           escolhendoPoi ||
@@ -591,6 +599,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     mestre,
     temMapa,
     mira,
+    miraItem,
     desfazer,
     escolhendoGrupo,
     escolhendoPoi,
@@ -715,14 +724,31 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   );
   // A mira só vale enquanto é a vez de quem mira: o turno passou, ela some.
   const miraAtiva = mira && participanteDaVez?.id === mira.atacanteId ? mira : null;
-  // Escolhendo o alvo no mapa: o palco desenha o alcance da arma e a distância (issue 238).
+  const miraItemAtiva =
+    miraItem && (miraItem.atacanteId === null || participanteDaVez?.id === miraItem.atacanteId)
+      ? miraItem
+      : null;
+  // Escolhendo o alvo no mapa: o palco desenha o alcance da arma/item e a distância (issue 238, issue 241).
   const miraNoMapa = useMemo(() => {
+    if (miraItemAtiva) {
+      return {
+        atacanteId: miraItemAtiva.atacanteId,
+        origemTokenId: miraItemAtiva.origemTokenId,
+        arma: armaDoAlcanceDoItem(miraItemAtiva.item.nome, miraItemAtiva.acao.alcance),
+        ...(miraItemAtiva.acao.alvo === 'area' && {
+          area: {
+            raio: miraItemAtiva.acao.raioQuadrados ?? 3,
+            fumaca: !miraItemAtiva.acao.dano && !miraItemAtiva.acao.resistencia,
+          },
+        }),
+      };
+    }
     if (!miraAtiva || miraAtiva.alvoId !== undefined || !participanteDaVez) return null;
     return {
       atacanteId: miraAtiva.atacanteId,
       arma: armaDaMira(miraAtiva.arma, participanteDaVez),
     };
-  }, [miraAtiva, participanteDaVez]);
+  }, [miraAtiva, miraItemAtiva, participanteDaVez]);
   const acaoDoTurnoUsada = combate !== null && turnoAtual(combate).acaoImportante;
 
   const alvosVerComo = useMemo(
@@ -948,6 +974,14 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
       aoEncerrarCombate={() => {
         pedirAoCombate('encerrar');
       }}
+      aoMirarItem={(pedido) => {
+        setMira(null);
+        setMiraItem(pedido);
+      }}
+      aoMirarArma={({ atacanteId, indiceArma }) => {
+        setMiraItem(null);
+        setMira({ atacanteId, arma: { tipo: 'arma', indice: indiceArma }, impeto: false });
+      }}
       aoAbrirDadosAvulsos={() => {
         if (celular && !mestre) {
           setAbaCelular('teste');
@@ -992,6 +1026,14 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
         aoAbrirPoi={setPoiAbertoId}
         aoAbrirPista={abrirPistaDaGuia}
         aoEditarPista={editarPistaDaGuia}
+        aoMirarItem={(pedido) => {
+          setMira(null);
+          setMiraItem(pedido);
+        }}
+        aoMirarArma={({ atacanteId, indiceArma }) => {
+          setMiraItem(null);
+          setMira({ atacanteId, arma: { tipo: 'arma', indice: indiceArma }, impeto: false });
+        }}
       />
     );
   const edicaoDeSalas: EdicaoDeSalas = {
@@ -1457,37 +1499,141 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                             setEscolhendoPassagem(null);
                             aoClicar(ponto);
                           }
-                        : combate && miraAtiva && miraAtiva.alvoId === undefined
+                        : miraItemAtiva && miraItemAtiva.acao.alvo === 'area'
                           ? (ponto) => {
-                              const alvo = participanteNoPonto(
-                                combate,
-                                comMapaPalco.tokens,
-                                ponto,
-                                comMapaPalco.mapa.grade.celula,
-                                miraAtiva.atacanteId,
-                              );
-                              if (!alvo) return;
-                              // Não dá para atacar esse alvo (fora do alcance, já morto, sem
-                              // carga…): avisa no canto e a mira continua, para escolher outro.
-                              const motivo = motivoNaMira(
-                                combate,
-                                comMapaPalco.tokens,
-                                comMapaPalco.mapa.grade.celula,
-                                miraAtiva,
-                                alvo,
-                                { mestre, ficha: minhaFicha },
-                              );
-                              if (motivo) {
-                                avisos.show({
-                                  type: 'warn',
-                                  title: 'Não dá para atacar',
-                                  text: motivo,
-                                });
-                                return;
+                              const de = miraItemAtiva.origemTokenId
+                                ? comMapaPalco.tokens.find(
+                                    (t) => t.id === miraItemAtiva.origemTokenId,
+                                  )
+                                : undefined;
+                              if (
+                                de &&
+                                comMapaPalco.mapa.grade.celula > 0 &&
+                                miraItemAtiva.acao.alcance
+                              ) {
+                                const distancia =
+                                  Math.hypot(ponto.x - de.x, ponto.y - de.y) /
+                                  comMapaPalco.mapa.grade.celula;
+                                const alcance = alcanceDoAtaque(
+                                  armaDoAlcanceDoItem(
+                                    miraItemAtiva.item.nome,
+                                    miraItemAtiva.acao.alcance,
+                                  ),
+                                  distancia,
+                                );
+                                if (!alcance.dentro) {
+                                  avisos.show({
+                                    type: 'warn',
+                                    title: 'Fora de alcance',
+                                    text: `Esse ponto está fora do alcance de ${miraItemAtiva.item.nome}.`,
+                                  });
+                                  return;
+                                }
                               }
-                              setMira({ ...miraAtiva, alvoId: alvo.id });
+                              const comandoItem: ComandoDaMesa = {
+                                type: 'item.use',
+                                ...(mestre && { personagemId: miraItemAtiva.personagemId }),
+                                itemId: miraItemAtiva.item.id,
+                                acaoIndex: miraItemAtiva.acaoIndex,
+                                ponto,
+                              };
+                              setMiraItem(null);
+                              void enviar(comandoItem).then((r) => {
+                                if (!r.ok) {
+                                  avisos.show({
+                                    type: 'err',
+                                    title: `Não deu para usar ${miraItemAtiva.item.nome}`,
+                                    text: r.motivo,
+                                  });
+                                }
+                              });
                             }
-                          : null
+                          : combate && miraItemAtiva
+                            ? (ponto) => {
+                                const alvo = participanteNoPonto(
+                                  combate,
+                                  comMapaPalco.tokens,
+                                  ponto,
+                                  comMapaPalco.mapa.grade.celula,
+                                  miraItemAtiva.atacanteId ?? undefined,
+                                );
+                                if (!alvo) return;
+                                const atacante = combate.participantes.find(
+                                  (p) => p.id === miraItemAtiva.atacanteId,
+                                );
+                                const de = comMapaPalco.tokens.find(
+                                  (t) => t.id === atacante?.tokenId,
+                                );
+                                const para = comMapaPalco.tokens.find((t) => t.id === alvo.tokenId);
+                                if (de && para && comMapaPalco.mapa.grade.celula > 0) {
+                                  const distancia =
+                                    Math.hypot(para.x - de.x, para.y - de.y) /
+                                    comMapaPalco.mapa.grade.celula;
+                                  const alcance = alcanceDoAtaque(
+                                    armaDoAlcanceDoItem(
+                                      miraItemAtiva.item.nome,
+                                      miraItemAtiva.acao.alcance,
+                                    ),
+                                    distancia,
+                                  );
+                                  if (!alcance.dentro) {
+                                    avisos.show({
+                                      type: 'warn',
+                                      title: 'Fora de alcance',
+                                      text: `${alvo.nome} está fora do alcance de ${miraItemAtiva.item.nome}.`,
+                                    });
+                                    return;
+                                  }
+                                }
+                                const comandoItem: ComandoDaMesa = {
+                                  type: 'item.use',
+                                  ...(mestre && { personagemId: miraItemAtiva.personagemId }),
+                                  itemId: miraItemAtiva.item.id,
+                                  acaoIndex: miraItemAtiva.acaoIndex,
+                                  alvoParticipanteId: alvo.id,
+                                };
+                                setMiraItem(null);
+                                void enviar(comandoItem).then((r) => {
+                                  if (!r.ok) {
+                                    avisos.show({
+                                      type: 'err',
+                                      title: `Não deu para usar ${miraItemAtiva.item.nome}`,
+                                      text: r.motivo,
+                                    });
+                                  }
+                                });
+                              }
+                            : combate && miraAtiva && miraAtiva.alvoId === undefined
+                              ? (ponto) => {
+                                  const alvo = participanteNoPonto(
+                                    combate,
+                                    comMapaPalco.tokens,
+                                    ponto,
+                                    comMapaPalco.mapa.grade.celula,
+                                    miraAtiva.atacanteId,
+                                  );
+                                  if (!alvo) return;
+                                  // Não dá para atacar esse alvo (fora do alcance, já morto, sem
+                                  // carga…): avisa no canto e a mira continua, para escolher outro.
+                                  const motivo = motivoNaMira(
+                                    combate,
+                                    comMapaPalco.tokens,
+                                    comMapaPalco.mapa.grade.celula,
+                                    miraAtiva,
+                                    alvo,
+                                    { mestre, ficha: minhaFicha },
+                                  );
+                                  if (motivo) {
+                                    avisos.show({
+                                      type: 'warn',
+                                      title: 'Não dá para atacar',
+                                      text: motivo,
+                                    });
+                                    return;
+                                  }
+                                  setMira({ ...miraAtiva, alvoId: alvo.id });
+                                }
+                              : null
               }
               aoSoltarImagem={(arquivo, ponto) => void aoSoltarImagem(arquivo, ponto, comMapaPalco)}
               pincelDoBreu={mestre && aberta?.id === 'breu' ? pincel : null}
@@ -1687,6 +1833,29 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           )}
 
           {/* Flutua sobre o mapa: uma faixa no fluxo empurraria o mapa bem na hora do clique. */}
+          {miraItemAtiva && !vendoComo && (
+            <div className="mesa-dica mesa-modo" role="status">
+              <span className="small">
+                <span>
+                  {miraItemAtiva.item.nome} ·{' '}
+                  {miraItemAtiva.acao.alvo === 'area'
+                    ? 'clique onde arremessar no mapa'
+                    : 'clique no alvo no mapa'}
+                </span>
+                <span className="muted"> · Esc para cancelar</span>
+              </span>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setMiraItem(null);
+                }}
+              >
+                Cancelar
+              </Button>
+            </div>
+          )}
+
           {/* O modo que toma o clique no mapa (issue 245): sempre à vista, com saída em um clique. */}
           {modoAtual && !vendoComo && (
             <div className="mesa-dica mesa-modo" role="status">
@@ -1948,6 +2117,15 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               meuId={meuId}
               meuPersonagemId={detalhe?.meuPersonagem?.id ?? null}
               reacao={reacaoAoAtaque}
+              enviar={enviar}
+            />
+          )}
+
+          {visao && !vendoComo && (
+            <CartaoMaldicoes
+              usos={visao.usosDeItens ?? []}
+              mestre={mestre}
+              meuPersonagemId={detalhe?.meuPersonagem?.id ?? null}
               enviar={enviar}
             />
           )}

@@ -211,4 +211,43 @@ describe('cartão do ataque', () => {
     expect(screen.getByRole('status').textContent).toMatch(/Bia falhou no Vigor \(6\): dorme/);
     expect(screen.queryByRole('button', { name: 'Falhou' })).toBeNull();
   });
+
+  it('depois: o choque do Taser pede o Vigor DT 10 e aceita Falha crítica pelo mestre', async () => {
+    const taser = (resistencia?: {
+      passou: boolean;
+      falhaCritica?: boolean;
+      total: number | null;
+    }) =>
+      combate({
+        ultimoAtaque: {
+          ...ULTIMO,
+          arma: 'Taser',
+          acertou: true,
+          sofreId: 'p_bia',
+          sofreNome: 'Bia',
+          taser: resistencia ? { resistencia } : {},
+        },
+      });
+    abrir(taser(), { meuId: 'usr_bia', meuPersonagemId: 'chr_bia' });
+    expect(screen.getByRole('status').textContent).toMatch(/Bia faz Vigor DT 10/);
+    expect(screen.getByRole('button', { name: 'Rolar Vigor' })).toBeTruthy();
+    cleanup();
+
+    const { enviar } = abrir(taser(), { mestre: true, meuId: 'usr_m' });
+    fireEvent.click(screen.getByRole('button', { name: 'Falha crítica' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'combat.taserResist',
+        ataqueId: 'atq_1',
+        passou: false,
+        falhaCritica: true,
+      });
+    });
+    cleanup();
+
+    abrir(taser({ passou: false, falhaCritica: true, total: 2 }), { mestre: true, meuId: 'usr_m' });
+    expect(screen.getByRole('status').textContent).toMatch(
+      /Bia teve falha crítica no Vigor \(2\): fica Caído e Inconsciente/,
+    );
+  });
 });

@@ -15,7 +15,7 @@ import type {
 } from '@membrana/shared';
 import { AbaPistasNaMesa } from '../../mesa/CartaoPista.tsx';
 import { Chat } from '../../mesa/Chat.tsx';
-import { AbaItens } from '../../mesa/Inventario.tsx';
+import { AbaItens, type MiraDeArmaPedido, type MiraDeItemPedido } from '../../mesa/Inventario.tsx';
 import { Guia } from '../../mesa/painel/Guia.tsx';
 import { Registro } from '../../mesa/Registro.tsx';
 import { cx, TabPanel, Tabs } from '../../ui/index.ts';
@@ -47,6 +47,8 @@ export interface PainelLateralProps {
   aoAbrirPoi: (poiId: string) => void;
   aoAbrirPista: (pistaId: string) => void;
   aoEditarPista: (pistaId: string) => void;
+  aoMirarItem?: (pedido: MiraDeItemPedido) => void;
+  aoMirarArma?: (pedido: MiraDeArmaPedido) => void;
 }
 
 export function PainelLateral({
@@ -71,6 +73,8 @@ export function PainelLateral({
   aoAbrirPoi,
   aoAbrirPista,
   aoEditarPista,
+  aoMirarItem,
+  aoMirarArma,
 }: PainelLateralProps) {
   const mestre = visao.papel === 'mestre';
   const membros = detalhe?.membros ?? [];
@@ -147,7 +151,15 @@ export function PainelLateral({
           <AbaItens
             personagemId={null}
             versao={0}
-            mesa={{ visao, meuId, personagens, versoes: versaoPersonagens, enviar }}
+            mesa={{
+              visao,
+              meuId,
+              personagens,
+              versoes: versaoPersonagens,
+              enviar,
+              ...(aoMirarItem && { aoMirarItem }),
+              ...(aoMirarArma && { aoMirarArma }),
+            }}
           />
         )}
         {mestre && aba === 'guia' && (

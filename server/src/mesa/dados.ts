@@ -9,6 +9,7 @@ import {
   esquemaMoldeDeArea,
   estadoVazioDaMesa,
   julgarTesteLivre,
+  luzAcesaDosItens,
   migrarFicha,
   PERFIS_OP2,
   type AreaDoBreu,
@@ -92,7 +93,7 @@ export function lerMapa(db: Banco, campanhaId: string, mapaId: string): Conteudo
     .where(and(eq(maps.id, mapaId), eq(maps.campaignId, campanhaId)))
     .get();
   if (!linha) return null;
-  const tokensDoMapa = db
+  const tokensDoMapa: TokenNaMesa[] = db
     .select({
       id: tokens.id,
       nome: tokens.nome,
@@ -103,12 +104,17 @@ export function lerMapa(db: Banco, campanhaId: string, mapaId: string): Conteudo
       oculto: tokens.oculto,
       personagemId: tokens.characterId,
       donoId: characters.ownerId,
+      ficha: characters.ficha,
     })
     .from(tokens)
     .leftJoin(characters, eq(characters.id, tokens.characterId))
     .where(eq(tokens.mapId, mapaId))
     .orderBy(sql`"tokens"."rowid"`)
-    .all();
+    .all()
+    .map(({ ficha, ...t }) => {
+      const luzQuadrados = ficha ? luzAcesaDosItens(migrarFicha(ficha).itens) : 0;
+      return luzQuadrados > 0 ? { ...t, luzQuadrados } : t;
+    });
   const propsDoMapa = db
     .select({
       id: props.id,

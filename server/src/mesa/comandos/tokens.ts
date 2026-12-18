@@ -2,6 +2,8 @@
 // imagem e tamanho do próprio). O jogador não entra no breu; o mestre põe o token onde quiser.
 import {
   ehMestre,
+  luzAcesaDosItens,
+  migrarFicha,
   podeAlterarToken,
   podeConduzirMesa,
   podeMoverToken,
@@ -34,6 +36,12 @@ function conferirMovimento(ctx: Contexto, token: TokenNaMesa, x: number, y: numb
     throw new Recusa('Só o dono do token ou o mestre pode movê-lo.');
   }
   conferirDestino(ctx, x, y);
+}
+
+function luzDoPersonagem(ctx: Contexto, personagemId: string | null): number {
+  if (!personagemId) return 0;
+  const alvo = ctx.fichaNoCaso(personagemId);
+  return alvo ? luzAcesaDosItens(migrarFicha(alvo.ficha).itens) : 0;
 }
 
 function exigirMestre(ctx: Contexto, mensagem: string) {
@@ -84,6 +92,7 @@ export function trazerGrupoPara(ctx: Contexto, { x, y }: Ponto): EventoDaMesaSem
       eventos.push({ type: 'token.moved', tokenId: token.id, x: casa.x, y: casa.y });
       return;
     }
+    const luzQuadrados = luzDoPersonagem(ctx, personagem.personagemId);
     const novo: TokenNaMesa = {
       id: novoId('tok'),
       nome: personagem.nome.slice(0, 60) || 'Sem nome',
@@ -95,6 +104,7 @@ export function trazerGrupoPara(ctx: Contexto, { x, y }: Ponto): EventoDaMesaSem
       oculto: false,
       personagemId: personagem.personagemId,
       donoId: personagem.donoId,
+      ...(luzQuadrados > 0 && { luzQuadrados }),
     };
     ctx.estado.tokens.push(novo);
     eventos.push({ type: 'token.changed', tokenId: novo.id, token: novo });
@@ -135,6 +145,7 @@ export const tratadoresDeTokens: Tratadores = {
       }
       donoId = personagem.donoId;
     }
+    const luzQuadrados = luzDoPersonagem(ctx, personagemId);
     const token: TokenNaMesa = {
       id: novoId('tok'),
       nome: comando.nome,
@@ -145,6 +156,7 @@ export const tratadoresDeTokens: Tratadores = {
       oculto: comando.oculto ?? false,
       personagemId,
       donoId,
+      ...(luzQuadrados > 0 && { luzQuadrados }),
     };
     ctx.estado.tokens.push(token);
     return [{ type: 'token.changed', tokenId: token.id, token }];

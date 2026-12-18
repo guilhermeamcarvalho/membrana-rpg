@@ -23,6 +23,7 @@ import type { ElementoOp2 } from './paranormal.ts';
 import {
   textoDosDadosDoItem,
   type AcaoDoItem,
+  type AlcanceDoItem,
   type DadoDoItem,
   type PassivoDoItem,
 } from '../../schemas/itens.ts';
@@ -73,6 +74,8 @@ export interface ArmaOp2 {
   rajada?: true;
   /** Sonífero (Cap. 3): não causa dano; quem perde faz Vigor DT 10 (dorme ou fica Exposto). */
   sonifero?: true;
+  /** Taser (Cap. 3, issue 241): ataque corpo a corpo sem dano + Vigor DT 10. */
+  taser?: true;
   /** Precisa (Cap. 3): "quando o ataque é um sucesso crítico, some +d6 ao dano". */
   precisa?: true;
   /** Pesada (Cap. 3): "−1 passo na sua esquiva enquanto empunhar a arma". */
@@ -202,6 +205,34 @@ export function armaDaAcao(nome: string, acao: AcaoDeAtacar): ArmaOp2 {
     ...(acao.propriedades?.includes('pesada') && { pesada: true }),
     ...(acao.propriedades?.includes('mira') && { mira: true }),
     ...(acao.elemento && { elemento: acao.elemento as ElementoOp2 }),
+  };
+}
+
+/** Taser (Cap. 3): ataque corpo a corpo sem dano; acertando, o alvo faz Vigor DT 10. */
+export const DT_DO_TASER = 10;
+
+/** Ação de efeito tático no modelo do Taser (corpo a corpo, Vigor, Paralisado). */
+export function ehAcaoTaser(acao: AcaoDoItem): acao is Extract<AcaoDoItem, { tipo: 'efeito' }> {
+  return (
+    acao.tipo === 'efeito' &&
+    acao.alvo === 'unico' &&
+    acao.alcance === 'corpo-a-corpo' &&
+    acao.resistencia?.periciaId === 'vigor' &&
+    acao.condicao?.condicaoId === 'paralisado'
+  );
+}
+
+/** Converte o alcance de um item tático em arma sintética para mira e validação de alcance. */
+export function armaDoAlcanceDoItem(nome: string, alcance?: AlcanceDoItem): ArmaOp2 {
+  const faixa: AlcanceDaArma =
+    !alcance || alcance === 'corpo-a-corpo' || alcance === '2-quadrados' ? 'corpo' : alcance;
+  return {
+    nome,
+    base: 'RB',
+    bonus: 0,
+    alcance: faixa,
+    quadrados: alcance === '2-quadrados' ? 2 : 1,
+    dispersa: false,
   };
 }
 
@@ -346,18 +377,42 @@ export function penalidadesDaArmaNaReacao(
  */
 export function armasDosItens(itens: readonly ItemParaOCombate[]): ArmaOp2[] {
   const armas = itens.filter(beneficioDoItem).flatMap((item) => {
-    const ataques = (item.acoes ?? []).filter((a): a is AcaoDeAtacar => a.tipo === 'atacar');
-    if (ataques.length === 0) {
+    const acoes = item.acoes ?? [];
+    const ataques = acoes.filter((a): a is AcaoDeAtacar => a.tipo === 'atacar');
+    const tasers = acoes.filter(ehAcaoTaser);
+    if (ataques.length === 0 && tasers.length === 0) {
       const arma = armaDoItem(item);
       return arma ? [arma] : [];
     }
-    return ataques.map((acao) => {
-      const arma = armaDaAcao(
-        ataques.length === 1 ? item.nome : `${item.nome} (${acao.nome})`,
-        acao,
-      );
-      return acao.consomeCarga && item.id ? { ...arma, itemId: item.id, consomeCarga: true } : arma;
-    });
+    const lista: ArmaOp2[] = [];
+    for (const acao of acoes) {
+      if (acao.tipo === 'atacar') {
+        const arma = armaDaAcao(
+          ataques.length === 1 ? item.nome : `${item.nome} (${acao.nome})`,
+          acao,
+        );
+        const precisaId = acao.consomeCarga || item.maldicao?.gatilho === 'fim-da-cena';
+        lista.push({
+          ...arma,
+          ...(precisaId && item.id ? { itemId: item.id } : {}),
+          ...(acao.consomeCarga && item.id ? { consomeCarga: true } : {}),
+        });
+      } else if (ehAcaoTaser(acao)) {
+        const arma: ArmaOp2 = {
+          nome:
+            tasers.length === 1 && ataques.length === 0 ? item.nome : `${item.nome} (${acao.nome})`,
+          base: 'RB',
+          bonus: 0,
+          alcance: 'corpo',
+          quadrados: 1,
+          dispersa: false,
+          taser: true,
+          ...(acao.consomeCarga && item.id ? { itemId: item.id, consomeCarga: true } : {}),
+        };
+        lista.push(arma);
+      }
+    }
+    return lista;
   });
   return [DESARMADO, ...armas];
 }
@@ -637,7 +692,9 @@ function calcular(
  */
 export function resolverAtaque(e: EntradaDoAtaque): ResolucaoDoAtaque {
   const r = resolverComDano(e);
-  if (e.arma.sonifero && r.sofre === 'alvo') return { ...r, calculo: null, dano: 0 };
+  if ((e.arma.sonifero || e.arma.taser) && r.sofre === 'alvo') {
+    return { ...r, calculo: null, dano: 0 };
+  }
   return r;
 }
 

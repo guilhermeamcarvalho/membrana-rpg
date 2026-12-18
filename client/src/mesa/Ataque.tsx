@@ -15,6 +15,7 @@ import {
   dtDoAtaque,
   DT_TESTE_DE_MORTE,
   DT_DO_SONIFERO,
+  DT_DO_TASER,
   extrasDaArma,
   type ExtraDeTeste,
   ehADistancia,
@@ -54,6 +55,7 @@ import {
   ELEMENTOS_OP2,
   fracoPelaAfinidade,
   hesitaPelaAfinidade,
+  visaoTermicaAtiva,
 } from '@membrana/shared';
 
 const nomeDoElementoOp2 = (id: string) => ELEMENTOS_OP2.find((e) => e.id === id)?.nome ?? id;
@@ -254,13 +256,15 @@ export function PedirDados({
   );
 }
 
-/** "o dano é a RA + 1"; o dardo Sonífero não fere, pede o Vigor do alvo. */
+/** "o dano é a RA + 1"; dardo Sonífero e Taser não ferem, pedem o Vigor do alvo. */
 const textoDoDano = (arma: ArmaOp2) =>
   arma.sonifero
     ? `não há dano: o alvo faz Vigor DT ${String(DT_DO_SONIFERO)} (falhou, dorme até o fim da cena; passou, fica Exposto por 1 rodada)`
-    : arma.d6DoPoder
-      ? `o dano é ${String(arma.d6DoPoder)}d6, que ignora a proteção (o poder custa PD ao declarar)`
-      : `o dano é a ${arma.base}${arma.bonus ? ` ${arma.bonus > 0 ? '+' : '−'} ${String(Math.abs(arma.bonus))}` : ''}${arma.rajada ? '. A rajada soma +d6 ao ataque e esvazia a arma' : ''}`;
+    : arma.taser
+      ? `não há dano: o alvo faz Vigor DT ${String(DT_DO_TASER)} (falhou, fica Paralisado por 1 rodada e Caído; falha crítica, desmaia até o fim da cena)`
+      : arma.d6DoPoder
+        ? `o dano é ${String(arma.d6DoPoder)}d6, que ignora a proteção (o poder custa PD ao declarar)`
+        : `o dano é a ${arma.base}${arma.bonus ? ` ${arma.bonus > 0 ? '+' : '−'} ${String(Math.abs(arma.bonus))}` : ''}${arma.rajada ? '. A rajada soma +d6 ao ataque e esvazia a arma' : ''}`;
 
 /**
  * O alvo que o ataque sugere: o da mira, se houver; senão o primeiro do outro lado (o jogador ataca
@@ -718,6 +722,9 @@ export function ModalAtaque({
             armados={armados}
             aoMudar={setArmados}
           />
+        )}
+        {fonte.tipo === 'ficha' && visaoTermicaAtiva(fonte.ficha.itens) && (
+          <Note>Visão térmica ativa: ignora penalidades por escuridão e fumaça.</Note>
         )}
       </div>
     </Modal>

@@ -389,7 +389,11 @@ export function situacaoDoAlvo(area: EfeitoEmArea, alvo: AlvoDaArea): string {
   const r = alvo.resistencia;
   if (!r) return 'Esperando o teste';
   const total = r.total === null ? '' : ` · ${String(r.total)}`;
-  return `${r.passou ? 'Passou' : 'Falhou'}${total}`;
+  const condicao =
+    !r.passou && area.condicaoNaFalha && alvo.rodadasCondicao
+      ? ` · ${nomeDaCondicao(area.condicaoNaFalha)} (${String(alvo.rodadasCondicao)} ${alvo.rodadasCondicao === 1 ? 'rodada' : 'rodadas'})`
+      : '';
+  return `${r.passou ? 'Passou' : 'Falhou'}${total}${condicao}`;
 }
 
 /** "−6 PV", "aplicado", "sem dano". Nulo enquanto o dano dele não saiu. */
@@ -453,7 +457,8 @@ export function CartaoDaArea({
       <div className="col cartao-ataque-corpo">
         {area.condicaoNaFalha && (
           <span className="small muted">
-            Quem falha fica {nomeDaCondicao(area.condicaoNaFalha)}.
+            Quem falha fica {nomeDaCondicao(area.condicaoNaFalha)}
+            {area.duracaoCondicao ? ` (${area.duracaoCondicao})` : ''}.
           </span>
         )}
         {area.aviso && <span className="small muted">{area.aviso}</span>}

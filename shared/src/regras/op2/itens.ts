@@ -13,7 +13,7 @@ import type { ExtraDeTeste } from './teste.ts';
 type Item = Pick<
   ItemDaFicha,
   'nome' | 'equipado' | 'vestido' | 'passivo' | 'acoes' | 'dados' | 'cargas' | 'maldicao' | 'ligado'
->;
+> & { descricao?: string | undefined };
 
 /** Vestido ou empunhado: só assim o passivo do item vale. */
 export const itemEquipado = (item: Pick<ItemDaFicha, 'equipado'>): boolean =>
@@ -35,8 +35,65 @@ export interface PassivosAtivos {
   bonus: BonusDeItem[];
   /** Quantos passos cada perícia desce, somando os itens. */
   penalidades: Partial<Record<PericiaOp2, number>>;
+  /** Visão térmica (Óculos de visão térmica): ignora penalidades de escuridão e fumaça (issue 241). */
+  visaoTermica: boolean;
   /** Nomes dos itens equipados que têm algum passivo. */
   itens: string[];
+}
+
+const EH_ISQUEIRO_OU_CHAMA = /\b(isqueiro|vela|tocha|lamparina)\b/i;
+const EH_LUZ_LEVE = /\b(lanterna|celular)\b/i;
+const EH_VISAO_TERMICA = /vis[aã]o\s+t[ée]rmica/i;
+const TEXTO_VISAO_TERMICA = /anula penalidades por escurid[aã]o/i;
+
+/**
+ * Raio da luz acesa emitida pelo personagem (Lanterna 6 q, Celular 3 q, Isqueiro 2 q, issue 241).
+ * Quando o item tem ação `alternar` (Acender / Apagar), só ilumina enquanto ligado.
+ */
+export function luzAcesaDosItens(itens: readonly Item[]): number {
+  let maximo = 0;
+  for (const item of itens) {
+    if (!beneficioDoItem(item)) continue;
+    const alternar = (item.acoes ?? []).filter((a) => a.tipo === 'alternar');
+    if (alternar.length > 0) {
+      const ligada = alternar.some((a) => a.ligado === true);
+      if (!ligada) continue;
+      if (item.passivo?.luzQuadrados) {
+        maximo = Math.max(maximo, item.passivo.luzQuadrados);
+      } else if (EH_ISQUEIRO_OU_CHAMA.test(item.nome)) {
+        maximo = Math.max(maximo, 2);
+      } else if (
+        EH_LUZ_LEVE.test(item.nome) ||
+        alternar.some((a) => a.ligado === true && /lanterna|acender/i.test(a.nome))
+      ) {
+        maximo = Math.max(maximo, 3);
+      }
+      continue;
+    }
+    if (item.passivo?.luzQuadrados && itemEquipado(item)) {
+      maximo = Math.max(maximo, item.passivo.luzQuadrados);
+    }
+  }
+  return maximo;
+}
+
+/**
+ * Óculos de visão térmica vestido (dentro do limite de 4 vestidos) e ligado: anula penalidades
+ * por escuridão e fumaça (issue 241).
+ */
+export function visaoTermicaAtiva(itens: readonly Item[]): boolean {
+  let vestidos = 0;
+  for (const item of itens) {
+    if (!itemEquipado(item)) continue;
+    if (itemVestido(item) && ++vestidos > MAX_VESTIDOS) continue;
+    if (!beneficioDoItem(item)) continue;
+    const ehTermica =
+      EH_VISAO_TERMICA.test(item.nome) || TEXTO_VISAO_TERMICA.test(item.descricao ?? '');
+    if (!ehTermica) continue;
+    const alternar = (item.acoes ?? []).filter((a) => a.tipo === 'alternar');
+    if (alternar.length === 0 || alternar.some((a) => a.ligado !== false)) return true;
+  }
+  return false;
 }
 
 /**
@@ -50,6 +107,7 @@ export function passivosAtivos(itens: readonly Item[]): PassivosAtivos {
     luzQuadrados: 0,
     bonus: [],
     penalidades: {},
+    visaoTermica: visaoTermicaAtiva(itens),
     itens: [],
   };
   let vestidos = 0;
@@ -98,6 +156,7 @@ export function textoDosPassivos(ativos: PassivosAtivos): string[] {
   if (ativos.protecao > 0) partes.push(`Proteção ${String(ativos.protecao)}`);
   if (ativos.escudo) partes.push('Escudo');
   if (ativos.luzQuadrados > 0) partes.push(`Luz ${String(ativos.luzQuadrados)} quadrados`);
+  if (ativos.visaoTermica) partes.push('Visão térmica (ignora escuridão e fumaça)');
   for (const b of ativos.bonus) partes.push(`${nomeDaPericia(b.periciaId)} +${b.dado}`);
   for (const [id, passos] of Object.entries(ativos.penalidades)) {
     partes.push(`${nomeDaPericia(id as PericiaOp2)} −${String(passos)}`);

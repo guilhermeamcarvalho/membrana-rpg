@@ -213,6 +213,7 @@ describe('validarComando', () => {
         'combat.attackApply',
         'combat.attackCancel',
         'combat.soniferoResist',
+        'combat.taserResist',
         'combat.ongoingApply',
         'combat.ongoingDismiss',
         'combat.areaDeclare',
@@ -247,6 +248,7 @@ describe('validarComando', () => {
         'item.recharge',
         'item.applyUse',
         'item.undoUse',
+        'item.resolveCurse',
       ].sort(),
     );
   });

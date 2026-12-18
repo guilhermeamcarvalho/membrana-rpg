@@ -15,8 +15,45 @@ import { raioDoToken } from '../Tokens.tsx';
 
 const GRAUS = 180 / Math.PI;
 
-function FormaDoMolde({ molde, celula }: { molde: MoldeDeArea; celula: number }) {
+function FormaDoMolde({
+  molde,
+  tipo,
+  celula,
+}: {
+  molde: MoldeDeArea;
+  tipo?: MoldeNaMesa['tipo'];
+  celula: number;
+}) {
   const c = cores();
+  if (tipo === 'fumaca' && molde.forma === 'circulo') {
+    const r = molde.raio * celula;
+    return (
+      <Group listening={false}>
+        <Circle
+          x={molde.centro.x}
+          y={molde.centro.y}
+          radius={r}
+          fill={c.bg}
+          opacity={0.78}
+          stroke={c['line-3']}
+          strokeWidth={1.5}
+          dash={[8, 6]}
+          strokeScaleEnabled={false}
+        />
+        <Circle
+          x={molde.centro.x}
+          y={molde.centro.y}
+          radius={r * 0.72}
+          fill={c['panel-glass']}
+          opacity={0.45}
+          stroke={c['line-3']}
+          strokeWidth={1}
+          dash={[4, 8]}
+          strokeScaleEnabled={false}
+        />
+      </Group>
+    );
+  }
   const estilo = {
     fill: c['map-area'],
     stroke: c['map-area-linha'],
@@ -137,19 +174,29 @@ interface PropsDosMoldes {
 /** As formas e os anéis dos alvos, embaixo dos tokens. */
 export function CamadaDosMoldes({ moldes, emDesenho, tokens, celula }: PropsDosMoldes) {
   if (celula <= 0 || (moldes.length === 0 && !emDesenho)) return null;
+  const itens = [
+    ...moldes.map((m) => ({ id: m.id, molde: m.molde, tipo: m.tipo })),
+    ...(emDesenho ? [{ id: 'novo', molde: emDesenho, tipo: undefined }] : []),
+  ];
   return (
     <Layer listening={false}>
-      {[
-        ...moldes.map((m) => ({ id: m.id, molde: m.molde })),
-        ...(emDesenho ? [{ id: 'novo', molde: emDesenho }] : []),
-      ].map(({ id, molde }) => (
+      {itens.map(({ id, molde, tipo }) => (
         <Group key={id}>
-          <FormaDoMolde molde={molde} celula={celula} />
-          <AneisDosAlvos molde={molde} tokens={tokens} celula={celula} />
+          <FormaDoMolde molde={molde} tipo={tipo} celula={celula} />
+          {tipo !== 'fumaca' && <AneisDosAlvos molde={molde} tokens={tokens} celula={celula} />}
         </Group>
       ))}
     </Layer>
   );
+}
+
+function rotuloDoMolde(m: MoldeNaMesa, rodada: number | null | undefined): string {
+  const base = m.nome ?? textoDoMolde(m.molde);
+  if (m.tipo === 'fumaca' && m.ateRodada !== undefined && rodada) {
+    const restantes = Math.max(1, m.ateRodada - rodada + 1);
+    return `${base} · ${String(restantes)} ${restantes === 1 ? 'rodada' : 'rodadas'}`;
+  }
+  return base;
 }
 
 /** As etiquetas, por cima dos tokens: a de quem pôs (ou do mestre) abre o molde. */
@@ -161,11 +208,13 @@ export function CamadaDasEtiquetasDosMoldes({
   escala,
   meuId,
   mestre,
+  rodada,
   aoAbrirMolde,
 }: PropsDosMoldes & {
   escala: number;
   meuId: string;
   mestre: boolean;
+  rodada?: number | null | undefined;
   aoAbrirMolde?: ((moldeId: string) => void) | undefined;
 }) {
   if (celula <= 0 || (moldes.length === 0 && !emDesenho)) return null;
@@ -175,7 +224,7 @@ export function CamadaDasEtiquetasDosMoldes({
         <Etiqueta
           key={m.id}
           molde={m.molde}
-          texto={m.nome ?? textoDoMolde(m.molde)}
+          texto={rotuloDoMolde(m, rodada)}
           celula={celula}
           escala={escala}
           aoClicar={
