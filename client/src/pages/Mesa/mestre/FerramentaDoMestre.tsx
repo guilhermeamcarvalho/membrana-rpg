@@ -18,6 +18,7 @@ import { FerramentaDoBreu } from '../../../mesa/painel/Breu.tsx';
 import { FerramentaDaNevoa, type PincelDaNevoa } from '../../../mesa/painel/Nevoa.tsx';
 import { NovoProp } from '../../../mesa/painel/NovoProp.tsx';
 import { Npcs } from '../../../mesa/painel/Npcs.tsx';
+import { ehPortaDoMestre } from '../../../mesa/passagens.ts';
 import {
   FerramentaDePassagens,
   type AoDesenharArea,
@@ -172,6 +173,9 @@ export function FerramentaDoMestre({
       return (
         <FerramentaDePassagens
           passagens={visao.passagens.filter((p): p is PassagemNaMesa => 'destinoMapaId' in p)}
+          portas={(visao.portas ?? []).filter(ehPortaDoMestre)}
+          salas={visao.salas ?? []}
+          breu={visao.breu}
           mapa={comMapa?.mapa ?? null}
           cenas={mapasDoCaso}
           enviar={enviar}

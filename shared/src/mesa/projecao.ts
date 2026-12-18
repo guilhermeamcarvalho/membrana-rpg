@@ -28,6 +28,8 @@ import {
   type PistaParaJogador,
   type PoiNaMesa,
   type PoiParaJogador,
+  type PortaNaMesa,
+  type PortaParaJogador,
   type PropNaMesa,
   type TokenNaMesa,
   type UltimoAtaque,
@@ -193,6 +195,41 @@ export function pedidosDePassagemPara(
 ): PedidoDePassagem[] {
   const todos = pedidos ?? [];
   return quem.papel === 'mestre' ? [...todos] : todos.filter((p) => p.autorId === quem.id);
+}
+
+/** O jogador vê a porta quando não está oculta nem coberta pelo Breu. */
+export function portaVisivel(
+  quem: Espectador,
+  porta: PortaNaMesa,
+  estado: Pick<EstadoDaMesa, 'breu'>,
+) {
+  return quem.papel === 'mestre' || (!porta.oculto && !sobBreu(estado.breu, porta));
+}
+
+/** Porta para o jogador: omite vínculo de breu/sala e a senha da tranca. */
+export function portaParaJogador(porta: PortaNaMesa): PortaParaJogador {
+  const { id, rotulo, x, y, aberta, acesso, tranca, estadoTranca } = porta;
+  return {
+    id,
+    rotulo,
+    x,
+    y,
+    aberta,
+    acesso,
+    tranca: tranca
+      ? { dados: { ...tranca.dados }, tentativasMaximas: tranca.tentativasMaximas }
+      : null,
+    estadoTranca: estadoTranca
+      ? {
+          tipo: 'tranca',
+          tentativasUsadas: estadoTranca.tentativasUsadas,
+          emperrada: estadoTranca.emperrada,
+          progressoArrombar: estadoTranca.progressoArrombar,
+          aberta: estadoTranca.aberta,
+          historico: estadoTranca.historico,
+        }
+      : null,
+  };
 }
 
 function inventario(estado: EstadoDaMesa): ItemDoInventario[] {
@@ -435,6 +472,7 @@ export function projetarEstado(quem: Espectador, estado: EstadoDaMesa): VisaoDaM
       props: estado.props,
       pois: estado.pois,
       passagens: estado.passagens,
+      portas: estado.portas ?? [],
       pistas: estado.pistas,
       inventario: inventario(estado),
       salas: estado.salas,
@@ -454,6 +492,9 @@ export function projetarEstado(quem: Espectador, estado: EstadoDaMesa): VisaoDaM
     passagens: estado.passagens
       .filter((p) => passagemVisivel(quem, p, estado))
       .map(passagemParaJogador),
+    portas: (estado.portas ?? [])
+      .filter((p) => portaVisivel(quem, p, estado))
+      .map(portaParaJogador),
     pistas: estado.pistas.map((p) => pistaParaJogador(p, estado)).filter((p) => p !== null),
     inventario: inventario(estado).filter((i) => itemVisivel(quem, i)),
   };
@@ -742,7 +783,18 @@ function projetarParaJogador(
         passagem: item ? passagemParaJogador(item) : null,
         seq: evento.seq,
       }));
-      return [evento, ...tokens, ...props, ...pistas, ...pois, ...passagens];
+      const portas = quemMudouDeVista(
+        antes.portas ?? [],
+        depois.portas ?? [],
+        (p) => portaVisivel(quem, p, antes),
+        (p) => portaVisivel(quem, p, depois),
+      ).map(({ id, item }) => ({
+        type: 'door.changed' as const,
+        portaId: id,
+        porta: item ? portaParaJogador(item) : null,
+        seq: evento.seq,
+      }));
+      return [evento, ...tokens, ...props, ...pistas, ...pois, ...passagens, ...portas];
     }
 
     case 'room.updated':
@@ -768,6 +820,16 @@ function projetarParaJogador(
       }
       const via = antes.passagens.find((p) => p.id === evento.passagemId);
       if (via && passagemVisivel(quem, via, antes)) return [{ ...evento, passagem: null }];
+      return [];
+    }
+
+    case 'door.changed': {
+      const agora = (depois.portas ?? []).find((p) => p.id === evento.portaId);
+      if (agora && portaVisivel(quem, agora, depois)) {
+        return [{ ...evento, porta: portaParaJogador(agora) }];
+      }
+      const via = (antes.portas ?? []).find((p) => p.id === evento.portaId);
+      if (via && portaVisivel(quem, via, antes)) return [{ ...evento, porta: null }];
       return [];
     }
 
@@ -824,6 +886,13 @@ function projetarParaJogador(
       return passagem && passagemVisivel(quem, passagem, estado) ? [evento] : [];
     }
 
+    case 'door.lockChanged': {
+      const naMesa = (depois.portas ?? []).some((p) => p.id === evento.portaId);
+      const estado = naMesa ? depois : antes;
+      const porta = (estado.portas ?? []).find((p) => p.id === evento.portaId);
+      return porta && portaVisivel(quem, porta, estado) ? [evento] : [];
+    }
+
     default: {
       // Evento novo sem regra de projeção não compila.
       const faltou: never = evento;
@@ -859,6 +928,7 @@ export function projetarRegistro(
       case 'session.ended':
       case 'poi.lockChanged':
       case 'portal.lockChanged':
+      case 'door.lockChanged':
       case 'item.used':
       case 'ritual.performed':
       case 'ritual.mishap':

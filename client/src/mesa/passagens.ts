@@ -3,9 +3,12 @@
 // com Konva, o painel com SVG.
 import type {
   AcessoDaPassagem,
+  AcessoDaPorta,
   IconeDaPassagem,
   PassagemNaMesa,
   PassagemParaJogador,
+  PortaNaMesa,
+  PortaParaJogador,
 } from '@membrana/shared';
 
 export const NOMES_DOS_ICONES: Record<IconeDaPassagem, string> = {
@@ -49,4 +52,16 @@ export const DESENHO_DO_CADEADO = 'M5 11h14v10H5z M8 11V7a4 4 0 0 1 8 0v4';
 /** Trancada: tem tranca e ela ainda não abriu (ninguém atravessa). */
 export function passagemTrancada(passagem: PassagemNaMesa | PassagemParaJogador): boolean {
   return passagem.tranca !== null && !passagem.estadoTranca?.aberta;
+}
+
+export const NOMES_ACESSOS_PORTA: Record<AcessoDaPorta, string> = {
+  mestre: 'Só o mestre',
+  livre: 'Qualquer jogador',
+};
+
+export const ehPortaDoMestre = (porta: PortaNaMesa | PortaParaJogador): porta is PortaNaMesa =>
+  'breuIds' in porta;
+
+export function portaTrancada(porta: PortaNaMesa | PortaParaJogador): boolean {
+  return porta.tranca !== null && !porta.estadoTranca?.aberta;
 }

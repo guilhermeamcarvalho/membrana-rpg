@@ -5,16 +5,21 @@
 import { useState } from 'react';
 import {
   ACESSOS_DE_PASSAGEM,
+  ACESSOS_DE_PORTA,
   ICONES_DE_PASSAGEM,
   OBSTACULOS_OP2,
   type AcessoDaPassagem,
+  type AcessoDaPorta,
+  type AreaDoBreu,
   type ComandoDaMesa,
   type ConfigDaTranca,
   type IconeDaPassagem,
   type MapaDoCaso,
   type MapaNaMesa,
   type PassagemNaMesa,
+  type PortaNaMesa,
   type RespostaDoComando,
+  type SalaNaMesa,
 } from '@membrana/shared';
 import type { Ponto } from '../camera.ts';
 import {
@@ -34,9 +39,11 @@ import {
 import {
   AJUDA_DOS_ACESSOS,
   DESENHOS_DOS_ICONES,
+  NOMES_ACESSOS_PORTA,
   NOMES_DOS_ACESSOS,
   NOMES_DOS_ICONES,
   passagemTrancada,
+  portaTrancada,
 } from '../passagens.ts';
 import {
   CamposDaTranca,
@@ -87,6 +94,69 @@ const OPCOES_DE_ACESSO = ACESSOS_DE_PASSAGEM.map((acesso) => ({
   label: NOMES_DOS_ACESSOS[acesso],
 }));
 
+const OPCOES_ACESSO_PORTA: { value: AcessoDaPorta; label: string }[] = ACESSOS_DE_PORTA.map(
+  (acesso) => ({
+    value: acesso,
+    label: NOMES_ACESSOS_PORTA[acesso],
+  }),
+);
+
+function SeletorDeTranca({
+  ariaLabel,
+  tranca,
+  trancaAnterior,
+  aoMudar,
+  dicaAbrir,
+}: {
+  ariaLabel: string;
+  tranca: ConfigDaTranca | null;
+  trancaAnterior: ConfigDaTranca | null | undefined;
+  aoMudar: (nova: ConfigDaTranca | null) => void;
+  dicaAbrir: string;
+}) {
+  const trancaMudou =
+    trancaAnterior != null && JSON.stringify(trancaAnterior) !== JSON.stringify(tranca);
+  return (
+    <div className="col" style={{ gap: 6 }}>
+      <Field label="Tranca">
+        <Select
+          aria-label={ariaLabel}
+          value={tranca ? indiceDoObstaculo(tranca) : 'nenhuma'}
+          onChange={(e) => {
+            if (e.target.value === 'nenhuma') {
+              aoMudar(null);
+              return;
+            }
+            const obs = OBSTACULOS_OP2[Number(e.target.value)];
+            if (obs) aoMudar(configDoObstaculo(obs));
+          }}
+        >
+          <option value="nenhuma">Sem tranca</option>
+          {OBSTACULOS_OP2.map((o, idx) => (
+            <option key={o.nome} value={String(idx)}>
+              {o.nome} ({o.destrancar} · {o.tentativasMaximas} tent. · DT {o.arrombarDt} · PA {o.pa}
+              )
+            </option>
+          ))}
+          {tranca && indiceDoObstaculo(tranca) === 'personalizada' && (
+            <option value="personalizada">Personalizada</option>
+          )}
+        </Select>
+      </Field>
+      {tranca && (
+        <>
+          <CamposDaTranca key={JSON.stringify(tranca)} config={tranca} aoSalvar={aoMudar} />
+          <p className="small muted">
+            {trancaMudou
+              ? 'Mudar a tranca sorteia uma senha nova e zera as tentativas.'
+              : dicaAbrir}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** O que o modal devolve: a configuração da passagem (o ponto vem depois, no mapa). */
 export interface DadosDaPassagem {
   destinoMapaId: string;
@@ -103,8 +173,6 @@ export interface DadosDaPassagem {
   /** A tranca; nula: sem tranca. */
   tranca: ConfigDaTranca | null;
 }
-
-const SEM_TRANCA = 'nenhuma';
 
 export function ModalDaPassagem({
   passagem,
@@ -134,8 +202,6 @@ export function ModalDaPassagem({
   const [forma, setForma] = useState<FormaDaPassagem>('ponto');
   const [chegada, setChegada] = useState<Ponto | null>(passagem?.chegada ?? null);
   const [tranca, setTranca] = useState<ConfigDaTranca | null>(passagem?.tranca ?? null);
-  const trancaMudou =
-    passagem?.tranca != null && JSON.stringify(passagem.tranca) !== JSON.stringify(tranca);
   const [escolhendoChegada, setEscolhendoChegada] = useState(false);
   const cenaDeDestino = cenas.find((c) => c.id === destinoMapaId);
   const [erros, setErros] = useState<Record<string, string>>({});
@@ -320,43 +386,13 @@ export function ModalDaPassagem({
           }}
         />
 
-        <div className="col" style={{ gap: 6 }}>
-          <Field label="Tranca">
-            <Select
-              aria-label="Tranca da passagem"
-              value={tranca ? indiceDoObstaculo(tranca) : SEM_TRANCA}
-              onChange={(e) => {
-                if (e.target.value === SEM_TRANCA) {
-                  setTranca(null);
-                  return;
-                }
-                const obs = OBSTACULOS_OP2[Number(e.target.value)];
-                if (obs) setTranca(configDoObstaculo(obs));
-              }}
-            >
-              <option value={SEM_TRANCA}>Sem tranca</option>
-              {OBSTACULOS_OP2.map((o, idx) => (
-                <option key={o.nome} value={String(idx)}>
-                  {o.nome} ({o.destrancar} · {o.tentativasMaximas} tent. · DT {o.arrombarDt} · PA{' '}
-                  {o.pa})
-                </option>
-              ))}
-              {tranca && indiceDoObstaculo(tranca) === 'personalizada' && (
-                <option value="personalizada">Personalizada</option>
-              )}
-            </Select>
-          </Field>
-          {tranca && (
-            <>
-              <CamposDaTranca key={JSON.stringify(tranca)} config={tranca} aoSalvar={setTranca} />
-              <p className="small muted">
-                {trancaMudou
-                  ? 'Mudar a tranca sorteia uma senha nova e zera as tentativas.'
-                  : 'A senha é sorteada. Até destrancar, arrombar ou você abrir com a chave, ninguém atravessa.'}
-              </p>
-            </>
-          )}
-        </div>
+        <SeletorDeTranca
+          ariaLabel="Tranca da passagem"
+          tranca={tranca}
+          trancaAnterior={passagem?.tranca}
+          aoMudar={setTranca}
+          dicaAbrir="A senha é sorteada. Até destrancar, arrombar ou você abrir com a chave, ninguém atravessa."
+        />
         {!nova && (
           <div className="col" style={{ gap: 6 }}>
             <span className="lab">Onde o grupo chega</span>
@@ -661,20 +697,339 @@ function CartaoDaPassagem({
   );
 }
 
+interface DadosDaPorta {
+  rotulo: string;
+  salaId: string | null;
+  breuIds: string[];
+  acesso: AcessoDaPorta;
+  oculto: boolean;
+  tranca: ConfigDaTranca | null;
+}
+
+function descreverAreaBreu(area: AreaDoBreu, indice: number): string {
+  if (area.forma.tipo === 'retangulo') {
+    return `Área ${String(indice + 1)} (${String(Math.round(area.forma.largura))}×${String(Math.round(area.forma.altura))})`;
+  }
+  return `Área ${String(indice + 1)} (polígono)`;
+}
+
+function ModalDaPorta({
+  porta,
+  salas,
+  areasCobrir,
+  aoFechar,
+  aoSalvar,
+}: {
+  porta?: PortaNaMesa;
+  salas: readonly SalaNaMesa[];
+  areasCobrir: readonly AreaDoBreu[];
+  aoFechar: () => void;
+  aoSalvar: (dados: DadosDaPorta) => Promise<string | null>;
+}) {
+  const nova = !porta;
+  const [rotulo, setRotulo] = useState(porta?.rotulo ?? '');
+  const [salaId, setSalaId] = useState(porta?.salaId ?? '');
+  const [breuIds, setBreuIds] = useState<string[]>(porta?.breuIds ?? []);
+  const [acesso, setAcesso] = useState<AcessoDaPorta>(porta?.acesso ?? 'livre');
+  const [oculto, setOculto] = useState(porta?.oculto ?? false);
+  const [tranca, setTranca] = useState<ConfigDaTranca | null>(porta?.tranca ?? null);
+  const [erros, setErros] = useState<Record<string, string>>({});
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+
+  function alternarBreu(id: string) {
+    setBreuIds((atual) => (atual.includes(id) ? atual.filter((x) => x !== id) : [...atual, id]));
+  }
+
+  async function salvar() {
+    if (salvando) return;
+    const limpo = rotulo.trim();
+    if (!limpo) {
+      setErros({ rotulo: 'Dê um nome à porta.' });
+      return;
+    }
+    setErro(null);
+    setSalvando(true);
+    const motivo = await aoSalvar({
+      rotulo: limpo,
+      salaId: salaId || null,
+      breuIds,
+      acesso,
+      oculto,
+      tranca,
+    });
+    setSalvando(false);
+    if (motivo) setErro(motivo);
+  }
+
+  return (
+    <Modal
+      open
+      title={nova ? 'Nova porta interna' : `Editar porta · ${porta.rotulo}`}
+      onClose={aoFechar}
+      footer={
+        <div className="row nova-cena-acoes">
+          <Button variant="ghost" onClick={aoFechar}>
+            Cancelar
+          </Button>
+          <Button variant="primary" loading={salvando} onClick={() => void salvar()}>
+            {nova ? 'Escolher o lugar no mapa' : 'Salvar porta'}
+          </Button>
+        </div>
+      }
+    >
+      <form
+        className="col"
+        style={{ gap: 14 }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void salvar();
+        }}
+      >
+        <Field label="Nome da porta" error={erros.rotulo}>
+          <Input
+            value={rotulo}
+            maxLength={60}
+            placeholder="Ex.: Porta da enfermaria"
+            onChange={(e) => {
+              setRotulo(e.target.value);
+              setErros({});
+            }}
+          />
+        </Field>
+
+        <Field label="Sala vinculada (revela o Breu ao abrir)">
+          <Select
+            value={salaId}
+            onChange={(e) => {
+              setSalaId(e.target.value);
+            }}
+          >
+            <option value="">Nenhuma sala</option>
+            {salas.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.nome}
+              </option>
+            ))}
+          </Select>
+        </Field>
+
+        {areasCobrir.length > 0 && (
+          <div className="col" style={{ gap: 6 }}>
+            <span className="lab">Áreas de Breu vinculadas</span>
+            {areasCobrir.map((a, idx) => (
+              <Checkbox
+                key={a.id}
+                label={descreverAreaBreu(a, idx)}
+                checked={breuIds.includes(a.id)}
+                onChange={() => {
+                  alternarBreu(a.id);
+                }}
+              />
+            ))}
+          </div>
+        )}
+
+        <div className="col" style={{ gap: 6 }}>
+          <span className="lab">Quem pode abrir</span>
+          <Segmented
+            label="Quem pode abrir"
+            options={OPCOES_ACESSO_PORTA}
+            value={acesso}
+            onChange={setAcesso}
+          />
+        </div>
+
+        <Checkbox
+          label="Escondida dos jogadores"
+          checked={oculto}
+          onChange={() => {
+            setOculto(!oculto);
+          }}
+        />
+
+        <SeletorDeTranca
+          ariaLabel="Tranca da porta"
+          tranca={tranca}
+          trancaAnterior={porta?.tranca}
+          aoMudar={setTranca}
+          dicaAbrir="A senha é sorteada. Até destrancar, arrombar ou você abrir com a chave, a porta não abre."
+        />
+
+        {erro && (
+          <p className="err" role="alert">
+            <Icon name="alert" size="sm" />
+            <span>{erro}</span>
+          </p>
+        )}
+      </form>
+    </Modal>
+  );
+}
+
+function CartaoDaPorta({
+  porta,
+  salas,
+  areasCobrir,
+  enviar,
+}: {
+  porta: PortaNaMesa;
+  salas: readonly SalaNaMesa[];
+  areasCobrir: readonly AreaDoBreu[];
+  enviar: Enviar;
+}) {
+  const avisos = useToast();
+  const { confirmar, janela } = useConfirmacao();
+  const [editando, setEditando] = useState(false);
+  const nomeSala = porta.salaId ? (salas.find((s) => s.id === porta.salaId)?.nome ?? null) : null;
+  const trancada = portaTrancada(porta);
+
+  async function mandar(comando: ComandoDaMesa, titulo: string) {
+    const r = await enviar(comando);
+    if (!r.ok) avisos.show({ type: 'err', title: titulo, text: r.motivo });
+    return r;
+  }
+
+  return (
+    <div className="mesa-bloco card col" style={{ gap: 8, padding: '10px 12px' }}>
+      <div className="row between" style={{ gap: 8 }}>
+        <div className="row" style={{ gap: 6, minWidth: 0 }}>
+          <Icon name={porta.aberta ? 'door2' : 'door'} size="sm" />
+          <b className="small" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {porta.rotulo}
+          </b>
+        </div>
+        <div className="row" style={{ gap: 4 }}>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label={`Editar porta ${porta.rotulo}`}
+            aria-haspopup="dialog"
+            onClick={() => {
+              setEditando(true);
+            }}
+          >
+            Editar
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={<Icon name="trash" size="sm" />}
+            aria-label={`Apagar porta ${porta.rotulo}`}
+            onClick={() => {
+              confirmar({
+                titulo: `Apagar a porta ${porta.rotulo}?`,
+                mensagem: 'Ela sai desta cena.',
+                rotulo: 'Apagar',
+                aoConfirmar: () =>
+                  mandar({ type: 'door.delete', portaId: porta.id }, 'Não deu para apagar').then(
+                    () => undefined,
+                  ),
+              });
+            }}
+          />
+          {janela}
+        </div>
+      </div>
+
+      <p className="small muted">
+        {nomeSala || porta.breuIds.length > 0
+          ? `Revela: ${[
+              ...(nomeSala ? [`sala ${nomeSala}`] : []),
+              ...(porta.breuIds.length > 0
+                ? [`${String(porta.breuIds.length)} área(s) de Breu`]
+                : []),
+            ].join(' + ')}.`
+          : 'Sem Breu vinculado.'}
+      </p>
+
+      <div className="row wrapx" style={{ gap: 6 }}>
+        <Tag tone={porta.aberta ? 'green' : 'ink'}>{porta.aberta ? 'Aberta' : 'Fechada'}</Tag>
+        <Tag {...(porta.acesso === 'livre' && { tone: 'gold' as const })}>
+          {NOMES_ACESSOS_PORTA[porta.acesso]}
+        </Tag>
+        {porta.oculto && <Tag>Escondida</Tag>}
+        {porta.tranca && (
+          <Tag tone={trancada ? 'red' : 'green'}>{trancada ? 'Trancada' : 'Tranca aberta'}</Tag>
+        )}
+      </div>
+
+      <div className="row wrapx" style={{ gap: 6 }}>
+        <Checkbox
+          label="Visível para os jogadores"
+          checked={!porta.oculto}
+          onChange={() => {
+            void mandar(
+              { type: 'door.update', portaId: porta.id, oculto: !porta.oculto },
+              'Não deu para mudar',
+            );
+          }}
+        />
+        <Button
+          size="sm"
+          variant={porta.aberta ? 'secondary' : 'primary'}
+          icon={<Icon name={porta.aberta ? 'close' : 'door2'} size="sm" />}
+          onClick={() => {
+            void mandar({ type: 'door.toggle', portaId: porta.id }, 'Não deu para mexer na porta');
+          }}
+        >
+          {porta.aberta ? 'Fechar' : 'Abrir'}
+        </Button>
+      </div>
+
+      {editando && (
+        <ModalDaPorta
+          porta={porta}
+          salas={salas}
+          areasCobrir={areasCobrir}
+          aoFechar={() => {
+            setEditando(false);
+          }}
+          aoSalvar={async ({ rotulo, salaId, breuIds, acesso, oculto, tranca }) => {
+            const r = await enviar({
+              type: 'door.update',
+              portaId: porta.id,
+              rotulo,
+              salaId,
+              breuIds,
+              acesso,
+              oculto,
+              ...(JSON.stringify(tranca) !== JSON.stringify(porta.tranca) && { tranca }),
+            });
+            if (!r.ok) return r.motivo;
+            setEditando(false);
+            return null;
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
 export interface FerramentaDePassagensProps {
   passagens: readonly PassagemNaMesa[];
+  portas?: readonly PortaNaMesa[];
+  salas?: readonly SalaNaMesa[];
+  breu?: readonly AreaDoBreu[];
   mapa: MapaNaMesa | null;
   /** Todas as cenas do caso. */
   cenas: readonly CenaDoCaso[];
   enviar: Enviar;
-  /** O próximo clique no mapa escolhe onde a passagem nova fica. */
+  /** O próximo clique no mapa escolhe onde a passagem ou porta nova fica. */
   aoEscolherNoMapa: AoEscolherPonto;
   /** Desenhar no mapa a área da passagem (como o desenho de uma sala). */
   aoDesenharNoMapa: AoDesenharArea;
 }
 
+const SEM_PORTAS: readonly PortaNaMesa[] = [];
+const SEM_SALAS_PAINEL: readonly SalaNaMesa[] = [];
+const SEM_BREU_PAINEL: readonly AreaDoBreu[] = [];
+
 export function FerramentaDePassagens({
   passagens,
+  portas = SEM_PORTAS,
+  salas = SEM_SALAS_PAINEL,
+  breu = SEM_BREU_PAINEL,
   mapa,
   cenas,
   enviar,
@@ -682,110 +1037,199 @@ export function FerramentaDePassagens({
   aoDesenharNoMapa,
 }: FerramentaDePassagensProps) {
   const avisos = useToast();
+  const [aba, setAba] = useState<'entre-cenas' | 'portas'>('entre-cenas');
   const [criando, setCriando] = useState(false);
+  const [criandoPorta, setCriandoPorta] = useState(false);
   const outras = cenas.filter((c) => c.id !== mapa?.id);
   const nomes = new Map(cenas.map((c) => [c.id, c.nome]));
+  const areasCobrir = breu.filter((a) => a.modo === 'cobrir');
 
   if (!mapa) {
-    return <p className="small muted">Ponha uma cena na mesa para criar passagens nela.</p>;
+    return <p className="small muted">Ponha uma cena na mesa para criar passagens e portas.</p>;
   }
 
   return (
     <div className="col" style={{ gap: 12 }}>
-      <p className="small muted">
-        Uma passagem leva desta cena a outra do caso, como a porta de um prédio ou a escada para o
-        porão. Atravessar põe a outra cena na mesa para todos.
-      </p>
+      <Segmented
+        label="Tipo no painel Passagens"
+        value={aba}
+        options={[
+          { value: 'entre-cenas', label: 'Entre cenas' },
+          { value: 'portas', label: 'Portas internas' },
+        ]}
+        onChange={setAba}
+      />
 
-      {outras.length === 0 ? (
-        <EmptyState icon={<Icon name="door2" size="xl" />} title="Só há esta cena">
-          Crie outra cena em Mapa e grade para ligar as duas por uma passagem.
-        </EmptyState>
-      ) : (
-        <Button
-          variant="primary"
-          icon={<Icon name="plus" size="sm" />}
-          aria-haspopup="dialog"
-          onClick={() => {
-            setCriando(true);
-          }}
-        >
-          Nova passagem
-        </Button>
-      )}
+      {aba === 'portas' ? (
+        <>
+          <p className="small muted">
+            Portas internas ficam nesta cena e revelam automaticamente o Breu da sala ou área
+            vinculada quando são abertas.
+          </p>
 
-      <div className="col" style={{ gap: 8 }}>
-        <span className="lab">Passagens nesta cena ({passagens.length})</span>
-        {passagens.length === 0 ? (
-          <p className="small muted">Nenhuma passagem nesta cena ainda.</p>
-        ) : (
-          passagens.map((p) => (
-            <CartaoDaPassagem
-              key={p.id}
-              passagem={p}
-              nomeDoDestino={nomes.get(p.destinoMapaId) ?? null}
-              cenas={outras}
-              enviar={enviar}
-              aoDesenharNoMapa={aoDesenharNoMapa}
+          <Button
+            variant="primary"
+            icon={<Icon name="plus" size="sm" />}
+            aria-haspopup="dialog"
+            onClick={() => {
+              setCriandoPorta(true);
+            }}
+          >
+            Nova porta
+          </Button>
+
+          <div className="col" style={{ gap: 8 }}>
+            <span className="lab">Portas nesta cena ({portas.length})</span>
+            {portas.length === 0 ? (
+              <p className="small muted">Nenhuma porta interna nesta cena ainda.</p>
+            ) : (
+              portas.map((d) => (
+                <CartaoDaPorta
+                  key={d.id}
+                  porta={d}
+                  salas={salas}
+                  areasCobrir={areasCobrir}
+                  enviar={enviar}
+                />
+              ))
+            )}
+          </div>
+
+          {criandoPorta && (
+            <ModalDaPorta
+              salas={salas}
+              areasCobrir={areasCobrir}
+              aoFechar={() => {
+                setCriandoPorta(false);
+              }}
+              aoSalvar={(dados) => {
+                setCriandoPorta(false);
+                aoEscolherNoMapa((ponto) => {
+                  void enviar({
+                    type: 'door.create',
+                    rotulo: dados.rotulo,
+                    x: ponto.x,
+                    y: ponto.y,
+                    acesso: dados.acesso,
+                    oculto: dados.oculto,
+                    salaId: dados.salaId,
+                    breuIds: dados.breuIds,
+                    ...(dados.tranca && { tranca: dados.tranca }),
+                  }).then((r) => {
+                    if (r.ok) {
+                      avisos.show({ type: 'ok', title: `Porta ${dados.rotulo} criada` });
+                    } else {
+                      avisos.show({
+                        type: 'err',
+                        title: 'Não deu para criar a porta',
+                        text: r.motivo,
+                      });
+                    }
+                  });
+                });
+                return Promise.resolve(null);
+              }}
             />
-          ))
-        )}
-      </div>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="small muted">
+            Uma passagem leva desta cena a outra do caso, como a porta de um prédio ou a escada para
+            o porão. Atravessar põe a outra cena na mesa para todos.
+          </p>
 
-      {criando && (
-        <ModalDaPassagem
-          cenas={outras}
-          aoFechar={() => {
-            setCriando(false);
-          }}
-          aoSalvar={(dados) => {
-            setCriando(false);
-            const {
-              forma,
-              destinoMapaId,
-              rotulo,
-              icone,
-              acesso,
-              oculto,
-              trazerGrupo,
-              criarVolta,
-              tranca,
-            } = dados;
-            const configuracao = {
-              destinoMapaId,
-              rotulo,
-              icone,
-              acesso,
-              oculto,
-              trazerGrupo,
-              criarVolta,
-              ...(tranca && { tranca }),
-            };
-            const criar = (onde: { x: number; y: number } | { area: Ponto[] }) => {
-              void enviar({ type: 'portal.create', ...configuracao, ...onde }).then((r) => {
-                if (r.ok) {
-                  avisos.show({ type: 'ok', title: `Passagem ${dados.rotulo} criada` });
+          {outras.length === 0 ? (
+            <EmptyState icon={<Icon name="door2" size="xl" />} title="Só há esta cena">
+              Crie outra cena em Mapa e grade para ligar as duas por uma passagem.
+            </EmptyState>
+          ) : (
+            <Button
+              variant="primary"
+              icon={<Icon name="plus" size="sm" />}
+              aria-haspopup="dialog"
+              onClick={() => {
+                setCriando(true);
+              }}
+            >
+              Nova passagem
+            </Button>
+          )}
+
+          <div className="col" style={{ gap: 8 }}>
+            <span className="lab">Passagens nesta cena ({passagens.length})</span>
+            {passagens.length === 0 ? (
+              <p className="small muted">Nenhuma passagem nesta cena ainda.</p>
+            ) : (
+              passagens.map((p) => (
+                <CartaoDaPassagem
+                  key={p.id}
+                  passagem={p}
+                  nomeDoDestino={nomes.get(p.destinoMapaId) ?? null}
+                  cenas={outras}
+                  enviar={enviar}
+                  aoDesenharNoMapa={aoDesenharNoMapa}
+                />
+              ))
+            )}
+          </div>
+
+          {criando && (
+            <ModalDaPassagem
+              cenas={outras}
+              aoFechar={() => {
+                setCriando(false);
+              }}
+              aoSalvar={(dados) => {
+                setCriando(false);
+                const {
+                  forma,
+                  destinoMapaId,
+                  rotulo,
+                  icone,
+                  acesso,
+                  oculto,
+                  trazerGrupo,
+                  criarVolta,
+                  tranca,
+                } = dados;
+                const configuracao = {
+                  destinoMapaId,
+                  rotulo,
+                  icone,
+                  acesso,
+                  oculto,
+                  trazerGrupo,
+                  criarVolta,
+                  ...(tranca && { tranca }),
+                };
+                const criar = (onde: { x: number; y: number } | { area: Ponto[] }) => {
+                  void enviar({ type: 'portal.create', ...configuracao, ...onde }).then((r) => {
+                    if (r.ok) {
+                      avisos.show({ type: 'ok', title: `Passagem ${dados.rotulo} criada` });
+                    } else {
+                      avisos.show({
+                        type: 'err',
+                        title: 'Não deu para criar a passagem',
+                        text: r.motivo,
+                      });
+                    }
+                  });
+                };
+                if (forma === 'ponto') {
+                  aoEscolherNoMapa((ponto) => {
+                    criar({ x: ponto.x, y: ponto.y });
+                  });
                 } else {
-                  avisos.show({
-                    type: 'err',
-                    title: 'Não deu para criar a passagem',
-                    text: r.motivo,
+                  aoDesenharNoMapa(forma, (area) => {
+                    criar({ area });
                   });
                 }
-              });
-            };
-            if (forma === 'ponto') {
-              aoEscolherNoMapa((ponto) => {
-                criar({ x: ponto.x, y: ponto.y });
-              });
-            } else {
-              aoDesenharNoMapa(forma, (area) => {
-                criar({ area });
-              });
-            }
-            return Promise.resolve(null);
-          }}
-        />
+                return Promise.resolve(null);
+              }}
+            />
+          )}
+        </>
       )}
     </div>
   );

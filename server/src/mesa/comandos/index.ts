@@ -22,6 +22,7 @@ import { tratadoresDeCombate } from './combate.ts';
 import { tratadoresDeCondicoes } from './condicoes.ts';
 import { tratadoresDeGrupo } from './grupo.ts';
 import { tratadoresDePassagens } from './passagens.ts';
+import { tratadoresDePortas } from './portas.ts';
 import { tratadoresDeSalas } from './salas.ts';
 import { tratadoresDaSessao } from './sessao.ts';
 import { tratadoresDeTestes } from './testes.ts';
@@ -45,6 +46,7 @@ const TRATADORES: Tratadores = {
   ...tratadoresDeTranca,
   ...tratadoresDeSalas,
   ...tratadoresDePassagens,
+  ...tratadoresDePortas,
   ...tratadoresDePistas,
   ...tratadoresDoMapa,
   ...tratadoresDeDados,

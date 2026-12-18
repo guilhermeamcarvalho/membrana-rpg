@@ -14,6 +14,7 @@ import {
   esquemaTipoDeCena,
   GRADE_PADRAO,
   ICONES_DE_PASSAGEM,
+  IDS_AMBIENTES_PRONTOS,
   MAPAS_PRONTOS,
   LIMITE_DA_IMAGEM,
   LIMITE_DO_MAPA_ENVIADO,
@@ -24,6 +25,7 @@ import {
   type AreaDoBreu,
   type ConexaoDeCena,
   type ConfigDaTranca,
+  type IdDeAmbientePronto,
   type MapaDoCaso,
   type PassagemNaMesa,
   type ResumoDaCena,
@@ -82,6 +84,10 @@ const nevoaDaCena = z
   .min(0, { error: 'A névoa vai de 0 a 100.' })
   .max(NIVEL_MAXIMO_DA_NEVOA, { error: 'A névoa vai de 0 a 100.' });
 
+const ambienteDaCena = z.enum(IDS_AMBIENTES_PRONTOS, {
+  error: 'Escolha um dos ambientes prontos.',
+});
+
 /** O preparo de uma cena nova, igual no envio e no mapa pronto. */
 const preparoDaCena = {
   nome: nomeDaCena.optional(),
@@ -89,6 +95,7 @@ const preparoDaCena = {
   paiId: idDaCena.optional(),
   comecarComBreu: z.boolean().optional(),
   nevoaInicial: nevoaDaCena.optional(),
+  ambiente: ambienteDaCena.nullable().optional(),
   /** Cria, na cena de cima, uma passagem que leva para esta (issue 230). */
   passagemNoPai: z.boolean().optional(),
 };
@@ -139,6 +146,7 @@ const esquemaDoMapa = z
       .transform(Number)
       .pipe(nevoaDaCena)
       .optional(),
+    ambiente: z.union([z.literal('').transform(() => undefined), ambienteDaCena]).optional(),
   })
   .strict();
 
@@ -147,6 +155,8 @@ const esquemaDaEdicao = z
     nome: nomeDaCena.optional(),
     tipo: esquemaTipoDeCena.optional(),
     paiId: idDaCena.nullable().optional(),
+    nevoa: nevoaDaCena.nullable().optional(),
+    ambiente: ambienteDaCena.nullable().optional(),
   })
   .strict();
 
@@ -193,6 +203,8 @@ function paraApi(
     tipo: linha.tipo,
     paiId: linha.parentMapId,
     ativo: naMesa === undefined ? linha.ativo : naMesa === linha.id,
+    nevoa: linha.nevoa,
+    ambiente: linha.ambiente,
     criadoEm: linha.criadoEm.toISOString(),
     ...(resumo !== undefined && { resumo }),
   };
@@ -295,9 +307,10 @@ interface PreparoDaCena {
   paiId?: string | undefined;
   comecarComBreu?: boolean | undefined;
   nevoaInicial?: number | undefined;
+  ambiente?: IdDeAmbientePronto | null | undefined;
 }
 
-/** As colunas que o preparo define: tipo, pai, névoa e, se pedido, o breu cobrindo o mapa todo. */
+/** As colunas que o preparo define: tipo, pai, névoa, ambiente e, se pedido, o breu cobrindo o mapa todo. */
 function colunasDoPreparo(preparo: PreparoDaCena, largura: number, altura: number) {
   const breu: AreaDoBreu[] = preparo.comecarComBreu
     ? [
@@ -312,6 +325,7 @@ function colunasDoPreparo(preparo: PreparoDaCena, largura: number, altura: numbe
     tipo: preparo.tipo ?? 'tatico',
     parentMapId: preparo.paiId ?? null,
     nevoa: preparo.nevoaInicial ?? null,
+    ambiente: preparo.ambiente ?? null,
     breu,
   };
 }
@@ -822,27 +836,61 @@ export function rotasDeMapas(app: FastifyInstance) {
           ...(edicao.nome !== undefined && { nome: edicao.nome }),
           ...(edicao.tipo !== undefined && { tipo: edicao.tipo }),
           ...(edicao.paiId !== undefined && { parentMapId: edicao.paiId }),
+          ...(edicao.nevoa !== undefined && { nevoa: edicao.nevoa }),
+          ...(edicao.ambiente !== undefined && { ambiente: edicao.ambiente }),
         })
         .where(eq(maps.id, mapaId))
         .returning()
         .get();
 
       const mesa = app.mesas.existente(campanhaId);
-      const mudouNaMesa = edicao.nome !== undefined || edicao.tipo !== undefined;
-      if (mesa?.estado.mapa?.id === mapaId && mudouNaMesa) {
-        const r = mesa.aplicar(usuario, {
-          type: 'map.update',
-          ...(edicao.nome !== undefined && { nome: edicao.nome }),
-          ...(edicao.tipo !== undefined && { tipo: edicao.tipo }),
-        });
-        if (r.ok) {
-          app.mesa.emitir({
-            type: 'mesa.aplicados',
-            campanhaId,
-            eventos: r.eventos,
-            antes: r.antes,
-            depois: r.depois,
-          });
+      if (mesa?.estado.mapa?.id === mapaId) {
+        const emitir = (r: ReturnType<typeof mesa.aplicar>) => {
+          if (r.ok && r.eventos.length > 0) {
+            app.mesa.emitir({
+              type: 'mesa.aplicados',
+              campanhaId,
+              eventos: r.eventos,
+              antes: r.antes,
+              depois: r.depois,
+            });
+          }
+        };
+        const mudouMapa =
+          edicao.nome !== undefined ||
+          edicao.tipo !== undefined ||
+          edicao.paiId !== undefined ||
+          edicao.ambiente !== undefined;
+        if (mudouMapa) {
+          const novoPaiNome =
+            edicao.paiId === undefined
+              ? undefined
+              : edicao.paiId === null
+                ? null
+                : (app.db
+                    .select({ nome: maps.nome })
+                    .from(maps)
+                    .where(eq(maps.id, edicao.paiId))
+                    .get()?.nome ?? null);
+          emitir(
+            mesa.aplicar(usuario, {
+              type: 'map.update',
+              ...(edicao.nome !== undefined && { nome: edicao.nome }),
+              ...(edicao.tipo !== undefined && { tipo: edicao.tipo }),
+              ...(novoPaiNome !== undefined && { paiNome: novoPaiNome }),
+              ...(edicao.ambiente !== undefined && { ambiente: edicao.ambiente }),
+            }),
+          );
+        }
+        if (edicao.nevoa !== undefined && edicao.nevoa !== null) {
+          emitir(mesa.aplicar(usuario, { type: 'mist.set', nivel: edicao.nevoa }));
+        }
+        if (
+          edicao.ambiente &&
+          mesa.estado.trilha &&
+          mesa.estado.trilha.faixaId !== edicao.ambiente
+        ) {
+          emitir(mesa.aplicar(usuario, { type: 'audio.play', faixaId: edicao.ambiente }));
         }
       }
       return { mapa: paraApi(atualizada, idDoMapaNaMesa(app, campanhaId)) };

@@ -1,0 +1,66 @@
+/* Cartão de transição entre cenas (issue 231): usa só tokens de client/src/styles/tokens.css. */
+
+.transicao-cena {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-res);
+  display: grid;
+  place-items: center;
+  padding: var(--s4);
+  background: var(--scrim);
+  pointer-events: none;
+  animation: transicao-cena-velo 1200ms var(--ease-out) forwards;
+}
+
+.transicao-cena-cartao {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  max-width: 440px;
+  padding: var(--s4) var(--s5);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  background: var(--panel);
+  text-align: center;
+  box-shadow: var(--shadow-xl);
+}
+
+.transicao-cena-pai {
+  color: var(--muted);
+  font-size: var(--t-2xs);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+
+.transicao-cena-nome {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--f-disp);
+  font-size: var(--t-h1);
+  line-height: 1.1;
+}
+
+@keyframes transicao-cena-velo {
+  0% {
+    opacity: 0;
+  }
+
+  22% {
+    opacity: 1;
+  }
+
+  74% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transicao-cena {
+    display: none;
+  }
+}

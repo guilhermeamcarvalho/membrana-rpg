@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import type { Papel } from '../permissoes.ts';
 import { MAPAS_PRONTOS, NPCS_PRONTOS, PISTAS_PRONTAS, PROPS_PRONTOS } from '../mesa/prontos.ts';
+import { IDS_AMBIENTES_PRONTOS, type IdDeAmbientePronto } from '../mesa/trilha.ts';
 import type { PerfilOp2 } from './ficha-op2.ts';
 import type {
   ConfigDaTranca,
@@ -288,10 +289,12 @@ export const esquemaTipoDeCena = z.enum(TIPOS_DE_CENA, {
   error: 'Escolha mapa tático ou cena de exploração.',
 });
 
-/** O mestre renomeou ou trocou o tipo da cena que está na mesa (vem da rota PATCH do mapa). */
+/** O mestre renomeou, mudou o clima ou trocou o tipo da cena na mesa (rota PATCH do mapa). */
 const mapUpdate = comando('map.update', {
   nome: nomeCurto.optional(),
   tipo: esquemaTipoDeCena.optional(),
+  paiNome: nomeCurto.nullable().optional(),
+  ambiente: z.enum(IDS_AMBIENTES_PRONTOS).nullable().optional(),
 });
 
 const roomCreate = comando('room.create', {
@@ -490,6 +493,54 @@ const portalUnlock = comando('portal.unlock', {
 });
 /** Arrombar a passagem: teste de Atletismo contra a DT da tranca, somando o RA até a PA. */
 const portalForce = comando('portal.force', { passagemId: id, personagemId: id.optional() });
+
+// Portas internas ligadas ao Breu (issue 231): abrir no mesmo mapa revela salas/áreas vinculadas.
+export const ACESSOS_DE_PORTA = ['mestre', 'livre'] as const;
+export type AcessoDaPorta = (typeof ACESSOS_DE_PORTA)[number];
+const esquemaAcessoDaPorta = z.enum(ACESSOS_DE_PORTA, {
+  error: 'Escolha quem pode abrir a porta.',
+});
+
+const doorCreate = comando('door.create', {
+  rotulo: nomeCurto,
+  x: coordenada,
+  y: coordenada,
+  acesso: esquemaAcessoDaPorta.optional(),
+  oculto: z.boolean().optional(),
+  aberta: z.boolean().optional(),
+  salaId: id.nullable().optional(),
+  breuIds: z.array(id).max(30).optional(),
+  tranca: esquemaConfigDaTranca.nullable().optional(),
+});
+const doorUpdate = comando('door.update', {
+  portaId: id,
+  rotulo: nomeCurto.optional(),
+  x: coordenada.optional(),
+  y: coordenada.optional(),
+  acesso: esquemaAcessoDaPorta.optional(),
+  oculto: z.boolean().optional(),
+  salaId: id.nullable().optional(),
+  breuIds: z.array(id).max(30).optional(),
+  tranca: esquemaConfigDaTranca.nullable().optional(),
+}).refine(algumCampo('portaId'), NADA_PARA_MUDAR);
+const doorDelete = comando('door.delete', { portaId: id });
+const doorToggle = comando('door.toggle', {
+  portaId: id,
+  aberta: z.boolean().optional(),
+});
+const doorLock = comando('door.lock', {
+  portaId: id,
+  acao: z.enum(['sortear', 'abrirChave', 'reiniciar']),
+});
+const doorUnlock = comando('door.unlock', {
+  portaId: id,
+  personagemId: id.optional(),
+  palpite: z
+    .array(z.int({ error: 'Cada número da senha precisa ser inteiro.' }).min(1).max(12))
+    .min(1)
+    .max(6),
+});
+const doorForce = comando('door.force', { portaId: id, personagemId: id.optional() });
 
 // Pistas (Fase 3).
 const clueCreate = comando('clue.create', {
@@ -1021,6 +1072,13 @@ export const esquemaComando = z.discriminatedUnion(
     portalLock,
     portalUnlock,
     portalForce,
+    doorCreate,
+    doorUpdate,
+    doorDelete,
+    doorToggle,
+    doorLock,
+    doorUnlock,
+    doorForce,
     clueCreate,
     clueUpdate,
     clueDelete,
@@ -1187,6 +1245,10 @@ export interface MapaNaMesa {
   grade: GradeDoMapa;
   /** Sem o campo, tática (as cenas de antes do #229). */
   tipo?: TipoDeCena;
+  /** Nome da cena pai, quando houver, para o cartão de transição (#231). */
+  paiNome?: string | null;
+  /** Ambiente sonoro vinculado à cena (#231). */
+  ambiente?: IdDeAmbientePronto | null;
 }
 
 export interface TokenNaMesa {
@@ -1814,6 +1876,8 @@ export interface EstadoDaMesa {
   pois: PoiNaMesa[];
   /** As passagens do mapa ativo para outras cenas (#230). */
   passagens: PassagemNaMesa[];
+  /** Portas internas ligadas ao Breu (#231). Ausente em mesas antigas. */
+  portas?: PortaNaMesa[];
   pistas: PistaNaMesa[];
   comAlguem: PistaComAlguem[];
   combate?: EstadoDoCombate | null;
@@ -1896,6 +1960,7 @@ export function estadoVazioDaMesa(): EstadoDaMesa {
     salas: [],
     pois: [],
     passagens: [],
+    portas: [],
     pistas: [],
     comAlguem: [],
     combate: null,
@@ -1966,6 +2031,30 @@ export interface PedidoDePassagem {
   em: string;
 }
 
+/** Porta interna no mesmo mapa vinculada a sala e/ou áreas de Breu (#231). */
+export interface PortaNaMesa {
+  id: string;
+  rotulo: string;
+  x: number;
+  y: number;
+  aberta: boolean;
+  oculto: boolean;
+  acesso: AcessoDaPorta;
+  salaId: string | null;
+  breuIds: string[];
+  tranca: ConfigDaTranca | null;
+  estadoTranca: EstadoDaTranca | null;
+}
+
+/** Visão do jogador sobre a porta: sem notas/vínculos de breu do mestre nem senha da tranca. */
+export type PortaParaJogador = Pick<
+  PortaNaMesa,
+  'id' | 'rotulo' | 'x' | 'y' | 'aberta' | 'acesso'
+> & {
+  tranca: TrancaParaJogador | null;
+  estadoTranca: EstadoDaTrancaParaJogador | null;
+};
+
 /** Uma pista no mapa como o jogador recebe: sem a nota do mestre; não descoberta, só a tarja. */
 export type PistaParaJogador =
   | { id: string; x: number; y: number; tamanho?: number; descoberta: false }
@@ -2003,6 +2092,8 @@ export interface VisaoDaMesa {
   moldes?: MoldeNaMesa[];
   pois: (PoiNaMesa | PoiParaJogador)[];
   passagens: (PassagemNaMesa | PassagemParaJogador)[];
+  /** Portas internas no mesmo mapa (#231). */
+  portas?: (PortaNaMesa | PortaParaJogador)[];
   /** Pedidos para atravessar: o mestre vê todos; o jogador, só os dele. */
   pedidosDePassagem?: PedidoDePassagem[];
   pistas: (PistaNaMesa | PistaParaJogador)[];
@@ -2068,6 +2159,12 @@ export type EventoDaMesaSemSeq =
     }
   /** A lista de pedidos para atravessar mudou (o jogador recebe só os dele). */
   | { type: 'portal.requestsChanged'; pedidos: PedidoDePassagem[] }
+  /** Porta interna criada, alterada, aberta/fechada ou (`porta: null`) apagada (#231). */
+  | {
+      type: 'door.changed';
+      portaId: string;
+      porta: PortaNaMesa | PortaParaJogador | null;
+    }
   | { type: 'clue.changed'; pistaId: string; pista: PistaNaMesa | PistaParaJogador | null }
   | { type: 'clue.received'; item: ItemDoInventario }
   | { type: 'clue.revoked'; pistaId: string; personagemId: string }
@@ -2109,6 +2206,16 @@ export type EventoDaMesaSemSeq =
   | {
       type: 'portal.lockChanged';
       passagemId: string;
+      rotulo: string;
+      estado: 'aberta' | 'emperrada';
+      motivo: 'chave' | 'destrancar' | 'arrombar' | 'tentativas';
+      autorId: string;
+      em: string;
+    }
+  /** A tranca de uma porta interna abriu ou emperrou: vai para o registro da sessão (#231). */
+  | {
+      type: 'door.lockChanged';
+      portaId: string;
       rotulo: string;
       estado: 'aberta' | 'emperrada';
       motivo: 'chave' | 'destrancar' | 'arrombar' | 'tentativas';
@@ -2357,6 +2464,10 @@ export interface MapaDoCaso {
   paiId: string | null;
   /** É o mapa que está na mesa agora. */
   ativo: boolean;
+  /** Névoa da Membrana guardada na cena (0–100), ou nula (#231). */
+  nevoa?: number | null;
+  /** Ambiente sonoro automático da cena (#231). */
+  ambiente?: IdDeAmbientePronto | null;
   /** ISO. */
   criadoEm: string;
   /** Contagens de passagens, pontos de interesse e NPCs na cena (#232). */

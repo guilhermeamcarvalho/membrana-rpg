@@ -5,10 +5,12 @@
 // "Salvar no caso" prepara nos bastidores; "Salvar e ir para a mesa" também troca a mesa.
 import { useEffect, useId, useRef, useState, type DragEvent } from 'react';
 import {
+  AMBIENTES_PRONTOS,
   CONJUNTOS_DE_MAPAS,
   LIMITE_DO_MAPA_ENVIADO,
   MAPAS_PRONTOS,
   NIVEL_MAXIMO_DA_NEVOA,
+  type IdDeAmbientePronto,
   type MapaDoCaso,
   type TipoDeCena,
 } from '@membrana/shared';
@@ -90,6 +92,7 @@ export function NovaCena({
   const [passagemNoPai, setPassagemNoPai] = useState(true);
   const [comBreu, setComBreu] = useState(false);
   const [nevoa, setNevoa] = useState(0);
+  const [ambiente, setAmbiente] = useState<IdDeAmbientePronto | ''>('');
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState<'caso' | 'mesa' | null>(null);
@@ -159,6 +162,7 @@ export function NovaCena({
       ...(paiId && passagemNoPai && { passagemNoPai: true }),
       ...(comBreu && { comecarComBreu: true }),
       nevoaInicial: nevoa,
+      ...(ambiente && { ambiente }),
     };
     setSalvando(irParaMesa ? 'mesa' : 'caso');
     try {
@@ -465,6 +469,21 @@ export function NovaCena({
             <p className="small muted">
               A cena guarda a névoa dela: ao voltar à mesa, vem como estava quando saiu.
             </p>
+            <Field label="Ambiente sonoro (opcional)">
+              <Select
+                value={ambiente}
+                onChange={(e) => {
+                  setAmbiente(e.target.value as IdDeAmbientePronto | '');
+                }}
+              >
+                <option value="">Nenhum (manter silêncio ou trilha atual)</option>
+                {AMBIENTES_PRONTOS.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.nome}
+                  </option>
+                ))}
+              </Select>
+            </Field>
           </fieldset>
         )}
 
