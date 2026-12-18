@@ -287,8 +287,10 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const [salaHoverId, setSalaHoverId] = useState<string | null>(null);
   const [searchParams] = useSearchParams();
   const salaDaUrl = searchParams.get('sala');
+  const cenaDaUrl = searchParams.get('cena');
   const [salaFocada, setSalaFocada] = useState<{ salaId: string; seq: number } | null>(null);
   const salaInicialFocada = useRef<string | null>(null);
+  const cenaInicialAtivada = useRef<string | null>(null);
   const [pontoFocado, setPontoFocado] = useState<{ x: number; y: number; seq: number } | null>(
     null,
   );
@@ -373,6 +375,16 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   }, [salaDaUrl, visao?.mapa, visao?.salas]);
 
   const mestre = visao?.papel === 'mestre';
+
+  const idMapaNaMesa = visao?.mapa?.id ?? null;
+  useEffect(() => {
+    if (!mestre || !cenaDaUrl) return;
+    if (cenaInicialAtivada.current === cenaDaUrl) return;
+    cenaInicialAtivada.current = cenaDaUrl;
+    if (idMapaNaMesa !== cenaDaUrl) {
+      void enviar({ type: 'map.activate', mapaId: cenaDaUrl });
+    }
+  }, [mestre, idMapaNaMesa, cenaDaUrl, enviar]);
   // As ameaças ficam nas notas do Escudo, fora do estado da mesa: o mestre as busca à parte.
   const ameacasDoEscudo = useAmeacasDoEscudo(campanhaId, mestre);
   const temMapa = Boolean(visao?.mapa);

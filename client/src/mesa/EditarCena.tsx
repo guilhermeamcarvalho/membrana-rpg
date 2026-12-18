@@ -7,6 +7,7 @@ import { ErroDaApi, pedir } from '../auth/api.ts';
 import { Button, Field, Icon, Input, Modal, Segmented, Select } from '../ui/index.ts';
 import { cenasEmArvore, descendentesDe } from './cenas.ts';
 import { TIPOS_DE_CENA_NO_FORM } from './NovaCena.tsx';
+import './nova-cena.css';
 
 export interface EditarCenaProps {
   campanhaId: string;

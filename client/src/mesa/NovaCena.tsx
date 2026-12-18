@@ -5,6 +5,7 @@
 // "Salvar no caso" prepara nos bastidores; "Salvar e ir para a mesa" também troca a mesa.
 import { useEffect, useId, useRef, useState, type DragEvent } from 'react';
 import {
+  CONJUNTOS_DE_MAPAS,
   LIMITE_DO_MAPA_ENVIADO,
   MAPAS_PRONTOS,
   NIVEL_MAXIMO_DA_NEVOA,
@@ -29,12 +30,13 @@ import { CampoBusca } from './CampoBusca.tsx';
 import { cenasEmArvore, nomeDoArquivo } from './cenas.ts';
 import { descreverNevoa } from './NevoaDaMembrana.tsx';
 import { urlDaImagem } from './prontos.ts';
+import './nova-cena.css';
 
 /** O mesmo aviso do servidor (artboard Componentes), dado antes de enviar 20 MB à toa. */
 export const AVISO_DE_MAPA_GRANDE = 'Mapa acima de 20 MB. Reduza para 4096 px.';
 const TIPOS_DO_MAPA = 'image/jpeg,image/png,image/webp,image/avif';
 
-type Origem = 'enviar' | 'pronto';
+type Origem = 'enviar' | 'pronto' | 'conjunto';
 
 export const TIPOS_DE_CENA_NO_FORM: { value: TipoDeCena; label: string }[] = [
   { value: 'tatico', label: 'Mapa tático (com grade)' },
@@ -58,6 +60,8 @@ export interface NovaCenaProps {
   aoFechar: () => void;
   /** A cena foi criada; `irParaMesa` pede para trocar a mesa para ela. */
   aoCriar: (mapa: MapaDoCaso, irParaMesa: boolean) => Promise<void>;
+  /** Um conjunto pronto foi criado; `irParaMesa` pede para abrir a cena principal na mesa. */
+  aoCriarConjunto?: (mapas: MapaDoCaso[], irParaMesa: boolean) => Promise<void>;
 }
 
 export function NovaCena({
@@ -66,6 +70,7 @@ export function NovaCena({
   paiInicial = null,
   aoFechar,
   aoCriar,
+  aoCriarConjunto,
 }: NovaCenaProps) {
   const idAbas = useId();
   const idNevoa = useId();
@@ -75,6 +80,8 @@ export function NovaCena({
   const [previa, setPrevia] = useState<string | null>(null);
   const [arrastando, setArrastando] = useState(false);
   const [prontoId, setProntoId] = useState<string | null>(null);
+  const [conjuntoId, setConjuntoId] = useState<string | null>(null);
+  const [trancarConjunto, setTrancarConjunto] = useState(false);
   const [busca, setBusca] = useState('');
   const [nome, setNome] = useState('');
   const [nomeMexido, setNomeMexido] = useState(false);
@@ -137,7 +144,9 @@ export function NovaCena({
         ? { arquivo: 'Escolha uma imagem.' }
         : origem === 'pronto' && !prontoId
           ? { id: 'Escolha um dos mapas prontos.' }
-          : null;
+          : origem === 'conjunto' && !conjuntoId
+            ? { id: 'Escolha um conjunto pronto.' }
+            : null;
     if (faltando) {
       setErros((e) => ({ ...e, ...faltando }));
       return;
@@ -153,6 +162,22 @@ export function NovaCena({
     };
     setSalvando(irParaMesa ? 'mesa' : 'caso');
     try {
+      if (origem === 'conjunto' && conjuntoId) {
+        const { mapas } = await pedir<{ mapas: MapaDoCaso[] }>(`${caminho}/conjuntos`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            id: conjuntoId,
+            ...(paiId && { paiId }),
+            ...(trancarConjunto && { trancar: true }),
+          }),
+        });
+        if (aoCriarConjunto) await aoCriarConjunto(mapas, irParaMesa);
+        else if (mapas[0]) await aoCriar(mapas[0], irParaMesa);
+        aoFechar();
+        return;
+      }
+
       let mapa: MapaDoCaso;
       if (origem === 'enviar' && arquivo) {
         const corpo = new FormData();
@@ -184,6 +209,8 @@ export function NovaCena({
   const prontos = MAPAS_PRONTOS.filter(
     (m) => !termo || semAcento(`${m.nome} ${m.descricao}`).includes(termo),
   );
+  const conjuntoEscolhido = CONJUNTOS_DE_MAPAS.find((c) => c.id === conjuntoId) ?? null;
+  const temTrancaOpcional = Boolean(conjuntoEscolhido?.passagens.some((p) => p.trancadaOpcional));
 
   return (
     <Modal
@@ -226,6 +253,7 @@ export function NovaCena({
           items={[
             { id: 'enviar', label: 'Enviar imagem' },
             { id: 'pronto', label: 'Mapas prontos' },
+            { id: 'conjunto', label: 'Conjuntos prontos' },
           ]}
         />
         <TabPanel idBase={idAbas} id={origem}>
@@ -273,7 +301,7 @@ export function NovaCena({
                 </p>
               )}
             </div>
-          ) : (
+          ) : origem === 'pronto' ? (
             <div className="col" style={{ gap: 8 }}>
               <CampoBusca
                 label="Buscar mapa pronto"
@@ -309,27 +337,74 @@ export function NovaCena({
                 </p>
               )}
             </div>
+          ) : (
+            <div className="col" style={{ gap: 8 }}>
+              <ul className="nova-cena-conjuntos" aria-label="Conjuntos prontos">
+                {CONJUNTOS_DE_MAPAS.map((c) => {
+                  const raiz = c.cenas[0];
+                  const resumoCenas = `${String(c.cenas.length)} cenas · ${c.cenas.map((x) => x.nome ?? x.chave).join(', ')}`;
+                  return (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        className={cx('nova-cena-conjunto', conjuntoId === c.id && 'on')}
+                        aria-pressed={conjuntoId === c.id}
+                        onClick={() => {
+                          setConjuntoId(c.id);
+                          setErros((e) => semCampo(e, 'id'));
+                        }}
+                      >
+                        {raiz && <img src={urlDaImagem(raiz.mapaId)} alt="" loading="lazy" />}
+                        <div className="col" style={{ gap: 2 }}>
+                          <b className="small">{c.nome}</b>
+                          <span className="small muted">{c.descricao}</span>
+                          <span className="nova-cena-conjunto-cenas">{resumoCenas}</span>
+                        </div>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {temTrancaOpcional && (
+                <Checkbox
+                  label="Começar com passagem opcional trancada"
+                  checked={trancarConjunto}
+                  onChange={(e) => {
+                    setTrancarConjunto(e.target.checked);
+                  }}
+                />
+              )}
+              {erros.id && (
+                <p className="small red" role="alert">
+                  {erros.id}
+                </p>
+              )}
+            </div>
           )}
         </TabPanel>
 
-        <Field label="Nome da cena" error={erros.nome}>
-          <Input
-            value={nome}
-            maxLength={60}
-            placeholder="Ex.: Hospital — 1º andar"
-            onChange={(e) => {
-              setNome(e.target.value);
-              setNomeMexido(true);
-            }}
-          />
-        </Field>
+        {origem !== 'conjunto' && (
+          <>
+            <Field label="Nome da cena" error={erros.nome}>
+              <Input
+                value={nome}
+                maxLength={60}
+                placeholder="Ex.: Hospital — 1º andar"
+                onChange={(e) => {
+                  setNome(e.target.value);
+                  setNomeMexido(true);
+                }}
+              />
+            </Field>
 
-        <Segmented
-          label="Tipo da cena"
-          options={TIPOS_DE_CENA_NO_FORM}
-          value={tipo}
-          onChange={setTipo}
-        />
+            <Segmented
+              label="Tipo da cena"
+              options={TIPOS_DE_CENA_NO_FORM}
+              value={tipo}
+              onChange={setTipo}
+            />
+          </>
+        )}
 
         <Field label="Dentro de qual cena? (opcional)" error={erros.paiId}>
           <Select
@@ -347,7 +422,7 @@ export function NovaCena({
             ))}
           </Select>
         </Field>
-        {paiId && (
+        {origem !== 'conjunto' && paiId && (
           <Checkbox
             label="Criar passagem na cena pai apontando para esta cena"
             checked={passagemNoPai}
@@ -357,39 +432,41 @@ export function NovaCena({
           />
         )}
 
-        <fieldset className="col nova-cena-preparo" style={{ gap: 8 }}>
-          <legend className="lab">Preparo inicial (opcional)</legend>
-          <Checkbox
-            label="Começar coberta pelo breu"
-            checked={comBreu}
-            onChange={(e) => {
-              setComBreu(e.target.checked);
-            }}
-          />
-          <div className="row between">
-            <label className="small" htmlFor={idNevoa}>
-              Névoa da Membrana
-            </label>
-            <span className="small" aria-hidden="true">
-              {nevoa}%
-            </span>
-          </div>
-          <input
-            id={idNevoa}
-            type="range"
-            min={0}
-            max={NIVEL_MAXIMO_DA_NEVOA}
-            step={1}
-            value={nevoa}
-            aria-valuetext={`${String(nevoa)}%: ${descreverNevoa(nevoa)}`}
-            onChange={(e) => {
-              setNevoa(Number(e.target.value));
-            }}
-          />
-          <p className="small muted">
-            A cena guarda a névoa dela: ao voltar à mesa, vem como estava quando saiu.
-          </p>
-        </fieldset>
+        {origem !== 'conjunto' && (
+          <fieldset className="col nova-cena-preparo" style={{ gap: 8 }}>
+            <legend className="lab">Preparo inicial (opcional)</legend>
+            <Checkbox
+              label="Começar coberta pelo breu"
+              checked={comBreu}
+              onChange={(e) => {
+                setComBreu(e.target.checked);
+              }}
+            />
+            <div className="row between">
+              <label className="small" htmlFor={idNevoa}>
+                Névoa da Membrana
+              </label>
+              <span className="small" aria-hidden="true">
+                {nevoa}%
+              </span>
+            </div>
+            <input
+              id={idNevoa}
+              type="range"
+              min={0}
+              max={NIVEL_MAXIMO_DA_NEVOA}
+              step={1}
+              value={nevoa}
+              aria-valuetext={`${String(nevoa)}%: ${descreverNevoa(nevoa)}`}
+              onChange={(e) => {
+                setNevoa(Number(e.target.value));
+              }}
+            />
+            <p className="small muted">
+              A cena guarda a névoa dela: ao voltar à mesa, vem como estava quando saiu.
+            </p>
+          </fieldset>
+        )}
 
         {erro && (
           <p className="err" role="alert">

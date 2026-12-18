@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import sharp from 'sharp';
-import { urlDoArquivo, type MapaDoCaso } from '@membrana/shared';
-import { mapPortals, maps, props, tokens } from '../../db/schema.ts';
+import { urlDoArquivo, type ConexaoDeCena, type MapaDoCaso } from '@membrana/shared';
+import { mapPortals, maps, pois, props, tokens } from '../../db/schema.ts';
 import {
   appDeTeste,
   casoDeTeste,
@@ -645,5 +645,172 @@ describe('cenas (#229)', () => {
     // Cena sem névoa própria (de antes do #229): a névoa fica como está.
     ir(antiga.id);
     expect(mesa.estado.nevoa).toBe(20);
+  });
+});
+
+describe('resumo, conjuntos prontos e passagens REST (#232)', () => {
+  it('GET /mapas devolve resumo (passagens, pois, npcs) e lista de conexões', async () => {
+    const { a, caso, ana } = await montar();
+    const casa = mapaDeTeste(a, caso, { nome: 'Casa', ativo: true });
+    const porao = mapaDeTeste(a, caso, { nome: 'Porão', parentMapId: casa.id });
+
+    // Na mesa ativa: 1 POI e 1 NPC, mais 1 passagem criada pelo fluxo da mesa.
+    const mesa = a.mesas.obter(caso);
+    expect(mesa.aplicar(ana, { type: 'token.create', nome: 'Vulto', x: 100, y: 100 }).ok).toBe(
+      true,
+    );
+    expect(
+      mesa.aplicar(ana, {
+        type: 'portal.create',
+        destinoMapaId: porao.id,
+        rotulo: 'Escada',
+        x: 300,
+        y: 300,
+        oculto: true,
+        tranca: {
+          dados: { quantidade: 2, faces: 6 },
+          tentativasMaximas: 6,
+          arrombar: { dt: 7, pa: 10 },
+        },
+      }).ok,
+    ).toBe(true);
+    a.db.insert(pois).values({ mapId: porao.id, numero: 1, nome: 'Baú', x: 200, y: 200 }).run();
+
+    const r = await a.inject({
+      method: 'GET',
+      url: `/api/campanhas/${caso}/mapas`,
+      cookies: ana.cookies,
+    });
+    expect(r.statusCode).toBe(200);
+    const corpo = r.json<{ mapas: MapaDoCaso[]; conexoes: ConexaoDeCena[] }>();
+    const resumoCasa = corpo.mapas.find((m) => m.id === casa.id)?.resumo;
+    const resumoPorao = corpo.mapas.find((m) => m.id === porao.id)?.resumo;
+    expect(resumoCasa).toEqual({ passagens: 1, pois: 0, npcs: 1 });
+    expect(resumoPorao).toEqual({ passagens: 0, pois: 1, npcs: 0 });
+    expect(corpo.conexoes).toHaveLength(1);
+    expect(corpo.conexoes[0]).toMatchObject({
+      origemMapaId: casa.id,
+      destinoMapaId: porao.id,
+      rotulo: 'Escada',
+      oculto: true,
+      trancada: true,
+    });
+  });
+
+  it('POST /mapas/conjuntos cria cenas, hierarquia e passagens ida-e-volta com tranca opcional', async () => {
+    const { a, caso, ana, bia } = await montar();
+    const rua = mapaDeTeste(a, caso, { nome: 'Rua' });
+
+    const negado = await a.inject({
+      method: 'POST',
+      url: `/api/campanhas/${caso}/mapas/conjuntos`,
+      cookies: bia.cookies,
+      payload: { id: 'conjunto:residencia-suspeita' },
+    });
+    expect(negado.statusCode).toBe(403);
+
+    const invalido = await a.inject({
+      method: 'POST',
+      url: `/api/campanhas/${caso}/mapas/conjuntos`,
+      cookies: ana.cookies,
+      payload: { id: 'conjunto:nao-existe' },
+    });
+    expect(invalido.statusCode).toBe(400);
+
+    const ok = await a.inject({
+      method: 'POST',
+      url: `/api/campanhas/${caso}/mapas/conjuntos`,
+      cookies: ana.cookies,
+      payload: { id: 'conjunto:residencia-suspeita', paiId: rua.id, trancar: true },
+    });
+    expect(ok.statusCode).toBe(201);
+    const { mapas, passagensCriadas } = ok.json<{
+      mapas: MapaDoCaso[];
+      passagensCriadas: number;
+    }>();
+    expect(mapas).toHaveLength(2);
+    expect(passagensCriadas).toBe(2);
+
+    const casa = mapas.find((m) => m.imagem === 'mapa:casa');
+    const porao = mapas.find((m) => m.imagem === 'mapa:porao');
+    expect(casa?.paiId).toBe(rua.id);
+    expect(porao?.paiId).toBe(casa?.id);
+
+    const portais = a.db.select().from(mapPortals).all();
+    expect(portais).toHaveLength(2);
+    expect(portais.every((p) => p.tranca !== null && p.estadoTranca?.aberta === false)).toBe(true);
+  });
+
+  it('POST e DELETE /mapas/:mapaId/passagens criam, sincronizam e removem passagens', async () => {
+    const { a, caso, ana, bia } = await montar();
+    const rua = mapaDeTeste(a, caso, { nome: 'Rua', ativo: true });
+    const igreja = mapaDeTeste(a, caso, { nome: 'Igreja' });
+
+    expect(
+      (
+        await a.inject({
+          method: 'POST',
+          url: `/api/campanhas/${caso}/mapas/${rua.id}/passagens`,
+          cookies: bia.cookies,
+          payload: { destinoMapaId: igreja.id },
+        })
+      ).statusCode,
+    ).toBe(403);
+
+    expect(
+      (
+        await a.inject({
+          method: 'POST',
+          url: `/api/campanhas/${caso}/mapas/${rua.id}/passagens`,
+          cookies: ana.cookies,
+          payload: { destinoMapaId: rua.id },
+        })
+      ).statusCode,
+    ).toBe(400);
+
+    const criada = await a.inject({
+      method: 'POST',
+      url: `/api/campanhas/${caso}/mapas/${rua.id}/passagens`,
+      cookies: ana.cookies,
+      payload: { destinoMapaId: igreja.id, icone: 'entrada', bidirecional: true, oculto: true },
+    });
+    expect(criada.statusCode).toBe(201);
+    const { passagens } = criada.json<{ passagens: ConexaoDeCena[] }>();
+    expect(passagens).toHaveLength(2);
+    expect(passagens[0]).toMatchObject({
+      origemMapaId: rua.id,
+      destinoMapaId: igreja.id,
+      icone: 'entrada',
+      oculto: true,
+    });
+    expect(passagens[1]).toMatchObject({
+      origemMapaId: igreja.id,
+      destinoMapaId: rua.id,
+    });
+
+    // Como a Rua está ativa na mesa, a passagem já entrou no estado em memória.
+    expect(a.mesas.obter(caso).estado.passagens).toHaveLength(1);
+
+    const removidaAtiva = await a.inject({
+      method: 'DELETE',
+      url: `/api/campanhas/${caso}/mapas/${rua.id}/passagens/${passagens[0]?.id ?? ''}`,
+      cookies: ana.cookies,
+    });
+    expect(removidaAtiva.statusCode).toBe(204);
+    expect(a.mesas.obter(caso).estado.passagens).toHaveLength(0);
+
+    const removidaBanco = await a.inject({
+      method: 'DELETE',
+      url: `/api/campanhas/${caso}/mapas/${igreja.id}/passagens/${passagens[1]?.id ?? ''}`,
+      cookies: ana.cookies,
+    });
+    expect(removidaBanco.statusCode).toBe(204);
+
+    const faltando = await a.inject({
+      method: 'DELETE',
+      url: `/api/campanhas/${caso}/mapas/${igreja.id}/passagens/${passagens[1]?.id ?? ''}`,
+      cookies: ana.cookies,
+    });
+    expect(faltando.statusCode).toBe(404);
   });
 });

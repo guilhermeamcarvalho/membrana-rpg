@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type {
+  ConexaoDeCena,
+  MapaDoCaso,
   ObjetivoDoCaso,
   RespostaDaLinhaDoTempo,
   RespostaDoDiario,
@@ -78,6 +80,48 @@ const LINHA: RespostaDaLinhaDoTempo = {
   pagina: { pagina: 1, paginas: 1, total: 1, porPagina: 5 },
 } as unknown as RespostaDaLinhaDoTempo;
 
+const MAPAS_DO_CASO: MapaDoCaso[] = [
+  {
+    id: 'map_1',
+    nome: 'Casa abandonada',
+    imagem: 'mapa:casa',
+    largura: 2240,
+    altura: 1600,
+    grade: { celula: 80, deslocamentoX: 0, deslocamentoY: 0, opacidade: 25 },
+    tipo: 'tatico',
+    paiId: null,
+    ativo: true,
+    criadoEm: '2026-12-01T20:00:00.000Z',
+    resumo: { passagens: 1, pois: 2, npcs: 1 },
+  },
+  {
+    id: 'map_2',
+    nome: 'Porão',
+    imagem: 'mapa:porao',
+    largura: 1920,
+    altura: 1440,
+    grade: { celula: 80, deslocamentoX: 0, deslocamentoY: 0, opacidade: 25 },
+    tipo: 'exploracao',
+    paiId: 'map_1',
+    ativo: false,
+    criadoEm: '2026-12-01T20:05:00.000Z',
+    resumo: { passagens: 0, pois: 1, npcs: 0 },
+  },
+];
+
+const CONEXOES_DO_CASO: ConexaoDeCena[] = [
+  {
+    id: 'prt_1',
+    origemMapaId: 'map_1',
+    destinoMapaId: 'map_2',
+    rotulo: 'Escada',
+    icone: 'escada',
+    oculto: false,
+    trancada: false,
+    acesso: 'mestre',
+  },
+];
+
 /** c1: Marta joga; c2: Marta é a mestra. */
 function servidorDoDossie(extra: Respostas = {}) {
   const jogador = caso({ id: 'c1', nome: 'O Sinal de Santa Ermida' });
@@ -91,6 +135,10 @@ function servidorDoDossie(extra: Respostas = {}) {
     'GET /api/campanhas': json(200, { campanhas: [jogador, mestre] }),
     'GET /api/campanhas/c1': json(200, { campanha: detalhe(jogador) }),
     'GET /api/campanhas/c2': json(200, { campanha: detalhe(mestre) }),
+    'GET /api/campanhas/c2/mapas': json(200, {
+      mapas: MAPAS_DO_CASO,
+      conexoes: CONEXOES_DO_CASO,
+    }),
   };
   for (const id of ['c1', 'c2']) {
     rotas[`GET /api/campanhas/${id}/quadro`] = json(200, QUADRO);
@@ -200,5 +248,106 @@ describe('abas do dossiê', () => {
       'PATCH',
       'POST',
     ]);
+  });
+
+  it('a aba Cenas aparece só para o mestre e permite abrir na mesa, importar conjunto, editar e apagar', async () => {
+    servidorDoDossie();
+    abrir('/casos/c1?aba=cenas');
+    const listaJogador = await abas();
+    expect(within(listaJogador).queryByRole('tab', { name: 'Cenas' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Premissa e regras' })).toBeDefined();
+    cleanup();
+
+    const [casaBase, poraoBase] = MAPAS_DO_CASO;
+    if (!casaBase || !poraoBase) throw new Error('mapas base ausentes');
+    let mapasAtuais = [...MAPAS_DO_CASO];
+    const chamadas = servidorDoDossie({
+      'GET /api/campanhas/c2/mapas': () =>
+        json(200, { mapas: mapasAtuais, conexoes: CONEXOES_DO_CASO }),
+      'POST /api/campanhas/c2/mapas/conjuntos': () => {
+        const criado: MapaDoCaso = {
+          ...casaBase,
+          id: 'map_3',
+          nome: 'Rua da paróquia',
+          imagem: 'mapa:rua',
+          ativo: false,
+          paiId: null,
+          resumo: { passagens: 1, pois: 0, npcs: 0 },
+        };
+        mapasAtuais = [criado, ...mapasAtuais];
+        return json(201, { mapas: [criado], passagensCriadas: 2 });
+      },
+      'PATCH /api/campanhas/c2/mapas/map_2': () => {
+        const editado = { ...poraoBase, nome: 'Porão úmido' };
+        mapasAtuais = mapasAtuais.map((m) => (m.id === 'map_2' ? editado : m));
+        return json(200, { mapa: editado });
+      },
+      'DELETE /api/campanhas/c2/mapas/map_2': () => {
+        mapasAtuais = mapasAtuais.filter((m) => m.id !== 'map_2');
+        return json(204);
+      },
+    });
+
+    abrir('/casos/c2?aba=cenas');
+    const secaoCenas = await screen.findByRole('region', { name: 'Cenas do caso' });
+    expect(await within(secaoCenas).findByText('Casa abandonada')).toBeDefined();
+    expect(within(secaoCenas).getByText('1 passagem')).toBeDefined();
+    expect(within(secaoCenas).getByText('2 POIs')).toBeDefined();
+    expect(within(secaoCenas).getByText('1 NPC')).toBeDefined();
+    expect(within(secaoCenas).getByText('0 passagens')).toBeDefined();
+    expect(within(secaoCenas).getByText('1 POI')).toBeDefined();
+    expect(within(secaoCenas).getByText('0 NPCs')).toBeDefined();
+    expect(within(secaoCenas).getAllByTitle('Passagens').length).toBeGreaterThanOrEqual(2);
+    expect(within(secaoCenas).getAllByTitle('Pontos de interesse').length).toBeGreaterThanOrEqual(
+      2,
+    );
+    expect(within(secaoCenas).getAllByTitle('NPCs').length).toBeGreaterThanOrEqual(2);
+    const linksMesa = within(secaoCenas).getAllByRole('link', { name: 'Abrir na mesa' });
+    expect(linksMesa[0]?.getAttribute('href')).toBe('/campanhas/c2/mesa?cena=map_1');
+
+    // Importar conjunto pronto pelo modal Nova cena.
+    fireEvent.click(within(secaoCenas).getByRole('button', { name: 'Nova cena' }));
+    const modalNova = await screen.findByRole('dialog', { name: 'Nova cena' });
+    fireEvent.click(within(modalNova).getByRole('tab', { name: 'Conjuntos prontos' }));
+    fireEvent.click(within(modalNova).getByRole('button', { name: /Residência suspeita/ }));
+    fireEvent.click(
+      within(modalNova).getByRole('checkbox', { name: /Começar com passagem opcional trancada/ }),
+    );
+    fireEvent.click(within(modalNova).getByRole('button', { name: 'Salvar no caso' }));
+    expect(await within(secaoCenas).findByText('Rua da paróquia')).toBeDefined();
+
+    // Editar e apagar cena inativa.
+    fireEvent.click(within(secaoCenas).getByRole('button', { name: 'Editar Porão' }));
+    const modalEditar = await screen.findByRole('dialog', { name: 'Editar cena · Porão' });
+    fireEvent.change(within(modalEditar).getByLabelText('Nome da cena'), {
+      target: { value: 'Porão úmido' },
+    });
+    fireEvent.click(within(modalEditar).getByRole('button', { name: 'Salvar cena' }));
+    expect(await within(secaoCenas).findByText('Porão úmido')).toBeDefined();
+
+    fireEvent.click(within(secaoCenas).getByRole('button', { name: 'Apagar Porão úmido' }));
+    const dialogoConfirmar = await screen.findByRole('dialog', { name: 'Apagar Porão úmido?' });
+    fireEvent.click(within(dialogoConfirmar).getByRole('button', { name: 'Apagar' }));
+    await waitFor(() => {
+      expect(within(secaoCenas).queryByText('Porão úmido')).toBeNull();
+    });
+
+    // Alternar para o Mapa de conexões (grafo).
+    fireEvent.click(
+      within(within(secaoCenas).getByRole('group', { name: 'Visão das cenas' })).getByRole(
+        'button',
+        { name: 'Mapa de conexões' },
+      ),
+    );
+    expect(
+      await within(secaoCenas).findByRole('region', { name: 'Mapa de conexões entre cenas' }),
+    ).toBeDefined();
+
+    expect(chamadas.find((c) => c.metodo === 'POST')?.corpo).toEqual({
+      id: 'conjunto:residencia-suspeita',
+      trancar: true,
+    });
+    expect(chamadas.find((c) => c.metodo === 'PATCH')?.corpo).toEqual({ nome: 'Porão úmido' });
+    expect(chamadas.some((c) => c.metodo === 'DELETE')).toBe(true);
   });
 });

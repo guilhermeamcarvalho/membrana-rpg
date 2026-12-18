@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
 import {
   opacidadeDaGrade,
   type ComandoDaMesa,
+  type ConexaoDeCena,
   type GradeDoMapa,
   type MapaDoCaso,
   type MapaNaMesa,
@@ -12,6 +13,7 @@ import {
 } from '@membrana/shared';
 import { ErroDaApi, pedir } from '../auth/api.ts';
 import { EditarCena } from './EditarCena.tsx';
+import { GrafoDeCenas } from './GrafoDeCenas.tsx';
 import { cenasEmArvore, semRecolhidas, subcenasDe } from './cenas.ts';
 import { NovaCena } from './NovaCena.tsx';
 import { urlDaImagem } from './prontos.ts';
@@ -22,6 +24,7 @@ import {
   Field,
   Icon,
   Input,
+  Modal,
   Skeleton,
   useCarga,
   useConfirmacao,
@@ -353,19 +356,24 @@ function GradeRecolhivel({ mapa, enviar }: { mapa: MapaNaMesa; enviar: Props['en
   );
 }
 
-/** O que está aberto: o modal de nova cena (com o pai já escolhido) ou o de editar uma cena. */
-type Janela = { tipo: 'nova'; paiId: string | null } | { tipo: 'editar'; cena: MapaDoCaso };
+/** O que está aberto: modal de nova cena, editar cena ou mapa de conexões. */
+type Janela =
+  { tipo: 'nova'; paiId: string | null } | { tipo: 'editar'; cena: MapaDoCaso } | { tipo: 'grafo' };
 
 export function MapaUpload({ campanhaId, mapaNaMesa, enviar, aoMudarCenas }: Props) {
   const avisos = useToast();
   const caminho = `/api/campanhas/${encodeURIComponent(campanhaId)}/mapas`;
-  const mapas = useCarga(caminho, (signal) =>
-    pedir<{ mapas: MapaDoCaso[] }>(caminho, { signal }).then((r) => r.mapas),
+  const carga = useCarga(caminho, (signal) =>
+    pedir<{ mapas: MapaDoCaso[]; conexoes?: ConexaoDeCena[] }>(caminho, { signal }).then((r) => ({
+      mapas: r.mapas,
+      conexoes: r.conexoes ?? [],
+    })),
   );
 
   const [janela, setJanela] = useState<Janela | null>(null);
   const [recolhidas, setRecolhidas] = useState<ReadonlySet<string>>(() => new Set());
-  const cenas = mapas.carga.estado === 'pronto' ? mapas.carga.dados : [];
+  const cenas = carga.carga.estado === 'pronto' ? carga.carga.dados.mapas : [];
+  const conexoes = carga.carga.estado === 'pronto' ? carga.carga.dados.conexoes : [];
 
   function alternar(id: string) {
     setRecolhidas((antes) => {
@@ -382,7 +390,7 @@ export function MapaUpload({ campanhaId, mapaNaMesa, enviar, aoMudarCenas }: Pro
 
   /** Cena criada no modal: entra na lista (o pai, se recolhido, abre) e, se pedido, vai para a mesa. */
   async function aoCriar(mapa: MapaDoCaso, irParaMesa: boolean) {
-    mapas.mudar((lista) => [mapa, ...lista]);
+    carga.mudar((atual) => ({ ...atual, mapas: [mapa, ...atual.mapas] }));
     if (mapa.paiId) {
       const paiId = mapa.paiId;
       setRecolhidas((antes) => new Set([...antes].filter((id) => id !== paiId)));
@@ -395,8 +403,26 @@ export function MapaUpload({ campanhaId, mapaNaMesa, enviar, aoMudarCenas }: Pro
     }
   }
 
+  async function aoCriarConjunto(novas: MapaDoCaso[], irParaMesa: boolean) {
+    if (novas.length === 0) return;
+    carga.recarregar();
+    aoMudarCenas?.();
+    if (irParaMesa && novas[0]) {
+      await usar(novas[0]);
+    } else {
+      avisos.show({
+        type: 'ok',
+        title: 'Conjunto adicionado ao caso',
+        text: `${String(novas.length)} cenas prontas e conectadas.`,
+      });
+    }
+  }
+
   function aoEditar(mapa: MapaDoCaso) {
-    mapas.mudar((lista) => lista.map((m) => (m.id === mapa.id ? mapa : m)));
+    carga.mudar((atual) => ({
+      ...atual,
+      mapas: atual.mapas.map((m) => (m.id === mapa.id ? mapa : m)),
+    }));
     aoMudarCenas?.();
     avisos.show({ type: 'ok', title: 'Cena salva', text: mapa.nome });
   }
@@ -405,11 +431,12 @@ export function MapaUpload({ campanhaId, mapaNaMesa, enviar, aoMudarCenas }: Pro
     try {
       await pedir(`${caminho}/${encodeURIComponent(mapa.id)}`, { method: 'DELETE' });
       // As subcenas sobem um nível, como o servidor fez.
-      mapas.mudar((lista) =>
-        lista
+      carga.mudar((atual) => ({
+        ...atual,
+        mapas: atual.mapas
           .filter((m) => m.id !== mapa.id)
           .map((m) => (m.paiId === mapa.id ? { ...m, paiId: mapa.paiId } : m)),
-      );
+      }));
       aoMudarCenas?.();
       avisos.show({ type: 'info', title: 'Cena apagada', text: mapa.nome });
     } catch (erro) {
@@ -419,15 +446,29 @@ export function MapaUpload({ campanhaId, mapaNaMesa, enviar, aoMudarCenas }: Pro
 
   return (
     <div className="col" style={{ gap: 18 }}>
-      <Button
-        variant="primary"
-        icon={<Icon name="plus" size="sm" />}
-        onClick={() => {
-          setJanela({ tipo: 'nova', paiId: null });
-        }}
-      >
-        Nova cena
-      </Button>
+      <div className="col" style={{ gap: 8 }}>
+        <Button
+          variant="primary"
+          icon={<Icon name="plus" size="sm" />}
+          onClick={() => {
+            setJanela({ tipo: 'nova', paiId: null });
+          }}
+        >
+          Nova cena
+        </Button>
+        {cenas.length > 0 && (
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<Icon name="map" size="sm" />}
+            onClick={() => {
+              setJanela({ tipo: 'grafo' });
+            }}
+          >
+            Mapa de conexões
+          </Button>
+        )}
+      </div>
       {janela?.tipo === 'nova' && (
         <NovaCena
           campanhaId={campanhaId}
@@ -437,6 +478,7 @@ export function MapaUpload({ campanhaId, mapaNaMesa, enviar, aoMudarCenas }: Pro
             setJanela(null);
           }}
           aoCriar={aoCriar}
+          aoCriarConjunto={aoCriarConjunto}
         />
       )}
       {janela?.tipo === 'editar' && (
@@ -450,6 +492,32 @@ export function MapaUpload({ campanhaId, mapaNaMesa, enviar, aoMudarCenas }: Pro
           aoSalvar={aoEditar}
         />
       )}
+      {janela?.tipo === 'grafo' && (
+        <Modal
+          open
+          size="lg"
+          title="Mapa de conexões"
+          onClose={() => {
+            setJanela(null);
+          }}
+        >
+          <GrafoDeCenas
+            campanhaId={campanhaId}
+            cenas={cenas}
+            conexoes={conexoes}
+            cenaAtivaId={mapaNaMesa?.id ?? null}
+            aoAbrirCena={async (cena) => {
+              await usar(cena);
+              setJanela(null);
+            }}
+            rotuloAbrir="Usar na mesa"
+            aoMudarConexoes={() => {
+              carga.recarregar();
+              aoMudarCenas?.();
+            }}
+          />
+        </Modal>
+      )}
 
       {mapaNaMesa && mapaNaMesa.tipo !== 'exploracao' && (
         <GradeRecolhivel key={mapaNaMesa.id} mapa={mapaNaMesa} enviar={enviar} />
@@ -458,7 +526,7 @@ export function MapaUpload({ campanhaId, mapaNaMesa, enviar, aoMudarCenas }: Pro
       <section aria-label="Cenas do caso" className="col" style={{ gap: 8 }}>
         <span className="lab">Cenas do caso</span>
         <Async
-          uso={mapas}
+          uso={carga}
           falha="Os mapas não carregaram."
           esqueleto={
             <div className="col">
@@ -467,18 +535,18 @@ export function MapaUpload({ campanhaId, mapaNaMesa, enviar, aoMudarCenas }: Pro
             </div>
           }
           vazio={{
-            se: (lista) => lista.length === 0,
+            se: (d) => d.mapas.length === 0,
             mostrar: <p className="small muted">Nenhuma cena ainda. Crie a primeira.</p>,
           }}
         >
-          {(lista) => (
+          {(d) => (
             <ul className="mesa-mapas">
-              {semRecolhidas(cenasEmArvore(lista), recolhidas).map(({ cena: mapa, nivel }) => (
+              {semRecolhidas(cenasEmArvore(d.mapas), recolhidas).map(({ cena: mapa, nivel }) => (
                 <MapaNaLista
                   key={mapa.id}
                   mapa={mapa}
                   nivel={nivel}
-                  subcenas={subcenasDe(lista, mapa.id).length}
+                  subcenas={subcenasDe(d.mapas, mapa.id).length}
                   recolhida={recolhidas.has(mapa.id)}
                   naMesa={mapaNaMesa?.id === mapa.id}
                   aoAlternar={() => {

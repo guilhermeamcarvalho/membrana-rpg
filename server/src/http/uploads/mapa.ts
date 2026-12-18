@@ -4,24 +4,32 @@
 // Cenas (#229): criar não mexe na mesa; cada uma tem tipo (tática ou exploração), pode ficar dentro
 // de outra (sem ciclos), nascer coberta pelo breu e com a névoa dela.
 import { basename, extname } from 'node:path';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
+  acharConjuntoDeMapas,
+  criarEstadoDaTranca,
   ehMapaPronto,
   esquemaTipoDeCena,
   GRADE_PADRAO,
+  ICONES_DE_PASSAGEM,
   MAPAS_PRONTOS,
   LIMITE_DA_IMAGEM,
   LIMITE_DO_MAPA_ENVIADO,
   podeConduzirMesa,
   NIVEL_MAXIMO_DA_NEVOA,
+  rngCripto,
   USOS_DE_IMAGEM_DA_MESA,
   type AreaDoBreu,
+  type ConexaoDeCena,
+  type ConfigDaTranca,
   type MapaDoCaso,
+  type PassagemNaMesa,
+  type ResumoDaCena,
 } from '@membrana/shared';
 import { gravarPassagemEm } from '../../mesa/dados.ts';
-import { clues, maps, props, tokens } from '../../db/schema.ts';
+import { clues, mapPortals, maps, pois, props, tokens } from '../../db/schema.ts';
 import { usuarioLogado } from '../auth/sessao.ts';
 import { campanhaVisivel } from '../campanhas/dados.ts';
 import { novoId } from '../../db/ids.ts';
@@ -89,6 +97,30 @@ const esquemaDoMapaPronto = z
   .object({ id: z.string({ error: 'Escolha um dos mapas prontos.' }).max(60), ...preparoDaCena })
   .strict();
 
+const esquemaDoConjunto = z
+  .object({
+    id: z.string({ error: 'Escolha um conjunto pronto.' }).max(60),
+    paiId: idDaCena.optional(),
+    trancar: z.boolean().optional(),
+  })
+  .strict();
+
+const esquemaDaPassagemRest = z
+  .object({
+    destinoMapaId: idDaCena,
+    rotulo: nomeDaCena.optional(),
+    icone: z.enum(ICONES_DE_PASSAGEM, { error: 'Escolha um dos ícones de passagem.' }).optional(),
+    bidirecional: z.boolean().optional(),
+    oculto: z.boolean().optional(),
+  })
+  .strict();
+
+const TRANCA_CONJUNTO: ConfigDaTranca = {
+  dados: { quantidade: 2, faces: 6 },
+  tentativasMaximas: 6,
+  arrombar: { dt: 7, pa: 10 },
+};
+
 /** No envio (multipart) os campos chegam como texto: "true" e "40" viram booleano e número. */
 const esquemaDoMapa = z
   .object({
@@ -146,7 +178,11 @@ function idDoMapaNaMesa(app: FastifyInstance, campanhaId: string): string | null
   return mesa ? (mesa.estado.mapa?.id ?? null) : undefined;
 }
 
-function paraApi(linha: typeof maps.$inferSelect, naMesa: string | null | undefined): MapaDoCaso {
+function paraApi(
+  linha: typeof maps.$inferSelect,
+  naMesa: string | null | undefined,
+  resumo?: ResumoDaCena,
+): MapaDoCaso {
   return {
     id: linha.id,
     nome: linha.nome,
@@ -158,6 +194,20 @@ function paraApi(linha: typeof maps.$inferSelect, naMesa: string | null | undefi
     paiId: linha.parentMapId,
     ativo: naMesa === undefined ? linha.ativo : naMesa === linha.id,
     criadoEm: linha.criadoEm.toISOString(),
+    ...(resumo !== undefined && { resumo }),
+  };
+}
+
+function conexaoDePassagem(origemMapaId: string, p: PassagemNaMesa): ConexaoDeCena {
+  return {
+    id: p.id,
+    origemMapaId,
+    destinoMapaId: p.destinoMapaId,
+    rotulo: p.rotulo,
+    icone: p.icone,
+    oculto: p.oculto,
+    trancada: Boolean(p.tranca && !p.estadoTranca?.aberta),
+    acesso: p.acesso,
   };
 }
 
@@ -282,8 +332,330 @@ export function rotasDeMapas(app: FastifyInstance) {
       .where(eq(maps.campaignId, campanhaId))
       .orderBy(desc(maps.criadoEm), desc(maps.id))
       .all();
-    return { mapas: linhas.map((l) => paraApi(l, naMesa)) };
+    if (linhas.length === 0) return { mapas: [], conexoes: [] as ConexaoDeCena[] };
+
+    const ids = linhas.map((l) => l.id);
+    const mesa = app.mesas.existente(campanhaId);
+    const mapaNaMesaId = mesa?.estado.mapa?.id ?? null;
+
+    const passagensDb = app.db
+      .select()
+      .from(mapPortals)
+      .where(inArray(mapPortals.mapId, ids))
+      .all();
+    const poisDb = app.db
+      .select({ mapId: pois.mapId })
+      .from(pois)
+      .where(inArray(pois.mapId, ids))
+      .all();
+    const npcsDb = app.db
+      .select({ mapId: tokens.mapId })
+      .from(tokens)
+      .where(and(inArray(tokens.mapId, ids), isNull(tokens.characterId)))
+      .all();
+
+    const contagemPassagens = new Map<string, number>();
+    const contagemPois = new Map<string, number>();
+    const contagemNpcs = new Map<string, number>();
+    const conexoes: ConexaoDeCena[] = [];
+
+    for (const p of passagensDb) {
+      if (p.mapId === mapaNaMesaId) continue;
+      contagemPassagens.set(p.mapId, (contagemPassagens.get(p.mapId) ?? 0) + 1);
+      conexoes.push({
+        id: p.id,
+        origemMapaId: p.mapId,
+        destinoMapaId: p.destinoMapId,
+        rotulo: p.rotulo,
+        icone: p.icone,
+        oculto: p.oculto,
+        trancada: Boolean(p.tranca && !p.estadoTranca?.aberta),
+        acesso: p.acesso,
+      });
+    }
+    for (const p of poisDb) {
+      if (p.mapId === mapaNaMesaId) continue;
+      contagemPois.set(p.mapId, (contagemPois.get(p.mapId) ?? 0) + 1);
+    }
+    for (const n of npcsDb) {
+      if (n.mapId === mapaNaMesaId) continue;
+      contagemNpcs.set(n.mapId, (contagemNpcs.get(n.mapId) ?? 0) + 1);
+    }
+
+    if (mesa && mapaNaMesaId) {
+      contagemPassagens.set(mapaNaMesaId, mesa.estado.passagens.length);
+      contagemPois.set(mapaNaMesaId, mesa.estado.pois.length);
+      contagemNpcs.set(
+        mapaNaMesaId,
+        mesa.estado.tokens.filter((t) => t.personagemId === null).length,
+      );
+      for (const p of mesa.estado.passagens) {
+        conexoes.push(conexaoDePassagem(mapaNaMesaId, p));
+      }
+    }
+
+    const mapas = linhas.map((l) =>
+      paraApi(l, naMesa, {
+        passagens: contagemPassagens.get(l.id) ?? 0,
+        pois: contagemPois.get(l.id) ?? 0,
+        npcs: contagemNpcs.get(l.id) ?? 0,
+      }),
+    );
+    return { mapas, conexoes };
   });
+
+  // Conjunto pronto de locais interligados (#232): cria todas as cenas, hierarquia e passagens
+  // ida-e-volta em uma única transação.
+  app.post<{ Params: { id: string } }>('/campanhas/:id/mapas/conjuntos', (request, reply) => {
+    exigirMestre(app, request);
+    const { id, paiId, trancar } = validar(esquemaDoConjunto, request.body ?? {});
+    const conjunto = acharConjuntoDeMapas(id);
+    if (!conjunto) {
+      throw new ErroDaApi(400, 'DADOS_INVALIDOS', 'Confira os campos destacados.', {
+        id: 'Escolha um conjunto pronto.',
+      });
+    }
+    const campanhaId = request.params.id;
+    if (paiId) exigirPai(app, campanhaId, paiId);
+
+    const { criadas, passagensCriadas } = app.db.transaction((tx) => {
+      const porChave = new Map<string, typeof maps.$inferSelect>();
+      const listaCriadas: (typeof maps.$inferSelect)[] = [];
+      let pendentes = [...conjunto.cenas];
+      while (pendentes.length > 0) {
+        const restantes: typeof pendentes = [];
+        for (const cena of pendentes) {
+          if (cena.pai && !porChave.has(cena.pai)) {
+            restantes.push(cena);
+            continue;
+          }
+          const pronto = MAPAS_PRONTOS.find((m) => m.id === cena.mapaId);
+          if (!pronto) continue;
+          const paiDaCena = cena.pai ? (porChave.get(cena.pai)?.id ?? null) : (paiId ?? null);
+          const linha = tx
+            .insert(maps)
+            .values({
+              campaignId: campanhaId,
+              nome: cena.nome ?? pronto.nome,
+              imagem: pronto.id,
+              largura: pronto.largura,
+              altura: pronto.altura,
+              grade: { ...GRADE_PADRAO, celula: pronto.celula },
+              ...colunasDoPreparo(
+                {
+                  tipo: cena.tipo,
+                  paiId: paiDaCena ?? undefined,
+                  comecarComBreu: cena.comecarComBreu,
+                  nevoaInicial: cena.nevoaInicial,
+                },
+                pronto.largura,
+                pronto.altura,
+              ),
+            })
+            .returning()
+            .get();
+          porChave.set(cena.chave, linha);
+          listaCriadas.push(linha);
+        }
+        if (restantes.length === pendentes.length) break;
+        pendentes = restantes;
+      }
+
+      const sorteio = rngCripto();
+      let totalPassagens = 0;
+      for (const p of conjunto.passagens) {
+        const origem = porChave.get(p.de);
+        const destino = porChave.get(p.para);
+        if (!origem || !destino) continue;
+        const posDe = {
+          x: Math.round(origem.largura * (p.posDe?.fx ?? 0.5)),
+          y: Math.round(origem.altura * (p.posDe?.fy ?? 0.5)),
+        };
+        const posPara = {
+          x: Math.round(destino.largura * (p.posPara?.fx ?? 0.5)),
+          y: Math.round(destino.altura * (p.posPara?.fy ?? 0.5)),
+        };
+        const tranca = trancar && p.trancadaOpcional ? TRANCA_CONJUNTO : null;
+        tx.insert(mapPortals)
+          .values({
+            id: novoId('prt'),
+            mapId: origem.id,
+            destinoMapId: destino.id,
+            rotulo: p.rotulo ?? destino.nome,
+            icone: p.icone ?? 'porta',
+            x: posDe.x,
+            y: posDe.y,
+            area: null,
+            destinoX: posPara.x,
+            destinoY: posPara.y,
+            trazerGrupo: true,
+            oculto: p.oculta ?? false,
+            acesso: 'mestre',
+            tranca,
+            estadoTranca: tranca ? criarEstadoDaTranca(tranca, sorteio) : null,
+          })
+          .run();
+        totalPassagens += 1;
+
+        if (p.bidirecional !== false) {
+          tx.insert(mapPortals)
+            .values({
+              id: novoId('prt'),
+              mapId: destino.id,
+              destinoMapId: origem.id,
+              rotulo: p.rotuloVolta ?? origem.nome,
+              icone: p.iconeVolta ?? p.icone ?? 'porta',
+              x: posPara.x,
+              y: posPara.y,
+              area: null,
+              destinoX: posDe.x,
+              destinoY: posDe.y,
+              trazerGrupo: true,
+              oculto: p.oculta ?? false,
+              acesso: 'mestre',
+              tranca,
+              estadoTranca: tranca ? criarEstadoDaTranca(tranca, sorteio) : null,
+            })
+            .run();
+          totalPassagens += 1;
+        }
+      }
+      return { criadas: listaCriadas, passagensCriadas: totalPassagens };
+    });
+
+    const naMesa = idDoMapaNaMesa(app, campanhaId);
+    return reply.status(201).send({
+      mapas: criadas.map((l) => paraApi(l, naMesa)),
+      passagensCriadas,
+    });
+  });
+
+  // Criar passagem entre duas cenas fora da mesa (sincronizando se uma delas estiver ativa).
+  app.post<{ Params: { id: string; mapaId: string } }>(
+    '/campanhas/:id/mapas/:mapaId/passagens',
+    (request, reply) => {
+      exigirMestre(app, request);
+      const { usuario } = casoDe(app, request);
+      const { id: campanhaId, mapaId } = request.params;
+      const corpo = validar(esquemaDaPassagemRest, request.body ?? {});
+
+      const origem = app.db
+        .select()
+        .from(maps)
+        .where(and(eq(maps.id, mapaId), eq(maps.campaignId, campanhaId)))
+        .get();
+      if (!origem) throw MAPA_NAO_ENCONTRADO;
+
+      if (corpo.destinoMapaId === origem.id) {
+        throw new ErroDaApi(400, 'DADOS_INVALIDOS', 'Confira os campos destacados.', {
+          destinoMapaId: 'A passagem deve levar a outra cena.',
+        });
+      }
+      const destino = app.db
+        .select()
+        .from(maps)
+        .where(and(eq(maps.id, corpo.destinoMapaId), eq(maps.campaignId, campanhaId)))
+        .get();
+      if (!destino) {
+        throw new ErroDaApi(404, 'MAPA_NAO_ENCONTRADO', 'Cena de destino não encontrada.');
+      }
+
+      const criarUma = (
+        de: typeof maps.$inferSelect,
+        para: typeof maps.$inferSelect,
+        rotulo: string,
+      ): ConexaoDeCena => {
+        const icone = corpo.icone ?? 'porta';
+        const oculto = corpo.oculto ?? false;
+        const lugar = { x: de.largura / 2, y: de.altura / 2 };
+        const mesa = app.mesas.existente(campanhaId);
+        if (mesa?.estado.mapa?.id === de.id) {
+          const r = mesa.aplicar(usuario, {
+            type: 'portal.create',
+            destinoMapaId: para.id,
+            rotulo,
+            icone,
+            oculto,
+            ...lugar,
+          });
+          if (r.ok) {
+            app.mesa.emitir({
+              type: 'mesa.aplicados',
+              campanhaId,
+              eventos: r.eventos,
+              antes: r.antes,
+              depois: r.depois,
+            });
+            const criada = mesa.estado.passagens.at(-1);
+            if (criada) return conexaoDePassagem(de.id, criada);
+          }
+        }
+        const passagem: PassagemNaMesa = {
+          id: novoId('prt'),
+          destinoMapaId: para.id,
+          rotulo,
+          icone,
+          ...lugar,
+          area: null,
+          chegada: null,
+          trazerGrupo: true,
+          oculto,
+          acesso: 'mestre',
+          tranca: null,
+          estadoTranca: null,
+        };
+        gravarPassagemEm(app.db, campanhaId, de.id, passagem);
+        return conexaoDePassagem(de.id, passagem);
+      };
+
+      const passagens: ConexaoDeCena[] = [criarUma(origem, destino, corpo.rotulo ?? destino.nome)];
+      if (corpo.bidirecional) {
+        passagens.push(criarUma(destino, origem, origem.nome));
+      }
+      return reply.status(201).send({ passagens });
+    },
+  );
+
+  // Remover passagem fora da mesa (sincronizando se a cena estiver ativa na mesa).
+  app.delete<{ Params: { id: string; mapaId: string; passagemId: string } }>(
+    '/campanhas/:id/mapas/:mapaId/passagens/:passagemId',
+    (request, reply) => {
+      exigirMestre(app, request);
+      const { usuario } = casoDe(app, request);
+      const { id: campanhaId, mapaId, passagemId } = request.params;
+      const origem = app.db
+        .select({ id: maps.id })
+        .from(maps)
+        .where(and(eq(maps.id, mapaId), eq(maps.campaignId, campanhaId)))
+        .get();
+      if (!origem) throw MAPA_NAO_ENCONTRADO;
+
+      const mesa = app.mesas.existente(campanhaId);
+      if (mesa?.estado.mapa?.id === mapaId) {
+        const r = mesa.aplicar(usuario, { type: 'portal.delete', passagemId });
+        if (!r.ok) {
+          throw new ErroDaApi(404, 'PASSAGEM_NAO_ENCONTRADA', r.motivo);
+        }
+        app.mesa.emitir({
+          type: 'mesa.aplicados',
+          campanhaId,
+          eventos: r.eventos,
+          antes: r.antes,
+          depois: r.depois,
+        });
+        return reply.status(204).send();
+      }
+
+      const removida = app.db
+        .delete(mapPortals)
+        .where(and(eq(mapPortals.id, passagemId), eq(mapPortals.mapId, mapaId)))
+        .run();
+      if (removida.changes === 0) {
+        throw new ErroDaApi(404, 'PASSAGEM_NAO_ENCONTRADA', 'Passagem não encontrada.');
+      }
+      return reply.status(204).send();
+    },
+  );
 
   // Mapa pronto do site (RF-14): entra no caso com a grade que bate com o desenho. Cada uso cria uma
   // cena nova (#229): o mesmo desenho pode ser "Casa — Térreo" e "Casa dos vizinhos".
