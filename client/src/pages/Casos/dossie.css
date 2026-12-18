@@ -252,6 +252,108 @@
   align-items: flex-start;
 }
 
+/* ---------- Cenas (preparo fora da mesa) ---------- */
+.dossie-cenas {
+  gap: var(--s3);
+}
+
+.dossie-cenas-lista {
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dossie-cena {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel-2);
+}
+
+.dossie-cena.na-mesa {
+  border-color: var(--green);
+}
+
+.dossie-cena-linha {
+  display: flex;
+  flex: 1 1 260px;
+  gap: var(--s2);
+  align-items: center;
+  min-width: 0;
+}
+
+.dossie-cena-dobra {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.dossie-cena-dobra:hover {
+  color: var(--text);
+}
+
+.dossie-cena-seta {
+  transform: rotate(-90deg);
+  transition: transform var(--dur-micro) var(--ease-out);
+}
+
+.dossie-cena-seta.aberta {
+  transform: rotate(0deg);
+}
+
+.dossie-cena-mini {
+  flex: none;
+  width: 64px;
+  height: 44px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  object-fit: cover;
+}
+
+.dossie-cena-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dossie-cena-selos {
+  gap: 6px;
+  align-items: center;
+}
+
+.dossie-cena-resumo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+}
+
+.dossie-cena-item {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.dossie-cena-acoes {
+  gap: var(--s1);
+  align-items: center;
+}
+
 @media (max-width: 720px) {
   .quadro-nota {
     width: 44%;

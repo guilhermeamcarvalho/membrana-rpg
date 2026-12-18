@@ -2325,6 +2325,25 @@ export const LIMITE_DO_MAPA_ENVIADO = 20 * 1024 * 1024;
 /** Depois de convertido, o lado maior fica com no máximo 4096 px. */
 export const LADO_MAXIMO_DO_MAPA = 4096;
 
+/** Contagens resumidas de uma cena (GET /api/campanhas/:id/mapas). */
+export interface ResumoDaCena {
+  passagens: number;
+  pois: number;
+  npcs: number;
+}
+
+/** Aresta resumida entre duas cenas no mapa de conexões (GET /api/campanhas/:id/mapas). */
+export interface ConexaoDeCena {
+  id: string;
+  origemMapaId: string;
+  destinoMapaId: string;
+  rotulo: string;
+  icone: IconeDaPassagem;
+  oculto: boolean;
+  trancada: boolean;
+  acesso: AcessoDaPassagem;
+}
+
 /** Um mapa na lista do mestre (GET /api/campanhas/:id/mapas). */
 export interface MapaDoCaso {
   id: string;
@@ -2340,6 +2359,8 @@ export interface MapaDoCaso {
   ativo: boolean;
   /** ISO. */
   criadoEm: string;
+  /** Contagens de passagens, pontos de interesse e NPCs na cena (#232). */
+  resumo?: ResumoDaCena;
 }
 
 /**

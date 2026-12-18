@@ -51,6 +51,7 @@ import {
   useToast,
   type UsoDaCarga,
 } from '../../ui/index.ts';
+import { CenasDoCaso } from './Cenas.tsx';
 import { Diario } from './Diario.tsx';
 import { LinhaDoTempo } from './LinhaDoTempo.tsx';
 import { Objetivos } from './Objetivos.tsx';
@@ -572,13 +573,20 @@ function ConteudoDoDossie({
 
 /* ---------- Abas do dossiê (RF-06) ---------- */
 
-const ABAS_DO_DOSSIE = ['resumo', 'quadro', 'diario', 'objetivos', 'linha-do-tempo'] as const;
+const ABAS_DO_DOSSIE = [
+  'resumo',
+  'cenas',
+  'quadro',
+  'diario',
+  'objetivos',
+  'linha-do-tempo',
+] as const;
 type AbaDoDossie = (typeof ABAS_DO_DOSSIE)[number];
 
 const ehAbaDoDossie = (v: string | null): v is AbaDoDossie =>
   v !== null && (ABAS_DO_DOSSIE as readonly string[]).includes(v);
 
-/** Resumo, Quadro de pistas, Diário, Objetivos e Linha do tempo. A aba aberta fica na URL. */
+/** Resumo, Cenas (só mestre), Quadro de pistas, Diário, Objetivos e Linha do tempo. */
 function AbasDoDossie({ caso, children }: { caso: CampanhaDetalhe; children: ReactNode }) {
   const idAbas = useId();
   const { sessao } = useMe();
@@ -586,7 +594,8 @@ function AbasDoDossie({ caso, children }: { caso: CampanhaDetalhe; children: Rea
   const mestre = caso.papel === 'mestre';
   const [params, setParams] = useSearchParams();
   const pedida = params.get('aba');
-  const aba: AbaDoDossie = ehAbaDoDossie(pedida) ? pedida : 'resumo';
+  const aba: AbaDoDossie =
+    ehAbaDoDossie(pedida) && (pedida !== 'cenas' || mestre) ? pedida : 'resumo';
   const base = `/api/campanhas/${encodeURIComponent(caso.id)}`;
   // Quadro e objetivos carregam junto com o dossiê: o número de cada um vai na aba.
   const quadro = useCarga(`${base}/quadro`, (signal) =>
@@ -618,6 +627,7 @@ function AbasDoDossie({ caso, children }: { caso: CampanhaDetalhe; children: Rea
         onChange={trocar}
         items={[
           { id: 'resumo', label: 'Resumo' },
+          ...(mestre ? [{ id: 'cenas' as const, label: 'Cenas' }] : []),
           { id: 'quadro', label: 'Quadro de pistas', ...(pistas > 0 && { count: pistas }) },
           { id: 'diario', label: 'Diário' },
           { id: 'objetivos', label: 'Objetivos', ...(abertos > 0 && { count: abertos }) },
@@ -626,6 +636,7 @@ function AbasDoDossie({ caso, children }: { caso: CampanhaDetalhe; children: Rea
       />
       <TabPanel idBase={idAbas} id={aba} className="col dossie-aba">
         {aba === 'resumo' && children}
+        {aba === 'cenas' && mestre && <CenasDoCaso campanhaId={caso.id} />}
         {aba === 'quadro' && (
           <Async uso={quadro} falha="O quadro não carregou." esqueleto={<Skeleton variant="h" />}>
             {(dados) => (
