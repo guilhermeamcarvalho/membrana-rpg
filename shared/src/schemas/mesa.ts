@@ -6,7 +6,7 @@ import { z } from 'zod';
 import type { Papel } from '../permissoes.ts';
 import { MAPAS_PRONTOS, NPCS_PRONTOS, PISTAS_PRONTAS, PROPS_PRONTOS } from '../mesa/prontos.ts';
 import { IDS_AMBIENTES_PRONTOS, type IdDeAmbientePronto } from '../mesa/trilha.ts';
-import type { PerfilOp2 } from './ficha-op2.ts';
+import type { ItemDaFicha, PerfilOp2 } from './ficha-op2.ts';
 import type {
   ConfigDaTranca,
   EstadoDaTranca,
@@ -1046,6 +1046,8 @@ const itemResolveCurse = comando('item.resolveCurse', {
   usoId: id,
   acao: z.enum(['testar', 'aplicar', 'dispensar']),
 });
+/** Mostra um cartão estruturado de um item da ficha no chat e registro da mesa (issue 242). */
+const itemShare = comando('item.share', { personagemId: id.optional(), itemId: id });
 
 export const esquemaComando = z.discriminatedUnion(
   'type',
@@ -1167,6 +1169,7 @@ export const esquemaComando = z.discriminatedUnion(
     itemApplyUse,
     itemUndoUse,
     itemResolveCurse,
+    itemShare,
   ],
   { error: 'Comando desconhecido.' },
 );
@@ -2352,6 +2355,15 @@ export type EventoDaMesaSemSeq =
     }
   /** Alguém usou um item, ou o uso foi aplicado ou desfeito (issue 240): vai para o registro. */
   | { type: 'item.used'; uso: UsoDeItem }
+  /** Alguém compartilhou o cartão de um item da ficha no chat/registro (issue 242). */
+  | {
+      type: 'item.shared';
+      autorId: string;
+      em: string;
+      personagemId: string;
+      personagemNome: string;
+      item: ItemDaFicha;
+    }
   /** Um personagem conjurou um ritual (#236): vai para o registro. Rituais são vistos (Cap. 6). */
   | {
       type: 'ritual.performed';

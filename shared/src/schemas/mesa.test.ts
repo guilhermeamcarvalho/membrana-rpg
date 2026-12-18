@@ -249,6 +249,7 @@ describe('validarComando', () => {
         'item.applyUse',
         'item.undoUse',
         'item.resolveCurse',
+        'item.share',
       ].sort(),
     );
   });

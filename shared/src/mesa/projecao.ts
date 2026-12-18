@@ -606,6 +606,7 @@ function projetarParaJogador(
     case 'session.started':
     case 'session.ended':
     case 'item.used':
+    case 'item.shared':
     case 'ritual.mishap':
     case 'ritual.ended':
     case 'power.used':
@@ -930,6 +931,7 @@ export function projetarRegistro(
       case 'portal.lockChanged':
       case 'door.lockChanged':
       case 'item.used':
+      case 'item.shared':
       case 'ritual.performed':
       case 'ritual.mishap':
       case 'ritual.ended':

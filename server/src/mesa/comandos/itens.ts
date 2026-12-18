@@ -864,4 +864,19 @@ export const tratadoresDeItens: Tratadores = {
     };
     return [...eventos, ...eventosPd, guardarUso(ctx, atualizado)];
   },
+
+  'item.share'(ctx, cmd) {
+    const personagemId = resolverPersonagemId(ctx, cmd.personagemId);
+    const { ficha, item } = lerItem(ctx, personagemId, cmd.itemId);
+    return [
+      {
+        type: 'item.shared',
+        autorId: ctx.quem.id,
+        em: new Date().toISOString(),
+        personagemId,
+        personagemNome: ficha.nome,
+        item,
+      },
+    ];
+  },
 };

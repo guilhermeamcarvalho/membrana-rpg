@@ -796,4 +796,67 @@ describe('mira de itens táticos no combate', () => {
       });
     });
   });
+
+  it('botão Mostrar no chat envia item.share para jogador e mestre, inclusive item narrativo', async () => {
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, {
+        personagem: personagem(
+          {},
+          {
+            itens: [
+              {
+                id: 'chave_porao',
+                nome: 'Chave enferrujada',
+                categoria: 'Pista',
+                descricao: 'Abre o cadeado do porão.',
+                espacos: 0,
+              },
+            ],
+          },
+        ),
+      }),
+    });
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    render(
+      <ToastProvider>
+        <AbaItens
+          personagemId="chr_davi"
+          versao={0}
+          mesa={{ visao: VISAO, meuId: 'usr_1', personagens: PERSONAGENS, versoes: {}, enviar }}
+        />
+      </ToastProvider>,
+    );
+    expect(await screen.findByText('Chave enferrujada')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar no chat' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({ type: 'item.share', itemId: 'chave_porao' });
+    });
+
+    cleanup();
+    const enviarMestre = vi.fn().mockResolvedValue({ ok: true });
+    render(
+      <ToastProvider>
+        <AbaItens
+          personagemId={null}
+          versao={0}
+          mesa={{
+            visao: { ...VISAO, papel: 'mestre' },
+            meuId: 'usr_mestre',
+            personagens: PERSONAGENS,
+            versoes: {},
+            enviar: enviarMestre,
+          }}
+        />
+      </ToastProvider>,
+    );
+    expect(await screen.findByText('Chave enferrujada')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar no chat' }));
+    await waitFor(() => {
+      expect(enviarMestre).toHaveBeenCalledWith({
+        type: 'item.share',
+        personagemId: 'chr_davi',
+        itemId: 'chave_porao',
+      });
+    });
+  });
 });

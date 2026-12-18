@@ -33,6 +33,7 @@ import {
 import { DefinirDt } from './DefinirDt.tsx';
 import { textoDasRolagens, textoDoCalculo, textoDoDesfecho } from './textosDoAtaque.ts';
 import { CampoBusca } from './CampoBusca.tsx';
+import { CartaoItemCompartilhado } from './CartaoItemCompartilhado.tsx';
 import { ImagemDaPista } from './ImagemDaPista.tsx';
 import { resumoDoUso, tituloDoUso } from './usosDeItens.ts';
 
@@ -70,6 +71,7 @@ export type ItemDeAcontecimento = Extract<
       | 'combat.conditionsChanged'
       | 'combat.attackResolved'
       | 'item.used'
+      | 'item.shared'
       | 'ritual.performed'
       | 'ritual.mishap'
       | 'ritual.ended'
@@ -100,6 +102,7 @@ export function ehAcontecimento(evento: EventoDaMesa): evento is ItemDeAcontecim
     evento.type === 'combat.conditionsChanged' ||
     evento.type === 'combat.attackResolved' ||
     evento.type === 'item.used' ||
+    evento.type === 'item.shared' ||
     evento.type === 'ritual.performed' ||
     evento.type === 'ritual.mishap' ||
     evento.type === 'ritual.ended' ||
@@ -142,6 +145,7 @@ export function filtrarAcontecimentos(
           e.type === 'combat.conditionsChanged' ||
           e.type === 'combat.attackResolved' ||
           e.type === 'item.used' ||
+          e.type === 'item.shared' ||
           e.type === 'ritual.performed' ||
           e.type === 'ritual.mishap' ||
           e.type === 'ritual.ended' ||
@@ -195,6 +199,7 @@ function iconeDo(tipo: ItemDeAcontecimento['type']): NomeDoIcone {
     case 'combat.attackResolved':
       return 'sword';
     case 'item.used':
+    case 'item.shared':
       return 'key';
     case 'ritual.performed':
     case 'ritual.mishap':
@@ -227,6 +232,7 @@ function categoriaDo(tipo: ItemDeAcontecimento['type']): string {
     case 'combat.conditionsChanged':
     case 'combat.attackResolved':
     case 'item.used':
+    case 'item.shared':
     case 'ritual.performed':
     case 'ritual.mishap':
     case 'ritual.ended':
@@ -342,6 +348,7 @@ function horarioDoItem(item: ItemDeAcontecimento): string {
     item.type === 'poi.lockChanged' ||
     item.type === 'portal.lockChanged' ||
     item.type === 'door.lockChanged' ||
+    item.type === 'item.shared' ||
     item.type === 'ritual.performed' ||
     item.type === 'ritual.mishap' ||
     item.type === 'ritual.ended' ||
@@ -421,6 +428,10 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
             return (item.trilha?.nome ?? 'trilha parada').toLowerCase().includes(termo);
           case 'item.used':
             return tituloDoUso(item.uso).toLowerCase().includes(termo);
+          case 'item.shared':
+            return `${item.personagemNome} ${item.item.nome} ${item.item.categoria ?? ''} ${item.item.descricao}`
+              .toLowerCase()
+              .includes(termo);
           case 'ritual.performed':
             return `${item.personagemNome} ${item.ritualNome}`.toLowerCase().includes(termo);
           case 'ritual.ended':
@@ -739,6 +750,18 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
                           {d}
                         </span>
                       ))}
+                    </div>
+                  )}
+
+                  {item.type === 'item.shared' && (
+                    <div className="col" style={{ gap: 2 }}>
+                      <div className="row between" style={{ gap: 8 }}>
+                        <span className="small">
+                          <b>{item.personagemNome}</b> mostrou <b>{item.item.nome}</b>
+                        </span>
+                        {hora && <span className="registro-hora">{hora}</span>}
+                      </div>
+                      <CartaoItemCompartilhado item={item.item} />
                     </div>
                   )}
 

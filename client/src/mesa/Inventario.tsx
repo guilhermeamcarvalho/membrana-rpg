@@ -257,8 +257,8 @@ function ListaDeItens({
   function botaoDaAcao(item: ItemDaFicha, indice: number, acao: AcaoDoItem, acaoIndex: number) {
     const semCarga = !temCargaPara(item, acao);
     const { rotulo, detalhe } = textoDoBotao(acao);
+    const chave = `${String(acaoIndex)}:${acao.nome}`;
     const comum = {
-      key: `${String(acaoIndex)}:${acao.nome}`,
       size: 'sm' as const,
       className: 'item-acao',
       disabled: enviando || semCarga,
@@ -275,6 +275,7 @@ function ListaDeItens({
       case 'atacar':
         return (
           <Button
+            key={chave}
             {...comum}
             icon={<Icon name="sword" size="sm" />}
             disabled={comum.disabled || !podeAtacar}
@@ -290,6 +291,7 @@ function ListaDeItens({
         const escolhe = acao.alvo === 'aliado' || acao.melhoria !== undefined;
         return (
           <Button
+            key={chave}
             {...comum}
             icon={<Icon name="heart" size="sm" />}
             onClick={() => {
@@ -315,6 +317,7 @@ function ListaDeItens({
         if (ehAcaoTaser(acao) && emCombate) {
           return (
             <Button
+              key={chave}
               {...comum}
               icon={<Icon name="target" size="sm" />}
               disabled={comum.disabled || !podeAtacar}
@@ -338,6 +341,7 @@ function ListaDeItens({
         const podeNoTurno = combate === null || mestre || daVez === true;
         return (
           <Button
+            key={chave}
             {...comum}
             icon={<Icon name="wand" size="sm" />}
             disabled={comum.disabled || (acao.alvo === 'area' && !podeNoTurno)}
@@ -389,6 +393,7 @@ function ListaDeItens({
       case 'rolar':
         return (
           <Button
+            key={chave}
             {...comum}
             icon={<Icon name="dice" size="sm" />}
             onClick={() => void usar(item, acaoIndex)}
@@ -399,6 +404,7 @@ function ListaDeItens({
       case 'alternar':
         return (
           <Button
+            key={chave}
             {...comum}
             aria-pressed={acao.ligado === true}
             onClick={() => void usar(item, acaoIndex)}
@@ -482,7 +488,21 @@ function ListaDeItens({
                 {acoes.map((acao, i) => botaoDaAcao(item, indice, acao, i))}
               </div>
             )}
-            <div className="row item-barra-gestao">
+            <div className="row wrapx item-barra-gestao">
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<Icon name="chat" size="sm" />}
+                disabled={enviando}
+                onClick={() =>
+                  void mandar(
+                    { type: 'item.share', ...comPersonagem, itemId: item.id },
+                    `Não deu para mostrar ${item.nome}`,
+                  )
+                }
+              >
+                Mostrar no chat
+              </Button>
               {recarrega && (
                 <Button
                   size="sm"
