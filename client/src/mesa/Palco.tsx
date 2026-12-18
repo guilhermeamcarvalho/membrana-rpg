@@ -48,6 +48,7 @@ import {
 } from './menuDoPalco.ts';
 import { CamadaDoMapa } from './camadas/Mapa.tsx';
 import { CamadaDoBreu } from './camadas/Breu.tsx';
+import { CamadaDeLuz } from './camadas/Luz.tsx';
 import { CamadaDePistas, CamadaDePois, CamadaDeSalas } from './camadas/Elementos.tsx';
 import { CamadaDePassagens } from './camadas/Passagens.tsx';
 import { CamadaDePortas } from './camadas/Portas.tsx';
@@ -163,7 +164,12 @@ export interface PalcoProps {
    * Mirando um ataque (issue 238): quem ataca e a arma (nula: descrita na hora). O mapa desenha o
    * alcance e, sob o ponteiro, a distância até o alvo.
    */
-  mira?: { atacanteId: string; arma: ArmaOp2 | null } | null;
+  mira?: {
+    atacanteId?: string | null;
+    origemTokenId?: string | null;
+    arma: ArmaOp2 | null;
+    area?: { raio: number; fumaca?: boolean };
+  } | null;
   /** A forma que o modo Área desenha (issue 238). */
   formaDoMolde?: FormaDoMolde;
   /** Clique na etiqueta de um molde (de quem o pôs, ou do mestre). */
@@ -868,6 +874,7 @@ export function Palco({
             />
           )}
           <CamadaDoBreu breu={visao.breu} mapa={mapa} mestre={mestre} />
+          <CamadaDeLuz tokens={visao.tokens} arrastando={arrastando} celula={celula} />
           <CamadaDePistas
             pistas={visao.pistas}
             mestre={mestre}
@@ -985,18 +992,21 @@ export function Palco({
             escala={camera.escala}
             meuId={meuId}
             mestre={mestre}
+            rodada={combateAtivo?.rodada ?? null}
             aoAbrirMolde={bloqueado && !pondoMolde ? undefined : aoAbrirMolde}
           />
           <CamadaDeMedicao medicao={medicaoVisivel} celula={celula} escala={camera.escala} />
           <CamadaDePulsos pulsos={pulsos} escala={camera.escala} nomes={nomes} />
-          {mira && combateAtivo && (
+          {mira && (
             <CamadaDaMira
               combate={combateAtivo}
               tokens={visao.tokens}
               celula={celula}
               escala={camera.escala}
               atacanteId={mira.atacanteId}
+              origemTokenId={mira.origemTokenId}
               arma={mira.arma}
+              area={mira.area}
               ponteiro={ponteiroDaMira}
             />
           )}

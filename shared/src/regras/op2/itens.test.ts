@@ -11,12 +11,14 @@ import {
   devolverCarga,
   gastarCarga,
   itemEquipado,
+  luzAcesaDosItens,
   passivosAtivos,
   penalidadeDosItens,
   recarregar,
   recarregarItensDaCena,
   temCargaPara,
   textoDosPassivos,
+  visaoTermicaAtiva,
 } from './itens.ts';
 import { dadoEfetivo } from './passos.ts';
 import { prepararTeste } from './teste-da-ficha.ts';
@@ -200,5 +202,22 @@ describe('ações e cargas', () => {
     expect(celular.acoes[0]).toEqual({ tipo: 'rolar', nome: 'Ligar', expressao: 'd4' });
     expect(() => alternarLigado(item('Taser'), 0)).toThrow('não tem essa ação');
     expect(() => alternarLigado(item('Kit de perícia'), 0)).toThrow(ErroDeRegra);
+  });
+
+  it('luzAcesaDosItens e visaoTermicaAtiva refletem luz acesa e óculos de visão térmica', () => {
+    expect(luzAcesaDosItens([item('Lanterna'), item('Isqueiro'), item('Celular')])).toBe(0);
+    expect(luzAcesaDosItens([alternarLigado(item('Isqueiro'), 0)])).toBe(2);
+    expect(luzAcesaDosItens([alternarLigado(item('Celular'), 0)])).toBe(3);
+    expect(
+      luzAcesaDosItens([alternarLigado(item('Isqueiro'), 0), alternarLigado(item('Lanterna'), 0)]),
+    ).toBe(6);
+
+    const oculos = item('Óculos de visão térmica', { equipado: true });
+    expect(visaoTermicaAtiva([item('Óculos de visão térmica')])).toBe(false);
+    expect(visaoTermicaAtiva([oculos])).toBe(true);
+    expect(visaoTermicaAtiva([alternarLigado(alternarLigado(oculos, 0), 0)])).toBe(false);
+    expect(textoDosPassivos(passivosAtivos([oculos]))).toContain(
+      'Visão térmica (ignora escuridão e fumaça)',
+    );
   });
 });

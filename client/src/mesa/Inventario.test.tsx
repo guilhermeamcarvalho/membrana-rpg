@@ -492,3 +492,308 @@ describe('paginação do Entregar do Escudo', () => {
     expect(within(secao).getByText('Item 01')).toBeTruthy();
   });
 });
+
+describe('mira de itens táticos no combate', () => {
+  it('Spray de pimenta entra em mira no palco com mapa ou pede alvo direto sem mapa; Taser abre mira da arma', async () => {
+    const itensTaticos: ItemDaFicha[] = [
+      pronto('Spray de pimenta', 'spray'),
+      pronto('Taser', 'taser'),
+    ];
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, {
+        personagem: personagem({}, { itens: itensTaticos }),
+      }),
+    });
+    const combateAtivo = {
+      ativo: true,
+      rodada: 1,
+      turnoIndex: 0,
+      participantes: [
+        {
+          id: 'p_davi',
+          tipo: 'jogador' as const,
+          nome: 'Davi',
+          tokenId: 'tok_davi',
+          donoId: 'usr_1',
+          personagemId: 'chr_davi',
+          iniciativa: 12,
+          oculto: false,
+          incapacitado: false,
+          condicoes: [],
+        },
+        {
+          id: 'p_zumbi',
+          tipo: 'npc' as const,
+          nome: 'Zumbi',
+          tokenId: 'tok_z',
+          donoId: null,
+          personagemId: null,
+          iniciativa: 8,
+          oculto: false,
+          incapacitado: false,
+          condicoes: [],
+        },
+      ],
+    };
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    const aoMirarItem = vi.fn();
+    const aoMirarArma = vi.fn();
+
+    render(
+      <ToastProvider>
+        <AbaItens
+          personagemId="chr_davi"
+          versao={0}
+          mesa={{
+            visao: {
+              ...VISAO,
+              combate: combateAtivo,
+              mapa: {
+                id: 'map_1',
+                nome: 'Rua',
+                imagem: 'x',
+                largura: 1000,
+                altura: 1000,
+                grade: { celula: 64, deslocamentoX: 0, deslocamentoY: 0 },
+              },
+              tokens: [
+                {
+                  id: 'tok_davi',
+                  nome: 'Davi',
+                  imagem: null,
+                  x: 100,
+                  y: 100,
+                  tamanho: 1,
+                  oculto: false,
+                  personagemId: 'chr_davi',
+                  donoId: 'usr_1',
+                },
+              ],
+            },
+            meuId: 'usr_1',
+            personagens: PERSONAGENS,
+            versoes: {},
+            enviar,
+            aoMirarItem,
+            aoMirarArma,
+          }}
+        />
+      </ToastProvider>,
+    );
+
+    const borrifar = await screen.findByRole('button', { name: /Borrifar/ });
+    fireEvent.click(borrifar);
+    expect(aoMirarItem).toHaveBeenCalledWith(
+      expect.objectContaining({
+        personagemId: 'chr_davi',
+        atacanteId: 'p_davi',
+        acaoIndex: 0,
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Choque/ }));
+    expect(aoMirarArma).toHaveBeenCalledWith({ atacanteId: 'p_davi', indiceArma: 1 });
+
+    // Sem callbacks de mira de mapa (ex.: sem mapa), Spray abre o seletor de alvo direto.
+    cleanup();
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, {
+        personagem: personagem({}, { itens: itensTaticos }),
+      }),
+    });
+    render(
+      <ToastProvider>
+        <AbaItens
+          personagemId="chr_davi"
+          versao={0}
+          mesa={{
+            visao: { ...VISAO, combate: combateAtivo },
+            meuId: 'usr_1',
+            personagens: PERSONAGENS,
+            versoes: {},
+            enviar,
+          }}
+        />
+      </ToastProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /Borrifar/ }));
+    const seletorAlvo = screen.getByLabelText('Alvo de Spray de pimenta');
+    expect((seletorAlvo as HTMLSelectElement).value).toBe('p_zumbi');
+    fireEvent.click(screen.getByRole('button', { name: 'Usar' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'item.use',
+        itemId: 'spray',
+        acaoIndex: 0,
+        alvoParticipanteId: 'p_zumbi',
+      });
+    });
+
+    // Granadas: clicar em Lançar entra em mira de área no palco (fragmentação e fumaça).
+    cleanup();
+    const granadas: ItemDaFicha[] = [
+      pronto('Granada de fragmentação', 'frag'),
+      pronto('Granada de fumaça', 'fumaca'),
+    ];
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, {
+        personagem: personagem({}, { itens: granadas }),
+      }),
+    });
+    const aoMirarGranada = vi.fn();
+    render(
+      <ToastProvider>
+        <AbaItens
+          personagemId="chr_davi"
+          versao={0}
+          mesa={{
+            visao: {
+              ...VISAO,
+              combate: combateAtivo,
+              mapa: {
+                id: 'map_1',
+                nome: 'Rua',
+                imagem: 'x',
+                largura: 1000,
+                altura: 1000,
+                grade: { celula: 64, deslocamentoX: 0, deslocamentoY: 0 },
+              },
+              tokens: [
+                {
+                  id: 'tok_davi',
+                  nome: 'Davi',
+                  imagem: null,
+                  x: 100,
+                  y: 100,
+                  tamanho: 1,
+                  oculto: false,
+                  personagemId: 'chr_davi',
+                  donoId: 'usr_1',
+                },
+              ],
+            },
+            meuId: 'usr_1',
+            personagens: PERSONAGENS,
+            versoes: {},
+            enviar,
+            aoMirarItem: aoMirarGranada,
+          }}
+        />
+      </ToastProvider>,
+    );
+    const botoesLancar = await screen.findAllByRole('button', { name: /Lançar/ });
+    expect(botoesLancar).toHaveLength(2);
+    const primeiro = botoesLancar[0];
+    if (primeiro) fireEvent.click(primeiro);
+    expect(aoMirarGranada).toHaveBeenCalledTimes(1);
+    const pedido = aoMirarGranada.mock.calls[0]?.[0] as
+      | {
+          origemTokenId: string | null;
+          acaoIndex: number;
+          acao: { alvo: string; raioQuadrados?: number };
+        }
+      | undefined;
+    expect(pedido).toMatchObject({
+      origemTokenId: 'tok_davi',
+      acaoIndex: 0,
+      acao: { alvo: 'area', raioQuadrados: 3 },
+    });
+
+    // Óculos de visão térmica vestido aparece nos passivos ativos ignorando escuridão/fumaça.
+    cleanup();
+    const oculos = pronto('Óculos de visão térmica', 'oculos', { equipado: true });
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, {
+        personagem: personagem({}, { itens: [oculos] }),
+      }),
+    });
+    render(
+      <ToastProvider>
+        <AbaItens
+          personagemId="chr_davi"
+          versao={0}
+          mesa={{ visao: VISAO, meuId: 'usr_1', personagens: PERSONAGENS, versoes: {}, enviar }}
+        />
+      </ToastProvider>,
+    );
+    expect(await screen.findByText('Visão térmica (ignora escuridão e fumaça)')).toBeTruthy();
+
+    // Maldição pendente exibe ações rápidas Testar Disciplina DT 7 e −1 PD.
+    cleanup();
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, {
+        personagem: personagem(
+          {},
+          {
+            itens: [
+              pronto('Lente da verdade (Amaldiçoado · Conhecimento)', 'lente', { ligado: true }),
+            ],
+          },
+        ),
+      }),
+    });
+    const enviarMaldicao = vi.fn().mockResolvedValue({ ok: true });
+    render(
+      <ToastProvider>
+        <AbaItens
+          personagemId="chr_davi"
+          versao={0}
+          mesa={{
+            visao: {
+              ...VISAO,
+              usosDeItens: [
+                {
+                  id: 'uso_1',
+                  em: '2026-12-18T12:00:00.000Z',
+                  autorId: 'usr_1',
+                  personagemId: 'chr_davi',
+                  personagemNome: 'Davi',
+                  itemId: 'lente',
+                  itemNome: 'Lente da verdade',
+                  acaoNome: 'Bônus',
+                  tipo: 'rolar',
+                  alvoPersonagemId: null,
+                  alvoNome: null,
+                  rolagem: { expressao: 'd6', dados: [4], total: 4 },
+                  valor: 4,
+                  detalhes: ['Maldição: A cada uso, Disciplina DT 7 ou sofre 1 de dano mental.'],
+                  gastouCarga: false,
+                  estado: 'anunciado',
+                  maldicao: {
+                    gatilho: 'ao-usar',
+                    descricao: 'A cada uso, Disciplina DT 7 ou sofre 1 de dano mental.',
+                    periciaId: 'disciplina',
+                    dt: 7,
+                    danoPd: 1,
+                    estado: 'pendente',
+                  },
+                },
+              ],
+            },
+            meuId: 'usr_1',
+            personagens: PERSONAGENS,
+            versoes: {},
+            enviar: enviarMaldicao,
+          }}
+        />
+      </ToastProvider>,
+    );
+    expect(await screen.findByText('Maldição pendente')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Testar Disciplina DT 7' }));
+    await waitFor(() => {
+      expect(enviarMaldicao).toHaveBeenCalledWith({
+        type: 'item.resolveCurse',
+        usoId: 'uso_1',
+        acao: 'testar',
+      });
+    });
+    fireEvent.click(screen.getByRole('button', { name: '−1 PD' }));
+    await waitFor(() => {
+      expect(enviarMaldicao).toHaveBeenCalledWith({
+        type: 'item.resolveCurse',
+        usoId: 'uso_1',
+        acao: 'aplicar',
+      });
+    });
+  });
+});

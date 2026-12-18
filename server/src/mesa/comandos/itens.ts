@@ -13,14 +13,19 @@ import {
   acaoGastaCarga,
   acoesUsaveis,
   ajustarVida,
+  alcanceDoAtaque,
   alternarLigado,
+  alvosNaArea,
+  armaDoAlcanceDoItem,
   beneficioDoItem,
   devolverCarga,
   ErroDeRegra,
   gastarCarga,
   itemEquipado,
   itemVestido,
+  luzAcesaDosItens,
   MAX_VESTIDOS,
+  MOLDES_NO_MAPA,
   vestidosEquipados,
   migrarFicha,
   nomeDaPericia,
@@ -35,12 +40,17 @@ import {
   type EventoDaMesaSemSeq,
   type FichaOp2,
   type ItemDaFicha,
+  type MaldicaoPendenteDoUso,
   type ModoDeAutomacao,
+  type MoldeDeArea,
+  type Ponto,
   type UsoDeItem,
 } from '@membrana/shared';
 import { novoId } from '../../db/ids.ts';
-import { aplicarNaVida, comVidaDaFicha, desfazerAjuste } from './combate.ts';
-import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
+import { abrirArea } from './area.ts';
+import { participante } from './ataque.ts';
+import { aplicarNaVida, comVidaDaFicha, desfazerAjuste, exigirCombateAtivo } from './combate.ts';
+import { exigirMapa, Recusa, type Contexto, type Tratadores } from './contexto.ts';
 import { resolverPersonagemId } from './investigar.ts';
 import { gastarAcaoImportante } from './turno.ts';
 
@@ -87,6 +97,20 @@ const fichaMudou = (ctx: Contexto, personagemId: string): EventoDaMesaSemSeq => 
   removido: false,
 });
 
+/** Atualiza o raio de luz acesa do token no palco quando muda na ficha (issue 241). */
+function sincronizarLuzDoToken(ctx: Contexto, personagemId: string): EventoDaMesaSemSeq[] {
+  const luz = luzAcesaDosItens(fichaDe(ctx, personagemId).itens);
+  const eventos: EventoDaMesaSemSeq[] = [];
+  for (const token of ctx.estado.tokens) {
+    if (token.personagemId !== personagemId) continue;
+    if ((token.luzQuadrados ?? 0) === luz) continue;
+    if (luz > 0) token.luzQuadrados = luz;
+    else delete token.luzQuadrados;
+    eventos.push({ type: 'token.changed', tokenId: token.id, token });
+  }
+  return eventos;
+}
+
 /** O modo do combate ativo; fora dele, assistido. */
 function modoDaMesa(ctx: Contexto): ModoDeAutomacao {
   const c = ctx.estado.combate;
@@ -128,6 +152,18 @@ function novoUso(
   item: ItemDaFicha,
   acao: AcaoDoItem,
 ): UsoDeItem {
+  const m = item.maldicao;
+  const maldicao: MaldicaoPendenteDoUso | undefined =
+    m?.gatilho === 'ao-usar'
+      ? {
+          gatilho: 'ao-usar',
+          descricao: m.descricao,
+          ...(m.periciaId && { periciaId: m.periciaId }),
+          ...(m.dt !== undefined && { dt: m.dt }),
+          ...(m.danoPd !== undefined && { danoPd: m.danoPd }),
+          estado: 'pendente',
+        }
+      : undefined;
   return {
     id: novoId('uso'),
     em: new Date().toISOString(),
@@ -145,6 +181,7 @@ function novoUso(
     detalhes: maldicaoAoUsar(item),
     gastouCarga: acaoGastaCarga(acao) && item.cargas !== undefined,
     estado: 'anunciado',
+    ...(maldicao && { maldicao }),
   };
 }
 
@@ -283,13 +320,174 @@ function usarCura(
   return [...eventos, ...gastarCargaNoFim(ctx, personagemId, item, acao)];
 }
 
+const RODADAS_NO_TEXTO = /(\d+)\s*rodadas?/i;
+
 function usarEfeito(
   ctx: Contexto,
   personagemId: string,
   ficha: FichaOp2,
   item: ItemDaFicha,
   acao: AcaoDe<'efeito'>,
+  cmd: { alvoParticipanteId?: string | undefined; ponto?: Ponto | undefined },
 ): EventoDaMesaSemSeq[] {
+  if (acao.alvo === 'area' && cmd.ponto) {
+    const mapa = exigirMapa(ctx);
+    const celula = mapa.grade.celula;
+    const participanteAtivo = participanteDo(ctx, personagemId);
+    const tokenOrigem = participanteAtivo
+      ? ctx.estado.tokens.find((t) => t.id === participanteAtivo.tokenId)
+      : ctx.estado.tokens.find((t) => t.personagemId === personagemId);
+    if (tokenOrigem && celula > 0 && acao.alcance) {
+      const distancia =
+        Math.hypot(cmd.ponto.x - tokenOrigem.x, cmd.ponto.y - tokenOrigem.y) / celula;
+      const alcance = alcanceDoAtaque(armaDoAlcanceDoItem(item.nome, acao.alcance), distancia);
+      if (!alcance.dentro) {
+        throw new Recusa('Esse ponto está fora do alcance do arremesso.');
+      }
+    }
+    const moldesAtuais = ctx.estado.moldes ?? [];
+    if (moldesAtuais.length >= MOLDES_NO_MAPA) {
+      throw new Recusa(
+        `O mapa já tem ${String(MOLDES_NO_MAPA)} moldes: tire algum antes de pôr outro.`,
+      );
+    }
+
+    const raio = acao.raioQuadrados ?? 3;
+    const molde: MoldeDeArea = { forma: 'circulo', centro: cmd.ponto, raio };
+    const ehFumaca = !acao.dano && !acao.resistencia;
+
+    if (!ehFumaca) {
+      const combate = ctx.estado.combate?.ativo ? ctx.estado.combate : null;
+      const automatico = combate !== null && modoDaMesa(ctx) !== 'manual';
+      if (automatico && combate.area) {
+        throw new Recusa('Já há uma área em andamento: encerre-a antes.');
+      }
+      const eventos = [...gastarAcaoImportante(ctx, personagemId)];
+      const moldeId = novoId('mld');
+      ctx.estado.moldes = [
+        ...moldesAtuais,
+        { id: moldeId, autorId: ctx.quem.id, molde, nome: item.nome },
+      ];
+      eventos.push({ type: 'template.changed', moldes: ctx.estado.moldes });
+
+      const uso = novoUso(ctx, personagemId, ficha, item, acao);
+      const atingidos = new Set(alvosNaArea(molde, ctx.estado.tokens, celula));
+      const alvos = combate
+        ? combate.participantes.filter((p) => p.tokenId !== null && atingidos.has(p.tokenId))
+        : [];
+      if (automatico && alvos.length > 0) {
+        const daArea = abrirArea(ctx, {
+          nome: `${item.nome} · ${acao.nome}`,
+          moldeId,
+          alvos: alvos.map((p) => ({ participanteId: p.id })),
+          periciaId: acao.resistencia?.periciaId ?? null,
+          dt: acao.resistencia?.dt ?? 10,
+          sucesso: acao.resistencia?.metade ? 'metade' : 'nada',
+          protecao: false,
+          ...(acao.dano && { dano: acao.dano }),
+          ...(acao.condicao && {
+            condicaoNaFalha: acao.condicao.condicaoId,
+            ...(acao.condicao.duracao && { duracaoCondicao: acao.condicao.duracao }),
+          }),
+        });
+        eventos.push(...daArea);
+        uso.detalhes.push(
+          `Área de ${String(raio)} quadrados · ${String(alvos.length)} ${alvos.length === 1 ? 'alvo' : 'alvos'} na área.`,
+        );
+      } else {
+        uso.detalhes.push(
+          `Área de ${String(raio)} quadrados${automatico ? ' · nenhum alvo na área' : ''}.`,
+        );
+        if (acao.resistencia) {
+          const { periciaId, dt, metade } = acao.resistencia;
+          uso.detalhes.push(
+            `Resistência: ${nomeDaPericia(periciaId)} DT ${String(dt)} (${metade ? 'passou, metade do dano' : 'passou, sem efeito'}).`,
+          );
+        }
+        if (acao.dano && modoDaMesa(ctx) !== 'manual') {
+          const rolagem = rolar(acao.dano, ctx.sorteio);
+          uso.rolagem = rolagem;
+          uso.valor = rolagem.total;
+        }
+      }
+      eventos.push(guardarUso(ctx, uso));
+      return [...eventos, ...gastarCargaNoFim(ctx, personagemId, item, acao)];
+    }
+
+    const eventos = [...gastarAcaoImportante(ctx, personagemId)];
+    const achado = RODADAS_NO_TEXTO.exec(item.descricao);
+    const rodadas = achado?.[1] ? Math.max(1, Number(achado[1])) : 3;
+    const combate = ctx.estado.combate?.ativo ? ctx.estado.combate : null;
+    const ateRodada = combate ? combate.rodada + rodadas - 1 : undefined;
+    ctx.estado.moldes = [
+      ...moldesAtuais,
+      {
+        id: novoId('mld'),
+        autorId: ctx.quem.id,
+        molde,
+        nome: item.nome,
+        tipo: 'fumaca',
+        ...(ateRodada !== undefined && { ateRodada }),
+      },
+    ];
+    eventos.push({ type: 'template.changed', moldes: ctx.estado.moldes });
+    const uso = novoUso(ctx, personagemId, ficha, item, acao);
+    uso.detalhes.push(
+      `Fumaça de ${String(raio)} quadrados por ${String(rodadas)} rodadas: obscurece a visão dentro e através.`,
+    );
+    eventos.push(guardarUso(ctx, uso));
+    return [...eventos, ...gastarCargaNoFim(ctx, personagemId, item, acao)];
+  }
+
+  if (acao.alvo === 'unico' && cmd.alvoParticipanteId) {
+    const combate = exigirCombateAtivo(ctx);
+    const alvo = participante(combate, cmd.alvoParticipanteId);
+    const atacante = participanteDo(ctx, personagemId);
+    if (atacante && alvo.id === atacante.id) {
+      throw new Recusa('Escolha outro alvo para este efeito.');
+    }
+    if (atacante && acao.alcance) {
+      const celula = ctx.estado.mapa?.grade.celula ?? 0;
+      const ta = ctx.estado.tokens.find((t) => t.id === atacante.tokenId);
+      const tb = ctx.estado.tokens.find((t) => t.id === alvo.tokenId);
+      if (ta && tb && celula > 0) {
+        const distancia = Math.hypot(tb.x - ta.x, tb.y - ta.y) / celula;
+        const alcance = alcanceDoAtaque(armaDoAlcanceDoItem(item.nome, acao.alcance), distancia);
+        if (!alcance.dentro) {
+          throw new Recusa(`${alvo.nome} está fora do alcance de ${item.nome}.`);
+        }
+      }
+    }
+    if (acao.resistencia && modoDaMesa(ctx) !== 'manual') {
+      if (combate.area) throw new Recusa('Já há uma área em andamento: encerre-a antes.');
+      const eventos = [...gastarAcaoImportante(ctx, personagemId)];
+      const daArea = abrirArea(ctx, {
+        nome: `${item.nome} · ${acao.nome}`,
+        alvos: [{ participanteId: alvo.id }],
+        periciaId: acao.resistencia.periciaId,
+        dt: acao.resistencia.dt,
+        sucesso: acao.resistencia.metade ? 'metade' : 'nada',
+        protecao: false,
+        ...(acao.dano && { dano: acao.dano }),
+        ...(acao.condicao && {
+          condicaoNaFalha: acao.condicao.condicaoId,
+          ...(acao.condicao.duracao && { duracaoCondicao: acao.condicao.duracao }),
+        }),
+      });
+      const uso: UsoDeItem = {
+        ...novoUso(ctx, personagemId, ficha, item, acao),
+        alvoPersonagemId: alvo.personagemId,
+        alvoNome: alvo.nome,
+      };
+      if (acao.condicao) {
+        const { condicaoId, duracao } = acao.condicao;
+        uso.detalhes.push(`Condição: ${condicaoId}${duracao ? ` (${duracao})` : ''}.`);
+      }
+      eventos.push(...daArea, guardarUso(ctx, uso));
+      return [...eventos, ...gastarCargaNoFim(ctx, personagemId, item, acao)];
+    }
+  }
+
   const eventos = [...gastarAcaoImportante(ctx, personagemId)];
   const uso = novoUso(ctx, personagemId, ficha, item, acao);
   if (acao.alvo === 'area') {
@@ -346,7 +544,107 @@ export function exigirCargaDaArma(ctx: Contexto, personagemId: string, itemId: s
   }
 }
 
-/** Nova cena: os itens do grupo que voltam a cada cena recarregam. */
+/** Marca que um item causou dano na cena atual para evitar a cobrança de fim de cena (#241). */
+export function registrarDanoDeItemNaCena(
+  ctx: Contexto,
+  personagemId: string | null,
+  itemId: string | undefined,
+) {
+  if (!personagemId || !itemId) return;
+  const chave = `${personagemId}:${itemId}`;
+  const atual = ctx.estado.itensQueFeriramNaCena ?? [];
+  if (!atual.includes(chave)) ctx.estado.itensQueFeriramNaCena = [...atual, chave];
+}
+
+/**
+ * Fim de combate ou de cena: verifica itens amaldiçoados com gatilho `fim-da-cena` (ex.: Faca
+ * sedenta) que não cumpriram a condição ainda e gera o lembrete com botão rápido de −PD.
+ */
+export function cobrarMaldicoesDeFimDeCena(ctx: Contexto, limpar = false): EventoDaMesaSemSeq[] {
+  const jaResolvidos = new Set(ctx.estado.itensQueFeriramNaCena ?? []);
+  const pendentesJaAbertos = new Set(
+    (ctx.estado.usosDeItens ?? [])
+      .filter((u) => u.maldicao?.gatilho === 'fim-da-cena' && u.maldicao.estado === 'pendente')
+      .map((u) => `${u.personagemId}:${u.itemId}`),
+  );
+  const eventos: EventoDaMesaSemSeq[] = [];
+  const marcados = [...jaResolvidos];
+
+  for (const { personagemId } of ctx.grupo()) {
+    const alvo = ctx.fichaNoCaso(personagemId);
+    if (!alvo) continue;
+    const ficha = migrarFicha(alvo.ficha);
+    for (const item of ficha.itens) {
+      const m = item.maldicao;
+      if (m?.gatilho !== 'fim-da-cena' || !beneficioDoItem(item)) continue;
+      const chave = `${personagemId}:${item.id}`;
+      if (jaResolvidos.has(chave) || pendentesJaAbertos.has(chave)) continue;
+      const pdTexto = m.danoPd ? ` −${String(m.danoPd)} PD.` : '';
+      const uso: UsoDeItem = {
+        id: novoId('uso'),
+        em: new Date().toISOString(),
+        autorId: ctx.quem.id,
+        personagemId,
+        personagemNome: ficha.nome,
+        itemId: item.id,
+        itemNome: item.nome,
+        acaoNome: 'Maldição · fim da cena',
+        tipo: 'rolar',
+        alvoPersonagemId: null,
+        alvoNome: null,
+        rolagem: null,
+        valor: null,
+        detalhes: [`Maldição: ${m.descricao}${pdTexto}`],
+        gastouCarga: false,
+        estado: 'anunciado',
+        maldicao: {
+          gatilho: 'fim-da-cena',
+          descricao: m.descricao,
+          ...(m.periciaId && { periciaId: m.periciaId }),
+          ...(m.dt !== undefined && { dt: m.dt }),
+          ...(m.danoPd !== undefined && { danoPd: m.danoPd }),
+          estado: 'pendente',
+        },
+      };
+      eventos.push(guardarUso(ctx, uso));
+      marcados.push(chave);
+    }
+  }
+  ctx.estado.itensQueFeriramNaCena = limpar ? [] : marcados;
+  return eventos;
+}
+
+/** Cobra dano mental (PD) na ficha ou no participante do combate, sem travar caso já esteja em 0 PD. */
+function cobrarPdDaMaldicao(
+  ctx: Contexto,
+  personagemId: string,
+  dano: number,
+  origem: string,
+): EventoDaMesaSemSeq[] {
+  const ficha = fichaDe(ctx, personagemId);
+  if (dano <= 0 || ficha.pd <= 0) return [];
+  const participante = participanteDo(ctx, personagemId);
+  if (participante) return aplicarNaVida(ctx, participante.id, 'pd', -dano, origem);
+  ctx.mudarFicha?.(personagemId, (f) => {
+    const r = ajustarVida(
+      {
+        tipo: 'jogador',
+        pv: f.pv,
+        pvMax: f.pvMax,
+        pd: f.pd,
+        pdMax: f.pdMax,
+        incapacitado: f.pv === 0,
+        condicoes: f.condicoes,
+      },
+      'pd',
+      -dano,
+    );
+    return { ...f, pv: r.vida.pv, pd: r.vida.pd, condicoes: r.vida.condicoes };
+  });
+  return [fichaMudou(ctx, personagemId)];
+}
+
+/** Nova cena: os itens do grupo que voltam a cada cena recarregam e maldições de fim de cena fecham. */
 export function recarregarItensNaCena(ctx: Contexto): EventoDaMesaSemSeq[] {
   const eventos: EventoDaMesaSemSeq[] = [];
   for (const { personagemId } of ctx.grupo()) {
@@ -382,7 +680,10 @@ export const tratadoresDeItens: Tratadores = {
       );
     }
     trocarItem(ctx, personagemId, item.id, (i) => ({ ...i, equipado }));
-    const eventos: EventoDaMesaSemSeq[] = [fichaMudou(ctx, personagemId)];
+    const eventos: EventoDaMesaSemSeq[] = [
+      fichaMudou(ctx, personagemId),
+      ...sincronizarLuzDoToken(ctx, personagemId),
+    ];
     // No combate, a proteção e as armas do participante seguem a ficha.
     const c = ctx.estado.combate;
     if (participanteDo(ctx, personagemId) && c) {
@@ -414,7 +715,7 @@ export const tratadoresDeItens: Tratadores = {
         throw new Recusa('Ataque com o item pelo botão Atacar do combate.');
       case 'alternar':
         trocarItem(ctx, personagemId, item.id, (i) => alternarLigado(i, cmd.acaoIndex));
-        return [fichaMudou(ctx, personagemId)];
+        return [fichaMudou(ctx, personagemId), ...sincronizarLuzDoToken(ctx, personagemId)];
       case 'rolar': {
         const rolagem = rolar(acao.expressao, ctx.sorteio);
         const uso = { ...novoUso(ctx, personagemId, ficha, item, acao), rolagem };
@@ -423,7 +724,7 @@ export const tratadoresDeItens: Tratadores = {
       case 'curar':
         return usarCura(ctx, personagemId, ficha, item, acao, cmd);
       case 'efeito':
-        return usarEfeito(ctx, personagemId, ficha, item, acao);
+        return usarEfeito(ctx, personagemId, ficha, item, acao, cmd);
     }
   },
 
@@ -482,5 +783,85 @@ export const tratadoresDeItens: Tratadores = {
       eventos.push(fichaMudou(ctx, uso.personagemId));
     }
     return eventos;
+  },
+
+  'item.resolveCurse'(ctx, cmd) {
+    const uso = exigirUso(ctx, cmd.usoId);
+    const maldicao = uso.maldicao;
+    if (!maldicao || maldicao.estado !== 'pendente') {
+      throw new Recusa('Essa maldição já foi resolvida.');
+    }
+    const dono = ctx.personagem(uso.personagemId)?.donoId === ctx.quem.id;
+    if (!mestre(ctx) && !dono) {
+      throw new Recusa('Só quem joga com este personagem, ou o mestre, resolve a maldição.');
+    }
+    if (cmd.acao === 'dispensar') {
+      if (!mestre(ctx)) throw new Recusa('Só o mestre dispensa a maldição.');
+      const atualizado: UsoDeItem = {
+        ...uso,
+        detalhes: [...uso.detalhes, 'Maldição dispensada pelo mestre.'],
+        maldicao: { ...maldicao, estado: 'dispensada' },
+      };
+      return [guardarUso(ctx, atualizado)];
+    }
+
+    const dano = maldicao.danoPd ?? 1;
+    if (cmd.acao === 'aplicar') {
+      const eventosPd = cobrarPdDaMaldicao(
+        ctx,
+        uso.personagemId,
+        dano,
+        `Maldição · ${uso.itemNome}`,
+      );
+      const atualizado: UsoDeItem = {
+        ...uso,
+        detalhes: [...uso.detalhes, `Maldição cobrada: −${String(dano)} PD.`],
+        maldicao: { ...maldicao, estado: 'aplicada' },
+      };
+      return [...eventosPd, guardarUso(ctx, atualizado)];
+    }
+
+    if (!maldicao.periciaId || maldicao.dt === undefined) {
+      throw new Recusa('Esta maldição não pede teste de resistência.');
+    }
+    const ficha = fichaDe(ctx, uso.personagemId);
+    const teste = testarPericia(
+      ficha,
+      { periciaId: maldicao.periciaId, dt: maldicao.dt },
+      ctx.sorteio,
+    );
+    const registro = ctx.gravarTeste({
+      personagemId: uso.personagemId,
+      autorId: ctx.quem.id,
+      origem: 'virtual',
+      periciaId: maldicao.periciaId,
+      teste,
+    });
+    const eventos: EventoDaMesaSemSeq[] = [
+      { type: 'test.resolved', registro },
+      fichaMudou(ctx, uso.personagemId),
+    ];
+    const passou = teste.resultado.veredito === 'sucesso' || teste.resultado.veredito === 'critico';
+    if (passou) {
+      const atualizado: UsoDeItem = {
+        ...uso,
+        detalhes: [
+          ...uso.detalhes,
+          `Resistiu à maldição (${nomeDaPericia(maldicao.periciaId)} = ${String(teste.resultado.total)}).`,
+        ],
+        maldicao: { ...maldicao, estado: 'resistiu', totalTeste: teste.resultado.total },
+      };
+      return [...eventos, guardarUso(ctx, atualizado)];
+    }
+    const eventosPd = cobrarPdDaMaldicao(ctx, uso.personagemId, dano, `Maldição · ${uso.itemNome}`);
+    const atualizado: UsoDeItem = {
+      ...uso,
+      detalhes: [
+        ...uso.detalhes,
+        `Falhou na maldição (${nomeDaPericia(maldicao.periciaId)} = ${String(teste.resultado.total)}): −${String(dano)} PD.`,
+      ],
+      maldicao: { ...maldicao, estado: 'aplicada', totalTeste: teste.resultado.total },
+    };
+    return [...eventos, ...eventosPd, guardarUso(ctx, atualizado)];
   },
 };

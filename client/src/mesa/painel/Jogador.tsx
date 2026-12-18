@@ -21,7 +21,7 @@ import {
 } from '@membrana/shared';
 import { linkDaCampanha } from '../../casos/formatos.ts';
 import { Icon, TabPanel, Tabs } from '../../ui/index.ts';
-import { AbaItens } from '../Inventario.tsx';
+import { AbaItens, type MiraDeArmaPedido, type MiraDeItemPedido } from '../Inventario.tsx';
 import { AcoesDaCenaDoJogador, CenaDoMestre } from './AcoesDaCena.tsx';
 import { CartaoDoPersonagem } from './CartaoDoPersonagem.tsx';
 import { FichasDoMestre } from './FichasDoMestre.tsx';
@@ -54,6 +54,8 @@ export interface PainelEsquerdoProps {
   /** Os controles do combate que abrem janelas no topo da mesa (ataque e confirmação de encerrar). */
   aoAtacar?: () => void;
   aoEncerrarCombate?: () => void;
+  aoMirarItem?: (pedido: MiraDeItemPedido) => void;
+  aoMirarArma?: (pedido: MiraDeArmaPedido) => void;
 }
 
 type AbaEsquerda = 'ficha' | 'itens' | 'ordem';
@@ -117,6 +119,8 @@ export function Jogador({
   pedidoDaOrdem = 0,
   aoAtacar,
   aoEncerrarCombate,
+  aoMirarItem,
+  aoMirarArma,
 }: PainelEsquerdoProps) {
   const idAbas = useId();
   const [aba, setAba] = useState<AbaEsquerda>(combate?.ativo ? 'ordem' : 'ficha');
@@ -234,7 +238,15 @@ export function Jogador({
           <AbaItens
             personagemId={meuPersonagemId}
             versao={meuPersonagemId ? (versaoPersonagens[meuPersonagemId] ?? 0) : 0}
-            mesa={{ visao, meuId, personagens, versoes: versaoPersonagens, enviar }}
+            mesa={{
+              visao,
+              meuId,
+              personagens,
+              versoes: versaoPersonagens,
+              enviar,
+              ...(aoMirarItem && { aoMirarItem }),
+              ...(aoMirarArma && { aoMirarArma }),
+            }}
           />
         )}
         {atual === 'ordem' && ordem}

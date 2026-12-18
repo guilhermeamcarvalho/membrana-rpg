@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DESARMADO, type ArmaOp2 } from '../regras/op2/ataque.ts';
+import {
+  armaDoAlcanceDoItem,
+  armasDosItens,
+  DESARMADO,
+  resolverAtaque,
+  type ArmaOp2,
+} from '../regras/op2/ataque.ts';
+import { ITENS_PRONTOS } from '../regras/itens-prontos.ts';
 import type { EstadoDoCombate, ParticipanteDoCombate } from '../schemas/mesa.ts';
 import { motivoParaNaoAtacar, motivoParaNaoConjurar } from './atacar.ts';
 
@@ -155,5 +162,53 @@ describe('motivoParaNaoConjurar', () => {
         lento,
       ),
     ).toBe('Lento: quem andou neste turno não usa a ação importante.');
+  });
+});
+
+describe('Taser e alcance de itens táticos', () => {
+  it('armasDosItens inclui Taser sem dano e com carga; resolverAtaque não causa dano', () => {
+    const taser = ITENS_PRONTOS.find((i) => i.nome === 'Taser');
+    if (!taser) throw new Error('Taser ausente');
+    const armas = armasDosItens([{ id: 'taser_1', ...taser }]);
+    expect(armas).toHaveLength(2);
+    const armaTaser = armas[1];
+    expect(armaTaser).toMatchObject({
+      nome: 'Taser',
+      alcance: 'corpo',
+      taser: true,
+      itemId: 'taser_1',
+      consomeCarga: true,
+    });
+    if (!armaTaser) throw new Error('armaTaser ausente');
+
+    const res = resolverAtaque({
+      reacao: 'nenhuma',
+      arma: armaTaser,
+      ataque: {
+        total: 10,
+        ra: 6,
+        rb: 4,
+        veredito: 'sucesso',
+        dados: [
+          { tipo: 'd6', valor: 6, descartado: false },
+          { tipo: 'd6', valor: 4, descartado: false },
+        ],
+      },
+      defesa: null,
+    });
+    expect(res.acertou).toBe(true);
+    expect(res.dano).toBe(0);
+    expect(res.calculo).toBeNull();
+  });
+
+  it('armaDoAlcanceDoItem traduz os alcances dos itens táticos para a mira', () => {
+    expect(armaDoAlcanceDoItem('Spray de pimenta', 'corpo-a-corpo')).toMatchObject({
+      alcance: 'corpo',
+      quadrados: 1,
+    });
+    expect(armaDoAlcanceDoItem('Granada', 'curto')).toMatchObject({
+      alcance: 'curto',
+      quadrados: 1,
+    });
   });
 });

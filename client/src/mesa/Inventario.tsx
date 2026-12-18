@@ -7,6 +7,7 @@ import { useState } from 'react';
 import {
   acoesUsaveis,
   armasDosItens,
+  ehAcaoTaser,
   espacosDeItens,
   espacosOcupados,
   estadoDaCarga,
@@ -46,11 +47,26 @@ import {
   useToast,
 } from '../ui/index.ts';
 import { ModalAtaque } from './Ataque.tsx';
+import { AcoesDaMaldicao } from './CartaoMaldicoes.tsx';
 import { EntregarDoEscudo } from './EntregarDoEscudo.tsx';
 import { resumoDoUso, tituloDoUso } from './usosDeItens.ts';
 import '../itens/itens.css';
 
 type Enviar = (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
+
+export interface MiraDeItemPedido {
+  personagemId: string;
+  atacanteId: string | null;
+  origemTokenId: string | null;
+  item: ItemDaFicha;
+  acaoIndex: number;
+  acao: Extract<AcaoDoItem, { tipo: 'efeito' }>;
+}
+
+export interface MiraDeArmaPedido {
+  atacanteId: string;
+  indiceArma: number;
+}
 
 /** O que a aba precisa da mesa para os botões funcionarem. Sem ela, só a lista. */
 export interface MesaDosItens {
@@ -60,6 +76,10 @@ export interface MesaDosItens {
   /** A versão de cada ficha: muda quando o servidor avisa `character.changed`. */
   versoes: Readonly<Record<string, number>>;
   enviar: Enviar;
+  /** Entra em modo mira no palco para efeito tático em alvo único (issue 241). */
+  aoMirarItem?: (pedido: MiraDeItemPedido) => void;
+  /** Entra em modo mira no palco para arma/Taser (issue 241). */
+  aoMirarArma?: (pedido: MiraDeArmaPedido) => void;
 }
 
 export function AbaItens({
@@ -148,10 +168,12 @@ function ItensDoPersonagem({
   );
 }
 
-/** O índice, em `participante.armas`, da arma que a ação de atacar do item dá. */
+/** O índice, em `participante.armas`, da arma (ou Taser) que a ação do item dá. */
 function indiceDaArma(itens: readonly ItemDaFicha[], indiceDoItem: number, acao: AcaoDoItem) {
   const antes = armasDosItens(itens.slice(0, indiceDoItem)).length;
-  const ataques = (itens[indiceDoItem]?.acoes ?? []).filter((a) => a.tipo === 'atacar');
+  const ataques = (itens[indiceDoItem]?.acoes ?? []).filter(
+    (a) => a.tipo === 'atacar' || ehAcaoTaser(a),
+  );
   return antes + ataques.findIndex((a) => a === acao);
 }
 
@@ -173,6 +195,7 @@ function ListaDeItens({
   const avisos = useToast();
   const [preparo, setPreparo] = useState<Preparo | null>(null);
   const [alvoId, setAlvoId] = useState(personagemId);
+  const [alvoParticipanteId, setAlvoParticipanteId] = useState('');
   const [comMelhoria, setComMelhoria] = useState(false);
   const [atacandoCom, setAtacandoCom] = useState<number | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -283,16 +306,86 @@ function ListaDeItens({
           </Button>
         );
       }
-      case 'efeito':
+      case 'efeito': {
+        const emCombate =
+          combate !== null &&
+          participante !== null &&
+          (combate.modoAutomacao ?? 'assistido') !== 'manual' &&
+          (mestre || daVez === true);
+        if (ehAcaoTaser(acao) && emCombate) {
+          return (
+            <Button
+              {...comum}
+              icon={<Icon name="target" size="sm" />}
+              disabled={comum.disabled || !podeAtacar}
+              title={podeAtacar ? `Atacar com ${item.nome}` : 'Ataque no combate, na sua vez'}
+              onClick={() => {
+                const indiceArma = indiceDaArma(ficha.itens, indice, acao);
+                const temTokenNoMapa =
+                  mesa?.visao.mapa !== null &&
+                  mesa?.visao.tokens.some((t) => t.id === participante.tokenId);
+                if (mesa?.aoMirarArma && temTokenNoMapa) {
+                  mesa.aoMirarArma({ atacanteId: participante.id, indiceArma });
+                  return;
+                }
+                setAtacandoCom(indiceArma);
+              }}
+            >
+              {conteudo}
+            </Button>
+          );
+        }
+        const podeNoTurno = combate === null || mestre || daVez === true;
         return (
           <Button
             {...comum}
             icon={<Icon name="wand" size="sm" />}
-            onClick={() => void usar(item, acaoIndex)}
+            disabled={comum.disabled || (acao.alvo === 'area' && !podeNoTurno)}
+            onClick={() => {
+              const origemTokenId =
+                participante?.tokenId ??
+                mesa?.visao.tokens.find((t) => t.personagemId === personagemId)?.id ??
+                null;
+              if (acao.alvo === 'area' && mesa?.aoMirarItem && mesa.visao.mapa !== null) {
+                mesa.aoMirarItem({
+                  personagemId,
+                  atacanteId: participante?.id ?? null,
+                  origemTokenId,
+                  item,
+                  acaoIndex,
+                  acao,
+                });
+                return;
+              }
+              if (acao.alvo === 'unico' && emCombate && acao.resistencia) {
+                const temTokenNoMapa =
+                  mesa?.visao.mapa !== null &&
+                  mesa?.visao.tokens.some((t) => t.id === participante.tokenId);
+                if (mesa?.aoMirarItem && temTokenNoMapa) {
+                  mesa.aoMirarItem({
+                    personagemId,
+                    atacanteId: participante.id,
+                    origemTokenId: participante.tokenId,
+                    item,
+                    acaoIndex,
+                    acao,
+                  });
+                  return;
+                }
+                const outros = combate.participantes.filter((p) => p.id !== participante.id);
+                if (outros.length > 0) {
+                  setAlvoParticipanteId(outros[0]?.id ?? '');
+                  setPreparo({ itemId: item.id, acaoIndex });
+                  return;
+                }
+              }
+              void usar(item, acaoIndex);
+            }}
           >
             {conteudo}
           </Button>
         );
+      }
       case 'rolar':
         return (
           <Button
@@ -480,6 +573,50 @@ function ListaDeItens({
             </div>
           </div>
         )}
+
+        {mesa && combate && participante && preparando && acaoPreparada?.tipo === 'efeito' && (
+          <div className="col item-preparo" style={{ gap: 'var(--s2)' }}>
+            <Select
+              aria-label={`Alvo de ${item.nome}`}
+              value={alvoParticipanteId}
+              onChange={(e) => {
+                setAlvoParticipanteId(e.target.value);
+              }}
+            >
+              {combate.participantes
+                .filter((p) => p.id !== participante.id)
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nome}
+                  </option>
+                ))}
+            </Select>
+            <div className="row" style={{ gap: 'var(--s2)' }}>
+              <Button
+                size="sm"
+                variant="primary"
+                loading={enviando}
+                disabled={!alvoParticipanteId}
+                onClick={() =>
+                  void usar(item, preparando.acaoIndex, {
+                    alvoParticipanteId,
+                  })
+                }
+              >
+                Usar
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setPreparo(null);
+                }}
+              >
+                Cancelar
+              </Button>
+            </div>
+          </div>
+        )}
       </li>
     );
   }
@@ -502,6 +639,7 @@ function ListaDeItens({
     .reverse();
   const podeDesfazer = (u: UsoDeItem) =>
     u.estado !== 'desfeito' &&
+    u.maldicao?.gatilho !== 'fim-da-cena' &&
     (mestre || mesa?.personagens.find((p) => p.id === u.personagemId)?.donoId === mesa?.meuId);
 
   return (
@@ -559,6 +697,17 @@ function ListaDeItens({
                       {d}
                     </span>
                   ))}
+                  {u.maldicao?.estado === 'pendente' && (
+                    <>
+                      <Tag tone="red">Maldição pendente</Tag>
+                      <AcoesDaMaldicao
+                        uso={u}
+                        mestre={mestre}
+                        ocupado={enviando}
+                        enviar={(cmd, falha) => void mandar(cmd, falha)}
+                      />
+                    </>
+                  )}
                   <div className="row" style={{ gap: 'var(--s2)' }}>
                     {mestre && u.estado === 'pendente' && (
                       <Button

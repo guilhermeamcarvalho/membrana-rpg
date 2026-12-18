@@ -9,6 +9,7 @@
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import {
   PERICIAS_OP2,
+  visaoTermicaAtiva,
   type ComandoDaMesa,
   type Papel,
   type PassosDaAjuda,
@@ -260,6 +261,12 @@ function TestesDoPersonagem({
               </div>
 
               <ChipsDeGastos ficha={ficha} armados={armados} aoMudar={setArmados} />
+
+              {visaoTermicaAtiva(ficha.itens) && (
+                <p className="small muted" role="status">
+                  Visão térmica ativa: penalidades por escuridão e fumaça são ignoradas.
+                </p>
+              )}
 
               {compacto ? (
                 <div className="col dados-compacto">

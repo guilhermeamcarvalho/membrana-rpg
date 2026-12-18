@@ -2,6 +2,7 @@
 // com o porquê ("A esquiva de Bia venceu (9 contra 6).") e o que houve com o dano.
 import {
   DT_DO_SONIFERO,
+  DT_DO_TASER,
   nomeDaPericia,
   periciaDaReacao,
   type RolagemDoAtaque,
@@ -75,6 +76,22 @@ export function textoDoSonifero(
     : `${alvo} falhou no Vigor${total}: dorme até o fim da cena (Inconsciente).`;
 }
 
+/** O choque do Taser (Cap. 3, issue 241): o Vigor DT 10 que falta, ou o que houve com ele. */
+export function textoDoTaser(
+  alvo: string,
+  resistencia: { passou: boolean; falhaCritica?: boolean; total: number | null } | undefined,
+): string {
+  if (!resistencia) {
+    return `O choque não fere: ${alvo} faz Vigor DT ${String(DT_DO_TASER)}. Falhando, fica Paralisado por 1 rodada e Caído (falha crítica: desmaia até o fim da cena).`;
+  }
+  const total = resistencia.total === null ? '' : ` (${String(resistencia.total)})`;
+  if (resistencia.passou) return `${alvo} passou no Vigor${total}: sem efeito.`;
+  if (resistencia.falhaCritica) {
+    return `${alvo} teve falha crítica no Vigor${total}: fica Caído e Inconsciente até o fim da cena.`;
+  }
+  return `${alvo} falhou no Vigor${total}: fica Paralisado por 1 rodada e Caído.`;
+}
+
 /** Quem venceu e por quê, em uma frase. */
 export function desfechoDoAtaque(u: UltimoAtaque): DesfechoDoAtaque {
   // Revide vencedor: quem atacou é quem sofre.
@@ -110,6 +127,13 @@ export function desfechoDoAtaque(u: UltimoAtaque): DesfechoDoAtaque {
       tom: 'acerto',
       titulo: 'Acertou · Sonífero',
       texto: textoDoSonifero(u.alvoNome, u.sonifero.resistencia),
+    };
+  }
+  if (u.acertou && u.taser) {
+    return {
+      tom: 'acerto',
+      titulo: 'Acertou · Taser',
+      texto: textoDoTaser(u.alvoNome, u.taser.resistencia),
     };
   }
   if (u.acertou) {

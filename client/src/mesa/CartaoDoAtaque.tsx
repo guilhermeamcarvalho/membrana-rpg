@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import {
   DT_DO_SONIFERO,
+  DT_DO_TASER,
   type ComandoDaMesa,
   type DadosInformados,
   type EstadoDoCombate,
@@ -20,6 +21,7 @@ import {
   estadoDoDano,
   ladosDoAtaque,
   textoDoSonifero,
+  textoDoTaser,
   type LadoDoCartao,
 } from './resultadoDoAtaque.ts';
 import { textoDoCalculo } from './textosDoAtaque.ts';
@@ -239,11 +241,15 @@ function VigorDoSonifero({
 /** O modal de rolagem do Vigor, pela ficha ou pelo Escudo. */
 function ModalDoVigor({
   participante,
+  dt = DT_DO_SONIFERO,
+  explicacao,
   enviando,
   aoEnviar,
   aoCancelar,
 }: {
   participante: ParticipanteDoCombate;
+  dt?: number;
+  explicacao?: string;
   enviando: boolean;
   aoEnviar: (dados: DadosInformados) => void;
   aoCancelar: () => void;
@@ -254,7 +260,7 @@ function ModalDoVigor({
     return (
       <Modal
         open
-        title={`${participante.nome} · Vigor DT ${String(DT_DO_SONIFERO)}`}
+        title={`${participante.nome} · Vigor DT ${String(dt)}`}
         onClose={aoCancelar}
         footer={
           <Button variant="primary" onClick={aoCancelar}>
@@ -274,13 +280,106 @@ function ModalDoVigor({
       fonte={fonte}
       periciaId="vigor"
       gastos={{}}
-      explicacao={textoDoSonifero(participante.nome, undefined)}
+      explicacao={explicacao ?? textoDoSonifero(participante.nome, undefined)}
       enviando={enviando}
       aoEnviar={(dados) => {
         aoEnviar(dados);
       }}
       aoCancelar={aoCancelar}
     />
+  );
+}
+
+/** O choque do Taser acertou (Cap. 3, issue 241): Vigor DT 10. */
+function VigorDoTaser({
+  ultimo,
+  combate,
+  mestre,
+  meuId,
+  meuPersonagemId,
+  enviar,
+}: CartaoDoAtaqueProps & { ultimo: UltimoAtaque }) {
+  const avisos = useToast();
+  const [rolando, setRolando] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const alvo = combate.participantes.find((p) => p.id === ultimo.alvoId);
+  if (!alvo || !ultimo.taser || ultimo.taser.resistencia) return null;
+  const meu = ehMeu(alvo, meuId, meuPersonagemId);
+  const podeRolar = meu || (mestre && alvo.tipo !== 'jogador');
+
+  async function mandar(
+    extra: { dados: DadosInformados } | { passou: boolean; falhaCritica?: boolean },
+  ) {
+    setEnviando(true);
+    const r = await enviar({ type: 'combat.taserResist', ataqueId: ultimo.ataqueId, ...extra });
+    setEnviando(false);
+    if (!r.ok) {
+      avisos.show({ type: 'err', title: 'Não deu para mandar o Vigor', text: r.motivo });
+      return;
+    }
+    setRolando(false);
+  }
+
+  return (
+    <div className="row cartao-ataque-acoes">
+      {podeRolar && (
+        <Button
+          size="sm"
+          variant={meu ? 'primary' : 'secondary'}
+          onClick={() => {
+            setRolando(true);
+          }}
+        >
+          Rolar Vigor
+        </Button>
+      )}
+      {mestre && (
+        <>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={enviando}
+            title="Rolado na mão: passou"
+            onClick={() => void mandar({ passou: true })}
+          >
+            Passou
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={enviando}
+            title="Rolado na mão: falhou"
+            onClick={() => void mandar({ passou: false })}
+          >
+            Falhou
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={enviando}
+            title="Rolado na mão: falha crítica (inconsciente)"
+            onClick={() => void mandar({ passou: false, falhaCritica: true })}
+          >
+            Falha crítica
+          </Button>
+        </>
+      )}
+      {!podeRolar && !mestre && (
+        <span className="small muted">Esperando o Vigor de {alvo.nome}…</span>
+      )}
+      {rolando && (
+        <ModalDoVigor
+          participante={alvo}
+          dt={DT_DO_TASER}
+          explicacao={textoDoTaser(alvo.nome, undefined)}
+          enviando={enviando}
+          aoEnviar={(dados) => void mandar({ dados })}
+          aoCancelar={() => {
+            setRolando(false);
+          }}
+        />
+      )}
+    </div>
   );
 }
 
@@ -336,6 +435,7 @@ function ResultadoDoAtaque(props: CartaoDoAtaqueProps & { ultimo: UltimoAtaque }
         )}
         {dano && <span className="small">{dano}</span>}
         {ultimo.sonifero && <VigorDoSonifero {...props} />}
+        {ultimo.taser && <VigorDoTaser {...props} />}
       </div>
     </section>
   );

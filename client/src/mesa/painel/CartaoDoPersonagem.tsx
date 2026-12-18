@@ -9,6 +9,7 @@ import {
   nomeDoAtributo,
   recursoDoPerfil,
   temImpeto,
+  visaoTermicaAtiva,
   type CampanhaDetalhe,
   type ComandoDaMesa,
   type FichaOp2,
@@ -40,6 +41,7 @@ import {
   Modal,
   ModalDadosFisicos,
   Skeleton,
+  Tag,
   useCarga,
   useToast,
   type ModoDeDados,
@@ -372,6 +374,10 @@ export function CartaoDoPersonagem({
           })()}
 
         <hr className="hr" />
+
+        {visaoTermicaAtiva(ficha.itens) && (
+          <Tag tone="blue">Visão térmica · ignora escuridão e fumaça</Tag>
+        )}
 
         <span className="lab">Testes rápidos</span>
         <div className="col jogador-rapidos">

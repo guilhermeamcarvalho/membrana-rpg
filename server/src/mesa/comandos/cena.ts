@@ -22,7 +22,7 @@ import {
 import { novoId } from '../../db/ids.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
 import { resolverPersonagemId } from './investigar.ts';
-import { recarregarItensNaCena } from './itens.ts';
+import { cobrarMaldicoesDeFimDeCena, recarregarItensNaCena } from './itens.ts';
 import { gastarAcaoImportante } from './turno.ts';
 
 const NOME_DA_ACAO = { recapitular: 'Recapitular', compartilhar: 'Compartilhar' } as const;
@@ -46,6 +46,7 @@ export function novaCena(ctx: Contexto): EventoDaMesaSemSeq[] {
   return [
     ...(mudou ? [{ type: 'scene.changed' as const, cena: estado.cena }] : []),
     ...recarregarItensNaCena(ctx),
+    ...cobrarMaldicoesDeFimDeCena(ctx, true),
   ];
 }
 

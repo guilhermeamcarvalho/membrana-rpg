@@ -30,6 +30,7 @@ import {
 import { novoId } from '../../db/ids.ts';
 import { automacaoLigada, passarAVez } from './condicoes.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
+import { cobrarMaldicoesDeFimDeCena } from './itens.ts';
 import { pedirSustentacao } from './rituais-ativos.ts';
 
 export function exigirMestre(ctx: Contexto) {
@@ -489,6 +490,7 @@ export const tratadoresDeCombate: Tratadores = {
     return [
       { type: 'combat.updated', combate: null },
       { type: 'combat.ended', rodada: rodadaFinal },
+      ...cobrarMaldicoesDeFimDeCena(ctx, false),
     ];
   },
 

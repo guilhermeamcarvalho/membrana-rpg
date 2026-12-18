@@ -962,6 +962,13 @@ const combatSoniferoResist = comando('combat.soniferoResist', {
   dados: esquemaDadosInformados.optional(),
   passou: z.boolean().optional(),
 });
+/** O Vigor DT 10 de quem o Taser acertou (Cap. 3, issue 241). */
+const combatTaserResist = comando('combat.taserResist', {
+  ataqueId: id,
+  dados: esquemaDadosInformados.optional(),
+  passou: z.boolean().optional(),
+  falhaCritica: z.boolean().optional(),
+});
 /** O mestre aplica um dano de fim de rodada sugerido (#237, modo assistido). */
 const combatOngoingApply = comando('combat.ongoingApply', { id });
 /** O mestre dispensa os danos de fim de rodada sugeridos (#237); com `id`, só aquele. */
@@ -1017,6 +1024,10 @@ const itemUse = comando('item.use', {
   acaoIndex: z.int().min(0).max(10),
   /** Cura num aliado: o personagem dele. Sem o campo, quem usa. */
   alvoId: id.optional(),
+  /** Efeito tático em um participante do combate no palco (issue 241). */
+  alvoParticipanteId: id.optional(),
+  /** Ponto de arremesso no mapa para efeito em área (granadas, issue 241). */
+  ponto: esquemaPonto.optional(),
   /** Faz o teste que melhora a cura (Medicina DT 7). */
   comMelhoria: z.boolean().optional(),
 });
@@ -1030,6 +1041,11 @@ const itemRecharge = comando('item.recharge', {
 const itemApplyUse = comando('item.applyUse', { usoId: id });
 /** Desfaz um uso: devolve a carga e, se a cura entrou, tira de novo. */
 const itemUndoUse = comando('item.undoUse', { usoId: id });
+/** Resolve uma maldição pendente ao usar ou no fim da cena (issue 241). */
+const itemResolveCurse = comando('item.resolveCurse', {
+  usoId: id,
+  acao: z.enum(['testar', 'aplicar', 'dispensar']),
+});
 
 export const esquemaComando = z.discriminatedUnion(
   'type',
@@ -1127,6 +1143,7 @@ export const esquemaComando = z.discriminatedUnion(
     combatAttackApply,
     combatAttackCancel,
     combatSoniferoResist,
+    combatTaserResist,
     combatOngoingApply,
     combatOngoingDismiss,
     ritualCast,
@@ -1149,6 +1166,7 @@ export const esquemaComando = z.discriminatedUnion(
     itemRecharge,
     itemApplyUse,
     itemUndoUse,
+    itemResolveCurse,
   ],
   { error: 'Comando desconhecido.' },
 );
@@ -1265,6 +1283,8 @@ export interface TokenNaMesa {
   personagemId: string | null;
   /** O dono do personagem, que pode mover o token. Nulo nos NPCs. */
   donoId: string | null;
+  /** Raio da luz acesa em quadrados (Lanterna, Isqueiro, Celular, issue 241). */
+  luzQuadrados?: number;
 }
 
 export interface PropNaMesa {
@@ -1298,6 +1318,10 @@ export interface MoldeNaMesa {
   autorId: string;
   molde: MoldeDeArea;
   nome?: string;
+  /** Zona visual temporária de fumaça no palco (issue 241). */
+  tipo?: 'fumaca';
+  /** No fim desta rodada do combate, a zona temporária sai sozinha. */
+  ateRodada?: number;
 }
 
 export interface AreaDeNevoa {
@@ -1590,6 +1614,8 @@ export interface AlvoDaArea {
   dano?: number;
   /** Já entrou no PV: o ajuste, para desfazer (nulo quando o dano era 0). */
   aplicado?: { ajusteId: string | null };
+  /** Rodadas sorteadas da condição aplicada ao falhar (ex.: Spray de pimenta, issue 241). */
+  rodadasCondicao?: number;
 }
 
 /** Um efeito em área em andamento no combate (issue 238): um por vez, até o mestre encerrar. */
@@ -1609,6 +1635,8 @@ export interface EfeitoEmArea {
   alvos: AlvoDaArea[];
   /** A condição de quem falha na resistência (o ritual: Eletrocussão deixa Exposto). */
   condicaoNaFalha?: string;
+  /** Duração da condição em falhas (ex.: "d4 rodadas", issue 241). */
+  duracaoCondicao?: string;
   /** O que o app não faz sozinho e a mesa precisa saber (o toque da Decadência). */
   aviso?: string;
   /** Dano de ritual: quem é Inabalável (Intuitivo 3, Cap. 5) sofre 2 a menos. */
@@ -1760,6 +1788,11 @@ export interface UltimoAtaque extends ResolucaoNoCombate {
    * teste; falhou, dorme (Inconsciente) até o fim da cena; passou, fica Exposto por 1 rodada.
    */
   sonifero?: { resistencia?: { passou: boolean; total: number | null } };
+  /**
+   * O choque do Taser acertou (Cap. 3, issue 241): Vigor DT 10; falhando, Paralisado 1 rodada +
+   * Caído (falha crítica: Caído + Inconsciente até o fim da cena).
+   */
+  taser?: { resistencia?: { passou: boolean; falhaCritica?: boolean; total: number | null } };
 }
 
 /** Uma iniciativa rolada: online (o servidor rolou os dois dados) ou informada (dados físicos). */
@@ -1822,6 +1855,17 @@ export const FOLGA_DO_MOVIMENTO = 0.5;
 /** Quantos usos de itens a mesa lembra (para aplicar e desfazer). */
 export const USOS_DE_ITENS_GUARDADOS = 20;
 
+/** Maldição pendente vinculada ao uso ou fim de cena de um item amaldiçoado (issue 241). */
+export interface MaldicaoPendenteDoUso {
+  gatilho: 'ao-usar' | 'fim-da-cena';
+  descricao: string;
+  periciaId?: PericiaOp2;
+  dt?: number;
+  danoPd?: number;
+  estado: 'pendente' | 'resistiu' | 'aplicada' | 'dispensada';
+  totalTeste?: number;
+}
+
 /**
  * Um uso de item pela mesa (issue 240): quem usou o quê, em quem, o que rolou e em que pé está.
  * `pendente` espera o mestre aplicar (assistido); `aplicado` já entrou na ficha; `anunciado` só
@@ -1855,6 +1899,8 @@ export interface UsoDeItem {
   registroId?: string;
   /** Cura fora do combate: como a ficha do alvo estava, para desfazer. */
   antes?: { pv: number; pd: number; condicoes: string[] };
+  /** Gatilho interativo de maldição ligado a este uso ou fim de cena (issue 241). */
+  maldicao?: MaldicaoPendenteDoUso;
 }
 
 /** O estado completo de uma mesa, como o servidor guarda. O mestre recebe tudo. */
@@ -1907,6 +1953,8 @@ export interface EstadoDaMesa {
    * já saiu de graça neste caso. Ausente em mesas antigas.
    */
   poisExaminados?: string[];
+  /** Itens amaldiçoados (`fim-da-cena`) que já feriram ou foram cobrados na cena atual (issue 241). */
+  itensQueFeriramNaCena?: string[];
 }
 
 /** As ações de investigação que valem uma vez por cena com sucesso (livro v1.2, p. 25). */

@@ -44,6 +44,8 @@ import {
   TURNO_NOVO,
   comCondicao,
   DT_DO_SONIFERO,
+  DT_DO_TASER,
+  duracaoPadrao,
   extrasDaArma,
   acertoAutomatico,
   alcanceDoAtaque,
@@ -96,7 +98,7 @@ import {
   tirarSurpreendido,
 } from './condicoes.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
-import { exigirCargaDaArma, gastarCargaDaArma } from './itens.ts';
+import { exigirCargaDaArma, gastarCargaDaArma, registrarDanoDeItemNaCena } from './itens.ts';
 import { gastarAcaoDoTeste } from './turno.ts';
 
 export const ehMestre = (ctx: Contexto) => podeConduzirMesa(ctx.quem, ctx.campanha);
@@ -561,9 +563,14 @@ function resolver(
   });
   // A execução: acertar quem morria, com golpe corpo a corpo ou à queima-roupa, mata na hora.
   const execucao =
-    (ataque.execucao ?? false) && !ataque.arma.sonifero && r.acertou && r.sofre === 'alvo';
-  // O dardo Sonífero que acerta não fere: o alvo faz o Vigor (combat.soniferoResist).
+    (ataque.execucao ?? false) &&
+    !ataque.arma.sonifero &&
+    !ataque.arma.taser &&
+    r.acertou &&
+    r.sofre === 'alvo';
+  // O dardo Sonífero ou Taser que acerta não fere: o alvo faz o Vigor (combat.soniferoResist / combat.taserResist).
   const sonifero = (ataque.arma.sonifero ?? false) && r.acertou && r.sofre === 'alvo';
+  const taser = (ataque.arma.taser ?? false) && r.acertou && r.sofre === 'alvo';
   // O dano não letal é o do golpe de quem ataca: o revide do alvo fere normalmente.
   const naoLetal = (ataque.naoLetal ?? false) && r.sofre === 'alvo';
   const sofreId = r.sofre === 'alvo' ? alvo.id : r.sofre === 'atacante' ? atacante.id : null;
@@ -571,6 +578,7 @@ function resolver(
   const sangra =
     (r.sofre === 'alvo' &&
       !sonifero &&
+      !taser &&
       ataque.sangraNoCritico === true &&
       a.rolagem.veredito === 'critico') ||
     (r.sofre === 'atacante' &&
@@ -607,6 +615,7 @@ function resolver(
     ...resolucao,
     sofreNome,
     ...(sonifero && { sonifero: {} }),
+    ...(taser && { taser: {} }),
   } satisfies Omit<UltimoAtaque, 'estado' | 'valorAplicado'>;
   const ultimo: UltimoAtaque =
     temDano && automatico
@@ -633,6 +642,9 @@ function resolver(
     });
     aplicado = feito.aplicado;
     depois.push(...feito.eventos);
+    if (aplicado && sofreId === alvo.id) {
+      registrarDanoDeItemNaCena(ctx, atacante.personagemId, ataque.arma.itemId);
+    }
     // Sem PV no combate (ou já em 0), o automático não aplica: o cartão diz.
     if (!aplicado) {
       ctx.estado.combate = {
@@ -964,6 +976,9 @@ export const tratadoresDeAtaque: Tratadores = {
       return [{ type: 'combat.updated', combate: ctx.estado.combate }];
     }
     const atacante = participante(combate, ataque.atacanteId);
+    if ((valor > 0 || execucao) && sofreId === ataque.alvoId) {
+      registrarDanoDeItemNaCena(ctx, atacante.personagemId, ataque.arma.itemId);
+    }
     // Aqui a recusa vai para o mestre (sem PV no combate, já em 0): melhor do que sumir.
     return aplicarNaVida(
       ctx,
@@ -1055,6 +1070,73 @@ export const tratadoresDeAtaque: Tratadores = {
           )
         : atual.participantes,
       ultimoAtaque: { ...ultimo, sonifero: { resistencia } },
+    };
+    return [...eventos, { type: 'combat.updated', combate: ctx.estado.combate }];
+  },
+
+  'combat.taserResist'(ctx, cmd) {
+    const combate = exigirCombateAtivo(ctx);
+    const ultimo = combate.ultimoAtaque;
+    if (!ultimo || ultimo.ataqueId !== cmd.ataqueId || !ultimo.taser) {
+      throw new Recusa('Esse choque não pede mais o Vigor.');
+    }
+    if (ultimo.taser.resistencia) throw new Recusa(`${ultimo.alvoNome} já fez o Vigor.`);
+    const alvo = comVidaDaFicha(ctx, participante(combate, ultimo.alvoId));
+    if (!controla(ctx, alvo)) throw new Recusa(`Quem rola é quem joga com ${alvo.nome}.`);
+
+    const eventos: EventoDaMesaSemSeq[] = [];
+    let resistencia: { passou: boolean; falhaCritica?: boolean; total: number | null };
+    if (cmd.dados) {
+      const dados = conferirDados(ctx, alvo, 'vigor', {}, cmd.dados);
+      const teste = rolar(ctx, alvo, 'vigor', DT_DO_TASER, {}, dados);
+      eventos.push(...teste.eventos);
+      const v = teste.rolagem.veredito;
+      resistencia = {
+        passou: v === 'sucesso' || v === 'critico',
+        ...(v === 'falhaCritica' && { falhaCritica: true }),
+        total: teste.rolagem.total,
+      };
+    } else {
+      if (cmd.passou === undefined || !ehMestre(ctx)) {
+        throw new Recusa(`Role o Vigor de ${alvo.nome} antes de mandar.`);
+      }
+      const falhaCritica = !cmd.passou && cmd.falhaCritica === true;
+      resistencia = {
+        passou: cmd.passou,
+        ...(falhaCritica && { falhaCritica: true }),
+        total: null,
+      };
+    }
+
+    const atual = ctx.estado.combate ?? combate;
+    ctx.estado.combate = {
+      ...atual,
+      participantes:
+        automacaoLigada(atual) && !resistencia.passou
+          ? atual.participantes.map((p) => {
+              if (p.id !== alvo.id) return p;
+              if (resistencia.falhaCritica) {
+                return comCondicao(
+                  comCondicao(p, 'caido', atual.rodada, { tipo: 'manual' }),
+                  'inconsciente',
+                  atual.rodada,
+                  { tipo: 'manual' },
+                );
+              }
+              return comCondicao(
+                comCondicao(
+                  p,
+                  'paralisado',
+                  atual.rodada,
+                  duracaoPadrao('paralisado', atual.rodada),
+                ),
+                'caido',
+                atual.rodada,
+                { tipo: 'manual' },
+              );
+            })
+          : atual.participantes,
+      ultimoAtaque: { ...ultimo, taser: { resistencia } },
     };
     return [...eventos, { type: 'combat.updated', combate: ctx.estado.combate }];
   },

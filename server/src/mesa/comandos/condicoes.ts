@@ -171,6 +171,16 @@ function fimDaRodada(ctx: Contexto, rodada: number): EventoDaMesaSemSeq[] {
   return eventos;
 }
 
+/** Zonas temporárias no mapa (Granada de fumaça, issue 241) expiram ao fim da rodada marcada. */
+function expirarMoldes(ctx: Contexto, rodada: number): EventoDaMesaSemSeq[] {
+  const moldes = ctx.estado.moldes ?? [];
+  if (moldes.length === 0) return [];
+  const restantes = moldes.filter((m) => m.ateRodada === undefined || m.ateRodada > rodada);
+  if (restantes.length === moldes.length) return [];
+  ctx.estado.moldes = restantes;
+  return [{ type: 'template.changed', moldes: restantes }];
+}
+
 /** O dano de fim de rodada no PV; sem PV no combate (ou já morto), não entra. */
 function aplicarDanoContinuo(ctx: Contexto, d: DanoDeFimDeRodada): EventoDaMesaSemSeq[] {
   const origem = d.condicao === 'sangrando' ? 'Sangrando' : 'Em chamas';
@@ -216,6 +226,7 @@ export function passarAVez(ctx: Contexto, atual: EstadoDoCombate): EventoDaMesaS
     eventos.push({ type: 'combat.roundChanged', rodada: combate.rodada });
     eventos.push(...fimDaRodada(ctx, atual.rodada));
     eventos.push(...fimDaRodadaDosRituais(ctx, atual.rodada));
+    eventos.push(...expirarMoldes(ctx, atual.rodada));
   }
   eventos.push(...inicioDaVez(ctx));
   return eventos;
