@@ -198,6 +198,55 @@ function paraApi(
   };
 }
 
+const LIMITE_ROTULO_PASSAGEM = 60;
+
+function truncarParte(texto: string, max: number): string {
+  const limpo = texto.trim();
+  if (limpo.length <= max) return limpo;
+  if (max <= 1) return limpo.slice(0, Math.max(0, max));
+  return `${limpo.slice(0, max - 1).trimEnd()}…`;
+}
+
+/**
+ * Gera nome padrão `Origem → Destino` respeitando o limite de 60 caracteres e evitando colisões
+ * case-insensitive com passagens já existentes na mesma cena de origem.
+ */
+function rotuloAutomaticoDaPassagem(
+  origemNome: string,
+  destinoNome: string,
+  existentes: ReadonlySet<string>,
+): string {
+  const origem = origemNome.trim() || 'Origem';
+  const destino = destinoNome.trim() || 'Destino';
+  const separador = ' → ';
+
+  const montar = (sufixo: string): string => {
+    const teto = LIMITE_ROTULO_PASSAGEM - separador.length - sufixo.length;
+    const metade = Math.floor(teto / 2);
+    let o = origem;
+    let d = destino;
+    if (o.length + d.length > teto) {
+      if (o.length <= metade) {
+        d = truncarParte(d, teto - o.length);
+      } else if (d.length <= metade) {
+        o = truncarParte(o, teto - d.length);
+      } else {
+        o = truncarParte(o, metade);
+        d = truncarParte(d, teto - o.length);
+      }
+    }
+    return `${o}${separador}${d}${sufixo}`;
+  };
+
+  let n = 1;
+  let candidato = montar('');
+  while (existentes.has(candidato.toLowerCase())) {
+    n += 1;
+    candidato = montar(` (${String(n)})`);
+  }
+  return candidato;
+}
+
 function conexaoDePassagem(origemMapaId: string, p: PassagemNaMesa): ConexaoDeCena {
   return {
     id: p.id,
@@ -608,9 +657,31 @@ export function rotasDeMapas(app: FastifyInstance) {
         return conexaoDePassagem(de.id, passagem);
       };
 
-      const passagens: ConexaoDeCena[] = [criarUma(origem, destino, corpo.rotulo ?? destino.nome)];
+      const rotulosExistentesEm = (alvoMapaId: string): Set<string> => {
+        const mesa = app.mesas.existente(campanhaId);
+        const lista =
+          mesa?.estado.mapa?.id === alvoMapaId
+            ? mesa.estado.passagens.map((p) => p.rotulo)
+            : app.db
+                .select({ rotulo: mapPortals.rotulo })
+                .from(mapPortals)
+                .where(eq(mapPortals.mapId, alvoMapaId))
+                .all()
+                .map((p) => p.rotulo);
+        return new Set(lista.map((r) => r.trim().toLowerCase()));
+      };
+
+      const rotuloIda =
+        corpo.rotulo ??
+        rotuloAutomaticoDaPassagem(origem.nome, destino.nome, rotulosExistentesEm(origem.id));
+      const passagens: ConexaoDeCena[] = [criarUma(origem, destino, rotuloIda)];
       if (corpo.bidirecional) {
-        passagens.push(criarUma(destino, origem, origem.nome));
+        const rotuloVolta = rotuloAutomaticoDaPassagem(
+          destino.nome,
+          origem.nome,
+          rotulosExistentesEm(destino.id),
+        );
+        passagens.push(criarUma(destino, origem, rotuloVolta));
       }
       return reply.status(201).send({ passagens });
     },
