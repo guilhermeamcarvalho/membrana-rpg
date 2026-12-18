@@ -2,7 +2,7 @@
 // diferentes, passando por Investigar, Examinar, Destrancar e Arrombar no mesmo ponto de interesse.
 // O sorteio é controlado (dados viciados do servidor de teste) e a senha é lida na tela do mestre:
 // nada depende de sorte. No fim, confere que nenhum segredo do mestre chegou ao jogador.
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   ajustarFicha,
   cadastrarPelaTela,
@@ -25,6 +25,15 @@ const SEGREDO_DO_MESTRE = 'SEGREDO_POI_INVESTIGACAO_MESTRE';
 /** Os palpites na tranca, como cada tela mostra ("1. 4 toc 1 tic"). */
 const palpites = (cartao: Locator) =>
   cartao.getByRole('list', { name: 'Palpites na tranca' }).getByRole('listitem');
+
+/** Fecha o cartão do resultado no canto e dispensa o véu da revelação se ele já tiver aberto. */
+async function fecharResultado(page: Page) {
+  const veu = page.locator('.revelacao-veu');
+  if (await veu.isVisible().catch(() => false)) {
+    await veu.click();
+  }
+  await page.getByRole('button', { name: 'Fechar resultado' }).click();
+}
 
 test('jornada de investigação e tranca: mestre e jogador, sem sorte e sem vazar segredos', async ({
   browser,
@@ -154,7 +163,7 @@ test('jornada de investigação e tranca: mestre e jogador, sem sorte e sem vaza
       { valor: 2, faces: 4 },
     ]);
     await cartao.getByRole('button', { name: /^Investigar/ }).click();
-    await page.getByRole('button', { name: 'Fechar resultado' }).click();
+    await fecharResultado(page);
     await expect(cartao.getByText(INFO_PESQUISA_6)).toHaveCount(0);
     await expect
       .poll(async () => (await recursosDaFicha(page.request, personagemId)).pd)
@@ -187,7 +196,7 @@ test('jornada de investigação e tranca: mestre e jogador, sem sorte e sem vaza
     await cartao.getByRole('button', { name: /^Investigar/ }).click();
     await expect(descobertasPercepcao.getByText(INFO_PERCEPCAO_10)).toBeVisible();
     await expect(cartao.getByText(/Nada mais a descobrir com esta perícia/)).toBeVisible();
-    await page.getByRole('button', { name: 'Fechar resultado' }).click();
+    await fecharResultado(page);
     await expect
       .poll(async () => (await recursosDaFicha(page.request, personagemId)).pd)
       .toBe(antesDeInvestigar.pd);
@@ -203,7 +212,7 @@ test('jornada de investigação e tranca: mestre e jogador, sem sorte e sem vaza
     await expect
       .poll(async () => (await recursosDaFicha(page.request, personagemId)).pd)
       .toBe(antesDeInvestigar.pd);
-    await page.getByRole('button', { name: 'Fechar resultado' }).click();
+    await fecharResultado(page);
 
     // 7. Destrancar com um palpite errado em cada número (a senha vem da tela do mestre).
     const errado = senha.map((n) => (n === 4 ? 1 : 4));
@@ -247,7 +256,7 @@ test('jornada de investigação e tranca: mestre e jogador, sem sorte e sem vaza
     await arrombar.click();
     await expect(cartao.getByText('Força acumulada: 4. Cada sucesso soma o RA.')).toBeVisible();
     await expect(cartaoMestre.getByText('Arrombar: 4/6 PA')).toBeVisible();
-    await page.getByRole('button', { name: 'Fechar resultado' }).click();
+    await fecharResultado(page);
     await viciarDados(apiMestre, [
       { valor: 4, faces: 8 },
       { valor: 4, faces: 8 },

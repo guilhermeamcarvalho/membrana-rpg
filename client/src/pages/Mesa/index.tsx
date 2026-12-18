@@ -1904,7 +1904,9 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               nomesDePersonagens={nomesDePersonagens}
               enviar={enviar}
               aoFechar={() => {
-                setSeqResultadoFechado(mesa.ultimoTeste?.seq ?? 0);
+                const seq = mesa.ultimoTeste?.seq ?? 0;
+                setSeqResultadoFechado(seq);
+                setSeqRevelacaoFechada((atual) => Math.max(atual, seq));
               }}
             />
           )}
