@@ -33,6 +33,7 @@ const NOMES = [
   'tok-sombra',
   'tok-fresta',
   'tok-hover',
+  'tok-contraste',
   'tok-laranja-fundo',
   'tok-laranja-anel',
   'tok-amarelo-fundo',

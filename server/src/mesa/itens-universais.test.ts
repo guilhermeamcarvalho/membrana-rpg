@@ -149,7 +149,7 @@ describe('item.share (issue 242)', () => {
 });
 
 describe('item.transfer (issue 242)', () => {
-  it('move item atomicamente, preserva cargas/descrição, limpa equipado/ligado e sincroniza luz', () => {
+  it('move item atomicamente, preserva cargas/descrição, chega nas mãos de quem recebe e sincroniza luz', () => {
     const { db, mesa, bia, caio, davi, eva, ficha, mudar, caso, ana } = montar();
     const lanternaAcesa = alternarLigado(pronto('Lanterna', 'lanterna', { equipado: true }), 0);
     const lenteLigada = pronto('Lente da verdade (Amaldiçoado · Conhecimento)', 'lente', {
@@ -204,10 +204,11 @@ describe('item.transfer (issue 242)', () => {
     expect(ficha(davi).itens.some((i) => i.id === 'lanterna')).toBe(false);
     const recebida = ficha(eva).itens.find((i) => i.id === 'lanterna');
     expect(recebida).toBeDefined();
-    expect(recebida?.equipado).toBeUndefined();
+    // Quem recebe segura o item (Cap. 3): a Eva tem as mãos livres.
+    expect(recebida?.equipado).toBe(true);
     expect(recebida?.acoes?.[0]).toMatchObject({ tipo: 'alternar', ligado: true });
 
-    // Luz sai do Davi e acompanha a Eva (lanterna segue acesa).
+    // Luz sai do Davi e acompanha a Eva (lanterna segue acesa, agora na mão dela).
     expect(res.depois.tokens.find((t) => t.personagemId === davi)?.luzQuadrados).toBeUndefined();
     expect(res.depois.tokens.find((t) => t.personagemId === eva)?.luzQuadrados).toBe(6);
 
@@ -240,6 +241,17 @@ describe('item.transfer (issue 242)', () => {
     expect(ficha(eva).itens.find((i) => i.id === 'lente')?.ligado).toBeUndefined();
     ok(mesa.aplicar(bia, { type: 'item.transfer', itemId: 'spray', destinoPersonagemId: eva }));
     expect(ficha(eva).itens.find((i) => i.id === 'spray')?.cargas?.atual).toBe(1);
+    // A lente ocupou a segunda mão; o spray (que se usa da mochila) não vai para a mão.
+    expect(ficha(eva).itens.find((i) => i.id === 'lente')?.equipado).toBe(true);
+    expect(ficha(eva).itens.find((i) => i.id === 'spray')?.equipado).toBeUndefined();
+  });
+
+  it('com as mãos cheias, o item passado vai para a mochila de quem recebe', () => {
+    const { mesa, bia, davi, eva, ficha, mudar } = montar();
+    mudar(eva, { itens: [pronto('Fuzil de assalto', 'fuzil', { equipado: true })] });
+    mudar(davi, { itens: [pronto('Pistola / Revólver', 'pistola', { equipado: true })] });
+    ok(mesa.aplicar(bia, { type: 'item.transfer', itemId: 'pistola', destinoPersonagemId: eva }));
+    expect(ficha(eva).itens.find((i) => i.id === 'pistola')?.equipado).toBeUndefined();
   });
 
   it('permite transferência que deixa destinatário sobrecarregado e emite aviso', () => {
@@ -461,12 +473,12 @@ describe('item.drop e item.pickup (issue 242)', () => {
     expect(voltouA.depois.itensNoChao).toHaveLength(1);
     expect(voltouA.depois.itensNoChao?.[0]?.id).toBe(noChao.id);
 
-    // Outro jogador recolhe o item (preserva ação ligada, entra desequipado).
+    // Outro jogador recolhe o item (preserva a ação ligada e, com a mão livre, segura a lanterna).
     const pickup = ok(mesa.aplicar(caio, { type: 'item.pickup', itemChaoId: noChao.id }));
     expect(pickup.depois.itensNoChao).toEqual([]);
     const pega = ficha(eva).itens.find((i) => i.id === 'lanterna');
     expect(pega?.acoes?.[0]).toMatchObject({ tipo: 'alternar', ligado: true });
-    expect(pega?.equipado).toBeUndefined();
+    expect(pega?.equipado).toBe(true);
     expect(
       db
         .select()

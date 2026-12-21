@@ -60,11 +60,11 @@ function montar(sorteio?: Rng, itensExtras: Record<string, unknown>[] = []) {
     ...fichaDoDavi(),
     itens: [
       pronto('Spray de pimenta', 'spray'),
-      pronto('Taser', 'taser'),
+      pronto('Taser', 'taser', { equipado: true }),
       pronto('Granada de fragmentação', 'frag'),
       pronto('Granada de fumaça', 'fumaca'),
-      pronto('Lanterna', 'lanterna'),
-      pronto('Isqueiro', 'isqueiro'),
+      pronto('Lanterna', 'lanterna', { equipado: true }),
+      pronto('Isqueiro', 'isqueiro', { equipado: true }),
       ...itensExtras,
     ],
   };
@@ -514,7 +514,10 @@ describe('itens táticos de alvo único (#241)', () => {
     // 0 -> tira 1 em cada dado -> total 2 < DT 7 na falha, depois 0.99 -> passa.
     const sorteio = fila(0);
     const { db, mesa, bia, davi, ok } = montar(sorteio, [
-      pronto('Lente da verdade (Amaldiçoado · Conhecimento)', 'lente', { ligado: true }),
+      pronto('Lente da verdade (Amaldiçoado · Conhecimento)', 'lente', {
+        ligado: true,
+        equipado: true,
+      }),
     ]);
     const pdInicial = fichaDoDavi().pd;
 
@@ -562,7 +565,10 @@ describe('itens táticos de alvo único (#241)', () => {
 
   it('Faca sedenta lembra de cobrar −1 PD no fim de combate/cena sem ferir ninguém, e não cobra se feriu', () => {
     const mSemFerir = montar(undefined, [
-      pronto('Faca sedenta (Amaldiçoado · Sangue)', 'faca-sedenta', { ligado: true }),
+      pronto('Faca sedenta (Amaldiçoado · Sangue)', 'faca-sedenta', {
+        ligado: true,
+        equipado: true,
+      }),
     ]);
     const pdInicial = fichaDoDavi().pd;
 
@@ -601,7 +607,10 @@ describe('itens táticos de alvo único (#241)', () => {
 
     // Quando a Faca sedenta fere alguém na cena, combat.end e scene.reset não cobram maldição.
     const mFeriu = montar(undefined, [
-      pronto('Faca sedenta (Amaldiçoado · Sangue)', 'faca-sedenta', { ligado: true }),
+      pronto('Faca sedenta (Amaldiçoado · Sangue)', 'faca-sedenta', {
+        ligado: true,
+        equipado: true,
+      }),
     ]);
     const armas =
       mFeriu.mesa.estado.combate?.participantes.find((p) => p.id === 'p_davi')?.armas ?? [];

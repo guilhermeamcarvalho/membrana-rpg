@@ -563,7 +563,8 @@ describe('Ficha: abas Itens, Pistas, Anotações e Histórico (#54)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Editar Lanterna' }));
     const modal = await screen.findByRole('dialog', { name: 'Editar Lanterna' });
-    fireEvent.click(within(modal).getByLabelText('Equipado (vestido ou empunhado)'));
+    // A lanterna antiga, só com texto, vai na mochila: não tem a marca de mãos (Cap. 3).
+    expect(within(modal).queryByLabelText('Nas mãos agora')).toBeNull();
     fireEvent.click(within(modal).getByRole('button', { name: 'Adicionar ação' }));
     const acao = within(modal).getByRole('group', { name: 'Ação 1' });
     fireEvent.change(within(acao).getByLabelText('Tipo'), { target: { value: 'curar' } });
@@ -581,13 +582,11 @@ describe('Ficha: abas Itens, Pistas, Anotações e Histórico (#54)', () => {
     await waitFor(() => {
       expect(ultimoPut(chamadas)?.itens.find((i) => i.id === 'lanterna')).toMatchObject({
         nome: 'Lanterna',
-        equipado: true,
         cargas: { atual: 1, maxima: 1, recarga: 'consumivel' },
         acoes: [{ tipo: 'curar', recurso: 'pv', formula: 'd4', alvo: 'aliado' }],
       });
     });
     // Na lista, as etiquetas do que o item faz.
-    expect(screen.getByText('Equipado')).toBeDefined();
     expect(screen.getByText('Cargas 1/1')).toBeDefined();
   });
 

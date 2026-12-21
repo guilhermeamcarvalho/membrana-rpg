@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { ItemDaFicha } from '@membrana/shared';
+import { ITENS_PRONTOS, type ItemDaFicha } from '@membrana/shared';
 import { EdicaoDoItem } from './EdicaoDoItem.tsx';
 
 afterEach(cleanup);
@@ -13,32 +13,43 @@ const JAQUETA: ItemDaFicha = {
   passivo: { protecao: 1 },
 };
 
-function abrir(vestidosDosOutros: number, item: ItemDaFicha = JAQUETA) {
+/** `n` roupas já vestidas, para encher o limite de 4. */
+const vestidos = (n: number): ItemDaFicha[] =>
+  Array.from({ length: n }, (_, i) => ({
+    id: `roupa_${String(i)}`,
+    nome: `Roupa ${String(i)}`,
+    descricao: '',
+    espacos: 1,
+    vestido: true,
+    equipado: true,
+  }));
+
+function pronto(nome: string, id: string, extra: Partial<ItemDaFicha> = {}): ItemDaFicha {
+  const item = ITENS_PRONTOS.find((i) => i.nome === nome);
+  if (!item) throw new Error(`sem ${nome}`);
+  return { id, ...item, ...extra };
+}
+
+function abrir(outrosItens: readonly ItemDaFicha[], item: ItemDaFicha = JAQUETA) {
   const aoSalvar = vi.fn();
   render(
-    <EdicaoDoItem
-      item={item}
-      vestidosDosOutros={vestidosDosOutros}
-      aoSalvar={aoSalvar}
-      aoFechar={vi.fn()}
-    />,
+    <EdicaoDoItem item={item} outrosItens={outrosItens} aoSalvar={aoSalvar} aoFechar={vi.fn()} />,
   );
   return aoSalvar;
 }
 
 describe('edição do item: vestido (Cap. 3)', () => {
   it('a proteção já vem marcada como vestida; com 4 vestidos, não equipa a 5ª', () => {
-    const aoSalvar = abrir(4);
+    const aoSalvar = abrir(vestidos(4));
     expect(screen.getByLabelText(/^Vestido/)).toHaveProperty('checked', true);
-    fireEvent.click(screen.getByLabelText('Equipado (vestido ou empunhado)'));
+    fireEvent.click(screen.getByLabelText('Vestindo agora'));
     fireEvent.click(screen.getByRole('button', { name: 'Salvar item' }));
-    expect(screen.getByRole('alert').textContent).toBe(
-      'Você já veste 4 itens: tire um antes de vestir este.',
-    );
+    expect(screen.getByRole('alert').textContent).toBe('Você já veste 4 itens: tire um antes.');
     expect(aoSalvar).not.toHaveBeenCalled();
 
-    // Desmarcado como vestido (empunhado), entra.
+    // Desmarcado como vestido, vira de empunhar: com as mãos livres, entra.
     fireEvent.click(screen.getByLabelText(/^Vestido/));
+    expect(screen.getByLabelText('Nas mãos agora')).toHaveProperty('checked', true);
     fireEvent.click(screen.getByRole('button', { name: 'Salvar item' }));
     expect(aoSalvar).toHaveBeenCalledWith(
       expect.objectContaining({ equipado: true, vestido: false }),
@@ -46,10 +57,28 @@ describe('edição do item: vestido (Cap. 3)', () => {
   });
 
   it('com 3 vestidos, a 4ª entra e a marca vai salva', () => {
-    const aoSalvar = abrir(3);
-    fireEvent.click(screen.getByLabelText('Equipado (vestido ou empunhado)'));
+    const aoSalvar = abrir(vestidos(3));
+    fireEvent.click(screen.getByLabelText('Vestindo agora'));
     fireEvent.click(screen.getByRole('button', { name: 'Salvar item' }));
     expect(aoSalvar).toHaveBeenCalledWith(expect.objectContaining({ equipado: true }));
+  });
+});
+
+describe('edição do item: mãos (Cap. 3)', () => {
+  it('a arma de duas mãos não entra com a pistola na mão; o que vai na mochila não tem a marca', () => {
+    const pistola = pronto('Pistola / Revólver', 'pistola', { equipado: true });
+    const aoSalvar = abrir([pistola], pronto('Fuzil de assalto', 'fuzil'));
+    fireEvent.click(screen.getByLabelText('Nas mãos agora'));
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar item' }));
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Mãos ocupadas: guarde Pistola / Revólver antes.',
+    );
+    expect(aoSalvar).not.toHaveBeenCalled();
+
+    cleanup();
+    abrir([], pronto('Kit de primeiros socorros', 'kit'));
+    expect(screen.queryByLabelText('Nas mãos agora')).toBeNull();
+    expect(screen.queryByLabelText('Vestindo agora')).toBeNull();
   });
 });
 
@@ -62,7 +91,7 @@ describe('edição do item: kit de componentes (Cap. 6)', () => {
   };
 
   it('o kit antigo ganha o elemento; voltar a "não é kit" tira a marca', () => {
-    const aoSalvar = abrir(0, KIT);
+    const aoSalvar = abrir([], KIT);
     const kit = screen.getByLabelText('Kit de componentes');
     fireEvent.change(kit, { target: { value: 'sangue' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar item' }));
@@ -113,7 +142,7 @@ describe('edição do item: item amaldiçoado (Cap. 6)', () => {
   });
 
   it('item sem maldição não mostra a ligação', () => {
-    abrir(0);
+    abrir([]);
     expect(screen.queryByLabelText(/^Ligado/)).toBeNull();
   });
 });

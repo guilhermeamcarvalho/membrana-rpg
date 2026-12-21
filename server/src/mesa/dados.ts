@@ -3,6 +3,7 @@
 // (combate, trilha, salas, pistas...) em `table_states`. Os dois são gravados juntos.
 import { and, asc, desc, eq, inArray, isNull, max, ne, notInArray, or, sql } from 'drizzle-orm';
 import {
+  aoReceber,
   atributoDaPericia,
   type AtributoOp2,
   esquemaFichaOp2,
@@ -1206,11 +1207,11 @@ export function transferirItemEntrePersonagens(
     }
 
     const colidiu = destino.itens.some((i) => i.id === item.id);
-    const itemTransferido: ItemDaFicha = {
+    // Quem recebe segura o item, se tiver mão livre (Cap. 3); senão, vai para a mochila.
+    const itemTransferido: ItemDaFicha = aoReceber(destino.itens, {
       ...item,
       ...(colidiu ? { id: novoId('itm') } : {}),
-    };
-    delete itemTransferido.equipado;
+    });
     delete itemTransferido.ligado;
 
     const origemNova = esquemaFichaOp2.parse({
@@ -1293,11 +1294,11 @@ export function pegarItemParaFicha(
     }
 
     const colidiu = ficha.itens.some((i) => i.id === item.id);
-    const itemRecebido: ItemDaFicha = {
+    // Quem pega do chão segura o item, se tiver mão livre (Cap. 3); senão, vai para a mochila.
+    const itemRecebido: ItemDaFicha = aoReceber(ficha.itens, {
       ...item,
       ...(colidiu ? { id: novoId('itm') } : {}),
-    };
-    delete itemRecebido.equipado;
+    });
     delete itemRecebido.ligado;
 
     const fichaNova = esquemaFichaOp2.parse({

@@ -8,7 +8,9 @@ import {
   espacosOcupados,
   estadoDaCarga,
   itensLigados,
+  MAX_MAOS,
   MAX_VESTIDOS,
+  maosOcupadas,
   nomeDaPericia,
   textoDaCarga,
   vestidosEquipados,
@@ -93,6 +95,7 @@ function Itens({
   // Sobrecarga (Cap. 3): −1 passo em Físico e anda até 4; acima do dobro, não sai do lugar.
   const aviso = textoDaCarga(estadoDaCarga(ficha));
   const vestidos = vestidosEquipados(ficha.itens);
+  const maos = maosOcupadas(ficha.itens);
 
   function adicionar(e: SyntheticEvent) {
     e.preventDefault();
@@ -127,9 +130,9 @@ function Itens({
           {aviso} Limite do Físico: {espacos} espaços.
         </span>
       )}
-      {vestidos > 0 && (
+      {(maos > 0 || vestidos > 0) && (
         <span className="small muted">
-          Vestidos: {vestidos} de {MAX_VESTIDOS}
+          Nas mãos: {maos} de {MAX_MAOS} · Vestidos: {vestidos} de {MAX_VESTIDOS}
         </span>
       )}
       {janela}
@@ -182,7 +185,7 @@ function Itens({
       {editando && (
         <EdicaoDoItem
           item={editando}
-          vestidosDosOutros={vestidosEquipados(ficha.itens.filter((i) => i.id !== editando.id))}
+          outrosItens={ficha.itens.filter((i) => i.id !== editando.id)}
           nex={ficha.nex}
           ligadosDosOutros={itensLigados(ficha.itens.filter((i) => i.id !== editando.id))}
           aoFechar={() => {

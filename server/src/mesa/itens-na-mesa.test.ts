@@ -35,10 +35,10 @@ const ITENS: ItemDaFicha[] = [
   pronto('Kit de primeiros socorros', 'kit'),
   pronto('Bebida forte / Café / Calmante', 'bebida'),
   pronto('Adrenalina injetável', 'adrenalina'),
-  pronto('Taser', 'taser'),
-  pronto('Lanterna', 'lanterna'),
-  pronto('Fuzil de assalto', 'fuzil'),
-  pronto('Disparador de dardos', 'dardos'),
+  pronto('Taser', 'taser', { equipado: true }),
+  pronto('Lanterna', 'lanterna', { equipado: true }),
+  pronto('Fuzil de assalto', 'fuzil', { equipado: true }),
+  pronto('Disparador de dardos', 'dardos', { equipado: true }),
   {
     id: 'amuleto',
     nome: 'Amuleto do mestre',
@@ -231,16 +231,49 @@ describe('equipar', () => {
         roupa('c', true),
         roupa('d', true),
         roupa('e', false),
-        pronto('Lanterna', 'lanterna'),
+        pronto('Lanterna', 'lanterna', { equipado: true }),
       ],
     });
     expect(motivo(mesa.aplicar(bia, { type: 'item.toggleEquip', itemId: 'e' }))).toBe(
-      'Você já veste 4 itens: tire um antes de vestir Roupa e.',
+      'Você já veste 4 itens: tire um antes.',
     );
     // O que se empunha não conta; tirando uma roupa, a 5ª entra.
     ok(mesa.aplicar(bia, { type: 'item.toggleEquip', itemId: 'lanterna' }));
     ok(mesa.aplicar(bia, { type: 'item.toggleEquip', itemId: 'a' }));
     ok(mesa.aplicar(bia, { type: 'item.toggleEquip', itemId: 'e' }));
+  });
+
+  it('duas mãos (Cap. 3): sacar com as mãos cheias é recusado; o da mochila não se equipa', () => {
+    const { mesa, bia, mudar, ficha, davi: daviId } = montar();
+    mudar(daviId, {
+      itens: [
+        pronto('Pistola / Revólver', 'pistola', { equipado: true }),
+        pronto('Fuzil de assalto', 'fuzil'),
+        pronto('Lanterna', 'lanterna'),
+        pronto('Kit de primeiros socorros', 'kit'),
+      ],
+    });
+    // O fuzil é de duas mãos: com a pistola numa, não cabe.
+    expect(motivo(mesa.aplicar(bia, { type: 'item.toggleEquip', itemId: 'fuzil' }))).toBe(
+      'Mãos ocupadas: guarde Pistola / Revólver antes.',
+    );
+    expect(motivo(mesa.aplicar(bia, { type: 'item.toggleEquip', itemId: 'kit' }))).toBe(
+      'Kit de primeiros socorros não se empunha nem se veste: fica na mochila.',
+    );
+    // A lanterna na mochila não acende; sacada (na outra mão), acende.
+    expect(motivo(mesa.aplicar(bia, { type: 'item.use', itemId: 'lanterna', acaoIndex: 0 }))).toBe(
+      'Saque Lanterna antes de usar.',
+    );
+    ok(mesa.aplicar(bia, { type: 'item.toggleEquip', itemId: 'lanterna' }));
+    ok(mesa.aplicar(bia, { type: 'item.use', itemId: 'lanterna', acaoIndex: 0 }));
+    // Guardar a pistola libera a mão, mas o fuzil ainda precisa das duas.
+    ok(mesa.aplicar(bia, { type: 'item.toggleEquip', itemId: 'pistola' }));
+    expect(motivo(mesa.aplicar(bia, { type: 'item.toggleEquip', itemId: 'fuzil' }))).toBe(
+      'Mãos ocupadas: guarde Lanterna antes.',
+    );
+    ok(mesa.aplicar(bia, { type: 'item.toggleEquip', itemId: 'lanterna' }));
+    ok(mesa.aplicar(bia, { type: 'item.toggleEquip', itemId: 'fuzil' }));
+    expect(ficha(daviId).itens.find((i) => i.id === 'fuzil')?.equipado).toBe(true);
   });
 });
 

@@ -39,7 +39,13 @@ function montar(mudar: Partial<FichaOp2> = {}, combate = true) {
   const ficha = {
     ...fichaDoDavi(),
     itens: [
-      { id: 'faca', nome: 'Faca', descricao: 'Cat. 0 · Corpo a corpo · Dano: RA+1', espacos: 1 },
+      {
+        id: 'faca',
+        nome: 'Faca',
+        descricao: 'Cat. 0 · Corpo a corpo · Dano: RA+1',
+        espacos: 1,
+        equipado: true,
+      },
       {
         id: 'escudo',
         nome: 'Escudo',

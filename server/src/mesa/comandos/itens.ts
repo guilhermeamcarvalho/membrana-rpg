@@ -26,16 +26,15 @@ import {
   estadoDaCarga,
   gastarCarga,
   itemEquipado,
-  itemVestido,
   luzAcesaDosItens,
   MAX_ITENS_NO_CHAO,
-  MAX_VESTIDOS,
   MOLDES_NO_MAPA,
-  vestidosEquipados,
   migrarFicha,
   nomeDaPericia,
   podeConduzirMesa,
+  prontoParaUsar,
   recarregar,
+  recusaParaEquipar,
   recarregarItensDaCena,
   rolarExpressao,
   sobBreu,
@@ -677,16 +676,9 @@ export const tratadoresDeItens: Tratadores = {
     const personagemId = resolverPersonagemId(ctx, cmd.personagemId);
     const { item } = lerItem(ctx, personagemId, cmd.itemId);
     const equipado = !itemEquipado(item);
-    // Só 4 itens vestidos ao mesmo tempo (Cap. 3): o 5º é recusado.
-    if (
-      equipado &&
-      itemVestido(item) &&
-      vestidosEquipados(fichaDe(ctx, personagemId).itens) >= MAX_VESTIDOS
-    ) {
-      throw new Recusa(
-        `Você já veste ${String(MAX_VESTIDOS)} itens: tire um antes de vestir ${item.nome}.`,
-      );
-    }
+    // Duas mãos e 4 vestidos (Cap. 3); o que só vai na mochila não se equipa. Guardar sempre dá.
+    const recusa = recusaParaEquipar(fichaDe(ctx, personagemId).itens, item);
+    if (recusa) throw new Recusa(recusa);
     trocarItem(ctx, personagemId, item.id, (i) => ({ ...i, equipado }));
     const eventos: EventoDaMesaSemSeq[] = [
       fichaMudou(ctx, personagemId),
@@ -716,6 +708,8 @@ export const tratadoresDeItens: Tratadores = {
     if (!beneficioDoItem(item)) {
       throw new Recusa(`${item.nome} é amaldiçoado: ligue-se a ele na ficha antes de usar.`);
     }
+    // "Armas e ferramentas precisam estar empunhadas para serem usadas" (Cap. 3).
+    if (!prontoParaUsar(item)) throw new Recusa(`Saque ${item.nome} antes de usar.`);
     if (!temCargaPara(item, acao)) throw new Recusa(`${item.nome} está sem carga.`);
 
     switch (acao.tipo) {

@@ -1,15 +1,16 @@
 // Edição de um item da ficha (issue 239): nome, categoria, espaços, descrição, se está equipado e a
 // estrutura (ações, cargas, passivo e maldição). Confere com o schema antes de devolver o item, e
-// mostra o erro no campo certo; os dados que vieram do Escudo seguem junto, sem mudar. Só 4 itens
-// vestidos ficam equipados ao mesmo tempo (Cap. 3). Do item amaldiçoado, só quem se liga a ele
-// recebe o benefício, e ninguém se liga a mais itens que NEX + 1 (Cap. 6).
+// mostra o erro no campo certo; os dados que vieram do Escudo seguem junto, sem mudar. O "equipado"
+// segue o jeito do item (Cap. 3): nas mãos (no máximo duas) ou vestido (no máximo 4); o que só vai
+// na mochila não tem a marca. Do item amaldiçoado, só quem se liga a ele recebe o benefício, e
+// ninguém se liga a mais itens que NEX + 1 (Cap. 6).
 import { useState, type SyntheticEvent } from 'react';
 import {
   esquemaItemDaFicha,
   estruturaDoItem,
-  itemVestido,
+  jeitoDeCarregar,
   limiteDeItensLigados,
-  MAX_VESTIDOS,
+  recusaParaEquipar,
   type ItemDaFicha,
 } from '@membrana/shared';
 import { EditorDaEstrutura } from '../../itens/EditorDaEstrutura.tsx';
@@ -18,15 +19,15 @@ import { Button, Checkbox, Field, Input, Modal, Textarea } from '../../ui/index.
 
 export function EdicaoDoItem({
   item,
-  vestidosDosOutros = 0,
+  outrosItens = [],
   nex = 0,
   ligadosDosOutros = 0,
   aoSalvar,
   aoFechar,
 }: {
   item: ItemDaFicha;
-  /** Quantos outros itens da ficha estão vestidos e equipados. */
-  vestidosDosOutros?: number;
+  /** Os outros itens da ficha: as mãos e os vestidos que já estão ocupados. */
+  outrosItens?: readonly ItemDaFicha[];
   /** O NEX da ficha: o limite de itens amaldiçoados ligados é NEX + 1. */
   nex?: number;
   /** Quantos outros itens amaldiçoados da ficha estão ligados. */
@@ -42,6 +43,13 @@ export function EdicaoDoItem({
   const [ligado, setLigado] = useState(item.ligado === true);
   const [estrutura, setEstrutura] = useState(estruturaDoItem(item));
   const [erros, setErros] = useState<Record<string, string>>({});
+  // O jeito acompanha a edição: marcar "vestido" ou dar um ataque muda onde o item vai.
+  const jeito = jeitoDeCarregar({
+    nome,
+    descricao,
+    dados: item.dados,
+    ...estruturaLimpa(estrutura),
+  });
 
   function salvar(e: SyntheticEvent) {
     e.preventDefault();
@@ -52,7 +60,7 @@ export function EdicaoDoItem({
       espacos: espacos.trim() === '' ? undefined : Number(espacos),
       ...(categoria.trim() && { categoria }),
       ...(item.dados && { dados: item.dados }),
-      ...(equipado && { equipado: true }),
+      ...(equipado && jeito !== 'carregar' && { equipado: true }),
       ...(ligado && estrutura.maldicao && { ligado: true }),
       ...estruturaLimpa(estrutura),
     });
@@ -60,10 +68,11 @@ export function EdicaoDoItem({
       setErros(errosPorCampo(lido.error));
       return;
     }
-    if (lido.data.equipado && itemVestido(lido.data) && vestidosDosOutros >= MAX_VESTIDOS) {
-      setErros({
-        equipado: `Você já veste ${String(MAX_VESTIDOS)} itens: tire um antes de vestir este.`,
-      });
+    const recusa = lido.data.equipado
+      ? recusaParaEquipar(outrosItens, { ...lido.data, equipado: false })
+      : null;
+    if (recusa) {
+      setErros({ equipado: recusa });
       return;
     }
     const limite = limiteDeItensLigados(nex);
@@ -123,13 +132,15 @@ export function EdicaoDoItem({
             }}
           />
         </Field>
-        <Checkbox
-          label="Equipado (vestido ou empunhado)"
-          checked={equipado}
-          onChange={(e) => {
-            setEquipado(e.target.checked);
-          }}
-        />
+        {jeito !== 'carregar' && (
+          <Checkbox
+            label={jeito === 'vestir' ? 'Vestindo agora' : 'Nas mãos agora'}
+            checked={equipado}
+            onChange={(e) => {
+              setEquipado(e.target.checked);
+            }}
+          />
+        )}
         {erros['equipado'] && (
           <span className="ferr" role="alert">
             {erros['equipado']}

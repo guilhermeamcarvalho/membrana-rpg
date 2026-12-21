@@ -28,7 +28,7 @@ function pronto(nome: string, id: string, extra: Partial<ItemDaFicha> = {}): Ite
 
 const ITENS: ItemDaFicha[] = [
   pronto('Kit de primeiros socorros', 'kit'),
-  pronto('Fuzil de assalto', 'fuzil'),
+  pronto('Fuzil de assalto', 'fuzil', { equipado: true }),
   pronto('Colete leve', 'colete', { equipado: true }),
   pronto('Taser', 'taser', { cargas: { atual: 0, maxima: 1, recarga: 'cena' } }),
   {
@@ -88,13 +88,23 @@ function abrirAba(mesa: Partial<MesaDosItens> = {}, personagemId: string | null 
 
 const acoesDe = (nome: string) => screen.getByRole('group', { name: `Ações de ${nome}` });
 
+/** Abre o "⋯" do cartão (chat, passar, largar) e devolve as opções. */
+function abrirMenuDe(nome: string) {
+  fireEvent.click(screen.getByRole('button', { name: `Mais ações de ${nome}` }));
+  return screen.getByRole('menu', { name: `Mais ações de ${nome}` });
+}
+
 describe('aba Itens da mesa', () => {
-  it('separa Equipados e Na mochila; passivos só em etiquetas; descrição retrátil', async () => {
+  it('separa Nas mãos, Vestidos e Na mochila; passivos só em etiquetas; descrição retrátil', async () => {
     abrirAba();
-    const equipados = await screen.findByRole('region', { name: 'Equipados' });
+    const maos = await screen.findByRole('region', { name: 'Nas mãos' });
+    const equipados = screen.getByRole('region', { name: 'Vestidos' });
     const mochila = screen.getByRole('region', { name: 'Na mochila' });
-    expect(within(equipados).getByRole('heading').textContent).toBe('Equipados 1');
-    expect(within(mochila).getByRole('heading').textContent).toBe('Na mochila 4');
+    // O fuzil é de duas mãos: ocupa as duas.
+    expect(within(maos).getByRole('heading').textContent).toBe('Nas mãos 2/2 mãos');
+    expect(within(maos).getByRole('group', { name: 'Ações de Fuzil de assalto' })).toBeTruthy();
+    expect(within(equipados).getByRole('heading').textContent).toBe('Vestidos 1/4');
+    expect(within(mochila).getByRole('heading').textContent).toBe('Na mochila 3');
     expect(within(equipados).getByRole('group', { name: 'Ações de Colete leve' })).toBeTruthy();
     expect(screen.queryByText('Equipado')).toBeNull();
 
@@ -139,7 +149,7 @@ describe('aba Itens da mesa', () => {
     await waitFor(() => {
       expect(enviar).toHaveBeenCalledWith({ type: 'item.use', itemId: 'amuleto', acaoIndex: 0 });
     });
-    fireEvent.click(within(acoesDe('Colete leve')).getByRole('button', { name: 'Guardar' }));
+    fireEvent.click(within(acoesDe('Colete leve')).getByRole('button', { name: 'Tirar' }));
     await waitFor(() => {
       expect(enviar).toHaveBeenCalledWith({ type: 'item.toggleEquip', itemId: 'colete' });
     });
@@ -259,7 +269,7 @@ describe('aba Itens da mesa', () => {
       expect(enviar).toHaveBeenCalledWith({ type: 'item.undoUse', usoId: 'uso_1' });
     });
     // O mestre manda pelo personagem escolhido.
-    fireEvent.click(within(acoesDe('Colete leve')).getByRole('button', { name: 'Guardar' }));
+    fireEvent.click(within(acoesDe('Colete leve')).getByRole('button', { name: 'Tirar' }));
     await waitFor(() => {
       expect(enviar).toHaveBeenCalledWith({
         type: 'item.toggleEquip',
@@ -267,6 +277,195 @@ describe('aba Itens da mesa', () => {
         itemId: 'colete',
       });
     });
+  });
+
+  it('o motivo de um uso que não dá vem escrito no cartão, não só no tooltip', async () => {
+    abrirAba();
+    // Fora do combate, a arma diz por quê; o Taser descarregado, também.
+    expect(
+      await within(
+        await screen.findByRole('group', { name: 'Ações de Fuzil de assalto' }),
+      ).findByText('Ataque só em combate'),
+    ).toBeTruthy();
+    // O Taser na mochila: saque para usar, com o Sacar ali no cartão.
+    expect(within(acoesDe('Taser')).getByText('Saque para usar')).toBeTruthy();
+    expect(within(acoesDe('Taser')).getByRole('button', { name: 'Sacar' })).toBeTruthy();
+    // O que dá não tem aviso.
+    expect(within(acoesDe('Amuleto')).queryByText(/Espere|Sem carga|só em combate/)).toBeNull();
+
+    // No combate, fora da vez: "Espere a sua vez".
+    cleanup();
+    abrirAba({
+      visao: {
+        ...VISAO,
+        combate: {
+          ativo: true,
+          rodada: 1,
+          turnoIndex: 1,
+          participantes: [
+            {
+              id: 'p_davi',
+              tipo: 'jogador',
+              nome: 'Davi',
+              tokenId: null,
+              donoId: 'usr_1',
+              personagemId: 'chr_davi',
+              iniciativa: 10,
+              oculto: false,
+              incapacitado: false,
+              condicoes: [],
+              armas: armasDosItens(ITENS),
+            },
+            {
+              id: 'p_z',
+              tipo: 'npc',
+              nome: 'Zumbi',
+              tokenId: null,
+              donoId: null,
+              personagemId: null,
+              iniciativa: 12,
+              oculto: false,
+              incapacitado: false,
+              condicoes: [],
+            },
+          ],
+        },
+      },
+    });
+    const fuzil = await screen.findByRole('group', { name: 'Ações de Fuzil de assalto' });
+    expect(within(fuzil).getByText('Espere a sua vez')).toBeTruthy();
+    expect(
+      within(fuzil)
+        .getByRole('button', { name: /^Rajada/ })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+  });
+
+  it('a arma na mochila: saque para usar; com as mãos cheias, o Sacar diz o que guardar', async () => {
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, {
+        personagem: personagem(
+          {},
+          {
+            itens: [
+              pronto('Pistola / Revólver', 'pistola'),
+              pronto('Faca / Canivete (Leve)', 'faca', { equipado: true }),
+              pronto('Lanterna', 'lanterna', { equipado: true }),
+            ],
+          },
+        ),
+      }),
+    });
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    render(
+      <ToastProvider>
+        <AbaItens
+          personagemId="chr_davi"
+          versao={0}
+          mesa={{ visao: VISAO, meuId: 'usr_1', personagens: PERSONAGENS, versoes: {}, enviar }}
+        />
+      </ToastProvider>,
+    );
+    const pistola = await screen.findByRole('group', { name: 'Ações de Pistola / Revólver' });
+    expect(within(pistola).getByText('Saque para usar')).toBeTruthy();
+    expect(within(pistola).getByRole('button', { name: /^Tiro/ }).hasAttribute('disabled')).toBe(
+      true,
+    );
+    // A faca e a lanterna ocupam as duas mãos.
+    const sacar = within(pistola).getByRole('button', { name: 'Sacar' });
+    expect(sacar.hasAttribute('disabled')).toBe(true);
+    expect(
+      within(pistola).getByText('Mãos ocupadas: guarde Faca / Canivete (Leve) ou Lanterna antes.'),
+    ).toBeTruthy();
+    // Guardando a lanterna, sobra uma mão.
+    fireEvent.click(within(acoesDe('Lanterna')).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({ type: 'item.toggleEquip', itemId: 'lanterna' });
+    });
+  });
+
+  it('cada item espera o próprio comando: mandar um não trava os outros', async () => {
+    let responder: (r: { ok: true }) => void = () => undefined;
+    const enviar = vi.fn(
+      () =>
+        new Promise<{ ok: true }>((resolver) => {
+          responder = resolver;
+        }),
+    );
+    abrirAba({ enviar });
+    fireEvent.click(
+      within(await screen.findByRole('group', { name: 'Ações de Amuleto' })).getByRole('button', {
+        name: 'Sorte · 2d6',
+      }),
+    );
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledTimes(1);
+    });
+    expect(
+      within(acoesDe('Amuleto'))
+        .getByRole('button', { name: 'Sorte · 2d6' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    expect(
+      within(acoesDe('Colete leve'))
+        .getByRole('button', { name: 'Tirar' })
+        .hasAttribute('disabled'),
+    ).toBe(false);
+    responder({ ok: true });
+    await waitFor(() => {
+      expect(
+        within(acoesDe('Amuleto'))
+          .getByRole('button', { name: 'Sorte · 2d6' })
+          .hasAttribute('disabled'),
+      ).toBe(false);
+    });
+  });
+
+  it('pendências sobem para o topo; o histórico de usos fica recolhido embaixo', async () => {
+    const base: UsoDeItem = {
+      id: 'uso_x',
+      em: '2026-12-08T12:00:00.000Z',
+      autorId: 'usr_1',
+      personagemId: 'chr_davi',
+      personagemNome: 'Davi',
+      itemId: 'amuleto',
+      itemNome: 'Amuleto',
+      acaoNome: 'Sorte',
+      tipo: 'rolar',
+      alvoPersonagemId: null,
+      alvoNome: null,
+      rolagem: { expressao: '2d6', dados: [3, 4], total: 7 },
+      valor: 7,
+      detalhes: [],
+      gastouCarga: false,
+      estado: 'anunciado',
+    };
+    abrirAba(
+      {
+        visao: {
+          ...VISAO,
+          papel: 'mestre',
+          usosDeItens: [
+            { ...base, id: 'uso_velho', acaoNome: 'Sorte' },
+            { ...base, id: 'uso_pendente', estado: 'pendente', acaoNome: 'Benção' },
+          ],
+        },
+      },
+      null,
+    );
+    const pendencias = await screen.findByRole('region', { name: 'Pendências' });
+    expect(within(pendencias).getByText(/Benção/)).toBeTruthy();
+    expect(within(pendencias).getByRole('button', { name: 'Aplicar' })).toBeTruthy();
+    expect(within(pendencias).queryByText(/\(Sorte\)/)).toBeNull();
+    // As pendências vêm antes da lista de itens.
+    const equipados = screen.getByRole('region', { name: 'Vestidos' });
+    expect(
+      pendencias.compareDocumentPosition(equipados) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    const recentes = screen.getByText('Usos recentes').closest('details') as HTMLDetailsElement;
+    expect(recentes.open).toBe(false);
+    expect(within(recentes).getByText(/\(Sorte\)/)).toBeTruthy();
   });
 });
 
@@ -497,7 +696,7 @@ describe('mira de itens táticos no combate', () => {
   it('Spray de pimenta entra em mira no palco com mapa ou pede alvo direto sem mapa; Taser abre mira da arma', async () => {
     const itensTaticos: ItemDaFicha[] = [
       pronto('Spray de pimenta', 'spray'),
-      pronto('Taser', 'taser'),
+      pronto('Taser', 'taser', { equipado: true }),
     ];
     servidor({
       'GET /api/personagens/chr_davi': json(200, {
@@ -827,7 +1026,9 @@ describe('mira de itens táticos no combate', () => {
       </ToastProvider>,
     );
     expect(await screen.findByText('Chave enferrujada')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Mostrar no chat' }));
+    fireEvent.click(
+      within(abrirMenuDe('Chave enferrujada')).getByRole('menuitem', { name: 'Mostrar no chat' }),
+    );
     await waitFor(() => {
       expect(enviar).toHaveBeenCalledWith({ type: 'item.share', itemId: 'chave_porao' });
     });
@@ -850,7 +1051,9 @@ describe('mira de itens táticos no combate', () => {
       </ToastProvider>,
     );
     expect(await screen.findByText('Chave enferrujada')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Mostrar no chat' }));
+    fireEvent.click(
+      within(abrirMenuDe('Chave enferrujada')).getByRole('menuitem', { name: 'Mostrar no chat' }),
+    );
     await waitFor(() => {
       expect(enviarMestre).toHaveBeenCalledWith({
         type: 'item.share',
@@ -911,7 +1114,11 @@ describe('mira de itens táticos no combate', () => {
       </ToastProvider>,
     );
     expect(await screen.findByText('Chave enferrujada')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Passar para aliado' }));
+    fireEvent.click(
+      within(abrirMenuDe('Chave enferrujada')).getByRole('menuitem', {
+        name: 'Passar para aliado',
+      }),
+    );
     const seletor = screen.getByRole<HTMLSelectElement>('combobox', {
       name: 'Passar Chave enferrujada para',
     });
@@ -946,7 +1153,11 @@ describe('mira de itens táticos no combate', () => {
       </ToastProvider>,
     );
     expect(await screen.findByText('Chave enferrujada')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Passar para aliado' }));
+    fireEvent.click(
+      within(abrirMenuDe('Chave enferrujada')).getByRole('menuitem', {
+        name: 'Passar para aliado',
+      }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Passar' }));
     await waitFor(() => {
       expect(enviarMestre).toHaveBeenCalledWith({
@@ -986,7 +1197,9 @@ describe('mira de itens táticos no combate', () => {
       </ToastProvider>,
     );
     expect(await screen.findByText('Chave enferrujada')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Largar no mapa' })).toBeNull();
+    expect(
+      within(abrirMenuDe('Chave enferrujada')).queryByRole('menuitem', { name: 'Largar no mapa' }),
+    ).toBeNull();
 
     cleanup();
     const enviar = vi.fn().mockResolvedValue({ ok: true });
@@ -1016,9 +1229,119 @@ describe('mira de itens táticos no combate', () => {
       </ToastProvider>,
     );
     expect(await screen.findByText('Chave enferrujada')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Largar no mapa' }));
+    fireEvent.click(
+      within(abrirMenuDe('Chave enferrujada')).getByRole('menuitem', { name: 'Largar no mapa' }),
+    );
     await waitFor(() => {
       expect(enviar).toHaveBeenCalledWith({ type: 'item.drop', itemId: 'chave_porao' });
     });
+  });
+
+  it('barra de carga neutra/âmbar no limite, chips clicáveis, switch da lanterna e sem pill redundante', async () => {
+    const lanterna = pronto('Lanterna', 'lanterna', { equipado: true });
+    const escudo = pronto('Escudo', 'escudo', { equipado: true });
+    const colete = pronto('Colete leve', 'colete', { equipado: true });
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, {
+        personagem: personagem({}, { itens: [escudo, lanterna, colete] }),
+      }),
+    });
+    render(
+      <ToastProvider>
+        <AbaItens
+          personagemId="chr_davi"
+          versao={0}
+          mesa={{
+            visao: VISAO,
+            meuId: 'usr_1',
+            personagens: PERSONAGENS,
+            versoes: {},
+            enviar,
+          }}
+        />
+      </ToastProvider>,
+    );
+
+    // Escudo e lanterna nas mãos (uma cada); o colete, vestido.
+    const equipados = await screen.findByRole('region', { name: 'Nas mãos' });
+    const vestidos = screen.getByRole('region', { name: 'Vestidos' });
+    const medidor = screen.getByRole('meter', { name: 'Espaços de itens ocupados' });
+    expect(medidor.className).toContain('carga');
+
+    // Dentro do cartão Escudo, não repete a pill redundante "Escudo".
+    const cartaoEscudo = within(equipados).getByText('Escudo').closest('li') as HTMLElement;
+    expect(within(cartaoEscudo).queryAllByText('Escudo')).toHaveLength(1);
+    // Efeito útil no Colete permanece.
+    expect(within(vestidos).getByText('Proteção 2')).toBeTruthy();
+
+    // Lanterna usa switch no cabeçalho e o estado "Luz 6q · Apagada" no rodapé, junto do Guardar,
+    // sem repetir a etiqueta "Luz 6 quadrados" no cartão.
+    const interruptor = within(acoesDe('Lanterna')).getByRole('switch', {
+      name: 'Acender / Apagar: Apagada',
+    });
+    expect(interruptor.closest('.item-cartao-cabeca')).toBeTruthy();
+    const rodapeLanterna = acoesDe('Lanterna').querySelector('.item-cartao-rodape') as HTMLElement;
+    expect(within(rodapeLanterna).getByText('Luz 6q · Apagada')).toBeTruthy();
+    expect(within(rodapeLanterna).getByRole('button', { name: 'Guardar' })).toBeTruthy();
+    expect(within(acoesDe('Lanterna')).queryByText('Luz 6 quadrados')).toBeNull();
+    expect(interruptor.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(interruptor);
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'item.use',
+        itemId: 'lanterna',
+        acaoIndex: 0,
+      });
+    });
+
+    // O chip de Luz no topo só leva até a Lanterna: não apaga nem acende.
+    const ativos = screen.getByText('Ativos dos itens equipados').parentElement as HTMLElement;
+    const chipLuz = within(ativos).getByRole('button', { name: 'Luz 6 quadrados' });
+    fireEvent.click(chipLuz);
+    expect(acoesDe('Lanterna').closest('li')?.className).toContain('focado');
+    expect(enviar).toHaveBeenCalledTimes(1);
+
+    // Chip Escudo foca o cartão correspondente.
+    const chipEscudo = within(ativos).getByRole('button', { name: 'Escudo' });
+    fireEvent.click(chipEscudo);
+    expect(cartaoEscudo.className).toContain('focado');
+
+    // O "⋯" do cartão tem o que não é de combate, com texto; o Guardar fica no rodapé.
+    const menuEscudo = abrirMenuDe('Escudo');
+    expect(within(menuEscudo).getByRole('menuitem', { name: 'Mostrar no chat' })).toBeTruthy();
+    expect(
+      within(cartaoEscudo).getByRole('button', { name: 'Guardar' }).getAttribute('title'),
+    ).toBe('Guardar');
+
+    // Acima do limite, barra perde a classe neutra/âmbar (fica vermelha).
+    cleanup();
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, {
+        personagem: personagem(
+          {},
+          { itens: [{ id: 'peso', nome: 'Caixa enorme', descricao: '', espacos: 20 }] },
+        ),
+      }),
+    });
+    render(
+      <ToastProvider>
+        <AbaItens
+          personagemId="chr_davi"
+          versao={0}
+          mesa={{
+            visao: VISAO,
+            meuId: 'usr_1',
+            personagens: PERSONAGENS,
+            versoes: {},
+            enviar: vi.fn().mockResolvedValue({ ok: true }),
+          }}
+        />
+      </ToastProvider>,
+    );
+    await screen.findByText('Caixa enorme');
+    const medidorCheio = screen.getByRole('meter', { name: 'Espaços de itens ocupados' });
+    expect(medidorCheio.className).not.toContain('carga');
+    expect(medidorCheio.className).not.toContain('imp');
   });
 });

@@ -48,7 +48,11 @@ const fichaDaRita = () =>
     origem: 'Delegacia de Santa Ermida',
     atributos: { fisico: 'd8', mente: 'd8', emocao: 'd6' },
     pericias: { luta: 'd8', pontaria: 'd6', percepcao: 'd8', intimidacao: 'd6', vigor: 'd6' },
-    itens: [doCatalogo('Pistola / Revólver', 'pistola'), doCatalogo('Lanterna', 'lanterna')],
+    // Nas mãos (Cap. 3): a arma e a luz que ela usa no treino.
+    itens: [
+      doCatalogo('Pistola / Revólver', 'pistola', { equipado: true }),
+      doCatalogo('Lanterna', 'lanterna', { equipado: true }),
+    ],
     anotacoes: 'Investigadora de treino: boa de briga e de olho.',
   });
 
@@ -62,7 +66,10 @@ const fichaDoOtto = () =>
     origem: 'Professor de história aposentado',
     atributos: { fisico: 'd6', mente: 'd8', emocao: 'd8' },
     pericias: { pesquisa: 'd8', ocultismo: 'd6', percepcao: 'd6', medicina: 'd8', persuasao: 'd6' },
-    itens: [doCatalogo('Kit de primeiros socorros', 'kit'), doCatalogo('Lanterna', 'lanterna')],
+    itens: [
+      doCatalogo('Kit de primeiros socorros', 'kit'),
+      doCatalogo('Lanterna', 'lanterna', { equipado: true }),
+    ],
     anotacoes: 'Investigador de treino: lê, examina e cuida dos feridos.',
   });
 

@@ -138,7 +138,7 @@ export const PERSONAGENS_DEMO: readonly PersonagemDemo[] = [
         atributos: { fisico: 'd6', mente: 'd8', emocao: 'd6' },
         pericias: { percepcao: 'd6', pesquisa: 'd8', ocultismo: 'd6', persuasao: 'd6' },
         itens: [
-          doCatalogo('Faca / Canivete (Leve)', 'faca'),
+          doCatalogo('Faca / Canivete (Leve)', 'faca', { equipado: true }),
           doCatalogo('Colete leve', 'colete', { equipado: true }),
           doCatalogo('Lanterna', 'lanterna', { equipado: true }),
           doCatalogo('Kit de primeiros socorros', 'kit'),
@@ -171,7 +171,7 @@ export const PERSONAGENS_DEMO: readonly PersonagemDemo[] = [
         atributos: { fisico: 'd8', mente: 'd6', emocao: 'd6' },
         pericias: { luta: 'd8', pontaria: 'd8', atletismo: 'd6', intimidacao: 'd6', vigor: 'd6' },
         itens: [
-          doCatalogo('Pistola / Revólver', 'pistola'),
+          doCatalogo('Pistola / Revólver', 'pistola', { equipado: true }),
           {
             // Item de antes da estrutura: a mesa ainda lê o dano escrito na descrição.
             id: 'cassetete',
@@ -213,7 +213,7 @@ export const PERSONAGENS_DEMO: readonly PersonagemDemo[] = [
           percepcao: 'd6',
         },
         itens: [
-          doCatalogo('Escopeta', 'escopeta'),
+          doCatalogo('Escopeta', 'escopeta', { equipado: true }),
           doCatalogo('Fuzil de assalto', 'fuzil'),
           doCatalogo('Jaqueta de couro', 'jaqueta', { equipado: true }),
           doCatalogo('Bebida forte / Café / Calmante', 'bebida'),
@@ -242,7 +242,7 @@ export const PERSONAGENS_DEMO: readonly PersonagemDemo[] = [
         atributos: { fisico: 'd4', mente: 'd8', emocao: 'd8' },
         pericias: { ocultismo: 'd8', disciplina: 'd8', intuicao: 'd6', pesquisa: 'd6', luta: 'd4' },
         itens: [
-          doCatalogo('Lança / Bordão (Longa)', 'lanca'),
+          doCatalogo('Lança / Bordão (Longa)', 'lanca', { equipado: true }),
           doCatalogo('Arco curto ou recurvo', 'arco'),
           doCatalogo('Spray de pimenta', 'spray'),
           doCatalogo('Lente da verdade (Amaldiçoado · Conhecimento)', 'lente'),

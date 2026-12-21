@@ -14,6 +14,7 @@ import {
 } from './combate.ts';
 import type { FichaOp2, ItemDaFicha } from '../../schemas/ficha-op2.ts';
 import { itemVestido, MAX_VESTIDOS } from './carga.ts';
+import { DANO_NO_TEXTO, ehAcaoTaser, itemNasMaos, prontoParaUsar } from './maos.ts';
 import type { Dado } from '../dados.ts';
 import type { PenalidadeDeCondicao } from './condicoes-no-combate.ts';
 import type { ExtraDeTeste, Veredito } from './teste.ts';
@@ -117,7 +118,6 @@ export const DESARMADO: ArmaOp2 = {
 
 export const ehADistancia = (arma: Pick<ArmaOp2, 'alcance'>) => arma.alcance !== 'corpo';
 
-const DANO_NO_TEXTO = /Dano:\s*(RA|RB)\s*(?:([+\-−])\s*(\d{1,2}))?/i;
 const ALCANCE_NO_TEXTO = /Alcance\s+(curto|m[ée]dio|longo|(\d{1,2})\s*quadrados?)/i;
 
 /**
@@ -210,17 +210,6 @@ export function armaDaAcao(nome: string, acao: AcaoDeAtacar): ArmaOp2 {
 
 /** Taser (Cap. 3): ataque corpo a corpo sem dano; acertando, o alvo faz Vigor DT 10. */
 export const DT_DO_TASER = 10;
-
-/** Ação de efeito tático no modelo do Taser (corpo a corpo, Vigor, Paralisado). */
-export function ehAcaoTaser(acao: AcaoDoItem): acao is Extract<AcaoDoItem, { tipo: 'efeito' }> {
-  return (
-    acao.tipo === 'efeito' &&
-    acao.alvo === 'unico' &&
-    acao.alcance === 'corpo-a-corpo' &&
-    acao.resistencia?.periciaId === 'vigor' &&
-    acao.condicao?.condicaoId === 'paralisado'
-  );
-}
 
 /** Converte o alcance de um item tático em arma sintética para mira e validação de alcance. */
 export function armaDoAlcanceDoItem(nome: string, alcance?: AlcanceDoItem): ArmaOp2 {
@@ -346,11 +335,9 @@ export function bonusDoGolpe(
   ];
 }
 
-/** Os itens equipados (empunhados) têm uma arma Pesada. */
+/** Os itens nas mãos têm uma arma Pesada. */
 export function empunhaArmaPesada(itens: readonly ItemParaOCombate[]): boolean {
-  return itens.some(
-    (item) => item.equipado === true && armasDosItens([item]).some((a) => a.pesada),
-  );
+  return itens.some((item) => itemNasMaos(item) && armasDosItens([item]).some((a) => a.pesada));
 }
 
 /** Pesada: "−1 passo na sua esquiva enquanto empunhar a arma" (Cap. 3). */
@@ -373,10 +360,12 @@ export function penalidadesDaArmaNaReacao(
 
 /**
  * As armas que a ficha carrega, sempre começando pelo desarmado. Um item com ações de atacar dá
- * uma arma por ação ("Fuzil (Rajada)"); sem elas, vale o texto do item.
+ * uma arma por ação ("Fuzil (Rajada)"); sem elas, vale o texto do item. Só as que estão nas mãos:
+ * "armas e ferramentas precisam estar empunhadas para serem usadas" (Cap. 3).
  */
 export function armasDosItens(itens: readonly ItemParaOCombate[]): ArmaOp2[] {
-  const armas = itens.filter(beneficioDoItem).flatMap((item) => {
+  const prontos = itens.filter((item) => beneficioDoItem(item) && prontoParaUsar(item));
+  const armas = prontos.flatMap((item) => {
     const acoes = item.acoes ?? [];
     const ataques = acoes.filter((a): a is AcaoDeAtacar => a.tipo === 'atacar');
     const tasers = acoes.filter(ehAcaoTaser);

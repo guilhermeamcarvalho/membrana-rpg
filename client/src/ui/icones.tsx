@@ -284,6 +284,12 @@ export const ICONES = {
       <path d="M4 16v4h16v-4" />
     </>
   ),
+  drop: (
+    <>
+      <path d="M12 4v11M7 10l5 5 5-5" />
+      <path d="M4 19h16" />
+    </>
+  ),
   play: (
     <>
       <path d="M7 4l13 8-13 8z" />

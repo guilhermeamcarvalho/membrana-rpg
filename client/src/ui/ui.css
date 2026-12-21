@@ -772,6 +772,9 @@ button.chip:disabled {
 .meter.imp i {
   background: var(--gold);
 }
+.meter.carga i {
+  background: var(--gold-a50);
+}
 .lab.pd {
   color: var(--blue-hi);
 }
