@@ -16,6 +16,9 @@ import { pedir } from '../../auth/api.ts';
 import { primeiroNome } from '../../personagens/formatos.ts';
 import { Button, Icon, Input, Meter, Select, useToast } from '../../ui/index.ts';
 import { SeletorDeDt } from '../SeletorDeDt.tsx';
+import { BotaoReunir, CenaDoJogador, ChaveDoGrupoDividido } from '../GrupoDividido.tsx';
+
+import type { DivisaoDoGrupo } from '../divisaoDoGrupo.ts';
 
 export interface PainelGrupoProps {
   membros: readonly Membro[];
@@ -23,6 +26,8 @@ export interface PainelGrupoProps {
   online: readonly string[];
   versaoPersonagens: Readonly<Record<string, number>>;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
+  /** Sem ele, o painel não mostra o grupo dividido. */
+  divisao?: DivisaoDoGrupo;
 }
 
 interface RecursosReais {
@@ -38,6 +43,7 @@ export function Grupo({
   online,
   versaoPersonagens,
   enviar,
+  divisao,
 }: PainelGrupoProps) {
   const avisos = useToast();
   const [recursos, setRecursos] = useState<Record<string, RecursosReais>>({});
@@ -128,6 +134,8 @@ export function Grupo({
 
   return (
     <div className="col mesa-grupo-mestre">
+      {divisao && <ChaveDoGrupoDividido ligado={divisao.ligado} enviar={enviar} />}
+      {divisao?.ligado && divisao.alguemFora && <BotaoReunir enviar={enviar} />}
       {/* Lista do grupo com PV/PD reais (número e barra) e sussurro */}
       <section className="col mesa-bloco" aria-label="Fichas do grupo" style={{ gap: 6 }}>
         <span className="lab">Grupo (PV · PD reais)</span>
@@ -187,6 +195,16 @@ export function Grupo({
                       <Meter value={rec.pv} max={rec.pvMax} label={`PV de ${p.nome}`} />
                       <Meter value={rec.pd} max={rec.pdMax} label={`PD de ${p.nome}`} kind="pd" />
                     </div>
+                  )}
+                  {temJogador && divisao?.ligado && (
+                    <CenaDoJogador
+                      nome={primeiroNome(p.nome)}
+                      usuarioId={p.donoId}
+                      cenaId={divisao.cenaDe(p.donoId)}
+                      nomeDaCena={divisao.nomeDaCena}
+                      minhaCena={divisao.minhaCena}
+                      enviar={enviar}
+                    />
                   )}
                   {temJogador && sussurrando && (
                     <form

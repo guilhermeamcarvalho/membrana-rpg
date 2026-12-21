@@ -24,6 +24,7 @@ import { Icon, TabPanel, Tabs } from '../../ui/index.ts';
 import { AbaItens, type MiraDeArmaPedido, type MiraDeItemPedido } from '../Inventario.tsx';
 import { AcoesDaCenaDoJogador, CenaDoMestre } from './AcoesDaCena.tsx';
 import { CartaoDoPersonagem } from './CartaoDoPersonagem.tsx';
+import { divisaoDoGrupo } from '../divisaoDoGrupo.ts';
 import { FichasDoMestre } from './FichasDoMestre.tsx';
 import { OrdemDaRodada } from './OrdemDaRodada.tsx';
 
@@ -45,6 +46,8 @@ export interface PainelEsquerdoProps {
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   aoAbrirDadosAvulsos: () => void;
   aoAbrirTestesDaFicha: () => void;
+  /** Os nomes das cenas do caso: o painel Grupo do mestre diz onde cada um está (issue 233). */
+  nomesDasCenas?: Readonly<Record<string, string>>;
   /** Para a aba Itens do jogador. Sem ela (ou com `abas` desligado), o painel fica sem a aba. */
   visao?: VisaoDaMesa;
   /** Falso no celular: tudo empilhado, como antes. */
@@ -114,6 +117,7 @@ export function Jogador({
   enviar,
   aoAbrirDadosAvulsos,
   aoAbrirTestesDaFicha,
+  nomesDasCenas,
   visao,
   abas = true,
   pedidoDaOrdem = 0,
@@ -152,6 +156,7 @@ export function Jogador({
           enviar={enviar}
           aoAbrirDadosAvulsos={aoAbrirDadosAvulsos}
           aoAbrirTestesDaFicha={aoAbrirTestesDaFicha}
+          divisao={visao && divisaoDoGrupo(visao, membros, nomesDasCenas ?? {})}
         />
       ) : (
         <PainelDoJogador

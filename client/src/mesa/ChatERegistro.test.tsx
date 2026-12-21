@@ -801,3 +801,65 @@ describe('Chat com muitas mensagens', () => {
     expect(screen.queryByText(/largou/i)).toBeNull();
   });
 });
+
+describe('grupo dividido (issue 233)', () => {
+  const porao = { id: 'map_porao', nome: 'Porão' };
+
+  it('a mensagem e o sussurro dizem de que cena vieram', () => {
+    const eventos: EventoDaMesa[] = [
+      {
+        type: 'chat.message',
+        id: 'msg_1',
+        autorId: 'usr_caio',
+        texto: 'Desci.',
+        para: null,
+        narracao: false,
+        em: '2026-11-26T21:41:00.000Z',
+        cena: porao,
+        seq: 1,
+      },
+      {
+        type: 'chat.message',
+        id: 'msg_2',
+        autorId: 'usr_caio',
+        texto: 'Só você.',
+        para: 'usr_bia',
+        narracao: false,
+        em: '2026-11-26T21:42:00.000Z',
+        cena: porao,
+        seq: 2,
+      },
+    ];
+    render(
+      <Chat
+        eventos={eventos}
+        meuId="usr_bia"
+        papel="jogador"
+        membros={MEMBROS}
+        personagens={PERSONAGENS}
+        meuPersonagemNome="Davi Rocha"
+        enviar={() => Promise.resolve({ ok: true })}
+      />,
+    );
+    expect(screen.getAllByTitle('Veio de Porão')).toHaveLength(2);
+  });
+
+  it('a rolagem no registro diz de que cena veio', () => {
+    const eventos: EventoDaMesa[] = [
+      {
+        type: 'dice.rolled',
+        autorId: 'usr_bia',
+        expressao: '1d20',
+        dados: [12],
+        total: 12,
+        secreta: false,
+        cena: porao,
+        seq: 1,
+      },
+    ];
+    render(
+      <Registro eventos={eventos} papel="jogador" membros={MEMBROS} personagens={PERSONAGENS} />,
+    );
+    expect(screen.getByTitle('Veio de Porão')).toBeDefined();
+  });
+});
