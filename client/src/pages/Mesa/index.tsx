@@ -400,7 +400,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     }
   }, [mestre, idMapaNaMesa, cenaDaUrl, enviar]);
   // As ameaças ficam nas notas do Escudo, fora do estado da mesa: o mestre as busca à parte.
-  const ameacasDoEscudo = useAmeacasDoEscudo(campanhaId, mestre);
+  const { ameacas: ameacasDoEscudo, salvar: salvarNpc } = useAmeacasDoEscudo(campanhaId, mestre);
   const temMapa = Boolean(visao?.mapa);
   const meuId = sessao.estado === 'logado' ? sessao.usuario.id : '';
 
@@ -1012,6 +1012,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
       personagens={personagens}
       online={mesa.online}
       ameacas={ameacasDoEscudo}
+      aoSalvarNpc={salvarNpc}
+      centroRef={centroRef}
       enviar={enviar}
       visao={visao}
       nomesDasCenas={nomesDasCenas}

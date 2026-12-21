@@ -3,6 +3,7 @@
 import type { FastifyInstance } from 'fastify';
 import { eq } from 'drizzle-orm';
 import {
+  esquemaBlocoDoEscudo,
   esquemaNotasDoEscudo,
   modeloPadraoDoEscudo,
   podeEditarCampanha,
@@ -93,6 +94,47 @@ export function rotaEscudo(app: FastifyInstance) {
       .run();
     return { notas: lido.data, atualizadoEm: agora.toISOString() };
   });
+
+  // Um NPC só (a aba NPCs da mesa): troca o bloco com o mesmo id, ou põe no fim. Não regrava o
+  // Escudo inteiro, então não desfaz o que o mestre editou em outra aba.
+  app.put<{ Params: { id: string; blocoId: string } }>(
+    '/:id/escudo/ameacas/:blocoId',
+    (request) => {
+      const usuario = usuarioLogado(request);
+      const { id, blocoId } = request.params;
+      exigirMestreDoCaso(app, id, usuario);
+      const lido = esquemaBlocoDoEscudo.safeParse(request.body);
+      if (!lido.success) {
+        throw new ErroDaApi(
+          400,
+          'DADOS_INVALIDOS',
+          lido.error.issues[0]?.message ?? 'Dados inválidos.',
+        );
+      }
+      if (lido.data.id !== blocoId) {
+        throw new ErroDaApi(400, 'DADOS_INVALIDOS', 'O NPC não confere com o endereço.');
+      }
+      const notas = carregarNotas(app, id);
+      const existe = notas.ameacas.some((a) => a.id === blocoId);
+      const ameacas = existe
+        ? notas.ameacas.map((a) => (a.id === blocoId ? lido.data : a))
+        : [...notas.ameacas, lido.data];
+      const novas = esquemaNotasDoEscudo.safeParse({ ...notas, ameacas });
+      if (!novas.success) {
+        throw new ErroDaApi(400, 'DADOS_INVALIDOS', 'O Escudo já tem NPCs e ameaças demais.');
+      }
+      const agora = new Date();
+      app.db
+        .insert(gmNotes)
+        .values({ campaignId: id, notas: novas.data, atualizadoEm: agora })
+        .onConflictDoUpdate({
+          target: gmNotes.campaignId,
+          set: { notas: novas.data, atualizadoEm: agora },
+        })
+        .run();
+      return { notas: novas.data, atualizadoEm: agora.toISOString() };
+    },
+  );
 
   app.post<{ Params: { id: string } }>('/:id/escudo/comandos', async (request) => {
     const usuario = usuarioLogado(request);

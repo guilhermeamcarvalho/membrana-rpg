@@ -122,6 +122,21 @@ describe('capa do caso', () => {
     expect(existsSync(join(pasta, segunda ?? ''))).toBe(false);
   });
 
+  it('a imagem que a arte de um NPC do Escudo usa fica no disco', async () => {
+    const { a, pasta, caso, ana } = await montar();
+    const capa = capaDe(await enviarCapa(a, ana, caso, await jpeg(400, 300, '#335'))) ?? '';
+    const npc = { id: 'npc_1', titulo: 'Vulto', texto: '', imagem: capa };
+    const salvo = await a.inject({
+      method: 'PUT',
+      url: `/api/campanhas/${caso}/escudo/ameacas/npc_1`,
+      cookies: ana.cookies,
+      payload: npc,
+    });
+    expect(salvo.statusCode).toBe(200);
+    await a.inject({ method: 'DELETE', url: `/api/campanhas/${caso}/capa`, cookies: ana.cookies });
+    expect(existsSync(join(pasta, capa))).toBe(true);
+  });
+
   it('quem é do caso vê a capa; quem não é, 404', async () => {
     const { a, caso, ana, caio, estranho } = await montar();
     const capa = capaDe(await enviarCapa(a, ana, caso, await jpeg(400, 300)));

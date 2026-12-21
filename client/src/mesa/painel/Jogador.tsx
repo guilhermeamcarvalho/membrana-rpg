@@ -1,10 +1,11 @@
 // Painel esquerdo da mesa (#75 e #73), dividido por papel e em abas. O jogador tem Ficha (o cartão
 // do personagem em uso, CartaoDoPersonagem.tsx, e as ações da cena), Itens (Inventario.tsx) e Ordem;
-// o mestre, Fichas (todas as fichas e as ameaças do Escudo, FichasDoMestre.tsx, e a cena) e Ordem.
+// o mestre, Fichas (todas as fichas e as ameaças do Escudo, FichasDoMestre.tsx, e a cena), NPCs
+// (criar os NPCs do caso e pô-los no mapa, AbaNpcs.tsx) e Ordem.
 // A Ordem (OrdemDaRodada.tsx) é a iniciativa no combate e quem está na mesa fora dele: quando o
 // combate começa, a aba abre sozinha. No celular, a gaveta da ficha mostra tudo empilhado, sem abas
 // (os itens de lá ficam na gaveta de Pistas).
-import { useId, useState } from 'react';
+import { useId, useState, type RefObject } from 'react';
 import { Link } from 'react-router';
 import {
   type BlocoDoEscudo,
@@ -24,6 +25,8 @@ import { Icon, TabPanel, Tabs } from '../../ui/index.ts';
 import { AbaItens, type MiraDeArmaPedido, type MiraDeItemPedido } from '../Inventario.tsx';
 import { AcoesDaCenaDoJogador, CenaDoMestre } from './AcoesDaCena.tsx';
 import { CartaoDoPersonagem } from './CartaoDoPersonagem.tsx';
+import { AbaNpcs } from './AbaNpcs.tsx';
+import type { Ponto } from '../camera.ts';
 import { divisaoDoGrupo } from '../divisaoDoGrupo.ts';
 import { FichasDoMestre } from './FichasDoMestre.tsx';
 import { OrdemDaRodada } from './OrdemDaRodada.tsx';
@@ -43,6 +46,10 @@ export interface PainelEsquerdoProps {
   online: readonly PresencaNaMesa[];
   /** As ameaças e NPCs do Escudo (só para o mestre), para a aba dele. */
   ameacas?: readonly BlocoDoEscudo[];
+  /** Grava um NPC no Escudo (a aba NPCs do mestre); sem ela, a aba não aparece. */
+  aoSalvarNpc?: (npc: BlocoDoEscudo) => Promise<string | null>;
+  /** O meio da tela, em pixels do mapa: onde o NPC posto pela aba aparece. */
+  centroRef?: RefObject<Ponto | null>;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   aoAbrirDadosAvulsos: () => void;
   aoAbrirTestesDaFicha: () => void;
@@ -61,7 +68,7 @@ export interface PainelEsquerdoProps {
   aoMirarArma?: (pedido: MiraDeArmaPedido) => void;
 }
 
-type AbaEsquerda = 'ficha' | 'itens' | 'ordem';
+type AbaEsquerda = 'ficha' | 'itens' | 'npcs' | 'ordem';
 
 /** O lado do jogador: o personagem em uso ou o convite para escolher um. */
 function PainelDoJogador({
@@ -114,6 +121,8 @@ export function Jogador({
   personagens,
   online,
   ameacas = [],
+  aoSalvarNpc,
+  centroRef,
   enviar,
   aoAbrirDadosAvulsos,
   aoAbrirTestesDaFicha,
@@ -142,6 +151,17 @@ export function Jogador({
   }
   const mestre = papel === 'mestre';
   const comItens = !mestre && visao !== undefined;
+  const npcs =
+    mestre && campanhaId && visao && aoSalvarNpc ? (
+      <AbaNpcs
+        campanhaId={campanhaId}
+        visao={visao}
+        npcs={ameacas}
+        aoSalvar={aoSalvarNpc}
+        enviar={enviar}
+        centroRef={centroRef}
+      />
+    ) : null;
 
   const ficha = (
     <>
@@ -209,25 +229,27 @@ export function Jogador({
     return (
       <div className="col jogador-painel">
         {ficha}
+        {npcs && <div className="mesa-bloco">{npcs}</div>}
         <div className="mesa-bloco">{ordem}</div>
         {linkDoEscudo}
       </div>
     );
   }
 
-  const atual = aba === 'itens' && !comItens ? 'ficha' : aba;
+  const atual = (aba === 'itens' && !comItens) || (aba === 'npcs' && !npcs) ? 'ficha' : aba;
   return (
     <div className="col jogador-painel">
       <div className="jogador-abas">
         <Tabs
           idBase={idAbas}
-          label={mestre ? 'Fichas e ordem' : 'Ficha, itens e ordem'}
+          label={mestre ? 'Fichas, NPCs e ordem' : 'Ficha, itens e ordem'}
           dense
           value={atual}
           onChange={setAba}
           items={[
             { id: 'ficha', label: mestre ? 'Fichas' : 'Ficha' },
             ...(comItens ? [{ id: 'itens' as const, label: 'Itens' }] : []),
+            ...(npcs ? [{ id: 'npcs' as const, label: 'NPCs' }] : []),
             { id: 'ordem', label: emCombate ? 'Ordem' : 'Na mesa' },
           ]}
         />
@@ -255,6 +277,7 @@ export function Jogador({
             }}
           />
         )}
+        {atual === 'npcs' && npcs}
         {atual === 'ordem' && ordem}
       </TabPanel>
     </div>
