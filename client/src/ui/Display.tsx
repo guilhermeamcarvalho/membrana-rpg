@@ -112,7 +112,7 @@ const RECURSOS = {
   impeto: { nome: 'Ímpeto', rotulo: 'lab gold', caixas: 'boxes imp' },
 } as const;
 
-const METROS = { pv: 'pv', pd: 'pd', impeto: 'imp' } as const;
+const METROS = { pv: 'pv', pd: 'pd', impeto: 'imp', carga: 'carga' } as const;
 
 export function Meter({
   value,

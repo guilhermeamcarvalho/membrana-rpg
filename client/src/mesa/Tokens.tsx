@@ -226,6 +226,14 @@ function TokenKonva({
         listening={false}
       />
       <Circle
+        radius={raio + aro * 2 + 0.5}
+        stroke={c['tok-contraste']}
+        strokeWidth={1}
+        strokeScaleEnabled={false}
+        perfectDrawEnabled={false}
+        listening={false}
+      />
+      <Circle
         radius={raio + aro / 2}
         stroke={c['tok-fresta']}
         strokeWidth={aro}

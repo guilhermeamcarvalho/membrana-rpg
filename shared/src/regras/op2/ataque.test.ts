@@ -9,7 +9,7 @@ import {
   armaDaAcao,
   armaDoAlcanceDoItem,
   armaDoItem,
-  armasDosItens,
+  armasDosItens as armasDosItensDaFicha,
   bonusDoGolpe,
   dadosDeDanoDoAtaque,
   dadosDeDanoPedidos,
@@ -17,7 +17,6 @@ import {
   DT_DO_SONIFERO,
   DT_DO_TASER,
   dtDoAtaque,
-  ehAcaoTaser,
   empunhaArmaPesada,
   extrasDaArma,
   NOMES_DAS_REACOES,
@@ -35,7 +34,12 @@ import {
   type ArmaOp2,
   type RolagemDoAtaque,
 } from './ataque.ts';
+import { ehAcaoTaser } from './maos.ts';
 import { textoDaPenalidade } from './condicoes-no-combate.ts';
+
+/** As armas dos itens já nas mãos: estes testes leem a arma, não as mãos (essas, em maos.test.ts). */
+const armasDosItens = (itens: Parameters<typeof armasDosItensDaFicha>[0]) =>
+  armasDosItensDaFicha(itens.map((i) => ({ ...i, equipado: true })));
 
 /** Como o item chegava à ficha antes da estrutura: a descrição com os dados escritos no fim. */
 function naFicha(nome: string) {

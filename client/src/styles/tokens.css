@@ -114,6 +114,7 @@
   --tok-sombra: rgba(0, 0, 0, 0.55);
   --tok-fresta: rgba(5, 4, 4, 0.92);
   --tok-hover: rgba(255, 255, 255, 0.35);
+  --tok-contraste: rgba(255, 255, 255, 0.34);
 
   --tok-laranja-fundo: #4a2300;
   --tok-laranja-anel: #ff7a1a;

@@ -169,7 +169,7 @@ describe('Taser e alcance de itens táticos', () => {
   it('armasDosItens inclui Taser sem dano e com carga; resolverAtaque não causa dano', () => {
     const taser = ITENS_PRONTOS.find((i) => i.nome === 'Taser');
     if (!taser) throw new Error('Taser ausente');
-    const armas = armasDosItens([{ id: 'taser_1', ...taser }]);
+    const armas = armasDosItens([{ id: 'taser_1', ...taser, equipado: true }]);
     expect(armas).toHaveLength(2);
     const armaTaser = armas[1];
     expect(armaTaser).toMatchObject({

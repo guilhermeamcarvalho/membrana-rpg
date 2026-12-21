@@ -145,19 +145,19 @@
 }
 .mesa .tool {
   position: absolute;
-  top: 12px;
-  left: 12px;
+  top: 14px;
+  left: 14px;
   z-index: 6;
   display: flex;
   flex-direction: column;
   gap: 2px;
   align-items: stretch;
   width: var(--barra-l);
-  max-height: calc(100% - 24px);
-  padding: 5px;
+  max-height: calc(100% - 28px);
+  padding: 6px;
   overflow-y: auto;
   scrollbar-width: none;
-  border: 1px solid var(--line-2);
+  border: 1px solid var(--line-3);
   border-radius: var(--r-lg);
   background: var(--panel-glass);
   box-shadow: var(--shadow-md);
@@ -752,14 +752,15 @@
   flex-direction: column;
   width: 300px;
   min-height: 0;
-  border-right: 1px solid var(--line);
+  border-right: 1px solid var(--line-2);
   background: var(--panel);
+  box-shadow: 1px 0 0 var(--bg-2);
 }
 
 .pnl.r {
   width: 360px;
   border-right: 0;
-  border-left: 1px solid var(--line);
+  border-left: 1px solid var(--line-2);
 }
 
 .pnl-h {

@@ -55,7 +55,13 @@ function montar(modo: 'manual' | 'assistido' | 'automatico' = 'assistido') {
   const ficha = {
     ...fichaDoDavi(),
     itens: [
-      { id: 'faca', nome: 'Faca', descricao: 'Cat. 0 · Corpo a corpo · Dano: RA+1', espacos: 1 },
+      {
+        id: 'faca',
+        nome: 'Faca',
+        descricao: 'Cat. 0 · Corpo a corpo · Dano: RA+1',
+        espacos: 1,
+        equipado: true,
+      },
     ],
   };
   db.update(characters).set({ ficha }).where(eq(characters.id, pessoas.davi)).run();

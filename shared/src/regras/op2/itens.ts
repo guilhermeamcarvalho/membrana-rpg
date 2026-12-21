@@ -5,6 +5,7 @@ import type { ItemDaFicha } from '../../schemas/ficha-op2.ts';
 import type { AcaoDoItem, DadoDoItem } from '../../schemas/itens.ts';
 import { ErroDeRegra, faces, type Dado } from '../dados.ts';
 import { itemVestido, MAX_VESTIDOS } from './carga.ts';
+import { passivoValendo } from './maos.ts';
 import { nomeDaPericia, type PericiaOp2 } from './pericias.ts';
 import { beneficioDoItem } from './preco-do-nex.ts';
 import type { ExtraDeTeste } from './teste.ts';
@@ -15,7 +16,7 @@ type Item = Pick<
   'nome' | 'equipado' | 'vestido' | 'passivo' | 'acoes' | 'dados' | 'cargas' | 'maldicao' | 'ligado'
 > & { descricao?: string | undefined };
 
-/** Vestido ou empunhado: só assim o passivo do item vale. */
+/** Nas mãos ou no corpo (o jeito de carregar está em maos.ts). */
 export const itemEquipado = (item: Pick<ItemDaFicha, 'equipado'>): boolean =>
   item.equipado === true;
 
@@ -48,12 +49,13 @@ const TEXTO_VISAO_TERMICA = /anula penalidades por escurid[aã]o/i;
 
 /**
  * Raio da luz acesa emitida pelo personagem (Lanterna 6 q, Celular 3 q, Isqueiro 2 q, issue 241).
- * Quando o item tem ação `alternar` (Acender / Apagar), só ilumina enquanto ligado.
+ * Quando o item tem ação `alternar` (Acender / Apagar), só ilumina enquanto ligado. E só nas mãos
+ * (ou no corpo): a lanterna acesa na mochila não clareia nada.
  */
 export function luzAcesaDosItens(itens: readonly Item[]): number {
   let maximo = 0;
   for (const item of itens) {
-    if (!beneficioDoItem(item)) continue;
+    if (!beneficioDoItem(item) || !itemEquipado(item)) continue;
     const alternar = (item.acoes ?? []).filter((a) => a.tipo === 'alternar');
     if (alternar.length > 0) {
       const ligada = alternar.some((a) => a.ligado === true);
@@ -70,7 +72,7 @@ export function luzAcesaDosItens(itens: readonly Item[]): number {
       }
       continue;
     }
-    if (item.passivo?.luzQuadrados && itemEquipado(item)) {
+    if (item.passivo?.luzQuadrados) {
       maximo = Math.max(maximo, item.passivo.luzQuadrados);
     }
   }
@@ -97,8 +99,9 @@ export function visaoTermicaAtiva(itens: readonly Item[]): boolean {
 }
 
 /**
- * Os efeitos passivos dos itens equipados, já combinados. Dos vestidos, só os 4 primeiros contam
- * ("o benefício de no máximo 4 itens vestidos ao mesmo tempo", Cap. 3).
+ * Os efeitos passivos dos itens nas mãos e no corpo, já combinados (o que só vai na mochila vale
+ * por ser carregado). Dos vestidos, só os 4 primeiros contam ("o benefício de no máximo 4 itens
+ * vestidos ao mesmo tempo", Cap. 3).
  */
 export function passivosAtivos(itens: readonly Item[]): PassivosAtivos {
   const ativos: PassivosAtivos = {
@@ -113,7 +116,7 @@ export function passivosAtivos(itens: readonly Item[]): PassivosAtivos {
   let vestidos = 0;
   for (const item of itens) {
     const passivo = item.passivo;
-    if (!itemEquipado(item)) continue;
+    if (!passivoValendo(item)) continue;
     if (itemVestido(item) && ++vestidos > MAX_VESTIDOS) continue;
     if (!passivo) continue;
     // O peso do item amaldiçoado vale sempre; o benefício, só com a ligação (Cap. 6).

@@ -205,12 +205,13 @@ describe('ações e cargas', () => {
   });
 
   it('luzAcesaDosItens e visaoTermicaAtiva refletem luz acesa e óculos de visão térmica', () => {
+    // A luz só clareia nas mãos (Cap. 3): acesa na mochila, não conta.
+    const naMao = (nome: string) => alternarLigado(item(nome, { equipado: true }), 0);
     expect(luzAcesaDosItens([item('Lanterna'), item('Isqueiro'), item('Celular')])).toBe(0);
-    expect(luzAcesaDosItens([alternarLigado(item('Isqueiro'), 0)])).toBe(2);
-    expect(luzAcesaDosItens([alternarLigado(item('Celular'), 0)])).toBe(3);
-    expect(
-      luzAcesaDosItens([alternarLigado(item('Isqueiro'), 0), alternarLigado(item('Lanterna'), 0)]),
-    ).toBe(6);
+    expect(luzAcesaDosItens([alternarLigado(item('Lanterna'), 0)])).toBe(0);
+    expect(luzAcesaDosItens([naMao('Isqueiro')])).toBe(2);
+    expect(luzAcesaDosItens([naMao('Celular')])).toBe(3);
+    expect(luzAcesaDosItens([naMao('Isqueiro'), naMao('Lanterna')])).toBe(6);
 
     const oculos = item('Óculos de visão térmica', { equipado: true });
     expect(visaoTermicaAtiva([item('Óculos de visão térmica')])).toBe(false);
@@ -222,7 +223,7 @@ describe('ações e cargas', () => {
 
     // Branches extras de luzAcesaDosItens
     const amaldicoada = {
-      ...alternarLigado(item('Lanterna'), 0),
+      ...naMao('Lanterna'),
       maldicao: { gatilho: 'ao-usar' as const, descricao: 'teste' },
       ligado: false,
     };
@@ -232,11 +233,15 @@ describe('ações e cargas', () => {
       luzAcesaDosItens([
         {
           nome: 'Bastão',
+          equipado: true,
           acoes: [{ tipo: 'alternar', nome: 'Acender', ligado: true }],
         },
       ]),
     ).toBe(3);
-    expect(luzAcesaDosItens([alternarLigado(item('Óculos de visão térmica'), 0)])).toBe(0);
+    // Os óculos ligados (e vestidos) não iluminam: o interruptor deles não é de luz.
+    expect(
+      luzAcesaDosItens([alternarLigado(item('Óculos de visão térmica', { equipado: true }), 0)]),
+    ).toBe(0);
     expect(luzAcesaDosItens([{ nome: 'Orbe', passivo: { luzQuadrados: 4 } }])).toBe(0);
     expect(luzAcesaDosItens([{ nome: 'Orbe', equipado: true, passivo: { luzQuadrados: 4 } }])).toBe(
       4,

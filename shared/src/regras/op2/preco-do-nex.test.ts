@@ -127,8 +127,10 @@ describe('itens amaldiçoados (Cap. 6)', () => {
   });
 
   it('a arma amaldiçoada só aparece com a ligação', () => {
-    expect(armasDosItens([faca()]).map((a) => a.nome)).toEqual(['Desarmado']);
-    expect(armasDosItens([faca({ ligado: true })]).map((a) => a.nome)).toContain('Faca sedenta');
+    expect(armasDosItens([faca({ equipado: true })]).map((a) => a.nome)).toEqual(['Desarmado']);
+    expect(armasDosItens([faca({ ligado: true, equipado: true })]).map((a) => a.nome)).toContain(
+      'Faca sedenta',
+    );
   });
 
   it('sem a ligação, o passivo não protege, mas o peso continua', () => {

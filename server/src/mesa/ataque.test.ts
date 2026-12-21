@@ -76,7 +76,13 @@ function montar(
     ...(ocupacao !== undefined && { ocupacao }),
     modoDados,
     itens: [
-      { id: 'faca', nome: 'Faca', descricao: 'Cat. 0 · Corpo a corpo · Dano: RA+1', espacos: 1 },
+      {
+        id: 'faca',
+        nome: 'Faca',
+        descricao: 'Cat. 0 · Corpo a corpo · Dano: RA+1',
+        espacos: 1,
+        equipado: true,
+      },
       {
         id: 'escudo',
         nome: 'Escudo',
@@ -1431,18 +1437,21 @@ describe('Precisa, Pesada e Mira (Cap. 3) e o Atirador de elite (Cap. 5)', () =>
     id: 'espada',
     nome: 'Espada',
     descricao: 'Cat. 0 · Corpo a corpo · Dano: RA+1 · Precisa',
+    equipado: true,
     espacos: 1,
   };
   const RIFLE = {
     id: 'rifle',
     nome: 'Rifle',
     descricao: 'Cat. II · Alcance longo · Dano: RA+4 · Duas mãos, Barulho, Mira',
+    equipado: true,
     espacos: 2,
   };
   const PISTOLA = {
     id: 'pistola',
     nome: 'Pistola',
     descricao: 'Alcance curto · Dano: RA+3',
+    equipado: true,
     espacos: 1,
   };
   const MARRETA = {

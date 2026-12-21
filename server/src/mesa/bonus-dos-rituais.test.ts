@@ -52,8 +52,20 @@ function montar(mudar: Partial<FichaOp2> = {}, combate = true) {
     pdMax: 30,
     rituais: RITUAIS,
     itens: [
-      { id: 'faca', nome: 'Faca', descricao: 'Cat. 0 · Corpo a corpo · Dano: RA+1', espacos: 1 },
-      { id: 'pistola', nome: 'Pistola', descricao: 'Alcance curto · Dano: RA+3', espacos: 1 },
+      {
+        id: 'faca',
+        nome: 'Faca',
+        descricao: 'Cat. 0 · Corpo a corpo · Dano: RA+1',
+        espacos: 1,
+        equipado: true,
+      },
+      {
+        id: 'pistola',
+        nome: 'Pistola',
+        descricao: 'Alcance curto · Dano: RA+3',
+        espacos: 1,
+        equipado: true,
+      },
       {
         id: 'escudo',
         nome: 'Escudo',
