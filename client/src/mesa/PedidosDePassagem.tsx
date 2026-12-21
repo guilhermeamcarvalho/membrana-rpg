@@ -1,6 +1,6 @@
 // Os pedidos dos jogadores para atravessar uma passagem (issue 230), na tela do mestre: uma faixa
 // por pedido, embaixo do mapa, com "Atravessar com o grupo" e "Recusar". Aceitar troca a cena
-// para todos; recusar avisa só quem pediu.
+// para todos (com o grupo dividido, leva só quem pediu); recusar avisa só quem pediu.
 import { useState } from 'react';
 import type { ComandoDaMesa, PedidoDePassagem, RespostaDoComando } from '@membrana/shared';
 import { Button, useToast } from '../ui/index.ts';
@@ -10,9 +10,16 @@ export interface PedidosDePassagemProps {
   /** O nome de cada pessoa do caso, pelo id. */
   nomes: Readonly<Record<string, string>>;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
+  /** Com o grupo dividido (issue 233), aceitar leva só quem pediu. */
+  dividido?: boolean;
 }
 
-export function PedidosDePassagem({ pedidos, nomes, enviar }: PedidosDePassagemProps) {
+export function PedidosDePassagem({
+  pedidos,
+  nomes,
+  enviar,
+  dividido = false,
+}: PedidosDePassagemProps) {
   const avisos = useToast();
   const [respondendo, setRespondendo] = useState<string | null>(null);
   if (pedidos.length === 0) return null;
@@ -39,7 +46,7 @@ export function PedidosDePassagem({ pedidos, nomes, enviar }: PedidosDePassagemP
               loading={respondendo === pedido.id}
               onClick={() => void responder(pedido.id, true)}
             >
-              Atravessar com o grupo
+              {dividido ? `Deixar ${quem} atravessar` : 'Atravessar com o grupo'}
             </Button>
             <Button
               size="sm"

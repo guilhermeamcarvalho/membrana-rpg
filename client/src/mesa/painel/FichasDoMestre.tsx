@@ -23,6 +23,7 @@ import { temFicha, type AmeacaComFicha } from '../ameacas.ts';
 import { useDadosDoMestre } from '../dadosDoMestre.ts';
 import { CartaoDoPersonagem } from './CartaoDoPersonagem.tsx';
 import { Grupo } from './Grupo.tsx';
+import type { DivisaoDoGrupo } from '../divisaoDoGrupo.ts';
 
 /** O que está aberto: o grupo, uma ficha (`p:<id>`) ou uma ameaça (`a:<id>`). */
 type Escolha = 'grupo' | `p:${string}` | `a:${string}`;
@@ -38,6 +39,8 @@ export interface FichasDoMestreProps {
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   aoAbrirDadosAvulsos: () => void;
   aoAbrirTestesDaFicha: () => void;
+  /** O grupo dividido (issue 233), para o painel Grupo. */
+  divisao?: DivisaoDoGrupo | undefined;
 }
 
 const NOME_DO_PATAMAR = { capanga: 'Capanga', tenente: 'Tenente', chefe: 'Chefe' } as const;
@@ -120,6 +123,7 @@ export function FichasDoMestre({
   enviar,
   aoAbrirDadosAvulsos,
   aoAbrirTestesDaFicha,
+  divisao,
 }: FichasDoMestreProps) {
   const [escolha, setEscolha] = useState<Escolha>('grupo');
   // Com muitas ameaças, a lista recolhe (e, aberta, tem altura máxima com rolagem).
@@ -244,6 +248,7 @@ export function FichasDoMestre({
               online={online.map((o) => o.id)}
               versaoPersonagens={versaoPersonagens}
               enviar={enviar}
+              {...(divisao && { divisao })}
             />
           </>
         )}

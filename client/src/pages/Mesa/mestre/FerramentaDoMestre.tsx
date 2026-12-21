@@ -5,6 +5,7 @@ import type {
   ComandoDaMesa,
   MapaDoCaso,
   MapaNaMesa,
+  Membro,
   PassagemNaMesa,
   PersonagemNaMesa,
   PoiNaMesa,
@@ -13,6 +14,7 @@ import type {
 } from '@membrana/shared';
 import type { PincelDoBreu } from '../../../mesa/Breu.tsx';
 import type { Ponto } from '../../../mesa/camera.ts';
+import { jogadoresPorCena } from '../../../mesa/divisaoDoGrupo.ts';
 import { MapaUpload } from '../../../mesa/MapaUpload.tsx';
 import { FerramentaDoBreu } from '../../../mesa/painel/Breu.tsx';
 import { FerramentaDaNevoa, type PincelDaNevoa } from '../../../mesa/painel/Nevoa.tsx';
@@ -55,6 +57,8 @@ export interface FerramentaDoMestreProps {
   nomes: Readonly<Record<string, string>>;
   personagens: readonly PersonagemNaMesa[];
   mapasDoCaso: MapaDoCaso[];
+  /** Quem é do caso: com o grupo dividido, a árvore de cenas mostra quem está em cada uma. */
+  membros?: readonly Membro[];
   /** Uma cena foi criada, editada ou apagada na ferramenta Mapa e grade. */
   aoMudarCenas?: () => void;
   pincel: PincelDoBreu;
@@ -82,6 +86,7 @@ export function FerramentaDoMestre({
   nomes,
   personagens,
   mapasDoCaso,
+  membros = [],
   aoMudarCenas,
   pincel,
   setPincel,
@@ -102,6 +107,8 @@ export function FerramentaDoMestre({
           campanhaId={campanhaId}
           mapaNaMesa={visao.mapa}
           enviar={enviar}
+          dividido={visao.grupoDividido === true}
+          jogadoresPorCena={jogadoresPorCena(visao, membros)}
           {...(aoMudarCenas && { aoMudarCenas })}
         />
       );

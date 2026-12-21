@@ -35,6 +35,7 @@ import { textoDasRolagens, textoDoCalculo, textoDoDesfecho } from './textosDoAta
 import { CampoBusca } from './CampoBusca.tsx';
 import { CartaoItemCompartilhado } from './CartaoItemCompartilhado.tsx';
 import { ImagemDaPista } from './ImagemDaPista.tsx';
+import { SeloDaCena } from './GrupoDividido.tsx';
 import { resumoDoUso, tituloDoUso } from './usosDeItens.ts';
 
 /** Quantos acontecimentos cada página do registro mostra (a primeira é a dos mais novos). */
@@ -930,6 +931,8 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
                       {hora && <span className="registro-hora">{hora}</span>}
                     </div>
                   )}
+                  {/* Com o grupo dividido (issue 233), a cena de onde veio a rolagem ou o teste. */}
+                  {'cena' in item && <SeloDaCena cena={item.cena} />}
                 </div>
               </li>
             );

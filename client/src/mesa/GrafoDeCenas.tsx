@@ -1,7 +1,7 @@
 // Mapa mental de conexões entre cenas (issue 232): cartões arrastáveis + curvas Bézier SVG,
 // usado na aba Cenas do Dossiê e na ferramenta de Mapa dentro da Mesa.
 import { type PointerEvent as ReactPointerEvent, useEffect, useId, useRef, useState } from 'react';
-import type { ConexaoDeCena, MapaDoCaso } from '@membrana/shared';
+import type { ConexaoDeCena, MapaDoCaso, Membro } from '@membrana/shared';
 import { ErroDaApi, pedir } from '../auth/api.ts';
 import { Button, Checkbox, Icon, Input, Tag, cx, useToast } from '../ui/index.ts';
 import {
@@ -15,6 +15,7 @@ import {
   caminhoParaPonto,
   posicionarGrafo,
 } from './layoutDoGrafo.ts';
+import { JogadoresNaCena } from './GrupoDividido.tsx';
 import { urlDaImagem } from './prontos.ts';
 import './grafo-de-cenas.css';
 
@@ -27,6 +28,8 @@ export interface GrafoDeCenasProps {
   aoAbrirCena: (cena: MapaDoCaso) => void | Promise<void>;
   rotuloAbrir?: string;
   aoMudarConexoes: () => void;
+  /** Grupo dividido (issue 233): os jogadores em cada cena, pelo id do mapa. */
+  jogadoresPorCena?: ReadonlyMap<string, readonly Membro[]>;
 }
 
 type SelecaoGrafo = { tipo: 'cena'; id: string } | { tipo: 'aresta'; chave: string };
@@ -93,6 +96,7 @@ export function GrafoDeCenas({
   aoAbrirCena,
   rotuloAbrir = 'Abrir na mesa',
   aoMudarConexoes,
+  jogadoresPorCena,
 }: GrafoDeCenasProps) {
   const avisos = useToast();
   const idBase = useId();
@@ -696,6 +700,7 @@ export function GrafoDeCenas({
                       {cena.nome}
                     </b>
                     {naMesa && <Tag tone="green">Na mesa</Tag>}
+                    <JogadoresNaCena jogadores={jogadoresPorCena?.get(cena.id) ?? []} />
                   </span>
                   {(destinoPorFio || destinoPorClique) && (
                     <span className="grafo-dica-alvo">

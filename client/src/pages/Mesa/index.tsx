@@ -34,6 +34,8 @@ import { CartaoPorta } from '../../mesa/CartaoPorta.tsx';
 import { CartaoItemNoChao } from '../../mesa/CartaoItemNoChao.tsx';
 import { CartaoPoi } from '../../mesa/CartaoPoi.tsx';
 import { PedidosDePassagem } from '../../mesa/PedidosDePassagem.tsx';
+import { AvisoDoGrupoDividido } from '../../mesa/GrupoDividido.tsx';
+import { resumoDaVisao } from '../../mesa/divisaoDoGrupo.ts';
 import type { ModoDoPalco } from '../../mesa/medicao.ts';
 import { NOMES_DAS_FORMAS, type FormaDoMolde } from '../../mesa/moldes.ts';
 import { descreverNevoa, NevoaDaMembrana } from '../../mesa/NevoaDaMembrana.tsx';
@@ -1012,6 +1014,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
       ameacas={ameacasDoEscudo}
       enviar={enviar}
       visao={visao}
+      nomesDasCenas={nomesDasCenas}
       abas={!celular}
       pedidoDaOrdem={pedidoDaOrdem}
       aoAtacar={() => {
@@ -1869,6 +1872,18 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               pedidos={visao.pedidosDePassagem ?? []}
               nomes={nomes}
               enviar={enviar}
+              dividido={visao.grupoDividido === true}
+            />
+          )}
+          {mestre && !vendoComo && visao.mapa && (
+            <AvisoDoGrupoDividido
+              resumo={resumoDaVisao(
+                visao,
+                detalhe?.membros ?? [],
+                (id) => nomesDasCenas[id] ?? 'outra cena',
+              )}
+              nomeDaCena={visao.mapa.nome}
+              enviar={enviar}
             />
           )}
 
@@ -2333,6 +2348,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                   centroRef={centroRef}
                   nomes={nomes}
                   personagens={personagens}
+                  membros={detalhe?.membros ?? []}
                   mapasDoCaso={mapasDoCaso}
                   aoMudarCenas={() => {
                     setVersaoDasCenas((v) => v + 1);

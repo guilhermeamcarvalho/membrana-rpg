@@ -223,3 +223,44 @@ describe('árvore de cenas (issue 229)', () => {
     expect(screen.queryByRole('button', { name: 'Ajustar grade da cena ativa' })).toBeNull();
   });
 });
+
+describe('grupo dividido (issue 233)', () => {
+  it('cada cena mostra quem está nela; trocar vira "Ir para esta cena"; cena ocupada não se apaga', async () => {
+    servidor({
+      'GET /api/campanhas/cmp_1/mapas': json(200, { mapas: [RUA, HOSPITAL, NECROTERIO, PORAO] }),
+    });
+    const enviadas: ComandoDaMesa[] = [];
+    const enviar = vi.fn((comando: ComandoDaMesa): Promise<RespostaDoComando> => {
+      enviadas.push(comando);
+      return Promise.resolve({ ok: true, eventos: [] });
+    });
+    render(
+      <ToastProvider>
+        <MapaUpload
+          campanhaId="cmp_1"
+          mapaNaMesa={MAPA}
+          enviar={enviar}
+          dividido
+          jogadoresPorCena={
+            new Map([['map_porao', [{ id: 'usr_bia', nome: 'Bia Souza', papel: 'jogador' }]]])
+          }
+        />
+      </ToastProvider>,
+    );
+
+    await screen.findByText('Necrotério');
+    expect(screen.getByText('Você está aqui')).toBeDefined();
+    expect(screen.queryByText('Na mesa')).toBeNull();
+    expect(screen.getByRole('group', { name: 'Nesta cena: Bia Souza' })).toBeDefined();
+    // O porão tem gente: não se apaga; a rua, vazia, sim.
+    expect(screen.queryByRole('button', { name: 'Apagar Porão' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Apagar Rua' })).toBeDefined();
+
+    const [primeiro] = screen.getAllByRole('button', { name: 'Ir para esta cena' });
+    if (!primeiro) throw new Error('sem botão');
+    fireEvent.click(primeiro);
+    await waitFor(() => {
+      expect(enviadas).toContainEqual({ type: 'map.activate', mapaId: 'map_rua' });
+    });
+  });
+});
