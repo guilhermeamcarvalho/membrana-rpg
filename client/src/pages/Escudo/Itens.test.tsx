@@ -332,3 +332,126 @@ describe('itens no Escudo do mestre', () => {
     expect(within(secao()).getByRole('alert').textContent).toMatch(/Sem espaço no inventário/);
   });
 });
+
+describe('paginação dos itens no Escudo do mestre', () => {
+  const criarItens = (qtd: number, cat: string, prefixo = 'Item'): ItemDoMestre[] =>
+    Array.from({ length: qtd }, (_, i) => ({
+      ...LANTERNA,
+      id: `itm_${cat}_${String(i + 1)}`,
+      nome: `${prefixo} ${String(i + 1).padStart(2, '0')}`,
+      categoria: cat,
+    }));
+
+  it('mostra 8 itens por página dentro da categoria e navega entre páginas', async () => {
+    montar({}, criarItens(10, 'Armas'));
+    await categoria();
+    expect(within(secao()).getByText('Item 01')).toBeDefined();
+    expect(within(secao()).getByText('Item 08')).toBeDefined();
+    expect(within(secao()).queryByText('Item 09')).toBeNull();
+    expect(within(secao()).queryByText('Item 10')).toBeNull();
+
+    const paginas = within(secao()).getByRole('navigation', {
+      name: 'Páginas dos itens do Escudo',
+    });
+    fireEvent.click(within(paginas).getByRole('button', { name: /Próxima/ }));
+    expect(within(secao()).getByText('Item 09')).toBeDefined();
+    expect(within(secao()).getByText('Item 10')).toBeDefined();
+    expect(within(secao()).queryByText('Item 01')).toBeNull();
+  });
+
+  it('trocar categoria e buscar voltam para a página 1', async () => {
+    montar({}, [...criarItens(10, 'Armas'), ...criarItens(10, 'Luz', 'Lanterna')]);
+    const seletor = await categoria();
+
+    const paginas = within(secao()).getByRole('navigation', {
+      name: 'Páginas dos itens do Escudo',
+    });
+    fireEvent.click(within(paginas).getByRole('button', { name: /Próxima/ }));
+    expect(within(secao()).getByText('Item 09')).toBeDefined();
+
+    // Trocar categoria volta para a página 1.
+    fireEvent.change(seletor, { target: { value: 'Luz' } });
+    expect(within(secao()).getByText('Lanterna 01')).toBeDefined();
+    expect(within(secao()).queryByText('Lanterna 09')).toBeNull();
+
+    // Avançar para página 2 e buscar volta para a página 1.
+    fireEvent.click(within(paginas).getByRole('button', { name: /Próxima/ }));
+    expect(within(secao()).getByText('Lanterna 09')).toBeDefined();
+    fireEvent.change(within(secao()).getByRole('searchbox', { name: 'Buscar nos meus itens' }), {
+      target: { value: 'Lanterna 0' },
+    });
+    expect(within(secao()).getByText('Lanterna 01')).toBeDefined();
+    expect(within(secao()).queryByText('Lanterna 09')).toBeNull();
+  });
+
+  it('em Todas as categorias, mantém os cabeçalhos das categorias da página atual', async () => {
+    montar({}, [...criarItens(6, 'Armas'), ...criarItens(4, 'Luz', 'Lanterna')]);
+    const seletor = await categoria();
+    fireEvent.change(seletor, { target: { value: '__todas__' } });
+
+    expect(
+      within(secao())
+        .getAllByRole('region')
+        .map((g) => g.getAttribute('aria-label')),
+    ).toEqual(['Armas', 'Luz']);
+    expect(within(secao()).getByText('Item 06')).toBeDefined();
+    expect(within(secao()).getByText('Lanterna 02')).toBeDefined();
+    expect(within(secao()).queryByText('Lanterna 03')).toBeNull();
+
+    const paginas = within(secao()).getByRole('navigation', {
+      name: 'Páginas dos itens do Escudo',
+    });
+    fireEvent.click(within(paginas).getByRole('button', { name: /Próxima/ }));
+    expect(
+      within(secao())
+        .getAllByRole('region')
+        .map((g) => g.getAttribute('aria-label')),
+    ).toEqual(['Luz']);
+    expect(within(secao()).getByText('Lanterna 03')).toBeDefined();
+    expect(within(secao()).getByText('Lanterna 04')).toBeDefined();
+    expect(within(secao()).queryByText('Item 01')).toBeNull();
+  });
+
+  it('criar item além de 8 leva à página 2; excluir o único da última página volta à anterior', async () => {
+    const iniciais = criarItens(8, 'Armas');
+    const novo: ItemDoMestre = {
+      ...LANTERNA,
+      id: 'itm_novo',
+      nome: 'Item 09',
+      categoria: 'Armas',
+    };
+    montar(
+      {
+        'POST /api/me/itens': () => json(201, { item: novo }),
+        'DELETE /api/me/itens/itm_novo': () => new Response(null, { status: 204 }),
+      },
+      iniciais,
+    );
+    await categoria();
+    // Com exatamente 8 itens, não mostra barra de paginação.
+    expect(
+      within(secao()).queryByRole('navigation', { name: 'Páginas dos itens do Escudo' }),
+    ).toBeNull();
+
+    fireEvent.click(within(secao()).getByRole('button', { name: 'Novo item' }));
+    const modal = await screen.findByRole('dialog', { name: 'Novo item' });
+    fireEvent.change(within(modal).getByLabelText('Nome'), { target: { value: 'Item 09' } });
+    fireEvent.change(within(modal).getByLabelText('Categoria'), { target: { value: 'Armas' } });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Salvar item' }));
+
+    // Vai direto para a página 2 onde o novo item aparece imediatamente.
+    expect(await within(secao()).findByText('Item 09')).toBeDefined();
+    expect(within(secao()).queryByText('Item 01')).toBeNull();
+
+    // Exclui o único item da página 2: volta para a página 1 sem página vazia.
+    fireEvent.click(within(secao()).getByRole('button', { name: 'Excluir Item 09' }));
+    fireEvent.click(
+      within(secao()).getByRole('button', { name: 'Confirmar a exclusão de Item 09' }),
+    );
+    expect(await within(secao()).findByText('Item 01')).toBeDefined();
+    expect(within(secao()).queryByText('Item 09')).toBeNull();
+    expect(
+      within(secao()).queryByRole('navigation', { name: 'Páginas dos itens do Escudo' }),
+    ).toBeNull();
+  });
+});

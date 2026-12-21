@@ -10,6 +10,7 @@ import {
   espacosDeItens,
   espacosOcupados,
   estruturaDoItem,
+  fatiar,
   MAX_DADOS_DO_ITEM,
   type EstruturaDoItem,
   type ItemDoMestre,
@@ -35,6 +36,7 @@ import {
   Icon,
   Input,
   Modal,
+  Paginacao,
   Select,
   Skeleton,
   Tag,
@@ -498,6 +500,18 @@ function porCategoria<T extends { categoria: string }>(itens: readonly T[]): [st
   );
 }
 
+/** Quantos itens o Escudo mostra por página. */
+export const ITENS_ESCUDO_POR_PAGINA = 8;
+
+/** Página onde o item aparece na categoria selecionada (ou 1 se não estiver nela). */
+function paginaDoItem(lista: readonly ItemDoMestre[], categoriaAtual: string, itemId: string) {
+  const itens = porCategoria(lista)
+    .filter(([nome]) => categoriaAtual === TODAS || nome === categoriaAtual)
+    .flatMap(([, grupo]) => grupo);
+  const indice = itens.findIndex((i) => i.id === itemId);
+  return indice < 0 ? 1 : Math.floor(indice / ITENS_ESCUDO_POR_PAGINA) + 1;
+}
+
 /* ---------- A seção ---------- */
 
 export function ItensDoEscudo({ personagens }: { personagens: readonly PersonagemNaMesa[] }) {
@@ -511,6 +525,7 @@ export function ItensDoEscudo({ personagens }: { personagens: readonly Personage
   /** A categoria escolhida para consultar; sem escolha, a primeira da lista. */
   const [escolhida, setEscolhida] = useState<string | null>(null);
   const [busca, setBusca] = useState('');
+  const [paginaPedida, setPaginaPedida] = useState(1);
 
   const meus = uso.carga.estado === 'pronto' ? uso.carga.dados : [];
   const categorias = [...new Set(meus.map((i) => i.categoria).filter(Boolean))];
@@ -535,12 +550,19 @@ export function ItensDoEscudo({ personagens }: { personagens: readonly Personage
       );
       // A lista ainda carregando (salvou logo ao abrir): busca de novo, em vez de perder o item.
       if (uso.carga.estado === 'pronto') {
-        uso.mudar((lista) => (id ? lista.map((i) => (i.id === id ? item : i)) : [...lista, item]));
+        const proximaLista = id
+          ? uso.carga.dados.map((i) => (i.id === id ? item : i))
+          : [...uso.carga.dados, item];
+        const proximaCategoria = escolhida === TODAS ? TODAS : item.categoria || SEM_CATEGORIA;
+        uso.mudar(() => proximaLista);
+        // A lista passa a mostrar a categoria e a página do item salvo, para ele aparecer na hora.
+        setEscolhida(proximaCategoria);
+        setPaginaPedida(paginaDoItem(proximaLista, proximaCategoria, item.id));
       } else {
         uso.recarregar();
+        setEscolhida((atual) => (atual === TODAS ? TODAS : item.categoria || SEM_CATEGORIA));
+        setPaginaPedida(1);
       }
-      // A lista passa a mostrar a categoria do item salvo, para ele aparecer na hora.
-      setEscolhida((atual) => (atual === TODAS ? TODAS : item.categoria || SEM_CATEGORIA));
       avisos.show({ type: 'ok', title: id ? 'Item atualizado' : `${item.nome} cadastrado` });
       return null;
     } catch (e) {
@@ -611,13 +633,24 @@ export function ItensDoEscudo({ personagens }: { personagens: readonly Personage
                 ? escolhida
                 : (nomes[0] ?? TODAS);
             const termo = semAcento(busca);
-            const visiveis = grupos
+            const filtrados = grupos
               .filter(([nome]) => atual === TODAS || nome === atual)
-              .map(
-                ([nome, grupo]) =>
-                  [nome, grupo.filter((i) => combina(doMestre(i), termo))] as const,
-              )
-              .filter(([, grupo]) => grupo.length > 0);
+              .flatMap(([nome, grupo]) =>
+                grupo
+                  .filter((i) => combina(doMestre(i), termo))
+                  .map((item) => ({ categoria: nome, item })),
+              );
+            const { itens: daPagina, pagina } = fatiar(
+              filtrados,
+              paginaPedida,
+              ITENS_ESCUDO_POR_PAGINA,
+            );
+            const visiveis: [string, ItemDoMestre[]][] = [];
+            for (const { categoria, item } of daPagina) {
+              const ultimo = visiveis.at(-1);
+              if (ultimo && ultimo[0] === categoria) ultimo[1].push(item);
+              else visiveis.push([categoria, [item]]);
+            }
             return (
               <>
                 <div className="row wrapx escudo-itens-filtros">
@@ -626,6 +659,7 @@ export function ItensDoEscudo({ personagens }: { personagens: readonly Personage
                     value={atual}
                     onChange={(e) => {
                       setEscolhida(e.target.value);
+                      setPaginaPedida(1);
                     }}
                   >
                     {grupos.map(([nome, grupo]) => (
@@ -643,6 +677,7 @@ export function ItensDoEscudo({ personagens }: { personagens: readonly Personage
                     value={busca}
                     onChange={(e) => {
                       setBusca(e.target.value);
+                      setPaginaPedida(1);
                     }}
                   />
                 </div>
@@ -655,6 +690,12 @@ export function ItensDoEscudo({ personagens }: { personagens: readonly Personage
                     <ul className="col escudo-itens-lista">{grupo.map(linha)}</ul>
                   </section>
                 ))}
+                <Paginacao
+                  compacta
+                  pagina={pagina}
+                  rotulo="Páginas dos itens do Escudo"
+                  aoMudar={setPaginaPedida}
+                />
               </>
             );
           }}
