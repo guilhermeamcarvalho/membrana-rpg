@@ -46,6 +46,114 @@
   font: 700 var(--t-md) var(--f-ui);
 }
 
+/* Cabeçalho do card: a alça de arrastar e o botão de abrir e fechar, lado a lado. */
+.escudo-cabeca {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--line-2);
+  background: var(--panel-2);
+}
+
+.escudo-cabeca:has(.escudo-toggle[aria-expanded='false']) {
+  border-bottom-color: transparent;
+}
+
+.escudo-cabeca .escudo-toggle {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+  background: transparent;
+}
+
+.escudo-alca {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--line-2);
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+}
+
+.escudo-alca:hover,
+.escudo-alca:focus-visible {
+  background: var(--panel-3);
+  color: var(--text-forte);
+}
+
+.escudo-alca:active {
+  cursor: grabbing;
+}
+
+/* Arrastando: o card que vai fica apagado no lugar, e a coluna ganha espaço para receber no fim. */
+.escudo-coluna.arrastando {
+  opacity: 0.4;
+  transform: scale(0.98);
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+}
+
+.escudo-grade.arrastando .escudo-trilha {
+  min-height: 120px;
+  padding-bottom: var(--s6);
+  border-radius: var(--r-lg);
+  outline: 1px dashed var(--line-2);
+  outline-offset: 4px;
+}
+
+/* Onde o card cai: uma faixa vermelha que pulsa de leve. */
+.escudo-marca {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--red);
+  box-shadow: 0 0 10px var(--red);
+  animation: escudo-marca-pulsa 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes escudo-marca-pulsa {
+  from {
+    opacity: 0.55;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* Acabou de cair: entra com um leve salto e um brilho na borda. */
+.escudo-coluna.solto {
+  animation: escudo-card-chega 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+@keyframes escudo-card-chega {
+  from {
+    box-shadow: 0 0 0 2px var(--red);
+    transform: translateY(-6px) scale(0.98);
+  }
+
+  to {
+    box-shadow: var(--shadow-sm);
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .escudo-coluna.arrastando,
+  .escudo-coluna.solto,
+  .escudo-marca {
+    animation: none;
+    transform: none;
+    transition: none;
+  }
+}
+
 .escudo-toggle {
   display: flex;
   align-items: center;

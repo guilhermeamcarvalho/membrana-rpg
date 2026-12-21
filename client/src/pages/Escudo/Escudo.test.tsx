@@ -70,6 +70,76 @@ describe('Escudo do mestre', () => {
 
   afterEach(() => {
     cleanup();
+    window.localStorage.clear();
+  });
+
+  const trilhas = () => [...document.querySelectorAll<HTMLElement>('.escudo-trilha')];
+  const naTrilha = (i: number, nome: string) =>
+    within(trilhas()[i] ?? document.body).queryByRole('button', { name: `Mover ${nome}` });
+
+  it('muda os cards de lugar pelas setas da alça, mantém o card fechado e restaura', async () => {
+    abrirEscudo();
+    const alcaGrupo = await screen.findByRole('button', { name: 'Mover Grupo' });
+    expect(naTrilha(0, 'Grupo')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Restaurar arrumação' })).toBeNull();
+
+    alcaGrupo.focus();
+    fireEvent.keyDown(alcaGrupo, { key: 'ArrowRight' });
+    expect(naTrilha(1, 'Grupo')).not.toBeNull();
+    expect(screen.getByText('Grupo: coluna 2, posição 1.')).toBeDefined();
+    // Mudou de coluna: a alça continua com o foco, para seguir nas setas.
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Mover Grupo');
+    fireEvent.keyDown(document.activeElement ?? alcaGrupo, { key: 'ArrowUp' });
+    expect(screen.getByText('Grupo já está no limite.')).toBeDefined();
+
+    // Fechado, o card continua fechado depois de mudar de lugar.
+    const salas = screen.getByRole('button', { name: /^Salas \(1\)/ });
+    fireEvent.click(salas);
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Mover Salas' }), { key: 'ArrowDown' });
+    expect(screen.getByRole('button', { name: /^Salas \(1\)/ }).getAttribute('aria-expanded')).toBe(
+      'false',
+    );
+    expect(window.localStorage.getItem('membrana:escudo-arrumacao:cmp_1')).toContain(
+      'escudo-grupo',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Restaurar arrumação' }));
+    expect(naTrilha(0, 'Grupo')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Restaurar arrumação' })).toBeNull();
+  });
+
+  it('arrasta um card para cima de outro, em outra coluna, com a marca de onde ele cai', async () => {
+    abrirEscudo();
+    const alcaRegras = await screen.findByRole('button', { name: 'Mover Regras na mão' });
+    expect(naTrilha(2, 'Regras na mão')).not.toBeNull();
+    fireEvent.dragStart(alcaRegras);
+    const grupo = screen.getByRole('button', { name: 'Mover Grupo' }).closest('section');
+    if (!grupo) throw new Error('sem o card do grupo');
+    fireEvent.dragOver(grupo, { clientY: 0 });
+    expect(document.querySelector('.escudo-marca')).not.toBeNull();
+    fireEvent.drop(grupo);
+    expect(document.querySelector('.escudo-marca')).toBeNull();
+    const primeiraColuna = within(trilhas()[0] ?? document.body).getAllByRole('button', {
+      name: /^Mover /,
+    });
+    expect(primeiraColuna[0]?.getAttribute('aria-label')).toBe('Mover Regras na mão');
+
+    // Arrastar e desistir (soltar fora): nada muda e a marca some.
+    fireEvent.dragStart(screen.getByRole('button', { name: 'Mover Salas' }));
+    fireEvent.dragOver(trilhas()[1] ?? document.body);
+    expect(document.querySelector('.escudo-marca')).not.toBeNull();
+    fireEvent.dragEnd(screen.getByRole('button', { name: 'Mover Salas' }));
+    expect(document.querySelector('.escudo-marca')).toBeNull();
+    expect(naTrilha(0, 'Salas')).not.toBeNull();
+
+    // No fim de outra coluna (a área vazia embaixo dos cards).
+    fireEvent.dragStart(screen.getByRole('button', { name: 'Mover Salas' }));
+    fireEvent.dragOver(trilhas()[1] ?? document.body);
+    fireEvent.drop(trilhas()[1] ?? document.body);
+    const segunda = within(trilhas()[1] ?? document.body).getAllByRole('button', {
+      name: /^Mover /,
+    });
+    expect(segunda.at(-1)?.getAttribute('aria-label')).toBe('Mover Salas');
   });
 
   it('recolhe e expande seções como dropdown e cria pista via modal com mini-mapa', async () => {
@@ -77,7 +147,13 @@ describe('Escudo do mestre', () => {
     const toggleSalas = await screen.findByRole('button', { name: /Salas \(1\)/i });
     expect(screen.getByText('Cabine')).toBeDefined();
     // Ao abrir o escudo, todas as seções vêm abertas (Itens também).
-    for (const secao of [/Salas/, /Pistas/, /Pontos de interesse/, /Ameaças e NPCs/, /^Itens$/]) {
+    for (const secao of [
+      /^Salas/,
+      /^Pistas/,
+      /^Pontos de interesse/,
+      /^Ameaças e NPCs/,
+      /^Itens$/,
+    ]) {
       expect(screen.getByRole('button', { name: secao }).getAttribute('aria-expanded')).toBe(
         'true',
       );
