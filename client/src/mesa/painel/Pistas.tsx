@@ -242,6 +242,7 @@ function CartaoDaPistaNoPainel({
   const avisos = useToast();
   const cartaoRef = useRef<HTMLDivElement>(null);
   const [aberto, setAberto] = useState(() => abrirPedidoSeq > 0);
+  const [enviando, setEnviando] = useState(false);
   const [ultimoAbrirSeq, setUltimoAbrirSeq] = useState(abrirPedidoSeq);
   const { confirmar, janela } = useConfirmacao();
 
@@ -290,33 +291,99 @@ function CartaoDaPistaNoPainel({
     if (!r.ok) avisos.show({ type: 'err', title: 'Não deu', text: r.motivo });
   }
 
+  const semAPista = personagens.filter((p) => !possesDesta.some((i) => i.personagemId === p.id));
+  const comAPista = personagens.flatMap((p) => {
+    const posse = possesDesta.find((i) => i.personagemId === p.id);
+    return posse ? [{ personagem: p, posse }] : [];
+  });
+
   return (
-    <div ref={cartaoRef} className="mesa-bloco card col" style={{ gap: 8, padding: '10px 12px' }}>
-      <div className="row between" style={{ gap: 8 }}>
-        <div className="row" style={{ gap: 6, minWidth: 0 }}>
-          {doMapa ? (
-            <Tag {...(doMapa.visivel && { tone: 'gold' as const })}>
-              {doMapa.visivel ? 'Visível' : 'Oculta'}
-            </Tag>
-          ) : (
-            <Tag>No caso</Tag>
-          )}
-          <b className="small" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {pista.titulo}
-          </b>
-        </div>
-        <div className="row" style={{ gap: 4 }}>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={`Editar pista ${pista.titulo}`}
-            aria-haspopup="dialog"
+    <div ref={cartaoRef} className="mesa-bloco card col pista-cartao">
+      <b className="pista-cartao-titulo">{pista.titulo}</b>
+
+      <div className="row">
+        {doMapa ? (
+          <button
+            type="button"
+            className={cx('pista-visibilidade', doMapa.visivel && 'on')}
+            aria-pressed={doMapa.visivel}
+            aria-label={`${doMapa.visivel ? 'Visível' : 'Oculta'} no mapa para os jogadores: ${pista.titulo}`}
+            title={
+              doMapa.visivel
+                ? 'Clique para ocultar dos jogadores'
+                : 'Clique para mostrar aos jogadores'
+            }
             onClick={() => {
-              setAberto(true);
+              void atualizar({ visivel: !doMapa.visivel });
             }}
           >
-            Editar
-          </Button>
+            <Icon name={doMapa.visivel ? 'eye' : 'eyeoff'} size="sm" />
+            {doMapa.visivel ? 'Visível' : 'Oculta'}
+          </button>
+        ) : (
+          <Tag>No caso</Tag>
+        )}
+      </div>
+
+      {pista.imagem && <ImagemDaPista imagem={pista.imagem} titulo={pista.titulo} miniatura />}
+
+      {personagens.length > 0 && (
+        <div className="col" style={{ gap: 4 }}>
+          <span className="lab">Com quem está</span>
+          <div className="prontos-categorias pistas-chips">
+            {comAPista.length === 0 && <span className="small muted">Ninguém ainda.</span>}
+            {comAPista.map(({ personagem: p, posse }) => (
+              <button
+                key={p.id}
+                type="button"
+                className="chip on"
+                aria-label={`Recolher pista ${pista.titulo} de ${p.nome}`}
+                title="Clique para recolher"
+                onClick={() => {
+                  void alternarPosse(p.id, true);
+                }}
+              >
+                {p.nome}
+                {posse.apresentada ? ' · apresentada' : ' · guardada'}
+              </button>
+            ))}
+            {semAPista.length > 0 && (
+              <button
+                type="button"
+                className={cx('chip', enviando && 'on')}
+                aria-expanded={enviando}
+                aria-label={`Enviar pista ${pista.titulo}`}
+                onClick={() => {
+                  setEnviando((v) => !v);
+                }}
+              >
+                + Enviar
+              </button>
+            )}
+          </div>
+          {enviando && semAPista.length > 0 && (
+            <div className="prontos-categorias pistas-chips pista-enviar-para">
+              {semAPista.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className="chip"
+                  aria-label={`Enviar pista ${pista.titulo} para ${p.nome}`}
+                  onClick={() => {
+                    setEnviando(false);
+                    void alternarPosse(p.id, false);
+                  }}
+                >
+                  {p.nome}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="row between pista-cartao-rodape">
+        <div className="row" style={{ gap: 4 }}>
           {doMapa && (
             <Button
               size="sm"
@@ -343,11 +410,25 @@ function CartaoDaPistaNoPainel({
               Pôr no mapa
             </Button>
           )}
+        </div>
+        <div className="row" style={{ gap: 4 }}>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={<Icon name="edit" size="sm" />}
+            aria-label={`Editar pista ${pista.titulo}`}
+            title="Editar"
+            aria-haspopup="dialog"
+            onClick={() => {
+              setAberto(true);
+            }}
+          />
           <Button
             size="sm"
             variant="ghost"
             icon={<Icon name="trash" size="sm" />}
             aria-label={`Remover pista ${pista.titulo}`}
+            title="Remover"
             onClick={() => {
               confirmar({
                 titulo: `Remover a pista ${pista.titulo}?`,
@@ -364,49 +445,6 @@ function CartaoDaPistaNoPainel({
           {janela}
         </div>
       </div>
-
-      {pista.imagem && <ImagemDaPista imagem={pista.imagem} titulo={pista.titulo} compacta />}
-
-      {doMapa && (
-        <Checkbox
-          label="Visível no mapa para os jogadores"
-          checked={doMapa.visivel}
-          onChange={() => {
-            void atualizar({ visivel: !doMapa.visivel });
-          }}
-        />
-      )}
-
-      {personagens.length > 0 && (
-        <div className="col" style={{ gap: 4 }}>
-          <span className="lab">Com quem está (clique para enviar ou recolher)</span>
-          <div className="prontos-categorias pistas-chips">
-            {personagens.map((p) => {
-              const posse = possesDesta.find((i) => i.personagemId === p.id);
-              const tem = Boolean(posse);
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  className={cx('chip', tem && 'on')}
-                  aria-pressed={tem}
-                  aria-label={
-                    tem
-                      ? `Recolher pista ${pista.titulo} de ${p.nome}`
-                      : `Enviar pista ${pista.titulo} para ${p.nome}`
-                  }
-                  onClick={() => {
-                    void alternarPosse(p.id, tem);
-                  }}
-                >
-                  {p.nome}
-                  {posse?.apresentada ? ' · apresentada' : tem ? ' · guardada' : ''}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       <Modal
         open={aberto}
