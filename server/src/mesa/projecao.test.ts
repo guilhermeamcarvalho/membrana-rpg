@@ -706,16 +706,15 @@ describe('projetarRegistro (session_log)', () => {
 
     const naVisao = projetarEstado(BIA, estado).pois[0];
     semDt(naVisao);
-    // A tarja não diz de qual perícia vem (#193).
-    expect(naVisao?.informacoes[1]).toEqual({ id: 'inf_b', descoberta: false });
+    // O ponto começa só com a descrição: o que ainda não foi descoberto nem aparece.
     expect(naVisao).toMatchObject({
       pericias: [{ periciaId: 'pesquisa' }],
       informacoes: [
         { id: 'inf_a', descoberta: true, texto: 'Ficha rasgada', periciaId: 'pesquisa' },
-        { id: 'inf_b', descoberta: false },
       ],
       desafio: { tipo: 'destrancar' },
     });
+    expect(naVisao?.informacoes).toHaveLength(1);
     semDt(
       projetarEventos(
         BIA,
@@ -733,6 +732,43 @@ describe('projetarRegistro (session_log)', () => {
         { id: 'inf_b', nivel: 10 },
       ],
       desafio: { tipo: 'destrancar', dt: 13 },
+    });
+  });
+
+  it('o jogador não recebe a perícia nem o desafio que o mestre ocultou', () => {
+    const poi = {
+      id: 'poi_oculto',
+      salaId: null,
+      numero: 3,
+      nome: 'Altar',
+      descricao: 'Pedra fria',
+      x: 10,
+      y: 10,
+      pericias: [{ periciaId: 'percepcao' as const }, { periciaId: 'ocultismo', oculta: true }],
+      informacoes: [
+        { id: 'inf_p', periciaId: 'percepcao', nivel: 5, texto: 'Velas novas' },
+        { id: 'inf_o', periciaId: 'ocultismo', nivel: 15, texto: 'Sigilo de Sangue' },
+      ],
+      desafio: { tipo: 'destrancar', descricao: 'Gaveta', dt: 12, oculto: true },
+      estadoDesafio: null,
+      contextoMestre: '',
+    } satisfies PoiNaMesa;
+    const estado: EstadoDaMesa = { ...estadoVazioDaMesa(), pois: [poi] };
+
+    const naVisao = projetarEstado(BIA, estado).pois[0];
+    expect(naVisao).toMatchObject({
+      pericias: [{ periciaId: 'percepcao' }],
+      periciasEsgotadas: [],
+      informacoes: [],
+      desafio: null,
+    });
+    expect(naVisao && 'estadoDesafio' in naVisao).toBe(false);
+    expect(JSON.stringify(naVisao)).not.toMatch(/ocultismo|Gaveta|Sigilo/);
+
+    // O mestre vê tudo, com as marcas.
+    expect(projetarEstado(ANA, estado).pois[0]).toMatchObject({
+      pericias: [{ periciaId: 'percepcao' }, { periciaId: 'ocultismo', oculta: true }],
+      desafio: { oculto: true },
     });
   });
 

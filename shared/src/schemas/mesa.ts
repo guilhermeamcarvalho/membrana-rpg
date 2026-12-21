@@ -317,10 +317,14 @@ const roomUpdate = comando('room.update', {
 }).refine(algumCampo('salaId'), NADA_PARA_MUDAR);
 const roomDelete = comando('room.delete', { salaId: id });
 
-/** Perícia disponível no ponto. A DT não fica aqui: cada informação tem a sua (#193). */
+/**
+ * Perícia disponível no ponto. A DT não fica aqui: cada informação tem a sua (#193). Oculta, só o
+ * mestre sabe que ela existe: o jogador não vê o teste nem as informações dela até o mestre revelar.
+ */
 export const esquemaPericiaDoPoi = z
   .object({
     periciaId: z.string().trim().min(1).max(40),
+    oculta: z.boolean().optional(),
   })
   .strict();
 /** Uma informação do ponto: sai só pela sua perícia, a partir da sua DT (`nivel`). */
@@ -358,6 +362,8 @@ export const esquemaDesafioDoPoi = z
         tipo: z.literal('tranca'),
         descricao: textoLongo.optional(),
         tranca: esquemaConfigDaTranca,
+        /** Escondido dos jogadores até o mestre revelar. */
+        oculto: z.boolean().optional(),
       })
       .strict(),
     z
@@ -367,6 +373,8 @@ export const esquemaDesafioDoPoi = z
         }),
         descricao: textoLongo,
         dt: z.int().min(1).max(30).optional(),
+        /** Escondido dos jogadores até o mestre revelar. */
+        oculto: z.boolean().optional(),
       })
       .strict(),
   ])

@@ -73,6 +73,8 @@ function EdicaoDoPoi({
   const { confirmar, janela } = useConfirmacao();
 
   const tranca = ehDesafioTranca(poi.desafio) ? poi.desafio.tranca : null;
+  // Mudar a tranca não pode revelar a que o mestre escondeu.
+  const trancaOculta = poi.desafio?.oculto ? { oculto: true } : {};
   const estadoTranca = ehEstadoDaTranca(poi.estadoDesafio) ? poi.estadoDesafio : null;
 
   async function comandoTranca(acao: 'sortear' | 'abrirChave' | 'reiniciar') {
@@ -112,6 +114,14 @@ function EdicaoDoPoi({
     void atualizar({ pericias });
   }
 
+  /** Esconde o teste da perícia dos jogadores (ou revela): eles não veem o teste nem o que ele dá. */
+  function alternarPericiaOculta(periciaId: string) {
+    const pericias: PericiaDoPoi[] = poi.pericias.map((p) =>
+      p.periciaId !== periciaId ? p : p.oculta ? { periciaId } : { periciaId, oculta: true },
+    );
+    void atualizar({ pericias });
+  }
+
   function adicionarInfo() {
     const texto = novoTextoInfo.trim();
     const nivel = Number.parseInt(novoNivel, 10);
@@ -133,6 +143,7 @@ function EdicaoDoPoi({
   // As informações de cada perícia, da menor DT para a maior.
   const infosPorPericia = poi.pericias.map((p) => ({
     periciaId: p.periciaId,
+    oculta: p.oculta === true,
     infos: poi.informacoes
       .filter((i) => i.periciaId === p.periciaId)
       .sort((a, b) => a.nivel - b.nivel),
@@ -251,7 +262,7 @@ function EdicaoDoPoi({
         </span>
         {infosPorPericia.length > 0 && (
           <div className="escudo-poi-lista">
-            {infosPorPericia.map(({ periciaId, infos }) => (
+            {infosPorPericia.map(({ periciaId, oculta, infos }) => (
               <div
                 key={periciaId}
                 className="escudo-poi-grupo"
@@ -267,6 +278,14 @@ function EdicaoDoPoi({
                         : `${String(infos.length)} ${infos.length === 1 ? 'informação' : 'informações'}`}
                     </span>
                   </span>
+                  <Checkbox
+                    label={<span className="small">Teste oculto</span>}
+                    aria-label={`Ocultar dos jogadores o teste de ${rotuloPericia(periciaId)}`}
+                    checked={oculta}
+                    onChange={() => {
+                      alternarPericiaOculta(periciaId);
+                    }}
+                  />
                   {/* Com informação, a perícia fica: tire as informações dela antes. */}
                   {infos.length === 0 && (
                     <Button
@@ -438,7 +457,7 @@ function EdicaoDoPoi({
                   const obs = OBSTACULOS_OP2[Number(e.target.value)];
                   if (!obs) return;
                   void atualizar({
-                    desafio: { tipo: 'tranca', tranca: configDoObstaculo(obs) },
+                    desafio: { tipo: 'tranca', tranca: configDoObstaculo(obs), ...trancaOculta },
                   });
                 }}
               >
@@ -456,7 +475,19 @@ function EdicaoDoPoi({
               key={JSON.stringify(tranca)}
               config={tranca}
               aoSalvar={(nova) => {
-                void atualizar({ desafio: { tipo: 'tranca', tranca: nova } });
+                void atualizar({ desafio: { tipo: 'tranca', tranca: nova, ...trancaOculta } });
+              }}
+            />
+
+            <Checkbox
+              label="Tranca oculta dos jogadores"
+              checked={Boolean(trancaOculta.oculto)}
+              onChange={() => {
+                void atualizar({
+                  desafio: trancaOculta.oculto
+                    ? { tipo: 'tranca', tranca }
+                    : { tipo: 'tranca', tranca, oculto: true },
+                });
               }}
             />
 

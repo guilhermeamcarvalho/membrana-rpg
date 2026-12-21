@@ -409,6 +409,7 @@ describe('Escudo do mestre', () => {
     expect(within(percepcao).getByText(/2 informações/)).toBeDefined();
     const textos = within(percepcao)
       .getAllByRole('checkbox')
+      .filter((c) => !c.getAttribute('aria-label'))
       .map((c) => c.closest('label')?.textContent ?? '');
     expect(textos[0]).toContain('Arranhões no cadeado');
     expect(textos[1]).toContain('Chave sob o tampo');
@@ -441,6 +442,21 @@ describe('Escudo do mestre', () => {
               { periciaId: 'pesquisa' },
               { periciaId: 'crime' },
             ],
+          }),
+        }),
+      );
+    });
+
+    // "Teste oculto" esconde a perícia dos jogadores.
+    fireEvent.click(within(percepcao).getByLabelText('Ocultar dos jogadores o teste de Percepção'));
+    await waitFor(() => {
+      expect(pedirMock).toHaveBeenCalledWith(
+        '/api/campanhas/cmp_1/escudo/comandos',
+        expect.objectContaining({
+          body: JSON.stringify({
+            type: 'poi.update',
+            poiId: 'poi_gaveta',
+            pericias: [{ periciaId: 'percepcao', oculta: true }, { periciaId: 'pesquisa' }],
           }),
         }),
       );

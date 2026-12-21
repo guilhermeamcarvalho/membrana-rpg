@@ -95,29 +95,33 @@ export function poiVisivel(quem: Espectador, poi: PoiNaMesa, estado: Pick<Estado
 }
 
 /**
- * Ponto de interesse para o jogador: sem contextoMestre, sem DT nenhuma e com informações ocultas
- * como tarjas.
+ * Ponto de interesse para o jogador: sem contextoMestre e sem DT nenhuma. Começa só com a descrição:
+ * as informações chegam quando são descobertas, e as perícias e o desafio que o mestre ocultou não
+ * chegam até ele revelar.
  */
 export function poiParaJogador(
   poi: PoiNaMesa,
   estado?: Pick<EstadoDaMesa, 'poisExaminados'>,
 ): PoiParaJogador {
-  const periciasEsgotadas = poi.pericias
+  const visiveis = poi.pericias.filter((p) => p.oculta !== true);
+  const periciasEsgotadas = visiveis
     .filter(
       ({ periciaId }) => !poi.informacoes.some((i) => !i.descoberta && i.periciaId === periciaId),
     )
     .map(({ periciaId }) => periciaId);
-  const desafio: DesafioParaJogador | null = poi.desafio
-    ? poi.desafio.tipo === 'tranca' && 'tranca' in poi.desafio
+  const visivel = poi.desafio?.oculto === true ? null : poi.desafio;
+  const semDesafio = visivel === null;
+  const desafio: DesafioParaJogador | null = !visivel
+    ? null
+    : visivel.tipo === 'tranca' && 'tranca' in visivel
       ? {
           tipo: 'tranca',
-          dados: { ...poi.desafio.tranca.dados },
-          tentativasMaximas: poi.desafio.tranca.tentativasMaximas,
+          dados: { ...visivel.tranca.dados },
+          tentativasMaximas: visivel.tranca.tentativasMaximas,
         }
-      : { tipo: poi.desafio.tipo }
-    : null;
+      : { tipo: visivel.tipo };
   const estadoDesafio: EstadoDoDesafioParaJogador | null | undefined =
-    poi.estadoDesafio === undefined
+    poi.estadoDesafio === undefined || semDesafio
       ? undefined
       : poi.estadoDesafio && ehEstadoDaTranca(poi.estadoDesafio)
         ? {
@@ -137,13 +141,16 @@ export function poiParaJogador(
     x: poi.x,
     y: poi.y,
     // Nenhuma DT vai para o jogador: só o mestre sabe a dificuldade.
-    pericias: poi.pericias.map(({ periciaId }) => ({ periciaId })),
+    pericias: visiveis.map(({ periciaId }) => ({ periciaId })),
     periciasEsgotadas,
-    informacoes: poi.informacoes.map((info) =>
-      info.descoberta
-        ? { id: info.id, descoberta: true, texto: info.texto, periciaId: info.periciaId }
-        : { id: info.id, descoberta: false },
-    ),
+    informacoes: poi.informacoes
+      .filter((info) => info.descoberta === true)
+      .map((info) => ({
+        id: info.id,
+        descoberta: true as const,
+        texto: info.texto,
+        periciaId: info.periciaId,
+      })),
     desafio,
     ...(estadoDesafio !== undefined && { estadoDesafio }),
     tudoDescoberto:

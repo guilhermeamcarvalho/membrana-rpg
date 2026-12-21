@@ -366,7 +366,7 @@ export const CamadaDePois = memo(function CamadaDePois({
           }}
         >
           <MarcadorDePoi
-            numero={poi.numero}
+            numero={'contextoMestre' in poi ? poi.numero : null}
             nome={poi.nome}
             descoberto={poiTudoDescoberto(poi)}
             oculto={'oculto' in poi && Boolean(poi.oculto)}
