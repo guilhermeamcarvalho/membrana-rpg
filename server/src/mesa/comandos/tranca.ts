@@ -4,6 +4,7 @@
 import {
   abrirTrancaComChave,
   criarEstadoDaTranca,
+  desafioOculto,
   ehDesafioTranca,
   ehEstadoDaTranca,
   ErroDeRegra,
@@ -166,7 +167,10 @@ function trancaDoPoi(ctx: Contexto, poiId: string, soJogador: boolean): DonoDaTr
   ) {
     throw new Recusa(POI_NAO_EXISTE);
   }
-  if (!ehDesafioTranca(poi.desafio)) {
+  // A tranca que o mestre ocultou não existe para o jogador.
+  const escondida =
+    soJogador && !podeConduzirMesa(ctx.quem, ctx.campanha) && desafioOculto(poi.desafio);
+  if (!ehDesafioTranca(poi.desafio) || escondida) {
     throw new Recusa('Este ponto de interesse não tem uma tranca.');
   }
   const config = poi.desafio.tranca;

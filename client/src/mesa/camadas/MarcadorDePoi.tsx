@@ -9,6 +9,7 @@
 // e mostra uma etiqueta ao lado com o número, o nome e o estado. A etiqueta vai à direita (longe da
 // barra de ferramentas, que fica à esquerda do mapa) e vira para a esquerda perto da borda direita.
 // O losango é do mapa (tokens --map-*, iguais nos dois temas); a etiqueta segue o tema.
+// O jogador vê só um "?" no losango: o número é a referência do mestre (Escudo, Guia).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Konva from 'konva';
 import { Circle, Group, Label, Rect, Tag, Text } from 'react-konva';
@@ -37,13 +38,14 @@ function menosMovimento(): boolean {
 }
 
 export function rotuloDoPoi(
-  numero: number,
+  numero: number | null,
   nome: string,
   descoberto: boolean,
   oculto = false,
 ): string {
   const estado = descoberto ? 'Descoberto' : 'Não investigado';
-  return `Ponto ${String(numero)} · ${nome}\n${estado}${oculto ? ' · Oculto dos jogadores' : ''}`;
+  const titulo = numero === null ? nome : `Ponto ${String(numero)} · ${nome}`;
+  return `${titulo}\n${estado}${oculto ? ' · Oculto dos jogadores' : ''}`;
 }
 
 /** Um quadrado girado 45° em volta do centro: o losango. */
@@ -63,7 +65,8 @@ export function MarcadorDePoi({
   oculto = false,
   hover,
 }: {
-  numero: number;
+  /** Nulo na visão do jogador: o losango mostra "?". */
+  numero: number | null;
   nome: string;
   descoberto: boolean;
   /** Escondido dos jogadores: só o mestre recebe o ponto assim. */
@@ -159,7 +162,7 @@ export function MarcadorDePoi({
           y={-6}
           width={LADO * 2}
           align="center"
-          text={String(numero)}
+          text={numero === null ? '?' : String(numero)}
           fill={descoberto ? c['map-texto'] : c['map-ouro']}
           fontSize={12}
           fontStyle="bold"

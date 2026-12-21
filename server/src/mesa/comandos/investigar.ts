@@ -11,8 +11,10 @@ import {
   ocupacaoConhecida,
   PERICIAS_OP2,
   PERICIA_DO_ARROMBAR,
+  periciaOculta,
   periciasDoPoi,
   podeConduzirMesa,
+  desafioOculto,
   examinarGratis,
   podeExaminar,
   sobBreu,
@@ -40,10 +42,16 @@ function resolverPericiaDoDesafio(pedida: string | undefined, poi: PoiNaMesa): P
 
 /**
  * Para Investigar e Examinar (#194): só aceita uma perícia presente na lista do ponto.
- * Se vier uma perícia fora da lista, recusa em vez de cair silenciosamente para Percepção.
+ * Se vier uma perícia fora da lista, recusa em vez de cair silenciosamente para Percepção. O jogador
+ * não usa a perícia que o mestre ocultou: para ele, ela não está no ponto.
  */
-function resolverPericiaDaInvestigacao(pedida: string | undefined, poi: PoiNaMesa): PericiaOp2 {
+function resolverPericiaDaInvestigacao(
+  pedida: string | undefined,
+  poi: PoiNaMesa,
+  mestre: boolean,
+): PericiaOp2 {
   const permitidas = periciasDoPoi(poi.pericias, poi.informacoes)
+    .filter((p) => mestre || !periciaOculta(poi.pericias, p.periciaId))
     .map((p) => periciaValida(p.periciaId))
     .filter((id): id is PericiaOp2 => id !== null);
   if (permitidas.length === 0) {
@@ -131,6 +139,14 @@ export const tratadoresDeInvestigacao: Tratadores = {
     }
     // Superado, o desafio não muda mais: tentar de novo só gastaria a ação, o teste e (ao arrombar)
     // 1 PV. Investigar e examinar o ponto continuam valendo.
+    // O desafio oculto não existe para o jogador.
+    if (
+      modo === 'desafio' &&
+      !podeConduzirMesa(ctx.quem, ctx.campanha) &&
+      desafioOculto(poi.desafio)
+    ) {
+      throw new Recusa('Este ponto não tem um desafio.');
+    }
     if (
       modo === 'desafio' &&
       poi.estadoDesafio &&
@@ -223,7 +239,11 @@ export const tratadoresDeInvestigacao: Tratadores = {
       return saida;
     }
 
-    const periciaId = resolverPericiaDaInvestigacao(periciaPedida, poi);
+    const periciaId = resolverPericiaDaInvestigacao(
+      periciaPedida,
+      poi,
+      podeConduzirMesa(ctx.quem, ctx.campanha),
+    );
 
     // Livro v1.2 (Cap. 4): Examinar exige perícia em d6+, gasta 1 PD (ou Faro 1×/cena) e revela
     // sem rolar dados todas as informações da perícia escolhida com DT <= face do dado. O primeiro

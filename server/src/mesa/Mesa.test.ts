@@ -1146,6 +1146,101 @@ describe('salas e pontos de interesse (#82, #83)', () => {
     );
   });
 
+  it('testes ocultos: o jogador não usa a perícia nem o desafio que o mestre escondeu', () => {
+    const m = montar({ sorteio: () => 0.99 });
+    eventos(
+      m.mesa.aplicar(m.ana, {
+        type: 'poi.create',
+        nome: 'Altar',
+        x: 100,
+        y: 100,
+        pericias: [{ periciaId: 'percepcao' }, { periciaId: 'ocultismo', oculta: true }],
+        informacoes: [
+          { id: 'inf_o', periciaId: 'ocultismo', nivel: 5, texto: 'Sigilo de Sangue.' },
+        ],
+        desafio: { tipo: 'destrancar', descricao: 'Gaveta do altar', dt: 5, oculto: true },
+      }),
+    );
+    const poiId = m.mesa.estado.pois[0]?.id ?? '';
+    // A marca sobrevive à arrumação das perícias.
+    expect(m.mesa.estado.pois[0]?.pericias).toEqual([
+      { periciaId: 'percepcao' },
+      { periciaId: 'ocultismo', oculta: true },
+    ]);
+
+    expect(
+      motivo(
+        m.mesa.aplicar(m.bia, {
+          type: 'poi.investigate',
+          poiId,
+          modo: 'investigar',
+          periciaId: 'ocultismo',
+        }),
+      ),
+    ).toBe('Escolha uma das perícias disponíveis neste ponto.');
+    expect(motivo(m.mesa.aplicar(m.bia, { type: 'poi.investigate', poiId, modo: 'desafio' }))).toBe(
+      'Este ponto não tem um desafio.',
+    );
+
+    // O mestre ainda pede o teste oculto por um personagem.
+    eventos(
+      m.mesa.aplicar(m.ana, {
+        type: 'poi.investigate',
+        poiId,
+        modo: 'investigar',
+        periciaId: 'ocultismo',
+        personagemId: m.davi,
+      }),
+    );
+    expect(m.mesa.estado.pois[0]?.informacoes[0]?.descoberta).toBe(true);
+
+    // Revelada, a perícia volta a valer para o jogador.
+    eventos(
+      m.mesa.aplicar(m.ana, {
+        type: 'poi.update',
+        poiId,
+        pericias: [{ periciaId: 'percepcao' }, { periciaId: 'ocultismo' }],
+      }),
+    );
+    expect(
+      m.mesa.aplicar(m.bia, {
+        type: 'poi.investigate',
+        poiId,
+        modo: 'investigar',
+        periciaId: 'ocultismo',
+      }).ok,
+    ).toBe(true);
+  });
+
+  it('tranca oculta: o jogador não destranca nem arromba', () => {
+    const m = montar({ sorteio: () => 0.5 });
+    eventos(
+      m.mesa.aplicar(m.ana, {
+        type: 'poi.create',
+        nome: 'Baú',
+        x: 100,
+        y: 100,
+        desafio: {
+          tipo: 'tranca',
+          oculto: true,
+          tranca: {
+            dados: { quantidade: 2, faces: 4 },
+            tentativasMaximas: 6,
+            arrombar: { dt: 6, pa: 6 },
+          },
+        },
+      }),
+    );
+    const poiId = m.mesa.estado.pois[0]?.id ?? '';
+    const semTranca = 'Este ponto de interesse não tem uma tranca.';
+    expect(motivo(m.mesa.aplicar(m.bia, { type: 'poi.unlock', poiId, palpite: [1, 1] }))).toBe(
+      semTranca,
+    );
+    expect(motivo(m.mesa.aplicar(m.bia, { type: 'poi.force', poiId }))).toBe(semTranca);
+    // O mestre mexe nela normalmente.
+    expect(m.mesa.aplicar(m.ana, { type: 'poi.lock', poiId, acao: 'sortear' }).ok).toBe(true);
+  });
+
   it('ponto escondido: o jogador não recebe nem age nele até o mestre revelar', () => {
     const m = montar({ sorteio: () => 0.5 });
     const bia = { id: m.bia.id, papel: 'jogador' as const, personagemId: m.davi };

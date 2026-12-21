@@ -1,9 +1,10 @@
 // Perícias e informações dos pontos de interesse (#193): cada informação sai só pela sua perícia.
-import type { InformacaoDoPoi, PericiaDoPoi } from '../schemas/mesa.ts';
+import type { DesafioDoPoi, InformacaoDoPoi, PericiaDoPoi } from '../schemas/mesa.ts';
 
 /**
  * As perícias do ponto, sem repetir: as que o mestre pôs (mesmo sem informação, um ponto pode só
- * gastar o tempo do grupo) e as de cada informação, na ordem em que aparecem.
+ * gastar o tempo do grupo) e as de cada informação, na ordem em que aparecem. A marca de oculta
+ * vem da lista do mestre.
  */
 export function periciasDoPoi(
   pericias: readonly PericiaDoPoi[],
@@ -14,9 +15,20 @@ export function periciasDoPoi(
   for (const { periciaId } of [...pericias, ...informacoes]) {
     if (vistas.has(periciaId)) continue;
     vistas.add(periciaId);
-    lista.push({ periciaId });
+    const oculta = pericias.some((p) => p.periciaId === periciaId && p.oculta === true);
+    lista.push(oculta ? { periciaId, oculta } : { periciaId });
   }
   return lista;
+}
+
+/** O mestre escondeu esta perícia do ponto: o jogador não vê o teste nem o que ele dá. */
+export function periciaOculta(pericias: readonly PericiaDoPoi[], periciaId: string): boolean {
+  return pericias.some((p) => p.periciaId === periciaId && p.oculta === true);
+}
+
+/** O desafio do ponto escondido pelo mestre: o jogador não sabe que ele existe. */
+export function desafioOculto(desafio: DesafioDoPoi | undefined): boolean {
+  return desafio?.oculto === true;
 }
 
 export interface DescobertasDaPericia {

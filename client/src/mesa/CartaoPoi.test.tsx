@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { fichaDoDavi, type PoiNaMesa, type PoiParaJogador } from '@membrana/shared';
 import { ToastProvider } from '../ui/index.ts';
 import { CartaoPoi } from './CartaoPoi.tsx';
@@ -135,16 +135,20 @@ describe('CartaoPoi (issue 194)', () => {
       ).toBeTruthy();
     });
 
-    // Informações descobertas aparecem agrupadas por perícia; a oculta fica como tarja.
+    // Informações descobertas aparecem agrupadas por perícia; o que falta descobrir não aparece.
     expect(screen.getByLabelText('Descobertas de Pesquisa').textContent).toContain(
       'Registro de 1998.',
     );
     expect(screen.getByLabelText('Descobertas de Percepção').textContent).toContain(
       'Marca de cinza.',
     );
-    expect(screen.getByLabelText('Informação oculta').textContent).toContain(
-      'informação escondida',
-    );
+    expect(screen.queryByLabelText('Informação oculta')).toBeNull();
+    expect(screen.queryByText(/escondida/)).toBeNull();
+    // O jogador vê o "?" e não o número do ponto.
+    expect(
+      screen.getByRole('dialog', { name: 'Ponto de interesse: Mesa do radialista' }),
+    ).toBeTruthy();
+    expect(document.querySelector('.selo-poi-numero')?.textContent).toBe('?');
   });
 
   it('investigação generosa: o 1º examinar do ponto sai de graça, mesmo com 0 PD', () => {
@@ -594,5 +598,66 @@ describe('CartaoPoi (issue 194)', () => {
     rerender(cartao({ ...poiDoMestre(), oculto: true }));
     expect(screen.getByText('Escondido: os jogadores não veem este ponto.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Revelar para os jogadores' })).toBeTruthy();
+  });
+
+  it('o mestre oculta e revela o teste de uma perícia e o desafio', async () => {
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    const cartao = (poi: PoiNaMesa) => (
+      <ToastProvider>
+        <CartaoPoi
+          poi={poi}
+          papel="mestre"
+          meuPersonagemId={null}
+          novasInfoIds={[]}
+          enviar={enviar}
+          aoFechar={vi.fn()}
+        />
+      </ToastProvider>
+    );
+    const desafio = { tipo: 'escalar', descricao: 'Muro alto', dt: 12 };
+    const { rerender } = render(cartao({ ...poiDoMestre(), desafio }));
+    expect(screen.getByText('1').closest('.selo-poi')).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Ocultar o teste de Percepção' }));
+      await Promise.resolve();
+    });
+    expect(enviar).toHaveBeenLastCalledWith({
+      type: 'poi.update',
+      poiId: 'poi_1',
+      pericias: [{ periciaId: 'pesquisa' }, { periciaId: 'percepcao', oculta: true }],
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Ocultar desafio' }));
+      await Promise.resolve();
+    });
+    expect(enviar).toHaveBeenLastCalledWith({
+      type: 'poi.update',
+      poiId: 'poi_1',
+      desafio: { ...desafio, oculto: true },
+    });
+
+    rerender(
+      cartao({
+        ...poiDoMestre(),
+        pericias: [{ periciaId: 'pesquisa' }, { periciaId: 'percepcao', oculta: true }],
+        desafio: { ...desafio, oculto: true },
+      }),
+    );
+    expect(screen.getByText(/Percepção · teste oculto/)).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Revelar o teste de Percepção' }));
+      await Promise.resolve();
+    });
+    expect(enviar).toHaveBeenLastCalledWith({
+      type: 'poi.update',
+      poiId: 'poi_1',
+      pericias: [{ periciaId: 'pesquisa' }, { periciaId: 'percepcao' }],
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Revelar desafio' }));
+      await Promise.resolve();
+    });
+    expect(enviar).toHaveBeenLastCalledWith({ type: 'poi.update', poiId: 'poi_1', desafio });
   });
 });

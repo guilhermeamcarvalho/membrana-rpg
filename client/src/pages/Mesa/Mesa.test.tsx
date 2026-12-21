@@ -1566,7 +1566,7 @@ describe('layout recolhível, painel do jogador e quem está na mesa', () => {
     expect(screen.queryByRole('dialog', { name: 'Editar ponto 1 · Balcão' })).toBeNull();
   });
 
-  it('cartão do ponto de interesse: custos visíveis, tarjas pretas e envio de poi.investigate (#85, #86)', async () => {
+  it('cartão do ponto de interesse: custos visíveis, só o descoberto e envio de poi.investigate (#85, #86)', async () => {
     await naMesa(
       visao({
         pois: [
@@ -1593,14 +1593,14 @@ describe('layout recolhível, painel do jogador e quem está na mesa', () => {
       palco().aoAbrirPoi?.('poi_2');
     });
 
-    const cartao = await screen.findByRole('dialog', { name: 'Ponto 2: Mesa de som' });
+    const cartao = await screen.findByRole('dialog', { name: 'Ponto de interesse: Mesa de som' });
     expect(within(cartao).getByText(/rola o teste \(grátis, não perde PD\)/)).toBeDefined();
     expect(
       within(cartao).getByText(/libera até a face do dado sem rolar \(−1 PD, exige d6\+\)/),
     ).toBeDefined();
     expect(within(cartao).queryByRole('button', { name: /Interagir/ })).toBeNull();
     expect(within(cartao).getByText('Fita marcada 33.')).toBeDefined();
-    expect(within(cartao).getByLabelText('Informação oculta')).toBeDefined();
+    expect(within(cartao).queryByLabelText('Informação oculta')).toBeNull();
     // O jogador recebe o ponto sem DT nenhuma, e o cartão não inventa uma.
     expect(cartao.textContent).not.toMatch(/\bDT\b/);
 

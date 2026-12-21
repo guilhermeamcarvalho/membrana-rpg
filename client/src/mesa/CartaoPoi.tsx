@@ -1,16 +1,20 @@
 // Cartão flutuante do ponto de interesse (artboard 10 · Mesa, #84, #85, #86, issue 194):
 // - Na visão do jogador: escolhe a perícia antes de agir (mostrando o dado nela), avisa quando
 //   não há mais nada a descobrir, oferece Investigar/Examinar/Desafio e agrupa
-//   descobertas por perícia (mantendo as pendentes como tarjas).
+//   descobertas por perícia. O ponto chega só com a descrição: o que falta descobrir não aparece.
+//   O selo mostra "?" no lugar do número.
 // - Na visão do mestre: mostra o segredo do mestre (`contextoMestre`), todas as informações
 //   disponíveis agrupadas por perícia (com DT, texto completo e botão para revelar/ocultar)
-//   e atalho para narrar a descrição, sem exibir os botões de teste do jogador.
+//   e atalho para narrar a descrição, sem exibir os botões de teste do jogador. Cada perícia e o
+//   desafio podem ser ocultados dos jogadores (e revelados depois).
 import { useEffect, useRef, useState } from 'react';
 import {
   dadoEfetivo,
   ehDesafioTranca,
   ehEstadoDaTranca,
   PERICIAS_OP2,
+  periciaOculta,
+  periciasDoPoi,
   podeExaminar,
   TENTATIVAS_MAXIMAS_PADRAO,
   type ComandoDaMesa,
@@ -176,7 +180,9 @@ export function CartaoPoi({
   const escondidas = poi.informacoes.filter((i) => !i.descoberta);
   const ocultas = escondidas.length;
   const descobertasTotal = poi.informacoes.length - ocultas;
-  const completo = poi.informacoes.length > 0 && ocultas === 0;
+  // O jogador só recebe o que já descobriu: quem diz se acabou é o servidor.
+  const completo =
+    'tudoDescoberto' in poi ? poi.tudoDescoberto : poi.informacoes.length > 0 && ocultas === 0;
   const mensagemRetorno =
     retornoExaminar && retornoExaminar.descobertasNaHora === descobertasTotal
       ? retornoExaminar.texto
@@ -217,15 +223,34 @@ export function CartaoPoi({
     void disparar({ type: 'poi.update', poiId: poiMestre.id, informacoes });
   }
 
+  function alternarPericiaOculta(poiMestre: PoiNaMesa, periciaId: string) {
+    const pericias = periciasDoPoi(poiMestre.pericias, poiMestre.informacoes).map((p) =>
+      p.periciaId === periciaId ? (p.oculta ? { periciaId } : { periciaId, oculta: true }) : p,
+    );
+    void disparar({ type: 'poi.update', poiId: poiMestre.id, pericias });
+  }
+
+  function alternarDesafioOculto(poiMestre: PoiNaMesa) {
+    if (!poiMestre.desafio) return;
+    const { oculto, ...resto } = poiMestre.desafio;
+    void disparar({
+      type: 'poi.update',
+      poiId: poiMestre.id,
+      desafio: oculto ? resto : { ...resto, oculto: true },
+    });
+  }
+
   return (
     <div
       className="card cartao-poi"
       role="dialog"
-      aria-label={`Ponto ${String(poi.numero)}: ${poi.nome}`}
+      aria-label={
+        mestre ? `Ponto ${String(poi.numero)}: ${poi.nome}` : `Ponto de interesse: ${poi.nome}`
+      }
     >
       <header className="cartao-poi-topo">
         <SeloDoPoi
-          numero={poi.numero}
+          numero={mestre ? poi.numero : null}
           descoberto={completo}
           oculto={'oculto' in poi && Boolean(poi.oculto)}
           tamanho="md"
@@ -238,8 +263,13 @@ export function CartaoPoi({
               {poi.informacoes.length > 0 && (
                 <span className={cx('cartao-poi-selo', completo && 'ok')}>
                   <Icon name={completo ? 'check' : 'search'} size="sm" />
-                  {descobertasTotal} de {poi.informacoes.length}{' '}
-                  {poi.informacoes.length === 1 ? 'informação' : 'informações'}
+                  {mestre
+                    ? `${String(descobertasTotal)} de ${String(poi.informacoes.length)} ${
+                        poi.informacoes.length === 1 ? 'informação' : 'informações'
+                      }`
+                    : `${String(descobertasTotal)} ${
+                        descobertasTotal === 1 ? 'descoberta' : 'descobertas'
+                      }`}
                 </span>
               )}
               {poi.desafio &&
@@ -344,6 +374,20 @@ export function CartaoPoi({
               </Button>
             )}
 
+            {poi.desafio && (
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<Icon name={poi.desafio.oculto ? 'eye' : 'eyeoff'} size="sm" />}
+                aria-pressed={Boolean(poi.desafio.oculto)}
+                disabled={enviando}
+                onClick={() => {
+                  alternarDesafioOculto(poi);
+                }}
+              >
+                {poi.desafio.oculto ? 'Revelar desafio' : 'Ocultar desafio'}
+              </Button>
+            )}
             {poi.desafio &&
               (ehDesafioTranca(poi.desafio) ? (
                 <FechaduraDoMestre
@@ -386,7 +430,34 @@ export function CartaoPoi({
                     className="col poi-grupo"
                     aria-label={`Informações de ${rotuloPericia(grupo.periciaId)}`}
                   >
-                    <span className="lab">{rotuloPericia(grupo.periciaId)}</span>
+                    <div className="row between" style={{ gap: 6 }}>
+                      <span className="lab">
+                        {rotuloPericia(grupo.periciaId)}
+                        {periciaOculta(poi.pericias, grupo.periciaId) && ' · teste oculto'}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={
+                          <Icon
+                            name={periciaOculta(poi.pericias, grupo.periciaId) ? 'eye' : 'eyeoff'}
+                            size="sm"
+                          />
+                        }
+                        aria-pressed={periciaOculta(poi.pericias, grupo.periciaId)}
+                        aria-label={
+                          periciaOculta(poi.pericias, grupo.periciaId)
+                            ? `Revelar o teste de ${rotuloPericia(grupo.periciaId)}`
+                            : `Ocultar o teste de ${rotuloPericia(grupo.periciaId)}`
+                        }
+                        disabled={enviando}
+                        onClick={() => {
+                          alternarPericiaOculta(poi, grupo.periciaId);
+                        }}
+                      >
+                        {periciaOculta(poi.pericias, grupo.periciaId) ? 'Revelar' : 'Ocultar'}
+                      </Button>
+                    </div>
                     {grupo.itens.length === 0 ? (
                       <span className="small muted">Sem informações nesta perícia.</span>
                     ) : (
@@ -597,17 +668,8 @@ export function CartaoPoi({
                 ))}
             </div>
 
-            {poi.informacoes.length > 0 && (
+            {gruposDescobertos.length > 0 && (
               <div className="col" style={{ gap: 8 }}>
-                <div className="row small muted">
-                  <Icon name="lock" size="sm" />
-                  <span>
-                    {ocultas > 0
-                      ? `${String(ocultas)} ${ocultas === 1 ? 'informação ainda escondida' : 'informações ainda escondidas'}`
-                      : 'Todas as informações descobertas'}
-                  </span>
-                </div>
-
                 {gruposDescobertos.map((grupo) => (
                   <div
                     key={grupo.periciaId}
@@ -623,13 +685,6 @@ export function CartaoPoi({
                         <span className="small">{info.texto}</span>
                       </div>
                     ))}
-                  </div>
-                ))}
-
-                {escondidas.map((info) => (
-                  <div key={info.id} className="poi-tarja" aria-label="Informação oculta">
-                    <Icon name="lock" size="sm" />
-                    <span className="small">informação escondida</span>
                   </div>
                 ))}
               </div>
