@@ -80,6 +80,7 @@ describe('as duas mãos e os 4 vestidos', () => {
     expect(maosDoItem(fuzil)).toBe(2);
     expect(maosDoItem(pistola)).toBe(1);
     expect(maosDoItem({ descricao: 'Dano: RA+4 · Duas mãos, Barulho' })).toBe(2);
+    expect(maosDoItem({})).toBe(1);
     expect(maosOcupadas([pistola, lanterna, fuzil])).toBe(2);
     expect(itemNasMaos(pistola)).toBe(true);
     expect(itemNasMaos(fuzil)).toBe(false);

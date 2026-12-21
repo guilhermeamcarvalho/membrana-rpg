@@ -238,7 +238,10 @@ describe('ações e cargas', () => {
         },
       ]),
     ).toBe(3);
-    expect(luzAcesaDosItens([alternarLigado(item('Óculos de visão térmica'), 0)])).toBe(0);
+    // Os óculos ligados (e vestidos) não iluminam: o interruptor deles não é de luz.
+    expect(
+      luzAcesaDosItens([alternarLigado(item('Óculos de visão térmica', { equipado: true }), 0)]),
+    ).toBe(0);
     expect(luzAcesaDosItens([{ nome: 'Orbe', passivo: { luzQuadrados: 4 } }])).toBe(0);
     expect(luzAcesaDosItens([{ nome: 'Orbe', equipado: true, passivo: { luzQuadrados: 4 } }])).toBe(
       4,
