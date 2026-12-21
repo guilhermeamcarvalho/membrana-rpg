@@ -56,6 +56,7 @@ export function rotaEscudo(app: FastifyInstance) {
       salas: visao.salas ?? [],
       pois: visao.pois,
       pistas: visao.pistas,
+      pistasDoCaso: visao.pistasDoCaso ?? [],
       inventario: visao.inventario,
       personagens: personagensNaMesa(app.db, campanha.id),
       grupo: grupoNoEscudo(app.db, campanha.id),
@@ -170,6 +171,7 @@ export function rotaEscudo(app: FastifyInstance) {
       salas: visao.salas ?? [],
       pois: visao.pois,
       pistas: visao.pistas,
+      pistasDoCaso: visao.pistasDoCaso ?? [],
       inventario: visao.inventario,
     };
   });

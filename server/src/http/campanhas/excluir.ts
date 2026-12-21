@@ -51,6 +51,7 @@ function imagensDoCaso(app: FastifyInstance, campanhaId: string): Set<string> {
   for (const t of estado?.tokens ?? []) if (t.imagem) imagens.add(t.imagem);
   for (const p of estado?.props ?? []) imagens.add(p.imagem);
   for (const c of estado?.pistas ?? []) if (c.imagem) imagens.add(c.imagem);
+  for (const c of estado?.pistasDoCaso ?? []) if (c.imagem) imagens.add(c.imagem);
   for (const c of estado?.comAlguem ?? []) if (c.imagem) imagens.add(c.imagem);
   return imagens;
 }

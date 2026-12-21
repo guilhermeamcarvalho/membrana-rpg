@@ -177,6 +177,7 @@ describe('validarComando', () => {
         'clue.create',
         'clue.update',
         'clue.delete',
+        'clue.store',
         'clue.send',
         'clue.revoke',
         'clue.take',

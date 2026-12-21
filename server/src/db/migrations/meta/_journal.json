@@ -302,6 +302,13 @@
       "when": 1797852880653,
       "tag": "0042_itens_no_chao",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "6",
+      "when": 1797880126769,
+      "tag": "0043_pistas_do_caso",
+      "breakpoints": true
     }
   ]
 }

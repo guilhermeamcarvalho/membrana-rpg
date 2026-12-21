@@ -397,6 +397,16 @@ export function aplicarEvento(mesa: MesaNoCliente, evento: EventoDaMesa): MesaNo
         eventos,
         visao: { ...visao, pistas: trocar(visao.pistas, evento.pistaId, evento.pista) },
       };
+    case 'clue.caseChanged':
+      return {
+        ...mesa,
+        seq,
+        eventos,
+        visao: {
+          ...visao,
+          pistasDoCaso: trocar(visao.pistasDoCaso ?? [], evento.pistaId, evento.pista),
+        },
+      };
     case 'clue.received':
     case 'clue.presented': {
       const existe = visao.inventario.some(

@@ -84,6 +84,7 @@ const EVENTOS_DO_CASO: ReadonlySet<TipoDeEvento> = new Set<TipoDeEvento>([
   'clue.received',
   'clue.revoked',
   'clue.presented',
+  'clue.caseChanged',
   'item.used',
   'item.shared',
   'item.transferred',

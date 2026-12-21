@@ -102,7 +102,10 @@ export class Mesas {
   casosComPistaQueUsa(nome: string): string[] {
     const casos: string[] = [];
     for (const mesa of this.#mesas.values()) {
-      const pistas = cenasAbertas(mesa.estado).flatMap((c) => c.pistas);
+      const pistas = [
+        ...cenasAbertas(mesa.estado).flatMap((c) => c.pistas),
+        ...(mesa.estado.pistasDoCaso ?? []),
+      ];
       const { comAlguem } = mesa.estado;
       if (pistas.some((p) => p.imagem === nome) || comAlguem.some((c) => c.imagem === nome)) {
         casos.push(mesa.campanhaId);

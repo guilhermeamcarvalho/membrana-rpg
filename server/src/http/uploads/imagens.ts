@@ -220,13 +220,18 @@ export async function apagarSeLivre(
 export async function limparImagensDePistasOrfas(
   db: Banco,
   pasta: string,
-  antes: Pick<EstadoDaMesa, 'pistas'>,
-  depois: Pick<EstadoDaMesa, 'pistas'>,
+  antes: Pick<EstadoDaMesa, 'pistas' | 'pistasDoCaso'>,
+  depois: Pick<EstadoDaMesa, 'pistas' | 'pistasDoCaso'>,
   naMesa: (nome: string) => boolean,
 ) {
-  const usadasDepois = new Set(depois.pistas.flatMap((p) => (p.imagem ? [p.imagem] : [])));
+  // Uma pista pode passar do mapa para o caso (e voltar): a imagem segue em uso nos dois casos.
+  const todas = (e: Pick<EstadoDaMesa, 'pistas' | 'pistasDoCaso'>) => [
+    ...e.pistas,
+    ...(e.pistasDoCaso ?? []),
+  ];
+  const usadasDepois = new Set(todas(depois).flatMap((p) => (p.imagem ? [p.imagem] : [])));
   const removidas = new Set(
-    antes.pistas.flatMap((p) => (p.imagem && !usadasDepois.has(p.imagem) ? [p.imagem] : [])),
+    todas(antes).flatMap((p) => (p.imagem && !usadasDepois.has(p.imagem) ? [p.imagem] : [])),
   );
   for (const nome of removidas) {
     await apagarSeLivre(db, pasta, nome, naMesa);
