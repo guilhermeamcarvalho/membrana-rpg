@@ -1,6 +1,16 @@
 // /campanhas/:id/escudo (artboard "13 · Sala do mestre", #82, #83): só o mestre vê.
 // Lê e edita a mesma tabela de salas e pontos de interesse da mesa ao vivo.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  cloneElement,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type DragEvent,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { Link, useParams } from 'react-router';
 import { io, type Socket } from 'socket.io-client';
 import {
@@ -28,6 +38,7 @@ import { linkDaCampanha } from '../../casos/formatos.ts';
 import { urlDaImagem } from '../../mesa/prontos.ts';
 import { FerramentaDePistas } from '../../mesa/painel/Pistas.tsx';
 import { EditorPoi } from '../../mestre/EditorPoi.tsx';
+import { mover, moverPasso, posicaoDe, useArrumacaoDoEscudo, type Direcao } from './arrumacao.ts';
 import { MiniMapaSeletor } from '../../mestre/MiniMapaSeletor.tsx';
 import {
   Async,
@@ -599,35 +610,99 @@ function useColunasDoEscudo(): 1 | 2 | 3 {
   return colunas;
 }
 
+/** O que o card precisa para ser arrastado (ou movido pelas setas na alça). */
+interface ArrasteDoCard {
+  arrastando: boolean;
+  solto: boolean;
+  aoComecar: (e: DragEvent<HTMLButtonElement>) => void;
+  aoTerminar: () => void;
+  aoPassar: (e: DragEvent<HTMLElement>) => void;
+  aoSoltar: (e: DragEvent<HTMLElement>) => void;
+  aoTeclar: (e: KeyboardEvent<HTMLButtonElement>) => void;
+}
+
+/** O que o navegador leva junto ao arrastar; o arrastar sintético (testes) chega sem nada. */
+function prepararArraste(dados: DataTransfer | null, card: string, secao: HTMLElement | null) {
+  if (!dados) return;
+  dados.effectAllowed = 'move';
+  dados.setData('text/plain', card);
+  if (secao) dados.setDragImage(secao, 24, 24);
+}
+
+const SETAS: Partial<Record<string, Direcao>> = {
+  ArrowUp: 'cima',
+  ArrowDown: 'baixo',
+  ArrowLeft: 'esquerda',
+  ArrowRight: 'direita',
+};
+
 function SecaoEscudo({
   id,
   titulo,
   icone,
   children,
+  aberta: abertaDeFora,
+  aoAlternar,
+  arraste,
 }: {
   id: string;
   titulo: string;
   icone: NomeDoIcone;
   children: ReactNode;
+  /** Quem arruma os cards guarda o aberto/fechado: mudar de coluna não fecha nem abre o card. */
+  aberta?: boolean;
+  aoAlternar?: () => void;
+  arraste?: ArrasteDoCard;
 }) {
-  const [aberta, setAberta] = useState(true);
+  const [abertaAqui, setAbertaAqui] = useState(true);
+  const aberta = abertaDeFora ?? abertaAqui;
+  // O nome sem a contagem: "Mover Salas", não "Mover Salas (3)".
+  const nome = titulo.replace(/\s*\(\d+\)$/, '');
   return (
-    <section className="col escudo-coluna" aria-labelledby={id}>
-      <button
-        type="button"
-        id={id}
-        className="escudo-faixa escudo-toggle"
-        aria-expanded={aberta}
-        onClick={() => {
-          setAberta((v) => !v);
-        }}
-      >
-        <span className="escudo-faixa-titulo">
-          <Icon name={icone} size="sm" className="escudo-faixa-icone" />
-          <span>{titulo}</span>
-        </span>
-        <Icon name={aberta ? 'down' : 'next'} size="sm" className="muted" />
-      </button>
+    <section
+      className={cx(
+        'col escudo-coluna',
+        arraste?.arrastando && 'arrastando',
+        arraste?.solto && 'solto',
+      )}
+      aria-labelledby={id}
+      onDragOver={arraste?.aoPassar}
+      onDrop={arraste?.aoSoltar}
+    >
+      <div className="escudo-cabeca">
+        {arraste && (
+          <button
+            type="button"
+            id={`mover-${id}`}
+            className="escudo-alca"
+            draggable
+            aria-label={`Mover ${nome}`}
+            aria-describedby="escudo-dica-mover"
+            title="Arraste para mudar de lugar (ou use as setas)"
+            onDragStart={arraste.aoComecar}
+            onDragEnd={arraste.aoTerminar}
+            onKeyDown={arraste.aoTeclar}
+          >
+            <Icon name="move" size="sm" />
+          </button>
+        )}
+        <button
+          type="button"
+          id={id}
+          className="escudo-faixa escudo-toggle"
+          aria-expanded={aberta}
+          onClick={() => {
+            if (aoAlternar) aoAlternar();
+            else setAbertaAqui((v) => !v);
+          }}
+        >
+          <span className="escudo-faixa-titulo">
+            <Icon name={icone} size="sm" className="escudo-faixa-icone" />
+            <span>{titulo}</span>
+          </span>
+          <Icon name={aberta ? 'down' : 'next'} size="sm" className="muted" />
+        </button>
+      </div>
       {aberta && <div className="col escudo-corpo">{children}</div>}
     </section>
   );
@@ -641,6 +716,90 @@ export function Escudo() {
   const [virado, setVirado] = useState(false);
   const [situacaoNotas, setSituacaoNotas] = useState<'ocioso' | 'salvando' | 'salvo'>('ocioso');
   const { confirmar, janela } = useConfirmacao();
+  const arrumacao = useArrumacaoDoEscudo(id, colunas);
+  // Arrastar: o card que vai, onde ele cairia agora e o que acabou de cair (o brilho de chegada).
+  const [arrastando, setArrastando] = useState<string | null>(null);
+  const [alvo, setAlvo] = useState<{ trilha: number; indice: number } | null>(null);
+  const [solto, setSolto] = useState<string | null>(null);
+  const focarAlca = useRef<string | null>(null);
+  const [anuncio, setAnuncio] = useState('');
+  const [fechadas, setFechadas] = useState<ReadonlySet<string>>(() => new Set());
+
+  // Mudar de coluna remonta o card: a alça volta a ter o foco, para seguir nas setas.
+  useEffect(() => {
+    if (!focarAlca.current) return;
+    document.getElementById(`mover-${focarAlca.current}`)?.focus();
+    focarAlca.current = null;
+  });
+  useEffect(() => {
+    if (!solto) return;
+    const t = window.setTimeout(() => {
+      setSolto(null);
+    }, 700);
+    return () => {
+      window.clearTimeout(t);
+    };
+  }, [solto]);
+
+  function onde(trilhas: string[][], card: string) {
+    const p = posicaoDe(trilhas, card);
+    if (!p) return '';
+    return colunas === 1
+      ? `posição ${String(p.indice + 1)} de ${String(trilhas[0]?.length ?? 0)}`
+      : `coluna ${String(p.trilha + 1)}, posição ${String(p.indice + 1)}`;
+  }
+
+  function soltarEm(card: string, trilha: number, indice: number) {
+    const proximas = mover(arrumacao.trilhas, card, trilha, indice);
+    if (proximas !== arrumacao.trilhas) arrumacao.definir(proximas);
+    setSolto(card);
+  }
+
+  function arrasteDe(card: string, trilha: number, indice: number, nome: string) {
+    return {
+      arrastando: arrastando === card,
+      solto: solto === card,
+      aoComecar: (e: DragEvent<HTMLButtonElement>) => {
+        prepararArraste(e.dataTransfer, card, e.currentTarget.closest('section'));
+        setArrastando(card);
+      },
+      aoTerminar: () => {
+        setArrastando(null);
+        setAlvo(null);
+      },
+      aoPassar: (e: DragEvent<HTMLElement>) => {
+        if (!arrastando) return;
+        e.preventDefault();
+        const caixa = e.currentTarget.getBoundingClientRect();
+        const depois = e.clientY > caixa.top + caixa.height / 2;
+        const proximo = { trilha, indice: depois ? indice + 1 : indice };
+        if (alvo?.trilha !== proximo.trilha || alvo.indice !== proximo.indice) setAlvo(proximo);
+      },
+      aoSoltar: (e: DragEvent<HTMLElement>) => {
+        if (!arrastando || !alvo) return;
+        e.preventDefault();
+        // A coluna também ouve o soltar: o card resolve aqui e para por aqui.
+        e.stopPropagation();
+        soltarEm(arrastando, alvo.trilha, alvo.indice);
+        setArrastando(null);
+        setAlvo(null);
+      },
+      aoTeclar: (e: KeyboardEvent<HTMLButtonElement>) => {
+        const direcao = SETAS[e.key];
+        if (!direcao) return;
+        e.preventDefault();
+        const proximas = moverPasso(arrumacao.trilhas, card, direcao);
+        if (proximas === arrumacao.trilhas) {
+          setAnuncio(`${nome} já está no limite.`);
+          return;
+        }
+        arrumacao.definir(proximas);
+        setSolto(card);
+        focarAlca.current = card;
+        setAnuncio(`${nome}: ${onde(proximas, card)}.`);
+      },
+    };
+  }
 
   const uso = useCarga(`/api/campanhas/${id}/escudo`, (signal) =>
     pedir<DadosDoEscudo>(`/api/campanhas/${encodeURIComponent(id)}/escudo`, { signal }),
@@ -880,6 +1039,19 @@ export function Escudo() {
                   >
                     {virado ? 'Desvirar escudo' : 'Virar o escudo'}
                   </Button>
+                  {!virado && arrumacao.personalizada && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon={<Icon name="grid" size="sm" />}
+                      onClick={() => {
+                        arrumacao.restaurar();
+                        setAnuncio('Os cards voltaram ao lugar de sempre.');
+                      }}
+                    >
+                      Restaurar arrumação
+                    </Button>
+                  )}
                   {!virado && (
                     <Button
                       size="sm"
@@ -1091,39 +1263,90 @@ export function Escudo() {
                     </SecaoEscudo>
                   );
 
-                  const trilhas =
-                    colunas === 3
-                      ? [
-                          [secaoGrupo, secaoSalas, secaoSegredos],
-                          [secaoPistas, secaoPois],
-                          [secaoAmeacas, secaoItens, secaoRegras],
-                        ]
-                      : colunas === 2
-                        ? [
-                            [secaoGrupo, secaoSalas, secaoPois, secaoSegredos],
-                            [secaoPistas, secaoAmeacas, secaoItens, secaoRegras],
-                          ]
-                        : [
-                            [
-                              secaoGrupo,
-                              secaoSalas,
-                              secaoPistas,
-                              secaoPois,
-                              secaoAmeacas,
-                              secaoItens,
-                              secaoSegredos,
-                              secaoRegras,
-                            ],
-                          ];
+                  const secoes: Record<string, ReactElement<ComponentProps<typeof SecaoEscudo>>> = {
+                    'escudo-grupo': secaoGrupo,
+                    'escudo-salas': secaoSalas,
+                    'escudo-pistas': secaoPistas,
+                    'escudo-pois': secaoPois,
+                    'escudo-ameacas': secaoAmeacas,
+                    'escudo-itens': secaoItens,
+                    'escudo-segredos': secaoSegredos,
+                    'escudo-regras': secaoRegras,
+                  };
+                  const marca = (
+                    <div
+                      key="marca"
+                      className="escudo-marca"
+                      aria-hidden="true"
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                      }}
+                    />
+                  );
 
                   return (
-                    <div className={cx('escudo-grade', `cols-${String(colunas)}`)}>
-                      {trilhas.map((trilha, i) => (
-                        <div key={i} className="col escudo-trilha">
-                          {trilha}
-                        </div>
-                      ))}
-                    </div>
+                    <>
+                      <p id="escudo-dica-mover" className="sr-only">
+                        Arraste para mudar o card de lugar, ou use as setas.
+                      </p>
+                      <p className="sr-only" role="status">
+                        {anuncio}
+                      </p>
+                      <div
+                        className={cx(
+                          'escudo-grade',
+                          `cols-${String(colunas)}`,
+                          arrastando && 'arrastando',
+                        )}
+                      >
+                        {arrumacao.trilhas.map((trilha, t) => (
+                          <div
+                            key={t}
+                            className="col escudo-trilha"
+                            onDragOver={(e) => {
+                              // O fim da coluna (ou a coluna vazia): o card vai para o final.
+                              if (!arrastando || e.target !== e.currentTarget) return;
+                              e.preventDefault();
+                              if (alvo?.trilha !== t || alvo.indice !== trilha.length) {
+                                setAlvo({ trilha: t, indice: trilha.length });
+                              }
+                            }}
+                            onDrop={(e) => {
+                              if (!arrastando || !alvo) return;
+                              e.preventDefault();
+                              soltarEm(arrastando, alvo.trilha, alvo.indice);
+                              setArrastando(null);
+                              setAlvo(null);
+                            }}
+                          >
+                            {trilha.flatMap((card, i) => {
+                              const secao = secoes[card];
+                              if (!secao) return [];
+                              const nome = secao.props.titulo.replace(/\s*\(\d+\)$/, '');
+                              const elemento = cloneElement(secao, {
+                                aberta: !fechadas.has(card),
+                                aoAlternar: () => {
+                                  setFechadas((atuais) => {
+                                    const proximas = new Set(atuais);
+                                    if (!proximas.delete(card)) proximas.add(card);
+                                    return proximas;
+                                  });
+                                },
+                                arraste: arrasteDe(card, t, i, nome),
+                              });
+                              return alvo && arrastando && alvo.trilha === t && alvo.indice === i
+                                ? [marca, elemento]
+                                : [elemento];
+                            })}
+                            {alvo &&
+                              arrastando &&
+                              alvo.trilha === t &&
+                              alvo.indice === trilha.length &&
+                              marca}
+                          </div>
+                        ))}
+                      </div>
+                    </>
                   );
                 })()
               )}
