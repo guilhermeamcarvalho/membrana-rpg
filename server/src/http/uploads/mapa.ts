@@ -18,6 +18,7 @@ import {
   MAPAS_PRONTOS,
   LIMITE_DA_IMAGEM,
   LIMITE_DO_MAPA_ENVIADO,
+  cenaAberta,
   podeConduzirMesa,
   NIVEL_MAXIMO_DA_NEVOA,
   rngCripto,
@@ -350,13 +351,12 @@ function criarPassagemNoPai(
   if (!pai) return;
   const lugar = { x: pai.largura / 2, y: pai.altura / 2 };
   const mesa = app.mesas.existente(campanhaId);
-  if (mesa?.estado.mapa?.id === paiId) {
-    const r = mesa.aplicar(usuario, {
-      type: 'portal.create',
-      destinoMapaId: nova.id,
-      rotulo: nova.nome,
-      ...lugar,
-    });
+  if (mesa && cenaAberta(mesa.estado, paiId)) {
+    const r = mesa.aplicar(
+      usuario,
+      { type: 'portal.create', destinoMapaId: nova.id, rotulo: nova.nome, ...lugar },
+      { cena: paiId },
+    );
     if (r.ok) {
       app.mesa.emitir({
         type: 'mesa.aplicados',
@@ -364,6 +364,7 @@ function criarPassagemNoPai(
         eventos: r.eventos,
         antes: r.antes,
         depois: r.depois,
+        cena: r.cena,
       });
     }
     return;
@@ -632,15 +633,12 @@ export function rotasDeMapas(app: FastifyInstance) {
         const oculto = corpo.oculto ?? false;
         const lugar = { x: de.largura / 2, y: de.altura / 2 };
         const mesa = app.mesas.existente(campanhaId);
-        if (mesa?.estado.mapa?.id === de.id) {
-          const r = mesa.aplicar(usuario, {
-            type: 'portal.create',
-            destinoMapaId: para.id,
-            rotulo,
-            icone,
-            oculto,
-            ...lugar,
-          });
+        if (mesa && cenaAberta(mesa.estado, de.id)) {
+          const r = mesa.aplicar(
+            usuario,
+            { type: 'portal.create', destinoMapaId: para.id, rotulo, icone, oculto, ...lugar },
+            { cena: de.id },
+          );
           if (r.ok) {
             app.mesa.emitir({
               type: 'mesa.aplicados',
@@ -648,8 +646,9 @@ export function rotasDeMapas(app: FastifyInstance) {
               eventos: r.eventos,
               antes: r.antes,
               depois: r.depois,
+              cena: r.cena,
             });
-            const criada = mesa.estado.passagens.at(-1);
+            const criada = cenaAberta(mesa.estado, de.id)?.passagens.at(-1);
             if (criada) return conexaoDePassagem(de.id, criada);
           }
         }
@@ -673,15 +672,15 @@ export function rotasDeMapas(app: FastifyInstance) {
 
       const rotulosExistentesEm = (alvoMapaId: string): Set<string> => {
         const mesa = app.mesas.existente(campanhaId);
-        const lista =
-          mesa?.estado.mapa?.id === alvoMapaId
-            ? mesa.estado.passagens.map((p) => p.rotulo)
-            : app.db
-                .select({ rotulo: mapPortals.rotulo })
-                .from(mapPortals)
-                .where(eq(mapPortals.mapId, alvoMapaId))
-                .all()
-                .map((p) => p.rotulo);
+        const aberta = mesa && cenaAberta(mesa.estado, alvoMapaId);
+        const lista = aberta
+          ? aberta.passagens.map((p) => p.rotulo)
+          : app.db
+              .select({ rotulo: mapPortals.rotulo })
+              .from(mapPortals)
+              .where(eq(mapPortals.mapId, alvoMapaId))
+              .all()
+              .map((p) => p.rotulo);
         return new Set(lista.map((r) => r.trim().toLowerCase()));
       };
 
@@ -716,8 +715,8 @@ export function rotasDeMapas(app: FastifyInstance) {
       if (!origem) throw MAPA_NAO_ENCONTRADO;
 
       const mesa = app.mesas.existente(campanhaId);
-      if (mesa?.estado.mapa?.id === mapaId) {
-        const r = mesa.aplicar(usuario, { type: 'portal.delete', passagemId });
+      if (mesa && cenaAberta(mesa.estado, mapaId)) {
+        const r = mesa.aplicar(usuario, { type: 'portal.delete', passagemId }, { cena: mapaId });
         if (!r.ok) {
           throw new ErroDaApi(404, 'PASSAGEM_NAO_ENCONTRADA', r.motivo);
         }
@@ -727,6 +726,7 @@ export function rotasDeMapas(app: FastifyInstance) {
           eventos: r.eventos,
           antes: r.antes,
           depois: r.depois,
+          cena: r.cena,
         });
         return reply.status(204).send();
       }
@@ -844,7 +844,8 @@ export function rotasDeMapas(app: FastifyInstance) {
         .get();
 
       const mesa = app.mesas.existente(campanhaId);
-      if (mesa?.estado.mapa?.id === mapaId) {
+      if (mesa && cenaAberta(mesa.estado, mapaId)) {
+        const naCena = { cena: mapaId };
         const emitir = (r: ReturnType<typeof mesa.aplicar>) => {
           if (r.ok && r.eventos.length > 0) {
             app.mesa.emitir({
@@ -853,6 +854,7 @@ export function rotasDeMapas(app: FastifyInstance) {
               eventos: r.eventos,
               antes: r.antes,
               depois: r.depois,
+              cena: r.cena,
             });
           }
         };
@@ -873,17 +875,21 @@ export function rotasDeMapas(app: FastifyInstance) {
                     .where(eq(maps.id, edicao.paiId))
                     .get()?.nome ?? null);
           emitir(
-            mesa.aplicar(usuario, {
-              type: 'map.update',
-              ...(edicao.nome !== undefined && { nome: edicao.nome }),
-              ...(edicao.tipo !== undefined && { tipo: edicao.tipo }),
-              ...(novoPaiNome !== undefined && { paiNome: novoPaiNome }),
-              ...(edicao.ambiente !== undefined && { ambiente: edicao.ambiente }),
-            }),
+            mesa.aplicar(
+              usuario,
+              {
+                type: 'map.update',
+                ...(edicao.nome !== undefined && { nome: edicao.nome }),
+                ...(edicao.tipo !== undefined && { tipo: edicao.tipo }),
+                ...(novoPaiNome !== undefined && { paiNome: novoPaiNome }),
+                ...(edicao.ambiente !== undefined && { ambiente: edicao.ambiente }),
+              },
+              naCena,
+            ),
           );
         }
         if (edicao.nevoa !== undefined && edicao.nevoa !== null) {
-          emitir(mesa.aplicar(usuario, { type: 'mist.set', nivel: edicao.nevoa }));
+          emitir(mesa.aplicar(usuario, { type: 'mist.set', nivel: edicao.nevoa }, naCena));
         }
         if (
           edicao.ambiente &&
@@ -909,7 +915,11 @@ export function rotasDeMapas(app: FastifyInstance) {
         .get();
       if (!linha) throw MAPA_NAO_ENCONTRADO;
       const naMesa = idDoMapaNaMesa(app, campanhaId);
-      if (naMesa === undefined ? linha.ativo : naMesa === linha.id) {
+      const aberta = app.mesas.existente(campanhaId)?.estado;
+      if (
+        (naMesa === undefined ? linha.ativo : naMesa === linha.id) ||
+        (aberta && cenaAberta(aberta, linha.id))
+      ) {
         throw new ErroDaApi(
           409,
           'MAPA_NA_MESA',

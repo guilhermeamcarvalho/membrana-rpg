@@ -20,6 +20,7 @@ import {
 } from '@membrana/shared';
 import { comecarCombate, exigirMestre, semOsMortos } from './combate.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
+import { exigirSemCombateEmOutraCena } from './grupo-dividido.ts';
 
 const mestre = (ctx: Contexto) => podeConduzirMesa(ctx.quem, ctx.campanha);
 
@@ -78,6 +79,7 @@ function comecar(ctx: Contexto, ini: IniciativaEmAndamento): EventoDaMesaSemSeq[
 export const tratadoresDeIniciativa: Tratadores = {
   'combat.prepare'(ctx, cmd) {
     exigirMestre(ctx);
+    exigirSemCombateEmOutraCena(ctx);
     if (ctx.estado.combate?.ativo) throw new Recusa('Já há um combate nesta mesa.');
     if (ctx.estado.iniciativa) {
       throw new Recusa('A iniciativa já está sendo rolada: comece ou cancele antes.');

@@ -382,10 +382,11 @@
   background: var(--red-a10);
 }
 
+/* A cena da lista e, fora dela, à direita, o botão de apagar. */
 .mapa-na-lista {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  align-items: center;
   padding: 8px 0;
   border-bottom: 1px solid var(--line);
 }
@@ -393,6 +394,14 @@
 /* A cena que está na mesa: um fio vermelho à esquerda, sem mexer no recuo da árvore. */
 .mapa-na-lista.na-mesa {
   box-shadow: inset 2px 0 0 var(--red-hi);
+}
+
+.mapa-na-lista-corpo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
 }
 
 .mapa-na-lista-linha {

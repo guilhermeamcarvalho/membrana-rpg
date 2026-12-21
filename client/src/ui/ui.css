@@ -1739,3 +1739,97 @@ button.chip:disabled {
     min-height: 44px;
   }
 }
+
+/* ---------- Botão de remover (−) fora do card ---------- */
+.btn-remover {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--red-a40);
+  border-radius: 50%;
+  background: var(--red-a08);
+  color: var(--red-hi);
+  cursor: pointer;
+  animation: remover-entra var(--dur-enter) var(--ease-out) both;
+  transition:
+    background var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    box-shadow var(--dur-ui) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out);
+}
+
+.btn-remover-traco {
+  display: block;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentcolor;
+  transition: transform var(--dur-micro) var(--ease-out);
+}
+
+.btn-remover:hover:not(:disabled) {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--white);
+  box-shadow: 0 0 0 4px var(--red-a18);
+  transform: scale(1.08);
+}
+
+.btn-remover:hover:not(:disabled) .btn-remover-traco {
+  transform: scaleX(1.25);
+}
+
+.btn-remover:active:not(:disabled) {
+  transform: scale(0.9);
+}
+
+.btn-remover:focus-visible {
+  outline: 2px solid var(--red-hi);
+  outline-offset: 2px;
+}
+
+.btn-remover.carregando {
+  cursor: progress;
+  animation: remover-pulsa 900ms var(--ease-in-out) infinite;
+}
+
+.btn-remover-espaco {
+  flex: none;
+  width: 28px;
+}
+
+@keyframes remover-entra {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-90deg);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes remover-pulsa {
+  50% {
+    box-shadow: 0 0 0 6px var(--red-a18);
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-remover,
+  .btn-remover.carregando {
+    animation: none;
+  }
+
+  .btn-remover:hover:not(:disabled),
+  .btn-remover:active:not(:disabled),
+  .btn-remover:hover:not(:disabled) .btn-remover-traco {
+    transform: none;
+  }
+}

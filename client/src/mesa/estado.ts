@@ -309,6 +309,21 @@ export function aplicarEvento(mesa: MesaNoCliente, evento: EventoDaMesa): MesaNo
       return { ...mesa, seq, eventos, visao: { ...visao, sessao: null } };
     case 'scene.changed':
       return { ...mesa, seq, eventos, visao: { ...visao, cena: evento.cena } };
+    // Grupo dividido (issue 233): o jogador recebe só se está ligado; o mestre, onde cada um está.
+    case 'group.scenesChanged':
+      return {
+        ...mesa,
+        seq,
+        eventos,
+        visao: {
+          ...visao,
+          grupoDividido: evento.grupoDividido,
+          ...(visao.papel === 'mestre' && {
+            cenaPrincipal: evento.cenaPrincipal,
+            cenaDe: evento.cenaDe,
+          }),
+        },
+      };
     case 'combat.initiativeChanged':
       return { ...mesa, seq, eventos, visao: { ...visao, iniciativa: evento.iniciativa } };
     case 'item.used': {

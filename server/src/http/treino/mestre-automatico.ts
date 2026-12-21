@@ -99,6 +99,7 @@ export function ligarMestreDoTreino(app: FastifyInstance, atraso = ATRASO_DO_MES
           eventos: resultado.eventos,
           antes: resultado.antes,
           depois: resultado.depois,
+          cena: resultado.cena,
         });
       }
     }

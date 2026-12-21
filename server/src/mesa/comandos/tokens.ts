@@ -78,9 +78,14 @@ export function casasEmVolta(
  * ainda não tem token neste mapa (como num mapa novo) ganha um, com o token da ficha. Sem grupo,
  * nada muda. Quem chama confere a permissão.
  */
-export function trazerGrupoPara(ctx: Contexto, { x, y }: Ponto): EventoDaMesaSemSeq[] {
+export function trazerGrupoPara(
+  ctx: Contexto,
+  { x, y }: Ponto,
+  /** Só os personagens destes donos (o grupo dividido leva quem atravessou, #233). */
+  donos?: ReadonlySet<string>,
+): EventoDaMesaSemSeq[] {
   const mapa = exigirMapa(ctx);
-  const grupo = ctx.grupo();
+  const grupo = ctx.grupo().filter((p) => !donos || donos.has(p.donoId));
   const casas = casasEmVolta({ x, y }, grupo.length, mapa.grade.celula, mapa);
   const eventos: EventoDaMesaSemSeq[] = [];
   grupo.forEach((personagem, i) => {

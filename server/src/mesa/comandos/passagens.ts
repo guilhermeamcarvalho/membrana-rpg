@@ -17,6 +17,7 @@ import {
 } from '@membrana/shared';
 import { novoId } from '../../db/ids.ts';
 import { exigirMapa, Recusa, type Contexto, type Tratadores } from './contexto.ts';
+import { atravessarDividido, grupoDividido } from './grupo-dividido.ts';
 import { ativarMapa } from './mapa.ts';
 import { trazerGrupoPara } from './tokens.ts';
 import { arrombar, destrancar, mexerNaTranca, type DonoDaTranca } from './tranca.ts';
@@ -140,7 +141,16 @@ function pedidosDe(ctx: Contexto): PedidoDePassagem[] {
  * Atravessa: a cena de destino vai para a mesa e, se a passagem trouxer o grupo, os tokens vão
  * para a chegada. Quem chama confere a permissão.
  */
-function atravessar(ctx: Contexto, passagem: PassagemNaMesa): EventoDaMesaSemSeq[] {
+function atravessar(
+  ctx: Contexto,
+  passagem: PassagemNaMesa,
+  /** Quem atravessa, com o grupo dividido (#233): só essa pessoa muda de cena. */
+  quem: string,
+): EventoDaMesaSemSeq[] {
+  if (grupoDividido(ctx)) {
+    exigirDestino(ctx, passagem.destinoMapaId);
+    return atravessarDividido(ctx, passagem, quem);
+  }
   const origem = exigirMapa(ctx);
   const eventos = ativarMapa(ctx, passagem.destinoMapaId);
   const destino = exigirMapa(ctx);
@@ -273,7 +283,7 @@ export const tratadoresDePassagens: Tratadores = {
     exigirMapa(ctx);
     const passagem = acharPassagem(ctx, passagemId);
     conferirAcesso(ctx, passagem);
-    return atravessar(ctx, passagem);
+    return atravessar(ctx, passagem, ctx.quem.id);
   },
 
   'portal.request'(ctx, { passagemId }) {
@@ -311,7 +321,7 @@ export const tratadoresDePassagens: Tratadores = {
       const passagem = acharPassagem(ctx, pedido.passagemId);
       exigirDestrancada(ctx, passagem);
       // A troca de cena leva os pedidos junto (eram desta cena): o `mesa.estado` avisa todos.
-      return atravessar(ctx, passagem);
+      return atravessar(ctx, passagem, pedido.autorId);
     }
 
     const restantes = pedidos.filter((p) => p.id !== pedidoId);

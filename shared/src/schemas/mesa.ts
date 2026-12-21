@@ -1015,6 +1015,14 @@ const sceneShare = comando('scene.share', {
 /** O mestre começa outra cena: Recapitular e Compartilhar voltam a valer. */
 const sceneReset = comando('scene.reset', {});
 
+// Grupo dividido (#233): com a chave ligada, cada jogador fica na cena em que está e o mestre olha
+// a que quiser, sem puxar ninguém. Desligar reúne todos na cena do mestre.
+const groupSplit = comando('group.split', { ativo: z.boolean() });
+/** O mestre traz um jogador para a cena em que ele está olhando. */
+const groupPull = comando('group.pull', { usuarioId: id });
+/** O mestre reúne todos os jogadores na cena em que ele está olhando. */
+const groupReunite = comando('group.reunite', {});
+
 /* Itens na mesa (issue 240). Sem `personagemId`, vale o personagem de quem manda. */
 const itemToggleEquip = comando('item.toggleEquip', { personagemId: id.optional(), itemId: id });
 const itemUse = comando('item.use', {
@@ -1194,6 +1202,9 @@ export const esquemaComando = z.discriminatedUnion(
     sceneJudgeRecap,
     sceneShare,
     sceneReset,
+    groupSplit,
+    groupPull,
+    groupReunite,
     itemToggleEquip,
     itemUse,
     itemRecharge,
@@ -1996,7 +2007,50 @@ export interface EstadoDaMesa {
   poisExaminados?: string[];
   /** Itens amaldiçoados (`fim-da-cena`) que já feriram ou foram cobrados na cena atual (issue 241). */
   itensQueFeriramNaCena?: string[];
+  /**
+   * Grupo dividido (#233): com ele, jogadores podem estar em cenas diferentes ao mesmo tempo. Ausente
+   * ou falso, a mesa inteira vê a cena do estado, como sempre.
+   */
+  grupoDividido?: boolean;
+  /**
+   * Com o grupo dividido, a cena de quem não está em `cenaDe` (quem acabou de entrar no caso). O
+   * estado salvo tem sempre esta cena em cima; as outras ficam em `outrasCenas`.
+   */
+  cenaPrincipal?: string;
+  /** Com o grupo dividido, a cena em que cada pessoa está: id do usuário → id do mapa. */
+  cenaDe?: Record<string, string>;
+  /** Com o grupo dividido, as outras cenas abertas ao mesmo tempo, pelo id do mapa. */
+  outrasCenas?: Record<string, CenaAberta>;
 }
+
+/**
+ * O que é de uma cena (#233): o mapa e o que está sobre ele, mais o combate, a iniciativa e o
+ * Recapitular/Compartilhar, que valem cada um na sua cena. O resto do estado é do caso inteiro.
+ */
+export const CAMPOS_DA_CENA = [
+  'mapa',
+  'tokens',
+  'props',
+  'breu',
+  'nevoa',
+  'nevoaAreas',
+  'moldes',
+  'salas',
+  'pois',
+  'passagens',
+  'portas',
+  'itensNoChao',
+  'pistas',
+  'pedidosDePassagem',
+  'cena',
+  'combate',
+  'iniciativa',
+  'itensQueFeriramNaCena',
+] as const satisfies readonly (keyof EstadoDaMesa)[];
+export type CampoDaCena = (typeof CAMPOS_DA_CENA)[number];
+
+/** Uma cena aberta fora da de cima do estado, com o grupo dividido. */
+export type CenaAberta = Pick<EstadoDaMesa, CampoDaCena> & { mapa: MapaNaMesa };
 
 /** As ações de investigação que valem uma vez por cena com sucesso (livro v1.2, p. 25). */
 export const ACOES_DA_CENA = ['recapitular', 'compartilhar'] as const;
@@ -2200,6 +2254,11 @@ export interface VisaoDaMesa {
   usosDeItens?: UsoDeItem[];
   /** A iniciativa sendo rolada: o jogador vê quem já rolou e o valor só dos dele. */
   iniciativa?: IniciativaEmAndamento | null;
+  /** Grupo dividido (#233): todos sabem se está ligado. */
+  grupoDividido?: boolean;
+  /** Só o mestre: a cena padrão e onde cada um está, com o grupo dividido. */
+  cenaPrincipal?: string | null;
+  cenaDe?: Record<string, string>;
   /** Só o mestre. */
   salas?: SalaNaMesa[];
   guia?: string;
@@ -2215,6 +2274,12 @@ export interface PresencaNaMesa {
 }
 
 /* ---------- Eventos (servidor → cliente) ---------- */
+
+/** A cena de onde veio uma mensagem ou rolagem, com o grupo dividido (#233). */
+export interface CenaDeOrigem {
+  id: string;
+  nome: string;
+}
 
 export type EventoDaMesaSemSeq =
   | { type: 'mesa.estado'; estado: VisaoDaMesa }
@@ -2268,12 +2333,16 @@ export type EventoDaMesaSemSeq =
       dados: number[];
       total: number;
       secreta: boolean;
+      /** Com o grupo dividido, a cena de onde veio. */
+      cena?: CenaDeOrigem;
     }
   | {
       type: 'test.resolved';
       registro: RegistroDeTeste;
       /** Rolado num ataque: o cartão do ataque conta o resultado, sem o pop-up nem o cartão do teste. */
       doAtaque?: true;
+      /** Com o grupo dividido, a cena de onde veio. */
+      cena?: CenaDeOrigem;
     }
   /** O mestre definiu a DT de um teste rolado sem ela: o registro com o veredito. Só o mestre recebe. */
   | { type: 'test.judged'; registro: RegistroDeTeste }
@@ -2328,6 +2397,18 @@ export type EventoDaMesaSemSeq =
       narracao: boolean;
       /** ISO. */
       em: string;
+      /** Com o grupo dividido, a cena de onde veio. */
+      cena?: CenaDeOrigem;
+    }
+  /**
+   * Grupo dividido (#233) ligado, desligado ou alguém mudou de cena. O jogador recebe só se está
+   * ligado; quem mudou de cena recebe, logo depois, um `mesa.estado` com a cena nova.
+   */
+  | {
+      type: 'group.scenesChanged';
+      grupoDividido: boolean;
+      cenaPrincipal: string | null;
+      cenaDe: Record<string, string>;
     }
   // Legado: as rodadas fora do combate saíram, mas o registro de sessões antigas ainda as tem.
   | { type: 'round.started'; numero: number }

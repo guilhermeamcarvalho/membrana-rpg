@@ -27,6 +27,7 @@ import {
   type ConfigDaTranca,
   type DesafioDoPoi,
   type EstadoDaTranca,
+  type CenaAberta,
   type EstadoDaMesa,
   type EstadoDoDesafio,
   type EventoDaMesa,
@@ -717,6 +718,15 @@ export const tracks = sqliteTable(
   (t) => [index('tracks_campaign').on(t.campaignId), index('tracks_arquivo').on(t.arquivo)],
 );
 
+/**
+ * O que uma cena aberta ao lado da principal (grupo dividido, #233) guarda além do que vai nas
+ * tabelas do mapa.
+ */
+export type RestoDaCena = Pick<
+  CenaAberta,
+  'combate' | 'cena' | 'pedidosDePassagem' | 'moldes' | 'itensQueFeriramNaCena'
+>;
+
 /** O que a mesa guarda além do mapa ativo e das pistas (estes ficam em tabelas próprias). */
 export type RestoDaMesa = Omit<
   EstadoDaMesa,
@@ -730,7 +740,11 @@ export type RestoDaMesa = Omit<
   | 'passagens'
   | 'pistas'
   | 'comAlguem'
->;
+  | 'outrasCenas'
+> & {
+  /** As outras cenas abertas com o grupo dividido: o conteúdo é relido do mapa ao carregar. */
+  outrasCenas?: Record<string, RestoDaCena>;
+};
 
 /**
  * O resto do estado de cada mesa ao vivo (combate, trilha, salas, pistas...), salvo junto com o

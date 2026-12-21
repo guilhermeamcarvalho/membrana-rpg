@@ -30,6 +30,7 @@ import {
 import { novoId } from '../../db/ids.ts';
 import { automacaoLigada, passarAVez } from './condicoes.ts';
 import { Recusa, type Contexto, type Tratadores } from './contexto.ts';
+import { exigirSemCombateEmOutraCena } from './grupo-dividido.ts';
 import { cobrarMaldicoesDeFimDeCena } from './itens.ts';
 import { pedirSustentacao } from './rituais-ativos.ts';
 
@@ -479,6 +480,7 @@ function voltarTurno(combate: EstadoDoCombate): { combate: EstadoDoCombate; mudo
 export const tratadoresDeCombate: Tratadores = {
   'combat.start'(ctx, cmd) {
     exigirMestre(ctx);
+    exigirSemCombateEmOutraCena(ctx);
     return comecarCombate(ctx, cmd.participantes, cmd.modo ?? 'assistido');
   },
 

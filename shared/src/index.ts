@@ -32,6 +32,7 @@ export * from './schemas/mesa.ts';
 export * from './mesa/area.ts';
 export * from './mesa/atacar.ts';
 export * from './mesa/breu.ts';
+export * from './mesa/cenas.ts';
 export * from './mesa/conjuntos.ts';
 export * from './mesa/pistas.ts';
 export * from './mesa/pois.ts';

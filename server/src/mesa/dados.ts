@@ -5,6 +5,8 @@ import { and, asc, desc, eq, inArray, isNull, max, ne, notInArray, or, sql } fro
 import {
   aoReceber,
   atributoDaPericia,
+  comCenaEmCima,
+  type CenaAberta,
   type AtributoOp2,
   esquemaFichaOp2,
   esquemaMoldeDeArea,
@@ -61,6 +63,7 @@ import {
   tokens,
   tracks,
   users,
+  type RestoDaCena,
   type RestoDaMesa,
 } from '../db/schema.ts';
 
@@ -380,7 +383,9 @@ function comProgressoDosPois(db: Banco, campanhaId: string, lista: PoiNaMesa[]):
 }
 
 /** Tira do estado salvo o que é do mapa (um salvamento antigo podia trazer tokens soltos). */
-function semOMapa(salvo: Partial<EstadoDaMesa>): Partial<RestoDaMesa> {
+function semOMapa(
+  salvo: Partial<Omit<EstadoDaMesa, 'outrasCenas'> & { outrasCenas: unknown }>,
+): Partial<Omit<RestoDaMesa, 'outrasCenas'>> {
   const resto = { ...salvo };
   delete resto.mapa;
   delete resto.tokens;
@@ -394,6 +399,8 @@ function semOMapa(salvo: Partial<EstadoDaMesa>): Partial<RestoDaMesa> {
   delete resto.itensNoChao;
   delete resto.pistas;
   delete resto.comAlguem;
+  // As outras cenas (grupo dividido) voltam com o conteúdo do mapa, em `lerEstadoSalvo`.
+  delete resto.outrasCenas;
   // Um molde de forma que saiu do app (a linha, que o livro não traz) não volta para o mapa.
   if (resto.moldes) {
     resto.moldes = resto.moldes.filter((m) => esquemaMoldeDeArea.safeParse(m.molde).success);
@@ -414,6 +421,9 @@ function restoDe(estado: EstadoDaMesa): RestoDaMesa {
     pedidosDePassagem,
     moldes,
     poisExaminados,
+    grupoDividido,
+    cenaDe,
+    outrasCenas,
   } = estado;
   // A cena (RF-34) só vai quando existe: mesas sem Recapitular nem Compartilhar ficam como antes.
   return {
@@ -429,7 +439,62 @@ function restoDe(estado: EstadoDaMesa): RestoDaMesa {
     ...(moldes && moldes.length > 0 && { moldes }),
     // Investigação generosa: os pontos que já tiveram o examinar grátis no caso.
     ...(poisExaminados && poisExaminados.length > 0 && { poisExaminados }),
+    // Grupo dividido (#233): onde cada um está e o que as outras cenas têm além do mapa.
+    ...(grupoDividido && {
+      grupoDividido,
+      cenaDe: cenaDe ?? {},
+      outrasCenas: Object.fromEntries(
+        Object.entries(outrasCenas ?? {}).map(([id, c]) => [id, restoDaCena(c)]),
+      ),
+    }),
   };
+}
+
+function restoDaCena(cena: CenaAberta): RestoDaCena {
+  const { combate, cena: acoes, pedidosDePassagem, moldes, itensQueFeriramNaCena } = cena;
+  return {
+    ...(combate && { combate }),
+    ...(acoes && { cena: acoes }),
+    ...(pedidosDePassagem && pedidosDePassagem.length > 0 && { pedidosDePassagem }),
+    ...(moldes && moldes.length > 0 && { moldes }),
+    ...(itensQueFeriramNaCena && itensQueFeriramNaCena.length > 0 && { itensQueFeriramNaCena }),
+  };
+}
+
+/** A cena como sai do banco, pronta para ficar aberta (a névoa geral, se ela não tem uma, segue). */
+export function cenaDoConteudo(conteudo: ConteudoDoMapa, nevoa: number): CenaAberta {
+  return {
+    mapa: conteudo.mapa,
+    tokens: conteudo.tokens,
+    props: conteudo.props,
+    breu: conteudo.breu,
+    nevoa: conteudo.nevoa ?? nevoa,
+    nevoaAreas: conteudo.nevoaAreas,
+    salas: conteudo.salas,
+    pois: conteudo.pois,
+    passagens: conteudo.passagens,
+    portas: conteudo.portas,
+    itensNoChao: conteudo.itensNoChao,
+    pistas: conteudo.pistas,
+  };
+}
+
+/**
+ * Com o grupo dividido, as outras cenas abertas: o conteúdo do mapa mais o resto guardado. Cena que
+ * sumiu do caso fica de fora (quem estava nela volta para a principal).
+ */
+function lerOutrasCenas(
+  db: Banco,
+  campanhaId: string,
+  restos: Record<string, RestoDaCena>,
+  nevoa: number,
+): Record<string, CenaAberta> {
+  const outras: Record<string, CenaAberta> = {};
+  for (const [mapaId, resto] of Object.entries(restos)) {
+    const conteudo = lerMapa(db, campanhaId, mapaId);
+    if (conteudo) outras[mapaId] = { ...cenaDoConteudo(conteudo, nevoa), ...resto };
+  }
+  return outras;
 }
 
 /** Quem guarda cada pista no caso (`clue_holders`), já com título, texto e imagem para sobreviver à troca de mapa. */
@@ -461,11 +526,20 @@ export function lerEstadoSalvo(db: Banco, campanhaId: string): EstadoSalvo | nul
     .get();
   if (!resto && !ativo) return null;
   const conteudo = ativo ? lerMapa(db, campanhaId, ativo.id) : null;
+  // Grupo dividido (#233): a principal é a ativa; as outras vêm dos mapas delas.
+  const dividido = resto?.estado.grupoDividido === true && conteudo !== null;
+  const nevoa = resto?.estado.nevoa ?? 0;
   return {
     campanhaId,
     estado: {
       ...estadoVazioDaMesa(),
       ...(resto && semOMapa(resto.estado)),
+      ...(dividido
+        ? {
+            cenaPrincipal: conteudo.mapa.id,
+            outrasCenas: lerOutrasCenas(db, campanhaId, resto.estado.outrasCenas ?? {}, nevoa),
+          }
+        : resto?.estado.grupoDividido === true && { grupoDividido: false }),
       mapa: conteudo?.mapa ?? null,
       tokens: conteudo?.tokens ?? [],
       props: conteudo?.props ?? [],
@@ -854,6 +928,12 @@ export function gravarEstado(
       .run();
 
     escreverProgressoDosPois(tx, campanhaId, estado.pois, agora);
+
+    // As outras cenas abertas (grupo dividido): o conteúdo vai para as tabelas de cada mapa.
+    for (const cena of Object.values(estado.outrasCenas ?? {})) {
+      escreverMapa(tx, comCenaEmCima(estado, cena));
+      escreverProgressoDosPois(tx, campanhaId, cena.pois, agora);
+    }
   });
 }
 

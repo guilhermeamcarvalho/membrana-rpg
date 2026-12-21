@@ -19,7 +19,9 @@ import { NovaCena } from './NovaCena.tsx';
 import { urlDaImagem } from './prontos.ts';
 import {
   Async,
+  BotaoDeRemover,
   Button,
+  EspacoDoRemover,
   cx,
   Field,
   Icon,
@@ -263,74 +265,75 @@ function MapaNaLista({
       style={nivel > 0 ? { paddingLeft: `${String(Math.min(nivel, 4) * 14)}px` } : undefined}
     >
       {janela}
-      <div className="mapa-na-lista-linha">
-        {subcenas > 0 ? (
-          <button
-            type="button"
-            className="mapa-dobra"
-            aria-expanded={!recolhida}
-            aria-label={`${recolhida ? 'Abrir' : 'Recolher'} as subcenas de ${mapa.nome}`}
-            onClick={aoAlternar}
-          >
-            <Icon name="down" size="sm" className={cx('dados-seta', !recolhida && 'aberta')} />
-          </button>
-        ) : (
-          <span className="mapa-dobra" aria-hidden="true" />
-        )}
-        <img className="mapa-miniatura" src={urlDaImagem(mapa.imagem)} alt="" loading="lazy" />
-        <div className="mapa-info">
-          <b title={mapa.nome}>{mapa.nome}</b>
-          <div className="row mapa-selos">
-            {naMesa && <span className="tag green">Na mesa</span>}
-            {mapa.tipo === 'exploracao' && <span className="tag ink">Exploração</span>}
-            {detalhes.length > 0 && <span className="small muted">{detalhes.join(' · ')}</span>}
+      <div className="mapa-na-lista-corpo">
+        <div className="mapa-na-lista-linha">
+          {subcenas > 0 ? (
+            <button
+              type="button"
+              className="mapa-dobra"
+              aria-expanded={!recolhida}
+              aria-label={`${recolhida ? 'Abrir' : 'Recolher'} as subcenas de ${mapa.nome}`}
+              onClick={aoAlternar}
+            >
+              <Icon name="down" size="sm" className={cx('dados-seta', !recolhida && 'aberta')} />
+            </button>
+          ) : (
+            <span className="mapa-dobra" aria-hidden="true" />
+          )}
+          <img className="mapa-miniatura" src={urlDaImagem(mapa.imagem)} alt="" loading="lazy" />
+          <div className="mapa-info">
+            <b title={mapa.nome}>{mapa.nome}</b>
+            <div className="row mapa-selos">
+              {naMesa && <span className="tag green">Na mesa</span>}
+              {mapa.tipo === 'exploracao' && <span className="tag ink">Exploração</span>}
+              {detalhes.length > 0 && <span className="small muted">{detalhes.join(' · ')}</span>}
+            </div>
           </div>
         </div>
-      </div>
-      <div className="row mapa-na-lista-acoes">
-        {!naMesa && (
-          <Button size="sm" loading={usar.enviando} onClick={() => void usar.enviar()}>
-            Usar na mesa
-          </Button>
-        )}
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={<Icon name="plus" size="sm" />}
-          aria-label={`Nova subcena em ${mapa.nome}`}
-          title="Nova subcena"
-          onClick={aoNovaSubcena}
-        />
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={<Icon name="edit" size="sm" />}
-          aria-label={`Editar ${mapa.nome}`}
-          title="Editar cena"
-          onClick={aoEditar}
-        />
-        {!naMesa && (
+        <div className="row mapa-na-lista-acoes">
+          {!naMesa && (
+            <Button size="sm" loading={usar.enviando} onClick={() => void usar.enviar()}>
+              Usar na mesa
+            </Button>
+          )}
           <Button
             size="sm"
             variant="ghost"
-            icon={<Icon name="trash" size="sm" />}
-            aria-label={`Apagar ${mapa.nome}`}
-            title="Apagar cena"
-            loading={apagar.enviando}
-            onClick={() => {
-              confirmar({
-                titulo: `Apagar ${mapa.nome}?`,
-                mensagem:
-                  subcenas > 0
-                    ? `A cena sai do caso, com a imagem. ${subcenas === 1 ? 'A subcena dela sobe' : `As ${String(subcenas)} subcenas dela sobem`} um nível e continuam no caso.`
-                    : 'A cena sai do caso, com a imagem.',
-                rotulo: 'Apagar',
-                aoConfirmar: () => apagar.enviar(),
-              });
-            }}
+            icon={<Icon name="plus" size="sm" />}
+            aria-label={`Nova subcena em ${mapa.nome}`}
+            title="Nova subcena"
+            onClick={aoNovaSubcena}
           />
-        )}
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={<Icon name="edit" size="sm" />}
+            aria-label={`Editar ${mapa.nome}`}
+            title="Editar cena"
+            onClick={aoEditar}
+          />
+        </div>
       </div>
+      {naMesa ? (
+        <EspacoDoRemover />
+      ) : (
+        <BotaoDeRemover
+          rotulo={`Apagar ${mapa.nome}`}
+          dica="Apagar cena"
+          carregando={apagar.enviando}
+          onClick={() => {
+            confirmar({
+              titulo: `Apagar ${mapa.nome}?`,
+              mensagem:
+                subcenas > 0
+                  ? `A cena sai do caso, com a imagem. ${subcenas === 1 ? 'A subcena dela sobe' : `As ${String(subcenas)} subcenas dela sobem`} um nível e continuam no caso.`
+                  : 'A cena sai do caso, com a imagem.',
+              rotulo: 'Apagar',
+              aoConfirmar: () => apagar.enviar(),
+            });
+          }}
+        />
+      )}
     </li>
   );
 }
