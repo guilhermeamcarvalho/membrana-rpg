@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm';
 import {
   CONFIG_OP2,
   fichaDoDavi,
+  ITENS_PRONTOS,
   type CampanhaDetalhe,
   type Personagem,
   type PersonagemNaLista,
@@ -161,6 +162,23 @@ describe('POST /api/personagens', () => {
         codigo: 'FICHA_INVALIDA',
         campos: { 'ficha.itens': 'No máximo 4 itens vestidos ao mesmo tempo.' },
       },
+    });
+  });
+
+  it('ficha da versão 1 (aba antiga) é convertida: a arma vai para as mãos', async () => {
+    const { a } = await montar();
+    const bia = pessoaLogada(a, 'Bia');
+    const pistola = ITENS_PRONTOS.find((i) => i.nome === 'Pistola / Revólver');
+    const arma = { id: 'pistola', ...pistola };
+
+    const { resposta, personagem } = await criarPersonagem(a, bia, {
+      ficha: { ...fichaDoDavi(), versao: 1, itens: [arma] },
+    });
+
+    expect(resposta.statusCode).toBe(201);
+    expect(personagem.ficha).toMatchObject({
+      versao: 2,
+      itens: [{ id: 'pistola', equipado: true }],
     });
   });
 

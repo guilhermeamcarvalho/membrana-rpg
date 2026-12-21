@@ -20,6 +20,7 @@ import { NEX_DO_PASSO, passosPeloNex } from '../regras/op2/caminho-paranormal.ts
 import { PODERES_PARANORMAIS_OP2, RITUAIS_OP2 } from '../regras/op2/paranormal.ts';
 import { faltaParaOPoder } from '../regras/op2/poderes.ts';
 import { itensLigados, limiteDeItensLigados } from '../regras/op2/preco-do-nex.ts';
+import { armasNasMaos } from '../regras/op2/maos.ts';
 import {
   IDS_DAS_PERICIAS_OP2,
   IDS_DOS_ATRIBUTOS_OP2,
@@ -27,7 +28,11 @@ import {
   type PericiaOp2,
 } from '../regras/op2/pericias.ts';
 
-export const VERSAO_DA_FICHA_OP2 = 1;
+/**
+ * A versão da ficha. 2: as mãos e os vestidos (Cap. 3) passaram a valer; as fichas da versão 1
+ * chegam com as armas nas mãos (`daVersao1`).
+ */
+export const VERSAO_DA_FICHA_OP2 = 2;
 export const IMPETO_MAXIMO = 3;
 export const IMPETO_MAXIMO_TRANSBORDANTE = 4;
 
@@ -305,13 +310,29 @@ export const esquemaFichaOp2 = z
 export type FichaOp2 = z.infer<typeof esquemaFichaOp2>;
 export type FichaOp2Entrada = z.input<typeof esquemaFichaOp2>;
 
+/** A versão escrita na ficha guardada; indefinida quando não há. */
+export const versaoDaFicha = (json: unknown): unknown =>
+  typeof json === 'object' && json !== null && 'versao' in json ? json.versao : undefined;
+
 /**
- * Lê uma ficha guardada, de qualquer versão, e devolve a versão atual validada. Hoje só existe a
- * versão 1; quando a ficha mudar, cada versão antiga ganha aqui um passo de conversão.
+ * Da versão 1 para a 2: na 1, "equipado" não mudava nada e quase ninguém marcava as armas; na 2,
+ * só a arma nas mãos ataca (Cap. 3). As armas vão para as mãos, até as duas encherem.
+ */
+export const daVersao1 = (ficha: FichaOp2): FichaOp2 => ({
+  ...ficha,
+  itens: armasNasMaos(ficha.itens),
+});
+
+/**
+ * Lê uma ficha guardada, de qualquer versão, e devolve a versão atual validada. Cada versão antiga
+ * tem aqui o seu passo de conversão; a ficha só grava a versão nova quando é salva de novo, e a
+ * marca da versão impede que o passo rode duas vezes.
  */
 export function migrarFicha(json: unknown): FichaOp2 {
-  const versao =
-    typeof json === 'object' && json !== null && 'versao' in json ? json.versao : undefined;
+  const versao = versaoDaFicha(json);
+  if (versao === 1 && typeof json === 'object') {
+    return daVersao1(esquemaFichaOp2.parse({ ...json, versao: VERSAO_DA_FICHA_OP2 }));
+  }
   if (versao !== VERSAO_DA_FICHA_OP2) {
     throw new Error(
       `Versão de ficha desconhecida: ${versao === undefined ? 'nenhuma' : JSON.stringify(versao)}`,

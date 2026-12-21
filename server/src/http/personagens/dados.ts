@@ -3,8 +3,11 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import {
+  daVersao1,
   lerPreferencias,
   esquemaFichaOp2,
+  VERSAO_DA_FICHA_OP2,
+  versaoDaFicha,
   MAX_VESTIDOS,
   vestidosEquipados,
   migrarFicha,
@@ -32,18 +35,23 @@ export const PERSONAGEM_NAO_ENCONTRADO = new ErroDaApi(
 
 /**
  * Valida a ficha com o schema de Ordem Paranormal II. Ficha errada é 422, com cada campo como
- * `ficha.pv`, para a tela marcar o lugar certo.
+ * `ficha.pv`, para a tela marcar o lugar certo. A ficha da versão 1 (uma aba aberta antes da
+ * versão 2) passa pela mesma conversão da leitura, em vez de ser recusada.
  */
 export function validarFicha(ficha: unknown): FichaOp2 {
-  const resultado = esquemaFichaOp2.safeParse(ficha);
+  const daV1 = versaoDaFicha(ficha) === 1 && typeof ficha === 'object';
+  const resultado = esquemaFichaOp2.safeParse(
+    daV1 ? { ...ficha, versao: VERSAO_DA_FICHA_OP2 } : ficha,
+  );
   if (resultado.success) {
+    const valida = daV1 ? daVersao1(resultado.data) : resultado.data;
     // Só 4 itens vestidos ao mesmo tempo (Cap. 3).
-    if (vestidosEquipados(resultado.data.itens) > MAX_VESTIDOS) {
+    if (vestidosEquipados(valida.itens) > MAX_VESTIDOS) {
       throw new ErroDaApi(422, 'FICHA_INVALIDA', 'A ficha tem campos inválidos.', {
         'ficha.itens': `No máximo ${String(MAX_VESTIDOS)} itens vestidos ao mesmo tempo.`,
       });
     }
-    return resultado.data;
+    return valida;
   }
   const campos: ErrosPorCampo = {};
   for (const problema of resultado.error.issues) {

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { fichaDoDavi } from '../regras/op2/exemplos.ts';
 import { PERICIAS_OP2 } from '../regras/op2/pericias.ts';
-import { esquemaFichaOp2, migrarFicha } from './ficha-op2.ts';
+import { ITENS_PRONTOS } from '../regras/itens-prontos.ts';
+import {
+  esquemaFichaOp2,
+  migrarFicha,
+  VERSAO_DA_FICHA_OP2,
+  type ItemDaFicha,
+} from './ficha-op2.ts';
 
 const erros = (valor: unknown) => {
   const r = esquemaFichaOp2.safeParse(valor);
@@ -137,9 +143,41 @@ describe('migrarFicha', () => {
     expect(migrarFicha(JSON.parse(JSON.stringify(fichaDoDavi())))).toEqual(fichaDoDavi());
   });
 
+  it('da versão 1: as armas vão para as mãos, até as duas encherem (Cap. 3)', () => {
+    const pronto = (nome: string, id: string, extra: Partial<ItemDaFicha> = {}): ItemDaFicha => {
+      const item = ITENS_PRONTOS.find((i) => i.nome === nome);
+      if (!item) throw new Error(`sem ${nome}`);
+      return { id, ...item, ...extra };
+    };
+    const v1 = {
+      ...fichaDoDavi(),
+      versao: 1,
+      itens: [
+        pronto('Lanterna', 'lanterna', { equipado: true }),
+        pronto('Kit de primeiros socorros', 'kit'),
+        pronto('Faca sedenta (Amaldiçoado · Sangue)', 'sedenta'),
+        pronto('Pistola / Revólver', 'pistola'),
+        pronto('Fuzil de assalto', 'fuzil'),
+        pronto('Colete leve', 'colete'),
+      ],
+    };
+    const migrada = migrarFicha(JSON.parse(JSON.stringify(v1)));
+    expect(migrada.versao).toBe(VERSAO_DA_FICHA_OP2);
+    const nasMaos = migrada.itens.filter((i) => i.equipado === true).map((i) => i.id);
+    // A lanterna já ocupava uma mão; a pistola fica com a outra; o fuzil (duas mãos) não cabe; a
+    // faca amaldiçoada sem ligação e o que não é arma (kit, colete) não mudam.
+    expect(nasMaos).toEqual(['lanterna', 'pistola']);
+    // Uma vez na versão 2, a ficha não migra de novo: a arma guardada fica guardada.
+    const guardou = {
+      ...migrada,
+      itens: migrada.itens.map((i) => (i.id === 'pistola' ? { ...i, equipado: false } : i)),
+    };
+    expect(migrarFicha(guardou).itens.find((i) => i.id === 'pistola')?.equipado).toBe(false);
+  });
+
   it('versão desconhecida ou ausente é recusada', () => {
-    expect(() => migrarFicha({ ...fichaDoDavi(), versao: 2 })).toThrow(
-      'Versão de ficha desconhecida: 2',
+    expect(() => migrarFicha({ ...fichaDoDavi(), versao: 3 })).toThrow(
+      'Versão de ficha desconhecida: 3',
     );
     expect(() => migrarFicha({ nome: 'x' })).toThrow('Versão de ficha desconhecida: nenhuma');
     expect(() => migrarFicha(null)).toThrow('nenhuma');

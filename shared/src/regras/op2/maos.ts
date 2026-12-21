@@ -152,3 +152,23 @@ export function aoReceber<T extends Carregavel & Pick<ItemDaFicha, 'id' | 'nome'
   }
   return { ...solto, equipado: true };
 }
+
+/**
+ * As armas que a ficha carrega, postas nas mãos até encher as duas, na ordem da lista (o que já
+ * estava nas mãos conta primeiro). A arma amaldiçoada sem a ligação fica: não serve de nada (Cap. 6).
+ * É a migração das fichas de antes das mãos (versão 1): ali, "equipado" não mudava nada, e quase
+ * ninguém marcava as armas; sem isto, entrariam no combate só com o Desarmado.
+ */
+export function armasNasMaos<
+  T extends Carregavel & { maldicao?: unknown; ligado?: boolean | undefined },
+>(itens: readonly T[]): T[] {
+  let ocupadas = maosOcupadas(itens);
+  return itens.map((item) => {
+    if (item.equipado === true || !ehArma(item)) return item;
+    if (item.maldicao && item.ligado !== true) return item;
+    const maos = maosDoItem(item);
+    if (ocupadas + maos > MAX_MAOS) return item;
+    ocupadas += maos;
+    return { ...item, equipado: true };
+  });
+}
