@@ -361,8 +361,9 @@ export const APRESENTACAO_DA_MESA: readonly ParadaDaApresentacao[] = [
   },
   {
     alvo: { css: 'aside.mesa-esquerda' },
-    titulo: 'Fichas e ordem',
-    texto: 'Os investigadores, com PV e PD. No combate, a aba Ordem mostra de quem é a vez.',
+    titulo: 'Fichas, NPCs e ordem',
+    texto:
+      'Os investigadores, com PV e PD. Na aba NPCs, você cria os NPCs do caso e os põe no mapa. No combate, a aba Ordem mostra de quem é a vez.',
   },
   {
     alvo: { css: '.mesa-palco' },

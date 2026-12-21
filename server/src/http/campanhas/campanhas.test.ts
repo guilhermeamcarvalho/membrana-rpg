@@ -6,6 +6,7 @@ import {
   type CampanhaNaLista,
   type Personagem,
   type PersonagemNoEscudo,
+  type NotasDoEscudo,
 } from '@membrana/shared';
 import { appDeTeste, pessoaLogada } from '../../teste/apoio.ts';
 
@@ -459,6 +460,81 @@ describe('escudo do mestre (#92, #93)', () => {
       payload: atualizadas,
     });
     expect(proibidoPut.statusCode).toBe(403);
+  });
+
+  it('salva um NPC só (aba NPCs da mesa), sem regravar o resto do Escudo', async () => {
+    const a = await montar();
+    const ana = pessoaLogada(a, 'Ana');
+    const bia = pessoaLogada(a, 'Bia');
+    const { campanha } = await criar(a, ana, { nome: 'Caso dos NPCs' });
+    await entrarComoJogador(a, ana, bia, campanha.id);
+    const url = (blocoId: string) => `/api/campanhas/${campanha.id}/escudo/ameacas/${blocoId}`;
+    const antes = (
+      await a.inject({
+        method: 'GET',
+        url: `/api/campanhas/${campanha.id}/escudo/notas`,
+        cookies: ana.cookies,
+      })
+    ).json<{ notas: NotasDoEscudo }>().notas;
+
+    const brito = {
+      id: 'npc_brito',
+      titulo: 'Segurança Brito',
+      texto: 'Sabe mais do que diz.',
+      imagem: 'npc:cultista',
+      tamanho: 1,
+    };
+    const novo = await a.inject({
+      method: 'PUT',
+      url: url('npc_brito'),
+      cookies: ana.cookies,
+      payload: brito,
+    });
+    expect(novo.statusCode).toBe(200);
+    const depois = novo.json<{ notas: NotasDoEscudo }>().notas;
+    expect(depois.ameacas).toEqual([...antes.ameacas, brito]);
+    expect(depois.regras).toEqual(antes.regras);
+
+    // Mesmo id: troca no lugar.
+    const editado = await a.inject({
+      method: 'PUT',
+      url: url('npc_brito'),
+      cookies: ana.cookies,
+      payload: { ...brito, tamanho: 2 },
+    });
+    expect(editado.json<{ notas: NotasDoEscudo }>().notas.ameacas.at(-1)).toEqual({
+      ...brito,
+      tamanho: 2,
+    });
+    expect(editado.json<{ notas: NotasDoEscudo }>().notas.ameacas).toHaveLength(
+      antes.ameacas.length + 1,
+    );
+
+    // Arte que não é modelo nem imagem enviada, id trocado e jogador: recusados.
+    expect(
+      (
+        await a.inject({
+          method: 'PUT',
+          url: url('npc_brito'),
+          cookies: ana.cookies,
+          payload: { ...brito, imagem: '../segredo.png' },
+        })
+      ).statusCode,
+    ).toBe(400);
+    expect(
+      (await a.inject({ method: 'PUT', url: url('outro'), cookies: ana.cookies, payload: brito }))
+        .statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await a.inject({
+          method: 'PUT',
+          url: url('npc_brito'),
+          cookies: bia.cookies,
+          payload: brito,
+        })
+      ).statusCode,
+    ).toBe(403);
   });
 
   it('traz o grupo com PV e PD reais de cada ficha, só para o mestre (RF-61)', async () => {

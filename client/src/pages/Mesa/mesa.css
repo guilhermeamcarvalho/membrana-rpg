@@ -534,6 +534,62 @@
   font: 900 var(--t-2xs) var(--f-ui);
 }
 
+/* Aba NPCs do mestre: um NPC por linha, com o rosto do token, o que ele tem e os botões. */
+.npcs-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.npc-na-lista {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel-2);
+  animation: npc-entra 0.18s ease-out both;
+}
+
+.npc-na-lista:hover {
+  border-color: var(--gold);
+}
+
+.npc-na-lista-info {
+  min-width: 0;
+}
+
+.npc-na-lista-info b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.npc-rosto {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+@keyframes npc-entra {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .npc-na-lista {
+    animation: none;
+  }
+}
+
 .mesa-arquivo {
   max-width: 160px;
   overflow: hidden;

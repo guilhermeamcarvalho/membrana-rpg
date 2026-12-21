@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { esquemaDado } from '../sistemas.ts';
 import type { Dado } from '../regras/dados.ts';
 import { ELEMENTOS_OP2, type ElementoOp2 } from '../regras/op2/paranormal.ts';
+import { NPCS_PRONTOS } from '../mesa/prontos.ts';
 
 const IDS_DOS_ELEMENTOS_OP2 = ELEMENTOS_OP2.map((e) => e.id) as [ElementoOp2, ...ElementoOp2[]];
 
@@ -47,6 +48,10 @@ export interface BlocoDoEscudo {
   titulo: string;
   texto: string;
   ficha?: FichaDeAmeaca | null | undefined;
+  /** A arte do token do NPC: um modelo pronto (`npc:...`) ou uma imagem enviada (`<hash>.webp`). */
+  imagem?: string | null | undefined;
+  /** O tamanho do token, em células (como no token da mesa). */
+  tamanho?: number | undefined;
 }
 
 export interface RelogioDoEscudo {
@@ -113,11 +118,26 @@ export const esquemaFichaDeAmeaca = z.object({
   elemento: z.enum(IDS_DOS_ELEMENTOS_OP2).optional(),
 });
 
+// O mesmo que a mesa aceita na imagem do token (schemas/mesa.ts importa este arquivo, então a regra
+// fica repetida aqui em vez de importada).
+const IDS_DE_NPCS_PRONTOS: ReadonlySet<string> = new Set(NPCS_PRONTOS.map((n) => n.id));
+const imagemDoNpc = z
+  .string()
+  .refine((v) => IDS_DE_NPCS_PRONTOS.has(v) || /^[0-9a-f]{64}\.webp$/.test(v), {
+    error: 'Escolha um modelo pronto ou envie uma imagem.',
+  });
+
 export const esquemaBlocoDoEscudo = z.object({
   id: textoId,
   titulo: tituloCurto,
   texto: textoBloco,
   ficha: esquemaFichaDeAmeaca.nullable().optional(),
+  imagem: imagemDoNpc.nullable().optional(),
+  tamanho: z
+    .number()
+    .min(0.25, { error: 'O tamanho vai de 0,25 a 10 células.' })
+    .max(10, { error: 'O tamanho vai de 0,25 a 10 células.' })
+    .optional(),
 });
 
 export const esquemaRelogioDoEscudo = z

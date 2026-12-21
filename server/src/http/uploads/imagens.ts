@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { eq, or } from 'drizzle-orm';
+import { eq, or, sql } from 'drizzle-orm';
 import sharp, { type Metadata } from 'sharp';
 import {
   LADO_DO_TOKEN,
@@ -14,7 +14,7 @@ import {
   type TipoDeImagem,
 } from '@membrana/shared';
 import type { Banco } from '../../db/index.ts';
-import { campaigns, characters, clues, maps, props, tokens } from '../../db/schema.ts';
+import { campaigns, characters, clues, gmNotes, maps, props, tokens } from '../../db/schema.ts';
 import { ErroDaApi } from '../erros.ts';
 
 /** A foto da ficha fica com no máximo isto no lado maior. */
@@ -180,7 +180,8 @@ export async function salvarImagem(pasta: string, imagem: Buffer): Promise<strin
 
 /**
  * Apaga o arquivo se nada usa mais ele: nenhum personagem (foto ou token), mapa, token ou prop no
- * banco, nem a mesa em memória (`naMesa`), que pode ter algo que ainda não foi salvo.
+ * banco, nenhum NPC do Escudo (a arte do token), nem a mesa em memória (`naMesa`), que pode ter
+ * algo que ainda não foi salvo.
  */
 export async function apagarSeLivre(
   db: Banco,
@@ -201,6 +202,12 @@ export async function apagarSeLivre(
     db.select({ id: props.id }).from(props).where(eq(props.imagem, nome)).get(),
     db.select({ id: clues.id }).from(clues).where(eq(clues.imagem, nome)).get(),
     db.select({ id: campaigns.id }).from(campaigns).where(eq(campaigns.capa, nome)).get(),
+    // As notas são JSON: o nome (só o hash e .webp, conferido acima) aparece como texto.
+    db
+      .select({ id: gmNotes.campaignId })
+      .from(gmNotes)
+      .where(sql`${gmNotes.notas} like ${'%' + nome + '%'}`)
+      .get(),
   ];
   if (usos.every((uso) => uso === undefined))
     await rm(join(pasta, basename(nome)), { force: true });

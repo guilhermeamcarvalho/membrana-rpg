@@ -23,7 +23,7 @@ import { RoladorDeAmeaca } from './Ameacas.tsx';
 
 // Patamares de ameaça conforme Ordem 2 · Livro de Regras da Mesa v1.2 (Cap. 8, p. 53).
 // NPCs e criaturas não usam PD nem barra de perfil (usam Disciplina).
-const PRESETS_PATAMAR: Record<'capanga' | 'tenente' | 'chefe', FichaDeAmeaca> = {
+export const PRESETS_PATAMAR: Record<'capanga' | 'tenente' | 'chefe', FichaDeAmeaca> = {
   capanga: {
     patamar: 'capanga',
     fisico: 'd8',
@@ -201,7 +201,7 @@ function CamposDosGolpes({
 }
 
 /** Golpe sem nome fica de fora: o servidor recusaria a ficha inteira. */
-function fichaParaSalvar(ficha: FichaDeAmeaca): FichaDeAmeaca {
+export function fichaParaSalvar(ficha: FichaDeAmeaca): FichaDeAmeaca {
   if (!ficha.golpes) return ficha;
   const golpes = ficha.golpes
     .map((g) => ({ ...g, nome: g.nome.trim() }))
@@ -209,7 +209,7 @@ function fichaParaSalvar(ficha: FichaDeAmeaca): FichaDeAmeaca {
   return { ...ficha, golpes };
 }
 
-function CamposDeFicha({
+export function CamposDeFicha({
   ficha,
   aoMudar,
 }: {
