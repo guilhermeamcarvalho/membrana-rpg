@@ -859,4 +859,166 @@ describe('mira de itens táticos no combate', () => {
       });
     });
   });
+
+  it('botão Passar para aliado destaca quem está online/na cena e envia item.transfer', async () => {
+    const personagensComStatus = [
+      { id: 'chr_davi', donoId: 'usr_1', nome: 'Davi', perfil: 'executor' as const },
+      { id: 'chr_bia', donoId: 'usr_2', nome: 'Bia', perfil: 'analista' as const },
+      { id: 'chr_caio', donoId: 'usr_3', nome: 'Caio', perfil: 'vigilante' as const },
+    ];
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, {
+        personagem: personagem(
+          {},
+          {
+            itens: [{ id: 'chave_porao', nome: 'Chave enferrujada', descricao: '', espacos: 0 }],
+          },
+        ),
+      }),
+    });
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    render(
+      <ToastProvider>
+        <AbaItens
+          personagemId="chr_davi"
+          versao={0}
+          mesa={{
+            visao: {
+              ...VISAO,
+              tokens: [
+                {
+                  id: 'tok_caio',
+                  nome: 'Caio',
+                  imagem: null,
+                  personagemId: 'chr_caio',
+                  donoId: 'usr_3',
+                  x: 100,
+                  y: 100,
+                  tamanho: 1,
+                  oculto: false,
+                },
+              ],
+            },
+            meuId: 'usr_1',
+            personagens: personagensComStatus,
+            online: [
+              { id: 'usr_3', nome: 'Jogador Caio', papel: 'jogador', personagemId: 'chr_caio' },
+            ],
+            versoes: {},
+            enviar,
+          }}
+        />
+      </ToastProvider>,
+    );
+    expect(await screen.findByText('Chave enferrujada')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Passar para aliado' }));
+    const seletor = screen.getByRole<HTMLSelectElement>('combobox', {
+      name: 'Passar Chave enferrujada para',
+    });
+    const opcoes = [...seletor.options].map((o) => o.textContent);
+    expect(opcoes).toEqual(['Caio (online · na cena)', 'Bia']);
+    expect(seletor.value).toBe('chr_caio');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Passar' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({
+        type: 'item.transfer',
+        itemId: 'chave_porao',
+        destinoPersonagemId: 'chr_caio',
+      });
+    });
+
+    cleanup();
+    const enviarMestre = vi.fn().mockResolvedValue({ ok: true });
+    render(
+      <ToastProvider>
+        <AbaItens
+          personagemId={null}
+          versao={0}
+          mesa={{
+            visao: { ...VISAO, papel: 'mestre' },
+            meuId: 'usr_mestre',
+            personagens: personagensComStatus,
+            versoes: {},
+            enviar: enviarMestre,
+          }}
+        />
+      </ToastProvider>,
+    );
+    expect(await screen.findByText('Chave enferrujada')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Passar para aliado' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Passar' }));
+    await waitFor(() => {
+      expect(enviarMestre).toHaveBeenCalledWith({
+        type: 'item.transfer',
+        personagemId: 'chr_davi',
+        itemId: 'chave_porao',
+        destinoPersonagemId: 'chr_bia',
+      });
+    });
+  });
+
+  it('botão Largar no mapa aparece só com mapa ativo e envia item.drop', async () => {
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, {
+        personagem: personagem(
+          {},
+          {
+            itens: [{ id: 'chave_porao', nome: 'Chave enferrujada', descricao: '', espacos: 0 }],
+          },
+        ),
+      }),
+    });
+    const enviarSemMapa = vi.fn().mockResolvedValue({ ok: true });
+    render(
+      <ToastProvider>
+        <AbaItens
+          personagemId="chr_davi"
+          versao={0}
+          mesa={{
+            visao: { ...VISAO, mapa: null },
+            meuId: 'usr_1',
+            personagens: PERSONAGENS,
+            versoes: {},
+            enviar: enviarSemMapa,
+          }}
+        />
+      </ToastProvider>,
+    );
+    expect(await screen.findByText('Chave enferrujada')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Largar no mapa' })).toBeNull();
+
+    cleanup();
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    render(
+      <ToastProvider>
+        <AbaItens
+          personagemId="chr_davi"
+          versao={0}
+          mesa={{
+            visao: {
+              ...VISAO,
+              mapa: {
+                id: 'map_1',
+                nome: 'Sala',
+                imagem: 'a.webp',
+                largura: 800,
+                altura: 600,
+                grade: { celula: 80, deslocamentoX: 0, deslocamentoY: 0 },
+              },
+            },
+            meuId: 'usr_1',
+            personagens: PERSONAGENS,
+            versoes: {},
+            enviar,
+          }}
+        />
+      </ToastProvider>,
+    );
+    expect(await screen.findByText('Chave enferrujada')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Largar no mapa' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({ type: 'item.drop', itemId: 'chave_porao' });
+    });
+  });
 });

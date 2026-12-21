@@ -731,4 +731,73 @@ describe('Chat com muitas mensagens', () => {
     });
     expect(screen.getByRole('group', { name: 'Item: Lanterna tática' })).toBeDefined();
   });
+
+  it('mostra transferência de item e aviso de sobrecarga no Registro, com busca', () => {
+    const eventos: EventoDaMesa[] = [
+      {
+        type: 'item.transferred',
+        autorId: 'usr_bia',
+        em: '2026-12-21T11:30:00.000Z',
+        origemPersonagemId: 'chr_davi',
+        origemNome: 'Davi',
+        destinoPersonagemId: 'chr_iara',
+        destinoNome: 'Iara',
+        itemId: 'lanterna',
+        itemNome: 'Lanterna',
+        sobrecargaDestino: 'Sobrecarregado: −1 passo em perícias físicas.',
+        espacosDestino: { ocupados: 10, maximo: 8 },
+        seq: 20,
+      },
+    ];
+    render(
+      <Registro eventos={eventos} papel="jogador" membros={MEMBROS} personagens={PERSONAGENS} />,
+    );
+    expect(screen.getByText(/passou/i)).toBeDefined();
+    expect(
+      screen.getByText('Iara: Sobrecarregado: −1 passo em perícias físicas. (10/8 esp.)'),
+    ).toBeDefined();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar no registro' }), {
+      target: { value: 'lanterna' },
+    });
+    expect(screen.getByText(/passou/i)).toBeDefined();
+  });
+
+  it('mostra item largado e item recolhido no Registro, com sobrecarga e busca', () => {
+    const eventos: EventoDaMesa[] = [
+      {
+        type: 'item.dropped',
+        autorId: 'usr_bia',
+        em: '2026-12-21T12:00:00.000Z',
+        personagemId: 'chr_davi',
+        personagemNome: 'Davi',
+        itemChaoId: 'drp_1',
+        itemNome: 'Lanterna',
+        seq: 30,
+      },
+      {
+        type: 'item.pickedUp',
+        autorId: 'usr_caio',
+        em: '2026-12-21T12:01:00.000Z',
+        personagemId: 'chr_iara',
+        personagemNome: 'Iara',
+        itemChaoId: 'drp_1',
+        itemId: 'lanterna',
+        itemNome: 'Lanterna',
+        sobrecarga: 'Sobrecarregado: −1 passo.',
+        espacos: { ocupados: 9, maximo: 8 },
+        seq: 31,
+      },
+    ];
+    render(
+      <Registro eventos={eventos} papel="jogador" membros={MEMBROS} personagens={PERSONAGENS} />,
+    );
+    expect(screen.getByText(/largou/i)).toBeDefined();
+    expect(screen.getByText(/pegou/i)).toBeDefined();
+    expect(screen.getByText('Iara: Sobrecarregado: −1 passo. (9/8 esp.)')).toBeDefined();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar no registro' }), {
+      target: { value: 'pegou' },
+    });
+    expect(screen.getByText(/pegou/i)).toBeDefined();
+    expect(screen.queryByText(/largou/i)).toBeNull();
+  });
 });

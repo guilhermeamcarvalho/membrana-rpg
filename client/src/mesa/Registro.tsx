@@ -72,6 +72,9 @@ export type ItemDeAcontecimento = Extract<
       | 'combat.attackResolved'
       | 'item.used'
       | 'item.shared'
+      | 'item.transferred'
+      | 'item.dropped'
+      | 'item.pickedUp'
       | 'ritual.performed'
       | 'ritual.mishap'
       | 'ritual.ended'
@@ -103,6 +106,9 @@ export function ehAcontecimento(evento: EventoDaMesa): evento is ItemDeAcontecim
     evento.type === 'combat.attackResolved' ||
     evento.type === 'item.used' ||
     evento.type === 'item.shared' ||
+    evento.type === 'item.transferred' ||
+    evento.type === 'item.dropped' ||
+    evento.type === 'item.pickedUp' ||
     evento.type === 'ritual.performed' ||
     evento.type === 'ritual.mishap' ||
     evento.type === 'ritual.ended' ||
@@ -146,6 +152,9 @@ export function filtrarAcontecimentos(
           e.type === 'combat.attackResolved' ||
           e.type === 'item.used' ||
           e.type === 'item.shared' ||
+          e.type === 'item.transferred' ||
+          e.type === 'item.dropped' ||
+          e.type === 'item.pickedUp' ||
           e.type === 'ritual.performed' ||
           e.type === 'ritual.mishap' ||
           e.type === 'ritual.ended' ||
@@ -200,6 +209,9 @@ function iconeDo(tipo: ItemDeAcontecimento['type']): NomeDoIcone {
       return 'sword';
     case 'item.used':
     case 'item.shared':
+    case 'item.transferred':
+    case 'item.dropped':
+    case 'item.pickedUp':
       return 'key';
     case 'ritual.performed':
     case 'ritual.mishap':
@@ -233,6 +245,9 @@ function categoriaDo(tipo: ItemDeAcontecimento['type']): string {
     case 'combat.attackResolved':
     case 'item.used':
     case 'item.shared':
+    case 'item.transferred':
+    case 'item.dropped':
+    case 'item.pickedUp':
     case 'ritual.performed':
     case 'ritual.mishap':
     case 'ritual.ended':
@@ -349,6 +364,9 @@ function horarioDoItem(item: ItemDeAcontecimento): string {
     item.type === 'portal.lockChanged' ||
     item.type === 'door.lockChanged' ||
     item.type === 'item.shared' ||
+    item.type === 'item.transferred' ||
+    item.type === 'item.dropped' ||
+    item.type === 'item.pickedUp' ||
     item.type === 'ritual.performed' ||
     item.type === 'ritual.mishap' ||
     item.type === 'ritual.ended' ||
@@ -430,6 +448,16 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
             return tituloDoUso(item.uso).toLowerCase().includes(termo);
           case 'item.shared':
             return `${item.personagemNome} ${item.item.nome} ${item.item.categoria ?? ''} ${item.item.descricao}`
+              .toLowerCase()
+              .includes(termo);
+          case 'item.transferred':
+            return `${item.origemNome} ${item.destinoNome} ${item.itemNome} ${item.sobrecargaDestino ?? ''}`
+              .toLowerCase()
+              .includes(termo);
+          case 'item.dropped':
+            return `${item.personagemNome} ${item.itemNome} largou`.toLowerCase().includes(termo);
+          case 'item.pickedUp':
+            return `${item.personagemNome} ${item.itemNome} pegou ${item.sobrecarga ?? ''}`
               .toLowerCase()
               .includes(termo);
           case 'ritual.performed':
@@ -762,6 +790,54 @@ export function Registro({ eventos, papel, membros, personagens, enviar }: Regis
                         {hora && <span className="registro-hora">{hora}</span>}
                       </div>
                       <CartaoItemCompartilhado item={item.item} />
+                    </div>
+                  )}
+
+                  {item.type === 'item.transferred' && (
+                    <div className="col" style={{ gap: 2 }}>
+                      <div className="row between" style={{ gap: 8 }}>
+                        <span className="small">
+                          <b>{item.origemNome}</b> passou <b>{item.itemNome}</b> para{' '}
+                          <b>{item.destinoNome}</b>
+                        </span>
+                        {hora && <span className="registro-hora">{hora}</span>}
+                      </div>
+                      {item.sobrecargaDestino && (
+                        <span className="small muted">
+                          {item.destinoNome}: {item.sobrecargaDestino}
+                          {item.espacosDestino
+                            ? ` (${String(item.espacosDestino.ocupados)}/${String(item.espacosDestino.maximo)} esp.)`
+                            : ''}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {item.type === 'item.dropped' && (
+                    <div className="row between" style={{ gap: 8 }}>
+                      <span className="small">
+                        <b>{item.personagemNome}</b> largou <b>{item.itemNome}</b> no mapa
+                      </span>
+                      {hora && <span className="registro-hora">{hora}</span>}
+                    </div>
+                  )}
+
+                  {item.type === 'item.pickedUp' && (
+                    <div className="col" style={{ gap: 2 }}>
+                      <div className="row between" style={{ gap: 8 }}>
+                        <span className="small">
+                          <b>{item.personagemNome}</b> pegou <b>{item.itemNome}</b> do mapa
+                        </span>
+                        {hora && <span className="registro-hora">{hora}</span>}
+                      </div>
+                      {item.sobrecarga && (
+                        <span className="small muted">
+                          {item.personagemNome}: {item.sobrecarga}
+                          {item.espacos
+                            ? ` (${String(item.espacos.ocupados)}/${String(item.espacos.maximo)} esp.)`
+                            : ''}
+                        </span>
+                      )}
                     </div>
                   )}
 

@@ -242,6 +242,7 @@ export function Jogador({
               visao,
               meuId,
               personagens,
+              online,
               versoes: versaoPersonagens,
               enviar,
               ...(aoMirarItem && { aoMirarItem }),

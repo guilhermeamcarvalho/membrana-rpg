@@ -31,6 +31,7 @@ import { dentroDoMapa } from '../../mesa/interacao.ts';
 import { CartaoPista } from '../../mesa/CartaoPista.tsx';
 import { CartaoPassagem } from '../../mesa/CartaoPassagem.tsx';
 import { CartaoPorta } from '../../mesa/CartaoPorta.tsx';
+import { CartaoItemNoChao } from '../../mesa/CartaoItemNoChao.tsx';
 import { CartaoPoi } from '../../mesa/CartaoPoi.tsx';
 import { PedidosDePassagem } from '../../mesa/PedidosDePassagem.tsx';
 import type { ModoDoPalco } from '../../mesa/medicao.ts';
@@ -274,6 +275,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   );
   const [passagemAbertaId, setPassagemAbertaId] = useState<string | null>(null);
   const [portaAbertaId, setPortaAbertaId] = useState<string | null>(null);
+  const [itemChaoAbertoId, setItemChaoAbertoId] = useState<string | null>(null);
   const [desenhandoPassagem, setDesenhandoPassagem] = useState<{
     traco: TracoDaSala;
     aoDesenhar: (area: Ponto[]) => void;
@@ -501,7 +503,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           poiAbertoId ||
           pistaAbertaId ||
           passagemAbertaId ||
-          portaAbertaId
+          portaAbertaId ||
+          itemChaoAbertoId
         ) {
           setEscolhendoGrupo(false);
           setEscolhendoPoi(null);
@@ -512,6 +515,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
           setPistaAbertaId(null);
           setPassagemAbertaId(null);
           setPortaAbertaId(null);
+          setItemChaoAbertoId(null);
         } else if (painel === 'salas' && (adicionandoSala || salaEmReajusteId !== null)) {
           setAdicionandoSala(false);
           setSalaEmReajusteId(null);
@@ -610,6 +614,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
     pistaAbertaId,
     passagemAbertaId,
     portaAbertaId,
+    itemChaoAbertoId,
     gavetaAberta,
     detalhe,
     painel,
@@ -779,6 +784,47 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
       ativo = false;
     };
   }, [campanhaId, mestre, idDaCena, nomeDaCena, versaoDasCenas]);
+
+  // Avisos ao receber item ou quando alguém fica acima do limite de espaços (issue 242).
+  const seqTransferenciaRef = useRef<number | null>(null);
+  useEffect(() => {
+    const ultimo = [...mesa.eventos]
+      .reverse()
+      .find((e) => e.type === 'item.transferred' || e.type === 'item.pickedUp');
+    if (seqTransferenciaRef.current === null) {
+      seqTransferenciaRef.current = ultimo?.seq ?? 0;
+      return;
+    }
+    if (!ultimo || ultimo.seq <= seqTransferenciaRef.current) return;
+    seqTransferenciaRef.current = ultimo.seq;
+    if (ultimo.type === 'item.pickedUp') {
+      const dono = personagens.find((p) => p.id === ultimo.personagemId)?.donoId;
+      if (ultimo.sobrecarga && (ultimo.autorId === meuId || dono === meuId || mestre)) {
+        avisos.show({
+          type: 'warn',
+          title: `${ultimo.personagemNome} ficou acima do limite`,
+          text: `${ultimo.sobrecarga} (${String(ultimo.espacos?.ocupados ?? 0)}/${String(ultimo.espacos?.maximo ?? 0)} espaços).`,
+        });
+      }
+      return;
+    }
+    const donoDestino = personagens.find((p) => p.id === ultimo.destinoPersonagemId)?.donoId;
+    const souDestino = donoDestino === meuId;
+    const souAutor = ultimo.autorId === meuId;
+    if (ultimo.sobrecargaDestino && (souAutor || souDestino || mestre)) {
+      avisos.show({
+        type: 'warn',
+        title: `${ultimo.destinoNome} ficou acima do limite`,
+        text: `${ultimo.sobrecargaDestino} (${String(ultimo.espacosDestino?.ocupados ?? 0)}/${String(ultimo.espacosDestino?.maximo ?? 0)} espaços).`,
+      });
+    } else if (souDestino && !souAutor) {
+      avisos.show({
+        type: 'ok',
+        title: `Você recebeu ${ultimo.itemNome}`,
+        text: `Passado por ${ultimo.origemNome}.`,
+      });
+    }
+  }, [mesa.eventos, personagens, meuId, mestre, avisos]);
 
   if (situacao.estado === 'excluido') {
     return (
@@ -1016,6 +1062,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
         meuId={meuId}
         eventos={eventosRegistrados}
         personagens={personagens}
+        online={mesa.online}
         nomesDePersonagens={nomesDePersonagens}
         versaoPersonagens={mesa.versaoPersonagens}
         enviar={enviar}
@@ -1701,7 +1748,16 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                 setPoiAbertoId(null);
                 setPistaAbertaId(null);
                 setPassagemAbertaId(null);
+                setItemChaoAbertoId(null);
                 setPortaAbertaId(id);
+                setAbaCelular('mapa');
+              }}
+              aoAbrirItemNoChao={(id) => {
+                setPoiAbertoId(null);
+                setPistaAbertaId(null);
+                setPassagemAbertaId(null);
+                setPortaAbertaId(null);
+                setItemChaoAbertoId(id);
                 setAbaCelular('mapa');
               }}
               nomesDasCenas={nomesDasCenas}
@@ -2030,6 +2086,30 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
                   enviar={enviar}
                   aoFechar={() => {
                     setPortaAbertaId(null);
+                  }}
+                />
+              );
+            })()}
+
+          {visaoNoPalco &&
+            itemChaoAbertoId &&
+            (() => {
+              const itemNoChao = (visaoNoPalco.itensNoChao ?? []).find(
+                (i) => i.id === itemChaoAbertoId,
+              );
+              if (!itemNoChao) return null;
+              const personagemId = vendoComo
+                ? vendoComo.personagemId
+                : (detalhe?.meuPersonagem?.id ?? null);
+              return (
+                <CartaoItemNoChao
+                  itemNoChao={itemNoChao}
+                  mestre={mestre && !vendoComo}
+                  meuPersonagemId={personagemId}
+                  personagens={personagens}
+                  enviar={enviar}
+                  aoFechar={() => {
+                    setItemChaoAbertoId(null);
                   }}
                 />
               );

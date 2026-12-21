@@ -36,6 +36,8 @@ export type PrefixoDeId =
   | 'prt'
   /** Porta interna no mapa (#231). */
   | 'dor'
+  /** Item largado no chão do mapa (issue 242). */
+  | 'drp'
   /** Pedido do jogador para atravessar uma passagem (#230). */
   | 'ppd'
   /** Dano de fim de rodada esperando o mestre (#237). */

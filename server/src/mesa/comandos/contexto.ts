@@ -3,6 +3,7 @@
 import type {
   CampanhaComMembros,
   FichaOp2,
+  ItemDaFicha,
   ComandoValidado,
   EstadoDaMesa,
   EventoDaMesaSemSeq,
@@ -16,6 +17,8 @@ import type {
   EntradaDeTesteDaMesa,
   FichaNoCaso,
   PersonagemDoGrupo,
+  ResultadoOperacaoItem,
+  ResultadoTransferenciaItem,
 } from '../dados.ts';
 
 /** Recusa esperada: a mensagem vai, em português, para quem mandou o comando. */
@@ -55,6 +58,16 @@ export interface Contexto {
   gravarPassagemEm?: (mapaId: string, passagem: PassagemNaMesa) => boolean;
   /** Muda a ficha do personagem (itens na mesa, issue 240). Chame por último no tratador. */
   mudarFicha?: (personagemId: string, mudar: (ficha: FichaOp2) => FichaOp2) => void;
+  /** Move um item entre duas fichas numa transação atômica (issue 242). */
+  transferirItem?: (
+    origemId: string,
+    destinoId: string,
+    itemId: string,
+  ) => ResultadoTransferenciaItem;
+  /** Remove um item da ficha para largar no chão do mapa (issue 242). */
+  largarItem?: (personagemId: string, itemId: string) => ResultadoOperacaoItem;
+  /** Adiciona um item do chão do mapa na ficha (issue 242). */
+  pegarItem?: (personagemId: string, item: ItemDaFicha) => ResultadoOperacaoItem;
 }
 
 export type ComandoDo<T extends TipoDeComando> = Extract<ComandoValidado, { type: T }>;

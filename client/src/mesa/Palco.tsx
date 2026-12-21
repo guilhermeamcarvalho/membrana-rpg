@@ -52,6 +52,7 @@ import { CamadaDeLuz } from './camadas/Luz.tsx';
 import { CamadaDePistas, CamadaDePois, CamadaDeSalas } from './camadas/Elementos.tsx';
 import { CamadaDePassagens } from './camadas/Passagens.tsx';
 import { CamadaDePortas } from './camadas/Portas.tsx';
+import { CamadaDeItensNoChao } from './camadas/ItensNoChao.tsx';
 import { CamadaDeMedicao, CamadaDePulsos } from './camadas/Ferramentas.tsx';
 import { CamadaDoAtaque } from './camadas/Ataque.tsx';
 import { CamadaDeDesenhoDaSala, type TracoDaSala } from './Salas.tsx';
@@ -130,6 +131,8 @@ export interface PalcoProps {
   aoAbrirPassagem?: (passagemId: string) => void;
   /** Clique numa porta interna ligada ao Breu (issue 231). */
   aoAbrirPorta?: (portaId: string) => void;
+  /** Clique num item largado no chão do mapa (issue 242). */
+  aoAbrirItemNoChao?: (itemChaoId: string) => void;
   /** O nome de cada cena do caso, pelo id: a etiqueta da passagem diz para onde leva. */
   nomesDasCenas?: Readonly<Record<string, string>>;
   /** Clique em um marcador de pista no mapa para guardá-la ou editá-la (#87, #88). */
@@ -234,6 +237,7 @@ export function Palco({
   aoAbrirPoi,
   aoAbrirPassagem,
   aoAbrirPorta,
+  aoAbrirItemNoChao,
   nomesDasCenas = SEM_CENAS,
   aoAbrirPista,
   turnoTokenId = null,
@@ -931,6 +935,12 @@ export function Palco({
             aoMoverPorta={(portaId, ponto) => {
               void enviar({ type: 'door.update', portaId, ...dentroDoMapa(ponto, mapa) });
             }}
+          />
+          <CamadaDeItensNoChao
+            itensNoChao={visao.itensNoChao ?? []}
+            escala={camera.escala}
+            bloqueado={bloqueado}
+            {...(aoAbrirItemNoChao && { aoAbrirItemNoChao })}
           />
           <CamadaDosMoldes
             moldes={visao.moldes ?? SEM_MOLDES}

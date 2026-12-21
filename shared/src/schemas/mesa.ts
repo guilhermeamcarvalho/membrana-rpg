@@ -1048,6 +1048,37 @@ const itemResolveCurse = comando('item.resolveCurse', {
 });
 /** Mostra um cartão estruturado de um item da ficha no chat e registro da mesa (issue 242). */
 const itemShare = comando('item.share', { personagemId: id.optional(), itemId: id });
+/** Quantos itens podem ficar largados ao mesmo tempo num mapa (issue 242). */
+export const MAX_ITENS_NO_CHAO = 60;
+
+/** Um item da ficha largado no chão do mapa (issue 242). Persiste com a cena. */
+export interface ItemNoChao {
+  id: string;
+  x: number;
+  y: number;
+  item: ItemDaFicha;
+  largadoPorNome: string | null;
+  em: string;
+}
+
+/** Transfere um item da ficha de origem para outro personagem do caso (issue 242). */
+const itemTransfer = comando('item.transfer', {
+  personagemId: id.optional(),
+  itemId: id,
+  destinoPersonagemId: id,
+});
+/** Larga um item da ficha no mapa atual (issue 242). */
+const itemDrop = comando('item.drop', {
+  personagemId: id.optional(),
+  itemId: id,
+  x: coordenada.optional(),
+  y: coordenada.optional(),
+});
+/** Pega um item largado no chão do mapa atual para a ficha (issue 242). */
+const itemPickup = comando('item.pickup', {
+  itemChaoId: id,
+  personagemId: id.optional(),
+});
 
 export const esquemaComando = z.discriminatedUnion(
   'type',
@@ -1170,6 +1201,9 @@ export const esquemaComando = z.discriminatedUnion(
     itemUndoUse,
     itemResolveCurse,
     itemShare,
+    itemTransfer,
+    itemDrop,
+    itemPickup,
   ],
   { error: 'Comando desconhecido.' },
 );
@@ -1194,6 +1228,7 @@ const ROTULOS: Record<string, string> = {
   salaId: 'sala',
   pistaId: 'pista',
   personagemId: 'personagem',
+  destinoPersonagemId: 'personagem de destino',
   poiId: 'ponto de interesse',
   passagemId: 'passagem',
   area: 'área',
@@ -1202,6 +1237,7 @@ const ROTULOS: Record<string, string> = {
   aliadoId: 'aliado',
   pedidoId: 'pedido',
   itemId: 'item',
+  itemChaoId: 'item no chão',
   usoId: 'uso do item',
   participanteId: 'participante',
   valor: 'valor',
@@ -1949,6 +1985,8 @@ export interface EstadoDaMesa {
   usosDeItens?: UsoDeItem[];
   /** Pedidos para atravessar passagens, esperando o mestre (#230). Ausente em mesas antigas. */
   pedidosDePassagem?: PedidoDePassagem[];
+  /** Itens largados no chão do mapa ativo (issue 242). Persistem com a cena. */
+  itensNoChao?: ItemNoChao[];
   /** A iniciativa sendo rolada antes do combate; nula fora dela. */
   iniciativa?: IniciativaEmAndamento | null;
   /**
@@ -2012,6 +2050,7 @@ export function estadoVazioDaMesa(): EstadoDaMesa {
     pois: [],
     passagens: [],
     portas: [],
+    itensNoChao: [],
     pistas: [],
     comAlguem: [],
     combate: null,
@@ -2145,6 +2184,8 @@ export interface VisaoDaMesa {
   passagens: (PassagemNaMesa | PassagemParaJogador)[];
   /** Portas internas no mesmo mapa (#231). */
   portas?: (PortaNaMesa | PortaParaJogador)[];
+  /** Itens largados no chão do mapa ativo (issue 242). */
+  itensNoChao?: ItemNoChao[];
   /** Pedidos para atravessar: o mestre vê todos; o jogador, só os dele. */
   pedidosDePassagem?: PedidoDePassagem[];
   pistas: (PistaNaMesa | PistaParaJogador)[];
@@ -2363,6 +2404,47 @@ export type EventoDaMesaSemSeq =
       personagemId: string;
       personagemNome: string;
       item: ItemDaFicha;
+    }
+  /** Alguém transferiu um item para outro personagem do caso (issue 242). */
+  | {
+      type: 'item.transferred';
+      autorId: string;
+      em: string;
+      origemPersonagemId: string;
+      origemNome: string;
+      destinoPersonagemId: string;
+      destinoNome: string;
+      itemId: string;
+      itemNome: string;
+      /** Aviso de carga do destinatário quando a transferência o deixa acima do limite. */
+      sobrecargaDestino?: string;
+      /** Ocupação atual e limite do destinatário após receber o item. */
+      espacosDestino?: { ocupados: number; maximo: number };
+    }
+  /** Um item no chão do mapa apareceu, mudou ou foi recolhido (issue 242). */
+  | { type: 'item.groundChanged'; itemChaoId: string; itemNoChao: ItemNoChao | null }
+  /** Alguém largou um item da ficha no mapa (issue 242): vai para o registro. */
+  | {
+      type: 'item.dropped';
+      autorId: string;
+      em: string;
+      personagemId: string;
+      personagemNome: string;
+      itemChaoId: string;
+      itemNome: string;
+    }
+  /** Alguém recolheu um item do chão do mapa (issue 242): vai para o registro. */
+  | {
+      type: 'item.pickedUp';
+      autorId: string;
+      em: string;
+      personagemId: string;
+      personagemNome: string;
+      itemChaoId: string;
+      itemId: string;
+      itemNome: string;
+      sobrecarga?: string;
+      espacos?: { ocupados: number; maximo: number };
     }
   /** Um personagem conjurou um ritual (#236): vai para o registro. Rituais são vistos (Cap. 6). */
   | {

@@ -26,6 +26,7 @@ import {
   type ItemDaFicha,
   type Personagem,
   type PersonagemNaMesa,
+  type PresencaNaMesa,
   type RespostaDoComando,
   type UsoDeItem,
   type VisaoDaMesa,
@@ -73,6 +74,8 @@ export interface MesaDosItens {
   visao: VisaoDaMesa;
   meuId: string;
   personagens: readonly PersonagemNaMesa[];
+  /** Quem está conectado na mesa agora, para destacar aliados online (issue 242). */
+  online?: readonly PresencaNaMesa[];
   /** A versão de cada ficha: muda quando o servidor avisa `character.changed`. */
   versoes: Readonly<Record<string, number>>;
   enviar: Enviar;
@@ -194,6 +197,8 @@ function ListaDeItens({
 }) {
   const avisos = useToast();
   const [preparo, setPreparo] = useState<Preparo | null>(null);
+  const [transferindoItemId, setTransferindoItemId] = useState<string | null>(null);
+  const [destinoTransferenciaId, setDestinoTransferenciaId] = useState('');
   const [alvoId, setAlvoId] = useState(personagemId);
   const [alvoParticipanteId, setAlvoParticipanteId] = useState('');
   const [comMelhoria, setComMelhoria] = useState(false);
@@ -212,6 +217,23 @@ function ListaDeItens({
   const comIndice = ficha.itens.map((item, indice) => ({ item, indice }));
   const equipados = comIndice.filter(({ item }) => itemEquipado(item));
   const naMochila = comIndice.filter(({ item }) => !itemEquipado(item));
+  const aliados = (mesa ? mesa.personagens.filter((p) => p.id !== personagemId) : [])
+    .map((p) => {
+      const naCena = mesa?.visao.tokens.some((t) => t.personagemId === p.id) ?? false;
+      const estaOnline =
+        mesa?.online?.some((o) => o.id === p.donoId || o.personagemId === p.id) ?? false;
+      const prioridade = (estaOnline ? 2 : 0) + (naCena ? 1 : 0);
+      const status =
+        estaOnline && naCena ? 'online · na cena' : naCena ? 'na cena' : estaOnline ? 'online' : '';
+      return {
+        personagem: p,
+        prioridade,
+        rotulo: status ? `${p.nome} (${status})` : p.nome,
+      };
+    })
+    .sort(
+      (a, b) => b.prioridade - a.prioridade || a.personagem.nome.localeCompare(b.personagem.nome),
+    );
 
   function alternarAberto(itemId: string) {
     setAbertos((atual) => {
@@ -252,6 +274,14 @@ function ListaDeItens({
       `Não deu para usar ${item.nome}`,
     );
     if (deu) setPreparo(null);
+  }
+
+  async function transferir(item: ItemDaFicha, destinoPersonagemId: string) {
+    const deu = await mandar(
+      { type: 'item.transfer', ...comPersonagem, itemId: item.id, destinoPersonagemId },
+      `Não deu para passar ${item.nome}`,
+    );
+    if (deu) setTransferindoItemId(null);
   }
 
   function botaoDaAcao(item: ItemDaFicha, indice: number, acao: AcaoDoItem, acaoIndex: number) {
@@ -503,6 +533,37 @@ function ListaDeItens({
               >
                 Mostrar no chat
               </Button>
+              {aliados.length > 0 && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={<Icon name="send" size="sm" />}
+                  disabled={enviando}
+                  onClick={() => {
+                    setPreparo(null);
+                    setDestinoTransferenciaId(aliados[0]?.personagem.id ?? '');
+                    setTransferindoItemId((atual) => (atual === item.id ? null : item.id));
+                  }}
+                >
+                  Passar para aliado
+                </Button>
+              )}
+              {mesa.visao.mapa !== null && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={<Icon name="pin" size="sm" />}
+                  disabled={enviando}
+                  onClick={() =>
+                    void mandar(
+                      { type: 'item.drop', ...comPersonagem, itemId: item.id },
+                      `Não deu para largar ${item.nome}`,
+                    )
+                  }
+                >
+                  Largar no mapa
+                </Button>
+              )}
               {recarrega && (
                 <Button
                   size="sm"
@@ -536,6 +597,49 @@ function ListaDeItens({
                 }
               >
                 {itemEquipado(item) ? 'Guardar' : 'Equipar'}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {mesa && transferindoItemId === item.id && aliados.length > 0 && (
+          <div className="col item-preparo" style={{ gap: 'var(--s2)' }}>
+            <Select
+              aria-label={`Passar ${item.nome} para`}
+              value={destinoTransferenciaId}
+              onChange={(e) => {
+                setDestinoTransferenciaId(e.target.value);
+              }}
+            >
+              {aliados.map((a) => (
+                <option key={a.personagem.id} value={a.personagem.id}>
+                  {a.rotulo}
+                </option>
+              ))}
+            </Select>
+            {combate && !mestre && mesa.visao.mapa !== null && (
+              <p className="small muted">
+                Em combate, é preciso estar ao lado no mapa (ou pedir ao mestre).
+              </p>
+            )}
+            <div className="row" style={{ gap: 'var(--s2)' }}>
+              <Button
+                size="sm"
+                variant="primary"
+                loading={enviando}
+                disabled={!destinoTransferenciaId}
+                onClick={() => void transferir(item, destinoTransferenciaId)}
+              >
+                Passar
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setTransferindoItemId(null);
+                }}
+              >
+                Cancelar
               </Button>
             </div>
           </div>

@@ -29,6 +29,7 @@ export function ativarMapa(ctx: Contexto, mapaId: string): EventoDaMesaSemSeq[] 
   ctx.estado.pois = conteudo.pois;
   ctx.estado.passagens = conteudo.passagens;
   ctx.estado.portas = conteudo.portas;
+  ctx.estado.itensNoChao = conteudo.itensNoChao;
   ctx.estado.pistas = conteudo.pistas;
   // Os pedidos para atravessar eram das passagens da cena que saiu. Vão embora sem evento: o
   // `mesa.estado` que segue a troca já leva a lista vazia.

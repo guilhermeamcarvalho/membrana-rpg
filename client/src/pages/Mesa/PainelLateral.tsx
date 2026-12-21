@@ -10,6 +10,7 @@ import type {
   PersonagemNaMesa,
   PistaNaMesa,
   PoiNaMesa,
+  PresencaNaMesa,
   RespostaDoComando,
   VisaoDaMesa,
 } from '@membrana/shared';
@@ -38,6 +39,7 @@ export interface PainelLateralProps {
   meuId: string;
   eventos: readonly EventoDaMesa[];
   personagens: readonly PersonagemNaMesa[];
+  online?: readonly PresencaNaMesa[];
   nomesDePersonagens: Readonly<Record<string, string>>;
   versaoPersonagens: Readonly<Record<string, number>>;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
@@ -65,6 +67,7 @@ export function PainelLateral({
   meuId,
   eventos,
   personagens,
+  online,
   nomesDePersonagens,
   versaoPersonagens,
   enviar,
@@ -155,6 +158,7 @@ export function PainelLateral({
               visao,
               meuId,
               personagens,
+              ...(online && { online }),
               versoes: versaoPersonagens,
               enviar,
               ...(aoMirarItem && { aoMirarItem }),

@@ -44,6 +44,9 @@ const REGISTRADOS: ReadonlySet<TipoDeEvento> = new Set([
   'combat.attackResolved',
   'item.used',
   'item.shared',
+  'item.transferred',
+  'item.dropped',
+  'item.pickedUp',
   'ritual.performed',
   'ritual.mishap',
   'ritual.ended',
@@ -88,6 +91,12 @@ export interface DependenciasDaMesa {
   marcarUsadaNaCena?: Contexto['marcarUsadaNaCena'];
   /** Muda a ficha do personagem (itens na mesa). */
   mudarFicha?: Contexto['mudarFicha'];
+  /** Move um item entre duas fichas numa transação atômica (issue 242). */
+  transferirItem?: Contexto['transferirItem'];
+  /** Remove um item da ficha para largar no chão do mapa (issue 242). */
+  largarItem?: Contexto['largarItem'];
+  /** Adiciona um item do chão do mapa na ficha (issue 242). */
+  pegarItem?: Contexto['pegarItem'];
   /** Grava uma passagem numa cena fora da mesa (a volta). */
   gravarPassagemEm?: Contexto['gravarPassagemEm'];
   /** O sorteio dos dados; sem ele, usa o criptográfico. */
@@ -164,6 +173,9 @@ export class Mesa {
           ...(this.#deps.ajustarRecurso && { ajustarRecurso: this.#deps.ajustarRecurso }),
           ...(this.#deps.marcarUsadaNaCena && { marcarUsadaNaCena: this.#deps.marcarUsadaNaCena }),
           ...(this.#deps.mudarFicha && { mudarFicha: this.#deps.mudarFicha }),
+          ...(this.#deps.transferirItem && { transferirItem: this.#deps.transferirItem }),
+          ...(this.#deps.largarItem && { largarItem: this.#deps.largarItem }),
+          ...(this.#deps.pegarItem && { pegarItem: this.#deps.pegarItem }),
           ...(this.#deps.gravarPassagemEm && { gravarPassagemEm: this.#deps.gravarPassagemEm }),
         },
         validacao.comando,

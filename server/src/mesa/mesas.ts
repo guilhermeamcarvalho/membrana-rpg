@@ -6,6 +6,9 @@ import { membrosDe } from '../http/campanhas/dados.ts';
 import {
   ajustarRecursoDaFicha,
   mudarFichaDoPersonagem,
+  transferirItemEntrePersonagens,
+  largarItemDaFicha,
+  pegarItemParaFicha,
   donoDoPersonagemNoCaso,
   gravarEstado,
   gravarMapa,
@@ -145,6 +148,10 @@ export class Mesas {
         mudarFicha: (personagemId, mudar) => {
           mudarFichaDoPersonagem(db, personagemId, mudar);
         },
+        transferirItem: (origemId, destinoId, itemId) =>
+          transferirItemEntrePersonagens(db, origemId, destinoId, itemId),
+        largarItem: (personagemId, itemId) => largarItemDaFicha(db, personagemId, itemId),
+        pegarItem: (personagemId, item) => pegarItemParaFicha(db, personagemId, item),
         gravarPassagemEm: (mapaId, passagem) => gravarPassagemEm(db, campanhaId, mapaId, passagem),
         ...(this.#sorteio && { sorteio: this.#sorteio }),
         guardarMapa: (estado) => {

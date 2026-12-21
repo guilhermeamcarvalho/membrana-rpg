@@ -250,6 +250,9 @@ describe('validarComando', () => {
         'item.undoUse',
         'item.resolveCurse',
         'item.share',
+        'item.transfer',
+        'item.drop',
+        'item.pickup',
       ].sort(),
     );
   });

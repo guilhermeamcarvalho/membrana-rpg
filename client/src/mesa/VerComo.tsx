@@ -66,6 +66,7 @@ export function projetarVisaoComoJogador(visaoMestre: VisaoDaMesa, alvo: AlvoVer
     salas: visaoMestre.salas ?? [],
     pois: visaoMestre.pois.filter((p): p is PoiNaMesa => 'contextoMestre' in p),
     passagens: visaoMestre.passagens.filter((p): p is PassagemNaMesa => 'destinoMapaId' in p),
+    itensNoChao: visaoMestre.itensNoChao ?? [],
     pistas: visaoMestre.pistas.filter((p): p is PistaNaMesa => 'notaMestre' in p),
     comAlguem: visaoMestre.inventario,
     trilha: visaoMestre.trilha,

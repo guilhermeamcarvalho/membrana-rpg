@@ -19,6 +19,7 @@ import {
   type EventoDaMesa,
   type IniciativaEmAndamento,
   type ItemDoInventario,
+  type ItemNoChao,
   type ResultadoDeIniciativa,
   type PistaNaMesa,
   type ParticipanteDoCombate,
@@ -204,6 +205,15 @@ export function portaVisivel(
   estado: Pick<EstadoDaMesa, 'breu'>,
 ) {
   return quem.papel === 'mestre' || (!porta.oculto && !sobBreu(estado.breu, porta));
+}
+
+/** O jogador vê o item largado no chão quando não está coberto pelo Breu (issue 242). */
+export function itemNoChaoVisivel(
+  quem: Espectador,
+  itemNoChao: ItemNoChao,
+  estado: Pick<EstadoDaMesa, 'breu'>,
+) {
+  return quem.papel === 'mestre' || !sobBreu(estado.breu, itemNoChao);
 }
 
 /** Porta para o jogador: omite vínculo de breu/sala e a senha da tranca. */
@@ -473,6 +483,7 @@ export function projetarEstado(quem: Espectador, estado: EstadoDaMesa): VisaoDaM
       pois: estado.pois,
       passagens: estado.passagens,
       portas: estado.portas ?? [],
+      itensNoChao: estado.itensNoChao ?? [],
       pistas: estado.pistas,
       inventario: inventario(estado),
       salas: estado.salas,
@@ -495,6 +506,7 @@ export function projetarEstado(quem: Espectador, estado: EstadoDaMesa): VisaoDaM
     portas: (estado.portas ?? [])
       .filter((p) => portaVisivel(quem, p, estado))
       .map(portaParaJogador),
+    itensNoChao: (estado.itensNoChao ?? []).filter((i) => itemNoChaoVisivel(quem, i, estado)),
     pistas: estado.pistas.map((p) => pistaParaJogador(p, estado)).filter((p) => p !== null),
     inventario: inventario(estado).filter((i) => itemVisivel(quem, i)),
   };
@@ -607,6 +619,9 @@ function projetarParaJogador(
     case 'session.ended':
     case 'item.used':
     case 'item.shared':
+    case 'item.transferred':
+    case 'item.dropped':
+    case 'item.pickedUp':
     case 'ritual.mishap':
     case 'ritual.ended':
     case 'power.used':
@@ -795,7 +810,27 @@ function projetarParaJogador(
         porta: item ? portaParaJogador(item) : null,
         seq: evento.seq,
       }));
-      return [evento, ...tokens, ...props, ...pistas, ...pois, ...passagens, ...portas];
+      const itensNoChao = quemMudouDeVista(
+        antes.itensNoChao ?? [],
+        depois.itensNoChao ?? [],
+        (i) => itemNoChaoVisivel(quem, i, antes),
+        (i) => itemNoChaoVisivel(quem, i, depois),
+      ).map(({ id, item }) => ({
+        type: 'item.groundChanged' as const,
+        itemChaoId: id,
+        itemNoChao: item,
+        seq: evento.seq,
+      }));
+      return [
+        evento,
+        ...tokens,
+        ...props,
+        ...pistas,
+        ...pois,
+        ...passagens,
+        ...portas,
+        ...itensNoChao,
+      ];
     }
 
     case 'room.updated':
@@ -831,6 +866,16 @@ function projetarParaJogador(
       }
       const via = (antes.portas ?? []).find((p) => p.id === evento.portaId);
       if (via && portaVisivel(quem, via, antes)) return [{ ...evento, porta: null }];
+      return [];
+    }
+
+    case 'item.groundChanged': {
+      const agora = (depois.itensNoChao ?? []).find((i) => i.id === evento.itemChaoId);
+      if (agora && itemNoChaoVisivel(quem, agora, depois)) {
+        return [{ ...evento, itemNoChao: agora }];
+      }
+      const via = (antes.itensNoChao ?? []).find((i) => i.id === evento.itemChaoId);
+      if (via && itemNoChaoVisivel(quem, via, antes)) return [{ ...evento, itemNoChao: null }];
       return [];
     }
 
@@ -932,6 +977,9 @@ export function projetarRegistro(
       case 'door.lockChanged':
       case 'item.used':
       case 'item.shared':
+      case 'item.transferred':
+      case 'item.dropped':
+      case 'item.pickedUp':
       case 'ritual.performed':
       case 'ritual.mishap':
       case 'ritual.ended':
