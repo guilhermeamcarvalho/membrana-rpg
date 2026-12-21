@@ -2066,6 +2066,133 @@ describe('pistas: criar, enviar, pegar no mapa e apresentar (#87, #88, #89)', ()
     eventos(m.mesa.aplicar(m.bia, { type: 'clue.take', pistaId }));
     expect(m.mesa.estado.pistas[0]).toMatchObject({ visivel: true, descoberta: true });
   });
+  it('pista do caso: criada sem mapa, vale em qualquer cena, vai ao mapa e volta; persiste', () => {
+    const m = montar({ comMapa: false });
+    // Sem x e y e sem mapa na mesa: fica no caso.
+    const [criada] = eventos(
+      m.mesa.aplicar(m.ana, {
+        type: 'clue.create',
+        titulo: 'Carta anônima',
+        texto: 'Não confie no delegado.',
+        imagem: 'pista:carta',
+        notaMestre: 'Escrita pela irmã.',
+      }),
+    );
+    expect(criada).toMatchObject({
+      type: 'clue.caseChanged',
+      pista: { titulo: 'Carta anônima', notaMestre: 'Escrita pela irmã.', imagem: 'pista:carta' },
+    });
+    expect(m.mesa.estado.pistas).toEqual([]);
+    const pistaId = m.mesa.estado.pistasDoCaso?.[0]?.id ?? '';
+    expect(pistaId).toMatch(/^pst_/);
+
+    // Só x, sem y, é recusado no contrato.
+    expect(
+      motivo(m.mesa.aplicar(m.ana, { type: 'clue.create', titulo: 'A', texto: 'B', x: 10 })),
+    ).toContain('Diga onde fica a pista no mapa');
+
+    // Enviar e editar: quem tem recebe o conteúdo novo.
+    eventos(m.mesa.aplicar(m.ana, { type: 'clue.send', pistaId, personagemId: m.davi }));
+    expect(
+      eventos(m.mesa.aplicar(m.ana, { type: 'clue.update', pistaId, texto: 'Fuja da cidade.' })),
+    ).toMatchObject([
+      { type: 'clue.caseChanged', pistaId, pista: { texto: 'Fuja da cidade.' } },
+      { type: 'clue.received', item: { pistaId, texto: 'Fuja da cidade.' } },
+    ]);
+    // Só a nota do mestre: ninguém é avisado.
+    expect(
+      eventos(m.mesa.aplicar(m.ana, { type: 'clue.update', pistaId, notaMestre: 'Mentira.' })),
+    ).toMatchObject([{ type: 'clue.caseChanged', pistaId, pista: { notaMestre: 'Mentira.' } }]);
+
+    // O jogador não vê o banco do caso, só a pista que tem.
+    const doJogador = m.mesas.obter(m.caso);
+    expect(
+      projetarEstado({ id: m.bia.id, papel: 'jogador', personagemId: m.davi }, doJogador.estado)
+        .pistasDoCaso,
+    ).toBeUndefined();
+    expect(
+      projetarEventos(
+        { id: m.bia.id, papel: 'jogador', personagemId: m.davi },
+        [{ seq: 1, type: 'clue.caseChanged', pistaId, pista: null }],
+        doJogador.estado,
+        doJogador.estado,
+      ),
+    ).toEqual([]);
+
+    // Sem mapa, não dá para pôr no mapa.
+    expect(motivo(m.mesa.aplicar(m.ana, { type: 'clue.update', pistaId, x: 50, y: 50 }))).toMatch(
+      /mapa/,
+    );
+
+    // Persiste no banco sem mapa nenhum.
+    m.mesas.salvarTudo();
+    const recarregada = new Mesas(m.db).obter(m.caso);
+    expect(recarregada.estado.pistasDoCaso).toEqual(m.mesa.estado.pistasDoCaso);
+    expect(recarregada.estado.comAlguem).toEqual(m.mesa.estado.comAlguem);
+  });
+
+  it('pista do caso: pôr no mapa aberto, guardar de volta e excluir (com o mesmo id)', () => {
+    const m = montar();
+    eventos(m.mesa.aplicar(m.ana, { type: 'clue.create', titulo: 'Foto', texto: 'Três pessoas.' }));
+    const pistaId = m.mesa.estado.pistasDoCaso?.[0]?.id ?? '';
+    eventos(m.mesa.aplicar(m.ana, { type: 'clue.send', pistaId, personagemId: m.davi }));
+
+    // Pôr no mapa: sai do caso e entra no mapa, a posição fica dentro dele.
+    expect(
+      eventos(
+        m.mesa.aplicar(m.ana, { type: 'clue.update', pistaId, x: 1900, y: 30, visivel: true }),
+      ),
+    ).toMatchObject([
+      { type: 'clue.caseChanged', pistaId, pista: null },
+      { type: 'clue.changed', pistaId, pista: { x: 1900, y: 30, visivel: true, tamanho: 1 } },
+    ]);
+    expect(m.mesa.estado.pistasDoCaso).toEqual([]);
+    expect(m.mesa.estado.pistas.map((p) => p.id)).toEqual([pistaId]);
+
+    // Quem tinha continua com ela, inclusive depois de salvar e recarregar.
+    m.mesas.salvarTudo();
+    let recarregada = new Mesas(m.db).obter(m.caso);
+    expect(recarregada.estado.pistas).toEqual(m.mesa.estado.pistas);
+    expect(recarregada.estado.pistasDoCaso).toEqual([]);
+    expect(recarregada.estado.comAlguem).toEqual(m.mesa.estado.comAlguem);
+
+    // Guardar no caso: sai do mapa e volta ao banco.
+    expect(motivo(m.mesa.aplicar(m.bia, { type: 'clue.store', pistaId }))).toBe(
+      'Só o mestre mexe nas pistas.',
+    );
+    expect(eventos(m.mesa.aplicar(m.ana, { type: 'clue.store', pistaId }))).toMatchObject([
+      { type: 'clue.changed', pistaId, pista: null },
+      { type: 'clue.caseChanged', pistaId, pista: { titulo: 'Foto', texto: 'Três pessoas.' } },
+    ]);
+    expect(m.mesa.estado.pistas).toEqual([]);
+    expect(motivo(m.mesa.aplicar(m.ana, { type: 'clue.store', pistaId }))).toBe(
+      'Essa pista não está neste mapa.',
+    );
+    m.mesas.salvarTudo();
+    recarregada = new Mesas(m.db).obter(m.caso);
+    expect(recarregada.estado.pistas).toEqual([]);
+    expect(recarregada.estado.pistasDoCaso).toEqual(m.mesa.estado.pistasDoCaso);
+    expect(recarregada.estado.comAlguem).toEqual(m.mesa.estado.comAlguem);
+
+    // O jogador apresenta a pista do caso que tem.
+    expect(eventos(m.mesa.aplicar(m.bia, { type: 'clue.present', pistaId }))).toMatchObject([
+      { type: 'clue.presented', item: { pistaId, titulo: 'Foto', apresentada: true } },
+    ]);
+
+    // Excluir do caso revoga de quem tinha; pista que não existe é recusada.
+    expect(eventos(m.mesa.aplicar(m.ana, { type: 'clue.delete', pistaId }))).toMatchObject([
+      { type: 'clue.caseChanged', pistaId, pista: null },
+      { type: 'clue.revoked', pistaId, personagemId: m.davi },
+    ]);
+    expect(m.mesa.estado.pistasDoCaso).toEqual([]);
+    expect(motivo(m.mesa.aplicar(m.ana, { type: 'clue.delete', pistaId }))).toBe(
+      'Essa pista não existe neste mapa nem no caso.',
+    );
+    m.mesas.salvarTudo();
+    recarregada = new Mesas(m.db).obter(m.caso);
+    expect(recarregada.estado.pistasDoCaso).toEqual([]);
+    expect(recarregada.estado.comAlguem).toEqual([]);
+  });
 });
 
 describe('trilha sonora (RF-70 a RF-74)', () => {

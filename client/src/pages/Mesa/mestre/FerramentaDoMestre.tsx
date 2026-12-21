@@ -166,6 +166,7 @@ export function FerramentaDoMestre({
         <FerramentaDePistas
           campanhaId={campanhaId}
           pistas={visao.pistas.filter((p) => 'notaMestre' in p)}
+          pistasDoCaso={visao.pistasDoCaso ?? []}
           inventario={visao.inventario}
           personagens={personagens}
           temMapa={Boolean(comMapa)}

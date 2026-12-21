@@ -550,18 +550,21 @@ const doorUnlock = comando('door.unlock', {
 });
 const doorForce = comando('door.force', { portaId: id, personagemId: id.optional() });
 
-// Pistas (Fase 3).
+// Pistas (Fase 3). Sem x e y, a pista é do caso: fica fora do mapa, sem cena, para o mestre
+// entregar a alguém ou pôr num mapa depois.
 const clueCreate = comando('clue.create', {
   titulo: nomeCurto,
   texto: textoLongo,
   imagem: imagemDePista.nullable().optional(),
   tamanho: tamanhoDeProp.optional(),
   notaMestre: textoLongo.optional(),
-  x: coordenada,
-  y: coordenada,
+  x: coordenada.optional(),
+  y: coordenada.optional(),
   visivel: z.boolean().optional(),
   manterVisivel: z.boolean().optional(),
   descoberta: z.boolean().optional(),
+}).refine((c) => (c.x === undefined) === (c.y === undefined), {
+  error: 'Diga onde fica a pista no mapa, ou deixe só no caso.',
 });
 const clueUpdate = comando('clue.update', {
   pistaId: id,
@@ -577,6 +580,8 @@ const clueUpdate = comando('clue.update', {
   descoberta: z.boolean().optional(),
 }).refine(algumCampo('pistaId'), NADA_PARA_MUDAR);
 const clueDelete = comando('clue.delete', { pistaId: id });
+/** Tira a pista do mapa e guarda no caso (o caminho de volta é `clue.update` com x e y). */
+const clueStore = comando('clue.store', { pistaId: id });
 const clueSend = comando('clue.send', { pistaId: id, personagemId: id });
 const clueRevoke = comando('clue.revoke', { pistaId: id, personagemId: id });
 const clueTake = comando('clue.take', { pistaId: id });
@@ -1147,6 +1152,7 @@ export const esquemaComando = z.discriminatedUnion(
     clueCreate,
     clueUpdate,
     clueDelete,
+    clueStore,
     clueSend,
     clueRevoke,
     clueTake,
@@ -1489,6 +1495,17 @@ export interface PistaNaMesa {
   manterVisivel?: boolean;
   /** Ainda não descoberta: o jogador vê só a tarja. */
   descoberta: boolean;
+}
+
+/** Pista do caso (fora de qualquer mapa): só o mestre vê, até entregar a alguém. */
+export interface PistaDoCaso {
+  id: string;
+  titulo: string;
+  texto: string;
+  /** Ilustração pronta (`pista:...`) ou foto enviada (`<hash>.webp`); opcional. */
+  imagem?: string | null;
+  /** Nunca vai para o jogador. */
+  notaMestre: string;
 }
 
 /** Quem tem cada pista (`clue_holders`). */
@@ -1983,6 +2000,8 @@ export interface EstadoDaMesa {
   /** Portas internas ligadas ao Breu (#231). Ausente em mesas antigas. */
   portas?: PortaNaMesa[];
   pistas: PistaNaMesa[];
+  /** As pistas do caso, fora dos mapas: valem em qualquer cena. Ausente em mesas antigas. */
+  pistasDoCaso?: PistaDoCaso[];
   comAlguem: PistaComAlguem[];
   combate?: EstadoDoCombate | null;
   trilha: TrilhaTocando | null;
@@ -2251,6 +2270,8 @@ export interface VisaoDaMesa {
   /** Pedidos para atravessar: o mestre vê todos; o jogador, só os dele. */
   pedidosDePassagem?: PedidoDePassagem[];
   pistas: (PistaNaMesa | PistaParaJogador)[];
+  /** Só o mestre: as pistas do caso, fora dos mapas. */
+  pistasDoCaso?: PistaDoCaso[];
   inventario: ItemDoInventario[];
   combate?: EstadoDoCombate | null;
   trilha: TrilhaTocando | null;
@@ -2331,6 +2352,8 @@ export type EventoDaMesaSemSeq =
       porta: PortaNaMesa | PortaParaJogador | null;
     }
   | { type: 'clue.changed'; pistaId: string; pista: PistaNaMesa | PistaParaJogador | null }
+  /** Uma pista do caso (fora dos mapas) mudou, entrou ou saiu. Só o mestre recebe. */
+  | { type: 'clue.caseChanged'; pistaId: string; pista: PistaDoCaso | null }
   | { type: 'clue.received'; item: ItemDoInventario }
   | { type: 'clue.revoked'; pistaId: string; personagemId: string }
   | { type: 'clue.presented'; item: ItemDoInventario }

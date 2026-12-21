@@ -67,6 +67,27 @@ describe('aplicarEvento', () => {
     );
   });
 
+  it('pista do caso: chega, muda e sai da lista do mestre', () => {
+    const pista = { id: 'pst_1', titulo: 'Carta', texto: '', notaMestre: '' };
+    const mesa = comEstado(5);
+    const chegou = aplicar(mesa, { type: 'clue.caseChanged', seq: 6, pistaId: 'pst_1', pista });
+    expect(chegou.visao?.pistasDoCaso).toEqual([pista]);
+    const mudou = aplicar(chegou, {
+      type: 'clue.caseChanged',
+      seq: 7,
+      pistaId: 'pst_1',
+      pista: { ...pista, titulo: 'Carta rasgada' },
+    });
+    expect(mudou.visao?.pistasDoCaso?.map((p) => p.titulo)).toEqual(['Carta rasgada']);
+    const saiu = aplicar(mudou, {
+      type: 'clue.caseChanged',
+      seq: 8,
+      pistaId: 'pst_1',
+      pista: null,
+    });
+    expect(saiu.visao?.pistasDoCaso).toEqual([]);
+  });
+
   it('passagem: criada, mudada e apagada (issue 230)', () => {
     const passagem = {
       id: 'prt_1',

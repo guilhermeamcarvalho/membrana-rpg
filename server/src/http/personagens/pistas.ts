@@ -31,7 +31,9 @@ export function rotasDePistasDoPersonagem(app: FastifyInstance) {
         if (posse.personagemId !== linha.personagem.id) continue;
         if (!podeVerSecretas && !posse.apresentada) continue;
         if (vistas.has(posse.pistaId)) continue;
-        const pista = mesa.estado.pistas.find((p) => p.id === posse.pistaId);
+        const pista =
+          mesa.estado.pistas.find((p) => p.id === posse.pistaId) ??
+          mesa.estado.pistasDoCaso?.find((p) => p.id === posse.pistaId);
         const titulo = pista?.titulo ?? posse.titulo;
         const texto = pista?.texto ?? posse.texto;
         const imagem = pista !== undefined ? (pista.imagem ?? null) : (posse.imagem ?? null);

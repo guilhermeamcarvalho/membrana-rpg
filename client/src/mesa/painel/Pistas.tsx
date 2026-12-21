@@ -1,7 +1,8 @@
 // Painel da ferramenta Pistas do mestre (#87; RF-40, RF-41, RF-42):
 // cria pistas no mapa (com título, texto para o jogador, foto enviada ou ilustração genérica,
 // tamanho no mapa, nota secreta do mestre e visibilidade), edita ou apaga, e envia ou recolhe
-// do inventário de cada personagem.
+// do inventário de cada personagem. Pistas do caso ficam fora dos mapas (valem em qualquer cena):
+// o mestre as cadastra sem posição, envia direto a quem as achou, põe no mapa ou guarda de volta.
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   CATEGORIAS_DE_PISTAS,
@@ -10,6 +11,7 @@ import {
   type ItemDoInventario,
   type MapaNaMesa,
   type PersonagemNaMesa,
+  type PistaDoCaso,
   type PistaNaMesa,
   type RespostaDoComando,
 } from '@membrana/shared';
@@ -51,13 +53,16 @@ const nomeDaPistaPronta = (id: string | null | undefined) =>
 
 type FiltroDePistaNoPainel = 'todas' | 'visiveis' | 'ocultas';
 
+/** A pista do mapa tem posição e visibilidade; a do caso, não. */
+const estaNoMapa = (pista: PistaNaMesa | PistaDoCaso): pista is PistaNaMesa => 'visivel' in pista;
+
 function EdicaoDaPista({
   campanhaId,
   pista,
   atualizar,
 }: {
   campanhaId: string;
-  pista: PistaNaMesa;
+  pista: PistaNaMesa | PistaDoCaso;
   atualizar: (
     campos: Omit<Extract<ComandoDaMesa, { type: 'clue.update' }>, 'type' | 'pistaId'>,
   ) => Promise<void>;
@@ -172,28 +177,32 @@ function EdicaoDaPista({
         )}
       </div>
 
-      <Field label="Tamanho no mapa">
-        <Select
-          value={String(pista.tamanho ?? 1)}
-          onChange={(e) => {
-            void atualizar({ tamanho: Number(e.target.value) });
-          }}
-        >
-          {TAMANHOS_DE_PISTA.map((t) => (
-            <option key={t.valor} value={t.valor}>
-              {t.rotulo}
-            </option>
-          ))}
-        </Select>
-      </Field>
+      {estaNoMapa(pista) && (
+        <>
+          <Field label="Tamanho no mapa">
+            <Select
+              value={String(pista.tamanho ?? 1)}
+              onChange={(e) => {
+                void atualizar({ tamanho: Number(e.target.value) });
+              }}
+            >
+              {TAMANHOS_DE_PISTA.map((t) => (
+                <option key={t.valor} value={t.valor}>
+                  {t.rotulo}
+                </option>
+              ))}
+            </Select>
+          </Field>
 
-      <Checkbox
-        label="Manter visível no mapa após examinada"
-        checked={Boolean(pista.manterVisivel)}
-        onChange={() => {
-          void atualizar({ manterVisivel: !pista.manterVisivel });
-        }}
-      />
+          <Checkbox
+            label="Manter visível no mapa após examinada"
+            checked={Boolean(pista.manterVisivel)}
+            onChange={() => {
+              void atualizar({ manterVisivel: !pista.manterVisivel });
+            }}
+          />
+        </>
+      )}
 
       <Field label="Nota do mestre (secreta)">
         <Textarea
@@ -217,15 +226,19 @@ function CartaoDaPistaNoPainel({
   personagens,
   enviar,
   abrirPedidoSeq = 0,
+  porNoMapa,
 }: {
   campanhaId: string;
-  pista: PistaNaMesa;
+  pista: PistaNaMesa | PistaDoCaso;
   inventario: readonly ItemDoInventario[];
   personagens: readonly PersonagemNaMesa[];
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   /** Incrementa quando o mestre pede para editar esta pista vindo da Guia. */
   abrirPedidoSeq?: number;
+  /** Só nas pistas do caso, com um mapa aberto: leva a pista para ele. */
+  porNoMapa?: (() => void) | undefined;
 }) {
+  const doMapa = estaNoMapa(pista) ? pista : null;
   const avisos = useToast();
   const cartaoRef = useRef<HTMLDivElement>(null);
   const [aberto, setAberto] = useState(() => abrirPedidoSeq > 0);
@@ -281,9 +294,13 @@ function CartaoDaPistaNoPainel({
     <div ref={cartaoRef} className="mesa-bloco card col" style={{ gap: 8, padding: '10px 12px' }}>
       <div className="row between" style={{ gap: 8 }}>
         <div className="row" style={{ gap: 6, minWidth: 0 }}>
-          <Tag {...(pista.visivel && { tone: 'gold' as const })}>
-            {pista.visivel ? 'Visível' : 'Oculta'}
-          </Tag>
+          {doMapa ? (
+            <Tag {...(doMapa.visivel && { tone: 'gold' as const })}>
+              {doMapa.visivel ? 'Visível' : 'Oculta'}
+            </Tag>
+          ) : (
+            <Tag>No caso</Tag>
+          )}
           <b className="small" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {pista.titulo}
           </b>
@@ -300,6 +317,32 @@ function CartaoDaPistaNoPainel({
           >
             Editar
           </Button>
+          {doMapa && (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={`Guardar pista ${pista.titulo} no caso`}
+              title="Tira do mapa e guarda no caso, para usar em outra cena"
+              onClick={() => {
+                void enviar({ type: 'clue.store', pistaId: pista.id }).then((r) => {
+                  if (!r.ok)
+                    avisos.show({ type: 'err', title: 'Não deu para guardar', text: r.motivo });
+                });
+              }}
+            >
+              Guardar no caso
+            </Button>
+          )}
+          {porNoMapa && (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={`Pôr pista ${pista.titulo} no mapa`}
+              onClick={porNoMapa}
+            >
+              Pôr no mapa
+            </Button>
+          )}
           <Button
             size="sm"
             variant="ghost"
@@ -324,13 +367,15 @@ function CartaoDaPistaNoPainel({
 
       {pista.imagem && <ImagemDaPista imagem={pista.imagem} titulo={pista.titulo} compacta />}
 
-      <Checkbox
-        label="Visível no mapa para os jogadores"
-        checked={pista.visivel}
-        onChange={() => {
-          void atualizar({ visivel: !pista.visivel });
-        }}
-      />
+      {doMapa && (
+        <Checkbox
+          label="Visível no mapa para os jogadores"
+          checked={doMapa.visivel}
+          onChange={() => {
+            void atualizar({ visivel: !doMapa.visivel });
+          }}
+        />
+      )}
 
       {personagens.length > 0 && (
         <div className="col" style={{ gap: 4 }}>
@@ -382,6 +427,7 @@ function CartaoDaPistaNoPainel({
 export function FerramentaDePistas({
   campanhaId,
   pistas,
+  pistasDoCaso = [],
   inventario,
   personagens,
   temMapa,
@@ -394,6 +440,8 @@ export function FerramentaDePistas({
 }: {
   campanhaId: string;
   pistas: readonly PistaNaMesa[];
+  /** As pistas do caso, fora dos mapas: valem em qualquer cena. */
+  pistasDoCaso?: readonly PistaDoCaso[];
   inventario: readonly ItemDoInventario[];
   personagens: readonly PersonagemNaMesa[];
   temMapa: boolean;
@@ -418,6 +466,9 @@ export function FerramentaDePistas({
   const [arquivoFoto, setArquivoFoto] = useState<File | null>(null);
   const [escolhendoModelo, setEscolhendoModelo] = useState(false);
   const [criando, setCriando] = useState(false);
+  const [escolheuSoNoCaso, setSoNoCaso] = useState(false);
+  // Sem mapa aberto, a pista nova só pode ficar no caso.
+  const soNoCaso = escolheuSoNoCaso || !temMapa;
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState<FiltroDePistaNoPainel>('todas');
   const [ultimoPedidoSeq, setUltimoPedidoSeq] = useState(0);
@@ -439,7 +490,24 @@ export function FerramentaDePistas({
     if (!titulo.trim() || titulo === anterior) setTitulo(nomeDaPistaPronta(id));
   }
 
-  async function criarEm(ponto: Ponto) {
+  /** O centro da tela da mesa, ou do mapa: onde a pista cai sem o mestre escolher. */
+  function pontoPadrao(): Ponto {
+    if (centroRef?.current) return centroRef.current;
+    if (mapa) return { x: mapa.largura / 2, y: mapa.altura / 2 };
+    return centroPadrao ?? { x: 200, y: 200 };
+  }
+
+  function porNoMapa(pista: PistaDoCaso) {
+    const levar = (ponto: Ponto) => {
+      void enviar({ type: 'clue.update', pistaId: pista.id, x: ponto.x, y: ponto.y }).then((r) => {
+        if (!r.ok) avisos.show({ type: 'err', title: 'Não deu para pôr no mapa', text: r.motivo });
+      });
+    };
+    if (aoEscolherNoMapa) aoEscolherNoMapa(levar);
+    else levar(pontoPadrao());
+  }
+
+  async function criarEm(ponto: Ponto | null) {
     if (criando) return;
     setCriando(true);
     try {
@@ -452,7 +520,7 @@ export function FerramentaDePistas({
         }
         imagem = up.nome;
       }
-      const limpo = titulo.trim() || `Pista ${String(pistas.length + 1)}`;
+      const limpo = titulo.trim() || `Pista ${String(pistas.length + pistasDoCaso.length + 1)}`;
       const r = await enviar({
         type: 'clue.create',
         titulo: limpo,
@@ -461,9 +529,7 @@ export function FerramentaDePistas({
         ...(Number(tamanho) !== 1 && { tamanho: Number(tamanho) }),
         ...(manterVisivel && { manterVisivel: true }),
         notaMestre: notaMestre.trim(),
-        x: ponto.x,
-        y: ponto.y,
-        visivel,
+        ...(ponto && { x: ponto.x, y: ponto.y, visivel }),
       });
       if (r.ok) {
         setTitulo('');
@@ -471,6 +537,7 @@ export function FerramentaDePistas({
         setNotaMestre('');
         setTamanho('1');
         setManterVisivel(false);
+        setSoNoCaso(false);
         setModelo(null);
         setArquivoFoto(null);
         setEscolhendoModelo(false);
@@ -579,22 +646,40 @@ export function FerramentaDePistas({
         )}
       </div>
 
-      <Field label="Tamanho no mapa">
-        <Select
-          value={tamanho}
-          onChange={(e) => {
-            setTamanho(e.target.value);
-          }}
-        >
-          {TAMANHOS_DE_PISTA.map((t) => (
-            <option key={t.valor} value={t.valor}>
-              {t.rotulo}
-            </option>
-          ))}
-        </Select>
-      </Field>
+      <Checkbox
+        label="Só no caso, sem lugar no mapa"
+        checked={soNoCaso}
+        disabled={!temMapa}
+        onChange={() => {
+          setSoNoCaso((v) => !v);
+        }}
+      />
+      {soNoCaso && (
+        <p className="small muted">
+          {temMapa
+            ? 'A pista fica guardada no caso, valendo em qualquer cena: envie a quem a achou ou ponha no mapa depois.'
+            : 'Sem mapa aberto, a pista fica guardada no caso: envie a quem a achou ou ponha num mapa depois.'}
+        </p>
+      )}
 
-      {mapa && (
+      {!soNoCaso && (
+        <Field label="Tamanho no mapa">
+          <Select
+            value={tamanho}
+            onChange={(e) => {
+              setTamanho(e.target.value);
+            }}
+          >
+            {TAMANHOS_DE_PISTA.map((t) => (
+              <option key={t.valor} value={t.valor}>
+                {t.rotulo}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
+
+      {mapa && !soNoCaso && (
         <MiniMapaSeletor
           mapa={mapa}
           ponto={pontoModal}
@@ -613,22 +698,26 @@ export function FerramentaDePistas({
           }}
         />
       </Field>
-      <Checkbox
-        label="Já colocar visível no mapa"
-        checked={visivel}
-        onChange={() => {
-          setVisivel((v) => !v);
-        }}
-      />
-      <Checkbox
-        label="Manter visível no mapa após examinada"
-        checked={manterVisivel}
-        onChange={() => {
-          setManterVisivel((v) => !v);
-        }}
-      />
+      {!soNoCaso && (
+        <>
+          <Checkbox
+            label="Já colocar visível no mapa"
+            checked={visivel}
+            onChange={() => {
+              setVisivel((v) => !v);
+            }}
+          />
+          <Checkbox
+            label="Manter visível no mapa após examinada"
+            checked={manterVisivel}
+            onChange={() => {
+              setManterVisivel((v) => !v);
+            }}
+          />
+        </>
+      )}
       <div className="row wrapx end" style={{ gap: 6 }}>
-        {aoEscolherNoMapa && (
+        {aoEscolherNoMapa && !soNoCaso && (
           <Button
             variant="secondary"
             icon={<Icon name="clue" size="sm" />}
@@ -649,9 +738,7 @@ export function FerramentaDePistas({
           icon={<Icon name="plus" size="sm" />}
           loading={criando}
           onClick={() => {
-            void criarEm(
-              mapa ? pontoModal : (centroRef?.current ?? centroPadrao ?? { x: 200, y: 200 }),
-            );
+            void criarEm(soNoCaso ? null : mapa ? pontoModal : pontoPadrao());
           }}
         >
           Criar pista
@@ -663,80 +750,102 @@ export function FerramentaDePistas({
   return (
     <div className="col" style={{ gap: 12 }}>
       <p className="small muted">
-        Coloque pistas no mapa ou envie direto ao inventário de quem as encontrou. Notas do mestre e
-        pistas ocultas nunca saem para os jogadores.
+        Coloque pistas no mapa ou guarde no caso, sem lugar no mapa, e envie direto ao inventário de
+        quem as encontrou. Notas do mestre e pistas ocultas nunca saem para os jogadores.
       </p>
 
-      {temMapa && (
-        <>
-          <div className="row">
-            <Button
-              size="sm"
-              variant="primary"
-              icon={<Icon name="plus" size="sm" />}
-              onClick={() => {
-                if (mapa) setPontoModal({ x: mapa.largura / 2, y: mapa.altura / 2 });
-                setModalAberto(true);
-              }}
-            >
-              Adicionar pista
-            </Button>
-          </div>
-          <Modal
-            open={modalAberto}
-            onClose={() => {
-              setModalAberto(false);
+      <>
+        <div className="row">
+          <Button
+            size="sm"
+            variant="primary"
+            icon={<Icon name="plus" size="sm" />}
+            onClick={() => {
+              if (mapa) setPontoModal({ x: mapa.largura / 2, y: mapa.altura / 2 });
+              setModalAberto(true);
             }}
-            title="Nova pista"
           >
-            {formularioNovaPista}
-          </Modal>
-        </>
+            Adicionar pista
+          </Button>
+        </div>
+        <Modal
+          open={modalAberto}
+          onClose={() => {
+            setModalAberto(false);
+          }}
+          title="Nova pista"
+        >
+          {formularioNovaPista}
+        </Modal>
+      </>
+
+      {!temMapa && <p className="small muted">Ative um mapa na mesa para pôr pistas nele.</p>}
+
+      {temMapa && (
+        <div className="col" style={{ gap: 8 }}>
+          <span className="lab">Pistas neste mapa ({pistas.length})</span>
+          {pistas.length > 2 && (
+            <div className="col" style={{ gap: 6 }}>
+              <Input
+                aria-label="Buscar pista neste mapa"
+                placeholder="Buscar pista…"
+                value={busca}
+                onChange={(e) => {
+                  setBusca(e.target.value);
+                }}
+              />
+              <div className="prontos-categorias pistas-chips">
+                {(
+                  [
+                    { id: 'todas', rotulo: 'Todas' },
+                    { id: 'visiveis', rotulo: 'Visíveis' },
+                    { id: 'ocultas', rotulo: 'Ocultas' },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    className={cx('chip', filtro === f.id && 'on')}
+                    aria-pressed={filtro === f.id}
+                    onClick={() => {
+                      setFiltro(f.id);
+                    }}
+                  >
+                    {f.rotulo}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {pistas.length === 0 ? (
+            <p className="small muted">Nenhuma pista neste mapa ainda.</p>
+          ) : filtradas.length === 0 ? (
+            <p className="small muted">Nenhuma pista encontrada com esse filtro.</p>
+          ) : (
+            filtradas.map((pista) => (
+              <CartaoDaPistaNoPainel
+                key={pista.id}
+                campanhaId={campanhaId}
+                pista={pista}
+                inventario={inventario}
+                personagens={personagens}
+                enviar={enviar}
+                abrirPedidoSeq={pistaEmEdicao?.pistaId === pista.id ? pistaEmEdicao.seq : 0}
+              />
+            ))
+          )}
+        </div>
       )}
 
-      {!temMapa && <p className="small muted">Ative um mapa na mesa para cadastrar pistas nele.</p>}
-
       <div className="col" style={{ gap: 8 }}>
-        <span className="lab">Pistas neste mapa ({pistas.length})</span>
-        {pistas.length > 2 && (
-          <div className="col" style={{ gap: 6 }}>
-            <Input
-              aria-label="Buscar pista neste mapa"
-              placeholder="Buscar pista…"
-              value={busca}
-              onChange={(e) => {
-                setBusca(e.target.value);
-              }}
-            />
-            <div className="prontos-categorias pistas-chips">
-              {(
-                [
-                  { id: 'todas', rotulo: 'Todas' },
-                  { id: 'visiveis', rotulo: 'Visíveis' },
-                  { id: 'ocultas', rotulo: 'Ocultas' },
-                ] as const
-              ).map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  className={cx('chip', filtro === f.id && 'on')}
-                  aria-pressed={filtro === f.id}
-                  onClick={() => {
-                    setFiltro(f.id);
-                  }}
-                >
-                  {f.rotulo}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {pistas.length === 0 ? (
-          <p className="small muted">Nenhuma pista neste mapa ainda.</p>
-        ) : filtradas.length === 0 ? (
-          <p className="small muted">Nenhuma pista encontrada com esse filtro.</p>
+        <span className="lab">Pistas do caso ({pistasDoCaso.length})</span>
+        {pistasDoCaso.length === 0 ? (
+          <p className="small muted">
+            Nenhuma pista guardada no caso. Elas não ficam em mapa nenhum e valem em qualquer cena.
+          </p>
         ) : (
-          filtradas.map((pista) => (
+          pistasDoCaso.map((pista) => (
             <CartaoDaPistaNoPainel
               key={pista.id}
               campanhaId={campanhaId}
@@ -745,6 +854,13 @@ export function FerramentaDePistas({
               personagens={personagens}
               enviar={enviar}
               abrirPedidoSeq={pistaEmEdicao?.pistaId === pista.id ? pistaEmEdicao.seq : 0}
+              porNoMapa={
+                temMapa
+                  ? () => {
+                      porNoMapa(pista);
+                    }
+                  : undefined
+              }
             />
           ))
         )}

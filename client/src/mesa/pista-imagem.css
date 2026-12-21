@@ -59,3 +59,49 @@
   background: var(--bg);
   object-fit: cover;
 }
+
+.pista-zoom-controles {
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.pista-zoom-valor {
+  min-width: 44px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.pista-zoom-dica {
+  margin-left: auto;
+}
+
+/* O visor recorta a imagem ampliada; ela cresce a partir do centro e anda com o arrasto. */
+.pista-visor {
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r);
+  background: var(--bg);
+  cursor: zoom-in;
+  touch-action: none;
+}
+
+.pista-visor.ampliado {
+  cursor: grab;
+}
+
+.pista-visor.ampliado:active {
+  cursor: grabbing;
+}
+
+.pista-visor:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.pista-visor .pista-ampliada {
+  border: 0;
+  border-radius: 0;
+  transform-origin: center;
+  user-select: none;
+}

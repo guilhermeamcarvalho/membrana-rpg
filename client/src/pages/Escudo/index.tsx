@@ -28,6 +28,7 @@ import {
   type PersonagemNaLista,
   type PersonagemNaMesa,
   type PersonagemNoEscudo,
+  type PistaDoCaso,
   type PistaNaMesa,
   type PoiNaMesa,
   type RespostaDoComando,
@@ -72,6 +73,8 @@ interface DadosDoEscudo {
   salas: SalaNaMesa[];
   pois: PoiNaMesa[];
   pistas?: PistaNaMesa[];
+  /** Pistas guardadas no caso, fora dos mapas. */
+  pistasDoCaso?: PistaDoCaso[];
   inventario?: ItemDoInventario[];
   personagens?: PersonagemNaMesa[];
   /** PV e PD reais de cada personagem do caso (RF-61). */
@@ -833,6 +836,7 @@ export function Escudo() {
             salas: evento.estado.salas ?? base.salas,
             pois: evento.estado.pois.filter((p): p is PoiNaMesa => 'contextoMestre' in p),
             pistas: evento.estado.pistas.filter((p): p is PistaNaMesa => 'notaMestre' in p),
+            pistasDoCaso: evento.estado.pistasDoCaso ?? base.pistasDoCaso ?? [],
             inventario: evento.estado.inventario,
           };
         });
@@ -848,6 +852,21 @@ export function Escudo() {
           return {
             ...base,
             pistas: existe ? atuais.map((p) => (p.id === pistaId ? pista : p)) : [...atuais, pista],
+          };
+        });
+      } else if (evento.type === 'clue.caseChanged') {
+        const { pistaId, pista } = evento;
+        setAtual((prev) => {
+          const base = baseDe(prev);
+          if (!base) return null;
+          const atuais = (base.pistasDoCaso ?? []).filter((p) => p.id !== pistaId);
+          if (!pista) return { ...base, pistasDoCaso: atuais };
+          const existe = atuais.length !== (base.pistasDoCaso ?? []).length;
+          return {
+            ...base,
+            pistasDoCaso: existe
+              ? (base.pistasDoCaso ?? []).map((p) => (p.id === pistaId ? pista : p))
+              : [...atuais, pista],
           };
         });
       } else if (evento.type === 'poi.changed') {
@@ -949,6 +968,7 @@ export function Escudo() {
         salas: SalaNaMesa[];
         pois: PoiNaMesa[];
         pistas?: PistaNaMesa[];
+        pistasDoCaso?: PistaDoCaso[];
         inventario?: ItemDoInventario[];
       }>(`/api/campanhas/${encodeURIComponent(id)}/escudo/comandos`, {
         method: 'POST',
@@ -1134,12 +1154,13 @@ export function Escudo() {
                     <SecaoEscudo
                       key="escudo-pistas"
                       id="escudo-pistas"
-                      titulo={`Pistas (${String((escudo.pistas ?? []).length)})`}
+                      titulo={`Pistas (${String((escudo.pistas ?? []).length + (escudo.pistasDoCaso ?? []).length)})`}
                       icone="clue"
                     >
                       <FerramentaDePistas
                         campanhaId={id}
                         pistas={escudo.pistas ?? []}
+                        pistasDoCaso={escudo.pistasDoCaso ?? []}
                         inventario={escudo.inventario ?? []}
                         personagens={escudo.personagens ?? []}
                         temMapa={Boolean(escudo.mapa)}

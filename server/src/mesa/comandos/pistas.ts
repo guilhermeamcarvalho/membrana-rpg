@@ -2,6 +2,8 @@
 // - mestre cria, edita, remove, envia e recolhe pistas (`clue.create/update/delete/send/revoke`)
 // - jogador a até 1 célula guarda pista visível do mapa (`clue.take`)
 // - jogador que tem a pista apresenta ao grupo sem perdê-la (`clue.present`)
+// - pista do caso: criada sem x e y, fica fora dos mapas (vale em qualquer cena); `clue.update`
+//   com x e y a põe no mapa aberto, e `clue.store` tira do mapa e guarda de volta no caso
 import {
   pertoDaPista,
   podeConduzirMesa,
@@ -9,6 +11,7 @@ import {
   type EventoDaMesaSemSeq,
   type ItemDoInventario,
   type PistaComAlguem,
+  type PistaDoCaso,
   type PistaNaMesa,
 } from '@membrana/shared';
 import { novoId } from '../../db/ids.ts';
@@ -44,12 +47,52 @@ function itemDe(
   };
 }
 
+/** As pistas do caso (fora dos mapas): a lista é criada na primeira. */
+function pistasDoCaso(ctx: Contexto): PistaDoCaso[] {
+  ctx.estado.pistasDoCaso ??= [];
+  return ctx.estado.pistasDoCaso;
+}
+
+/** A pista, no mapa aberto ou no caso. */
+function acharPista(ctx: Contexto, pistaId: string) {
+  const noMapa = ctx.estado.pistas.find((p) => p.id === pistaId);
+  if (noMapa) return { noMapa, doCaso: undefined };
+  const doCaso = ctx.estado.pistasDoCaso?.find((p) => p.id === pistaId);
+  if (doCaso) return { noMapa: undefined, doCaso };
+  throw new Recusa('Essa pista não existe neste mapa nem no caso.');
+}
+
+/** Quem já tem a pista recebe o conteúdo novo (título, texto ou imagem mudaram). */
+function avisarQuemTem(ctx: Contexto, pista: PistaDoCaso): EventoDaMesaSemSeq[] {
+  const img = pista.imagem ?? null;
+  const eventos: EventoDaMesaSemSeq[] = [];
+  for (const posse of ctx.estado.comAlguem) {
+    if (posse.pistaId !== pista.id) continue;
+    posse.titulo = pista.titulo;
+    posse.texto = pista.texto;
+    posse.imagem = img;
+    eventos.push({ type: 'clue.received', item: itemDe(posse, pista.titulo, pista.texto, img) });
+  }
+  return eventos;
+}
+
 export const tratadoresDePistas: Tratadores = {
   'clue.create'(
     ctx,
     { titulo, texto, imagem, tamanho, notaMestre, x, y, visivel, manterVisivel, descoberta },
   ) {
     exigirMestre(ctx);
+    if (x === undefined || y === undefined) {
+      const doCaso: PistaDoCaso = {
+        id: novoId('pst'),
+        titulo,
+        texto,
+        imagem: imagem ?? null,
+        notaMestre: notaMestre ?? '',
+      };
+      pistasDoCaso(ctx).push(doCaso);
+      return [{ type: 'clue.caseChanged', pistaId: doCaso.id, pista: doCaso }];
+    }
     const mapa = exigirMapa(ctx);
     const pos = dentroDoMapa(x, y, mapa.largura, mapa.altura);
     const pista: PistaNaMesa = {
@@ -86,9 +129,48 @@ export const tratadoresDePistas: Tratadores = {
     },
   ) {
     exigirMestre(ctx);
+    const { noMapa, doCaso } = acharPista(ctx, pistaId);
+    if (doCaso) {
+      const conteudoMudou =
+        (titulo !== undefined && titulo !== doCaso.titulo) ||
+        (texto !== undefined && texto !== doCaso.texto) ||
+        (imagem !== undefined && imagem !== (doCaso.imagem ?? null));
+      if (titulo !== undefined) doCaso.titulo = titulo;
+      if (texto !== undefined) doCaso.texto = texto;
+      if (imagem !== undefined) doCaso.imagem = imagem;
+      if (notaMestre !== undefined) doCaso.notaMestre = notaMestre;
+      const avisos = conteudoMudou ? avisarQuemTem(ctx, doCaso) : [];
+      if (x === undefined && y === undefined) {
+        return [{ type: 'clue.caseChanged', pistaId, pista: doCaso }, ...avisos];
+      }
+      // Com posição: sai do caso e entra no mapa aberto (com o mesmo id: quem a tem continua).
+      const mapa = exigirMapa(ctx);
+      const pos = dentroDoMapa(
+        x ?? mapa.largura / 2,
+        y ?? mapa.altura / 2,
+        mapa.largura,
+        mapa.altura,
+      );
+      const posta: PistaNaMesa = {
+        ...doCaso,
+        imagem: doCaso.imagem ?? null,
+        tamanho: tamanho ?? 1,
+        x: pos.x,
+        y: pos.y,
+        visivel: visivel ?? false,
+        manterVisivel: manterVisivel ?? false,
+        descoberta: descoberta ?? false,
+      };
+      ctx.estado.pistasDoCaso = pistasDoCaso(ctx).filter((p) => p.id !== pistaId);
+      ctx.estado.pistas.push(posta);
+      return [
+        { type: 'clue.caseChanged', pistaId, pista: null },
+        { type: 'clue.changed', pistaId, pista: posta },
+        ...avisos,
+      ];
+    }
     const mapa = exigirMapa(ctx);
-    const pista = ctx.estado.pistas.find((p) => p.id === pistaId);
-    if (!pista) throw new Recusa('Essa pista não existe neste mapa.');
+    const pista = noMapa;
 
     const conteudoMudou =
       (titulo !== undefined && titulo !== pista.titulo) ||
@@ -108,31 +190,43 @@ export const tratadoresDePistas: Tratadores = {
     if (manterVisivel !== undefined) pista.manterVisivel = manterVisivel;
     if (descoberta !== undefined) pista.descoberta = descoberta;
 
-    const eventos: EventoDaMesaSemSeq[] = [{ type: 'clue.changed', pistaId: pista.id, pista }];
-    if (conteudoMudou) {
-      const img = pista.imagem ?? null;
-      for (const posse of ctx.estado.comAlguem) {
-        if (posse.pistaId !== pista.id) continue;
-        posse.titulo = pista.titulo;
-        posse.texto = pista.texto;
-        posse.imagem = img;
-        eventos.push({
-          type: 'clue.received',
-          item: itemDe(posse, pista.titulo, pista.texto, img),
-        });
-      }
-    }
-    return eventos;
+    return [
+      { type: 'clue.changed', pistaId: pista.id, pista },
+      ...(conteudoMudou ? avisarQuemTem(ctx, pista) : []),
+    ];
+  },
+
+  'clue.store'(ctx, { pistaId }) {
+    exigirMestre(ctx);
+    const indice = ctx.estado.pistas.findIndex((p) => p.id === pistaId);
+    if (indice === -1) throw new Recusa('Essa pista não está neste mapa.');
+    const [pista] = ctx.estado.pistas.splice(indice, 1);
+    if (!pista) throw new Recusa('Essa pista não está neste mapa.');
+    const doCaso: PistaDoCaso = {
+      id: pista.id,
+      titulo: pista.titulo,
+      texto: pista.texto,
+      imagem: pista.imagem ?? null,
+      notaMestre: pista.notaMestre,
+    };
+    pistasDoCaso(ctx).push(doCaso);
+    return [
+      { type: 'clue.changed', pistaId, pista: null },
+      { type: 'clue.caseChanged', pistaId, pista: doCaso },
+    ];
   },
 
   'clue.delete'(ctx, { pistaId }) {
     exigirMestre(ctx);
-    exigirMapa(ctx);
-    const indice = ctx.estado.pistas.findIndex((p) => p.id === pistaId);
-    if (indice === -1) throw new Recusa('Essa pista não existe neste mapa.');
-    ctx.estado.pistas.splice(indice, 1);
-
-    const eventos: EventoDaMesaSemSeq[] = [{ type: 'clue.changed', pistaId, pista: null }];
+    const { noMapa } = acharPista(ctx, pistaId);
+    const eventos: EventoDaMesaSemSeq[] = [];
+    if (noMapa) {
+      ctx.estado.pistas = ctx.estado.pistas.filter((p) => p.id !== pistaId);
+      eventos.push({ type: 'clue.changed', pistaId, pista: null });
+    } else {
+      ctx.estado.pistasDoCaso = pistasDoCaso(ctx).filter((p) => p.id !== pistaId);
+      eventos.push({ type: 'clue.caseChanged', pistaId, pista: null });
+    }
     const restantes: PistaComAlguem[] = [];
     for (const posse of ctx.estado.comAlguem) {
       if (posse.pistaId === pistaId) {
@@ -147,8 +241,8 @@ export const tratadoresDePistas: Tratadores = {
 
   'clue.send'(ctx, { pistaId, personagemId }) {
     exigirMestre(ctx);
-    const pista = ctx.estado.pistas.find((p) => p.id === pistaId);
-    if (!pista) throw new Recusa('Essa pista não existe neste mapa.');
+    const achada = acharPista(ctx, pistaId);
+    const pista = achada.noMapa ?? achada.doCaso;
     if (!ctx.personagem(personagemId)) {
       throw new Recusa('Esse personagem não está neste caso.');
     }
@@ -250,7 +344,9 @@ export const tratadoresDePistas: Tratadores = {
       throw new Recusa('Esta pista já foi apresentada ao grupo.');
     }
 
-    const pista = ctx.estado.pistas.find((p) => p.id === pistaId);
+    const pista =
+      ctx.estado.pistas.find((p) => p.id === pistaId) ??
+      ctx.estado.pistasDoCaso?.find((p) => p.id === pistaId);
     const titulo = pista?.titulo ?? posse.titulo ?? 'Pista';
     const texto = pista?.texto ?? posse.texto ?? '';
     const imagem = pista !== undefined ? (pista.imagem ?? null) : (posse.imagem ?? null);

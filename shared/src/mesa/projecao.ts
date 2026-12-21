@@ -252,7 +252,9 @@ export function portaParaJogador(porta: PortaNaMesa): PortaParaJogador {
 function inventario(estado: EstadoDaMesa): ItemDoInventario[] {
   const itens: ItemDoInventario[] = [];
   for (const posse of estado.comAlguem) {
-    const pista = estado.pistas.find((p) => p.id === posse.pistaId);
+    const pista =
+      estado.pistas.find((p) => p.id === posse.pistaId) ??
+      estado.pistasDoCaso?.find((p) => p.id === posse.pistaId);
     const titulo = pista?.titulo ?? posse.titulo;
     const texto = pista?.texto ?? posse.texto;
     const imagem = pista !== undefined ? (pista.imagem ?? null) : (posse.imagem ?? null);
@@ -493,6 +495,7 @@ export function projetarEstado(quem: Espectador, estado: EstadoDaMesa): VisaoDaM
       portas: estado.portas ?? [],
       itensNoChao: estado.itensNoChao ?? [],
       pistas: estado.pistas,
+      pistasDoCaso: estado.pistasDoCaso ?? [],
       inventario: inventario(estado),
       salas: estado.salas,
       guia: estado.guia,
@@ -903,6 +906,10 @@ function projetarParaJogador(
       if (via && pistaParaJogador(via, antes)) return [{ ...evento, pista: null }];
       return [];
     }
+
+    // As pistas do caso são do mestre: o jogador só as vê quando alguém recebe uma.
+    case 'clue.caseChanged':
+      return [];
 
     case 'clue.received':
     case 'clue.presented':

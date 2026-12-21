@@ -226,6 +226,120 @@ describe('Escudo do mestre', () => {
     expect(await screen.findByText('Carta rasgada')).toBeDefined();
   });
 
+  it('pistas do caso: cria sem lugar no mapa, põe no mapa, guarda de volta e sincroniza', async () => {
+    const mapaPista = {
+      id: 'pst_mapa',
+      titulo: 'Bilhete',
+      texto: '3h33',
+      notaMestre: '',
+      x: 100,
+      y: 100,
+      visivel: false,
+      descoberta: false,
+    };
+    pedirMock.mockResolvedValue({ ...dadosIniciais(), pistas: [mapaPista], pistasDoCaso: [] });
+    abrirEscudo();
+    await screen.findByRole('button', { name: /^Pistas \(1\)/ });
+    expect(screen.getByText('Pistas do caso (0)')).toBeDefined();
+
+    // Cria só no caso: sem posição, sem tamanho nem visibilidade.
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar pista' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nova pista' });
+    fireEvent.change(within(dialog).getByLabelText('Título da nova pista'), {
+      target: { value: 'Carta anônima' },
+    });
+    fireEvent.click(within(dialog).getByLabelText('Só no caso, sem lugar no mapa'));
+    expect(within(dialog).queryByRole('button', { name: /Posição da pista no mapa/i })).toBeNull();
+    expect(within(dialog).queryByLabelText('Já colocar visível no mapa')).toBeNull();
+    const doCaso = { id: 'pst_caso', titulo: 'Carta anônima', texto: '', notaMestre: '' };
+    pedirMock.mockResolvedValueOnce({
+      ...dadosIniciais(),
+      pistas: [mapaPista],
+      pistasDoCaso: [doCaso],
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Criar pista' }));
+    await waitFor(() => {
+      expect(pedirMock).toHaveBeenCalledWith(
+        '/api/campanhas/cmp_1/escudo/comandos',
+        expect.objectContaining({
+          body: JSON.stringify({
+            type: 'clue.create',
+            titulo: 'Carta anônima',
+            texto: '',
+            notaMestre: '',
+          }),
+        }),
+      );
+    });
+    expect(await screen.findByText('Pistas do caso (1)')).toBeDefined();
+    expect(screen.getByRole('button', { name: /^Pistas \(2\)/ })).toBeDefined();
+    expect(screen.getByText('No caso')).toBeDefined();
+
+    // Pôr no mapa: vai para o centro do mapa aberto.
+    pedirMock.mockResolvedValueOnce({ ...dadosIniciais(), pistas: [mapaPista], pistasDoCaso: [] });
+    fireEvent.click(screen.getByRole('button', { name: 'Pôr pista Carta anônima no mapa' }));
+    await waitFor(() => {
+      expect(pedirMock).toHaveBeenCalledWith(
+        '/api/campanhas/cmp_1/escudo/comandos',
+        expect.objectContaining({
+          body: JSON.stringify({ type: 'clue.update', pistaId: 'pst_caso', x: 500, y: 400 }),
+        }),
+      );
+    });
+
+    // Guardar no caso, a partir de uma pista do mapa.
+    pedirMock.mockResolvedValueOnce({ ...dadosIniciais(), pistas: [], pistasDoCaso: [] });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar pista Bilhete no caso' }));
+    await waitFor(() => {
+      expect(pedirMock).toHaveBeenCalledWith(
+        '/api/campanhas/cmp_1/escudo/comandos',
+        expect.objectContaining({
+          body: JSON.stringify({ type: 'clue.store', pistaId: 'pst_mapa' }),
+        }),
+      );
+    });
+    await screen.findByText('Pistas do caso (0)');
+
+    // Pela mesa ao vivo: chega, muda e sai.
+    const emitir = ouvintes[0];
+    act(() => {
+      emitir?.({
+        type: 'clue.caseChanged',
+        seq: 7,
+        pistaId: 'pst_vivo',
+        pista: { ...doCaso, id: 'pst_vivo', titulo: 'Foto' },
+      });
+    });
+    expect(await screen.findByText('Foto')).toBeDefined();
+    act(() => {
+      emitir?.({
+        type: 'clue.caseChanged',
+        seq: 8,
+        pistaId: 'pst_vivo',
+        pista: { ...doCaso, id: 'pst_vivo', titulo: 'Foto rasgada' },
+      });
+    });
+    expect(await screen.findByText('Foto rasgada')).toBeDefined();
+    expect(screen.getByText('Pistas do caso (1)')).toBeDefined();
+    act(() => {
+      emitir?.({ type: 'clue.caseChanged', seq: 9, pistaId: 'pst_vivo', pista: null });
+    });
+    expect(await screen.findByText('Pistas do caso (0)')).toBeDefined();
+  });
+
+  it('sem mapa aberto, a pista nova só pode ficar no caso', async () => {
+    pedirMock.mockResolvedValue({ ...dadosIniciais(), mapa: null });
+    abrirEscudo();
+    fireEvent.click(await screen.findByRole('button', { name: 'Adicionar pista' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nova pista' });
+    const soNoCaso = within(dialog).getByLabelText<HTMLInputElement>(
+      'Só no caso, sem lugar no mapa',
+    );
+    expect(soNoCaso.checked).toBe(true);
+    expect(soNoCaso.disabled).toBe(true);
+    expect(within(dialog).getByText(/Sem mapa aberto/)).toBeDefined();
+  });
+
   it('sincroniza em tempo real quando chegam eventos da mesa pelo socket', async () => {
     abrirEscudo();
     await screen.findByRole('button', { name: /Pistas \(0\)/i });

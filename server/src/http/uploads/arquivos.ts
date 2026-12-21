@@ -83,7 +83,9 @@ function podeVerImagemDePista(app: FastifyInstance, userId: string, nome: string
     if (visivelNoMapa) return true;
 
     const visivelNoInventario = mesa.estado.comAlguem.some((posse) => {
-      const pista = mesa.estado.pistas.find((p) => p.id === posse.pistaId);
+      const pista =
+        mesa.estado.pistas.find((p) => p.id === posse.pistaId) ??
+        mesa.estado.pistasDoCaso?.find((p) => p.id === posse.pistaId);
       const img = pista !== undefined ? (pista.imagem ?? null) : (posse.imagem ?? null);
       if (img !== nome) return false;
       if (posse.apresentada) return true;

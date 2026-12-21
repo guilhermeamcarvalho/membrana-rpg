@@ -628,9 +628,10 @@ export const clues = sqliteTable(
     id: text('id')
       .primaryKey()
       .$defaultFn(() => novoId('pst')),
-    mapId: text('map_id')
-      .notNull()
-      .references(() => maps.id, { onDelete: 'cascade' }),
+    /** O mapa onde a pista está; nulo na pista do caso (fora dos mapas). */
+    mapId: text('map_id').references(() => maps.id, { onDelete: 'cascade' }),
+    /** O caso da pista: as do caso não têm mapa para dizer de quem são. */
+    campaignId: text('campaign_id').references(() => campaigns.id, { onDelete: 'cascade' }),
     titulo: text('titulo').notNull(),
     texto: text('texto').notNull().default(''),
     imagem: text('imagem'),
@@ -642,7 +643,7 @@ export const clues = sqliteTable(
     manterVisivel: integer('manter_visivel', { mode: 'boolean' }).notNull().default(false),
     descoberta: integer('descoberta', { mode: 'boolean' }).notNull().default(false),
   },
-  (t) => [index('clues_map').on(t.mapId)],
+  (t) => [index('clues_map').on(t.mapId), index('clues_campaign').on(t.campaignId)],
 );
 
 /** Quem tem cada pista no inventário e se já foi apresentada ao grupo (#87, #89). */
@@ -739,6 +740,7 @@ export type RestoDaMesa = Omit<
   | 'pois'
   | 'passagens'
   | 'pistas'
+  | 'pistasDoCaso'
   | 'comAlguem'
   | 'outrasCenas'
 > & {

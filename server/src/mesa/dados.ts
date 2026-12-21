@@ -31,6 +31,7 @@ import {
   type PersonagemNaMesa,
   type PersonagemNoEscudo,
   type PistaComAlguem,
+  type PistaDoCaso,
   type PistaNaMesa,
   type PoiNaMesa,
   type PortaNaMesa,
@@ -398,6 +399,7 @@ function semOMapa(
   delete resto.portas;
   delete resto.itensNoChao;
   delete resto.pistas;
+  delete resto.pistasDoCaso;
   delete resto.comAlguem;
   // As outras cenas (grupo dividido) voltam com o conteúdo do mapa, em `lerEstadoSalvo`.
   delete resto.outrasCenas;
@@ -497,6 +499,29 @@ function lerOutrasCenas(
   return outras;
 }
 
+/**
+ * A pista é do caso: pelo mapa onde está ou, na pista do caso (sem mapa), pela coluna dela. As
+ * consultas juntam `maps` com LEFT JOIN, porque a pista do caso não tem mapa.
+ */
+const pistaDoCaso = (campanhaId: string) =>
+  or(eq(maps.campaignId, campanhaId), eq(clues.campaignId, campanhaId));
+
+/** As pistas do caso, fora dos mapas, na ordem em que foram criadas. */
+export function lerPistasDoCaso(db: Banco, campanhaId: string): PistaDoCaso[] {
+  return db
+    .select({
+      id: clues.id,
+      titulo: clues.titulo,
+      texto: clues.texto,
+      imagem: clues.imagem,
+      notaMestre: clues.notaMestre,
+    })
+    .from(clues)
+    .where(and(eq(clues.campaignId, campanhaId), isNull(clues.mapId)))
+    .orderBy(sql`"clues"."rowid"`)
+    .all();
+}
+
 /** Quem guarda cada pista no caso (`clue_holders`), já com título, texto e imagem para sobreviver à troca de mapa. */
 export function lerPosseDasPistas(db: Banco, campanhaId: string): PistaComAlguem[] {
   return db
@@ -511,8 +536,8 @@ export function lerPosseDasPistas(db: Banco, campanhaId: string): PistaComAlguem
     })
     .from(clueHolders)
     .innerJoin(clues, eq(clues.id, clueHolders.clueId))
-    .innerJoin(maps, eq(maps.id, clues.mapId))
-    .where(eq(maps.campaignId, campanhaId))
+    .leftJoin(maps, eq(maps.id, clues.mapId))
+    .where(pistaDoCaso(campanhaId))
     .orderBy(sql`"clue_holders"."rowid"`)
     .all();
 }
@@ -551,6 +576,7 @@ export function lerEstadoSalvo(db: Banco, campanhaId: string): EstadoSalvo | nul
       portas: conteudo?.portas ?? [],
       itensNoChao: conteudo?.itensNoChao ?? [],
       pistas: conteudo?.pistas ?? [],
+      pistasDoCaso: lerPistasDoCaso(db, campanhaId),
       comAlguem: lerPosseDasPistas(db, campanhaId),
     },
     seq: resto?.seq ?? 0,
@@ -811,8 +837,8 @@ function escreverPosseDasPistas(
     tx
       .select({ id: clues.id })
       .from(clues)
-      .innerJoin(maps, eq(maps.id, clues.mapId))
-      .where(eq(maps.campaignId, campanhaId))
+      .leftJoin(maps, eq(maps.id, clues.mapId))
+      .where(pistaDoCaso(campanhaId))
       .all()
       .map((c) => c.id),
   );
@@ -882,20 +908,74 @@ function escreverProgressoDosPois(
   }
 }
 
+/**
+ * Grava as pistas do caso (sem mapa). Vem antes do mapa: a pista que saiu do mapa para o caso já
+ * está sem mapa quando o mapa apaga as que não tem mais (e não leva junto quem a guarda).
+ */
+function escreverPistasDoCaso(tx: Transacao, campanhaId: string, pistas: readonly PistaDoCaso[]) {
+  for (const p of pistas) {
+    const linha = {
+      mapId: null,
+      campaignId: campanhaId,
+      titulo: p.titulo,
+      texto: p.texto,
+      imagem: p.imagem ?? null,
+      notaMestre: p.notaMestre,
+      // Fora do mapa, a posição e a visibilidade não valem nada: ficam no padrão.
+      x: 0,
+      y: 0,
+      visivel: false,
+      manterVisivel: false,
+      descoberta: false,
+    };
+    tx.insert(clues)
+      .values({ id: p.id, ...linha })
+      .onConflictDoUpdate({ target: clues.id, set: linha })
+      .run();
+  }
+}
+
+/**
+ * Apaga as pistas do caso que saíram dele. Vem depois dos mapas: a que foi do caso para um mapa
+ * já tem o mapa dela e não entra aqui.
+ */
+function apagarPistasDoCasoQueSairam(
+  tx: Transacao,
+  campanhaId: string,
+  pistas: readonly PistaDoCaso[],
+) {
+  const doCaso = and(eq(clues.campaignId, campanhaId), isNull(clues.mapId));
+  tx.delete(clues)
+    .where(
+      pistas.length === 0
+        ? doCaso
+        : and(
+            doCaso,
+            notInArray(
+              clues.id,
+              pistas.map((p) => p.id),
+            ),
+          ),
+    )
+    .run();
+}
+
 /** Grava o mapa de saída antes de uma troca de mapa: o novo vai ser lido do banco. */
 export function gravarMapa(db: Banco, estado: EstadoDaMesa, agora = new Date()) {
   db.transaction((tx) => {
+    const linha = estado.mapa
+      ? tx
+          .select({ campaignId: maps.campaignId })
+          .from(maps)
+          .where(eq(maps.id, estado.mapa.id))
+          .get()
+      : undefined;
+    if (linha) escreverPistasDoCaso(tx, linha.campaignId, estado.pistasDoCaso ?? []);
     escreverMapa(tx, estado);
-    if (estado.mapa) {
-      const linha = tx
-        .select({ campaignId: maps.campaignId })
-        .from(maps)
-        .where(eq(maps.id, estado.mapa.id))
-        .get();
-      if (linha) {
-        escreverPosseDasPistas(tx, linha.campaignId, estado.comAlguem);
-        escreverProgressoDosPois(tx, linha.campaignId, estado.pois, agora);
-      }
+    if (linha) {
+      apagarPistasDoCasoQueSairam(tx, linha.campaignId, estado.pistasDoCaso ?? []);
+      escreverPosseDasPistas(tx, linha.campaignId, estado.comAlguem);
+      escreverProgressoDosPois(tx, linha.campaignId, estado.pois, agora);
     }
   });
 }
@@ -910,8 +990,8 @@ export function gravarEstado(
 ) {
   const resto = restoDe(estado);
   db.transaction((tx) => {
+    escreverPistasDoCaso(tx, campanhaId, estado.pistasDoCaso ?? []);
     escreverMapa(tx, estado);
-    escreverPosseDasPistas(tx, campanhaId, estado.comAlguem);
     // Desliga os outros antes de ligar este: nunca há dois ativos (índice único no banco).
     const outros = estado.mapa
       ? and(eq(maps.campaignId, campanhaId), eq(maps.ativo, true), ne(maps.id, estado.mapa.id))
@@ -934,6 +1014,10 @@ export function gravarEstado(
       escreverMapa(tx, comCenaEmCima(estado, cena));
       escreverProgressoDosPois(tx, campanhaId, cena.pois, agora);
     }
+
+    // Depois de todos os mapas: só então se sabe que pista saiu do caso de vez.
+    apagarPistasDoCasoQueSairam(tx, campanhaId, estado.pistasDoCaso ?? []);
+    escreverPosseDasPistas(tx, campanhaId, estado.comAlguem);
   });
 }
 
