@@ -21,6 +21,7 @@ import { tratadoresDeRituaisAtivos } from './rituais-ativos.ts';
 import { tratadoresDeCombate } from './combate.ts';
 import { tratadoresDeCondicoes } from './condicoes.ts';
 import { tratadoresDeGrupo } from './grupo.ts';
+import { tratadoresDoGrupoDividido } from './grupo-dividido.ts';
 import { tratadoresDePassagens } from './passagens.ts';
 import { tratadoresDePortas } from './portas.ts';
 import { tratadoresDeSalas } from './salas.ts';
@@ -42,6 +43,7 @@ const TRATADORES: Tratadores = {
   ...tratadoresDeAtaque,
   ...tratadoresDeArea,
   ...tratadoresDeGrupo,
+  ...tratadoresDoGrupoDividido,
   ...tratadoresDeInvestigacao,
   ...tratadoresDeTranca,
   ...tratadoresDeSalas,

@@ -1,6 +1,7 @@
 // Ferramenta "Mapa e grade" do mestre (RF-14): cria cenas pelo modal "+ Nova cena" (issue 229), troca o
 // mapa da mesa (para todos ao mesmo tempo, pelo comando `map.activate`), edita e apaga cenas e ajusta a
-// grade da cena tática. As cenas aparecem em árvore que recolhe, as de dentro recuadas.
+// grade da cena tática. As cenas aparecem em árvore que recolhe, as de dentro recuadas. Com o grupo
+// dividido (issue 233), trocar de cena muda só a visão do mestre, e cada cena mostra quem está nela.
 import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
 import {
   opacidadeDaGrade,
@@ -9,17 +10,21 @@ import {
   type GradeDoMapa,
   type MapaDoCaso,
   type MapaNaMesa,
+  type Membro,
   type RespostaDoComando,
 } from '@membrana/shared';
 import { ErroDaApi, pedir } from '../auth/api.ts';
 import { EditarCena } from './EditarCena.tsx';
 import { GrafoDeCenas } from './GrafoDeCenas.tsx';
+import { JogadoresNaCena } from './GrupoDividido.tsx';
 import { cenasEmArvore, semRecolhidas, subcenasDe } from './cenas.ts';
 import { NovaCena } from './NovaCena.tsx';
 import { urlDaImagem } from './prontos.ts';
 import {
   Async,
+  BotaoDeRemover,
   Button,
+  EspacoDoRemover,
   cx,
   Field,
   Icon,
@@ -49,6 +54,10 @@ interface Props {
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   /** Uma cena foi criada, editada ou apagada (a trilha do topo da mesa se atualiza). */
   aoMudarCenas?: () => void;
+  /** Grupo dividido (issue 233): trocar de cena muda só a visão do mestre. */
+  dividido?: boolean;
+  /** Os jogadores em cada cena (id do mapa), com o grupo dividido. */
+  jogadoresPorCena?: ReadonlyMap<string, Membro[]>;
 }
 
 const mensagem = (erro: unknown) =>
@@ -231,6 +240,8 @@ function MapaNaLista({
   subcenas,
   recolhida,
   naMesa,
+  dividido,
+  jogadores,
   aoAlternar,
   aoUsar,
   aoNovaSubcena,
@@ -244,6 +255,10 @@ function MapaNaLista({
   subcenas: number;
   recolhida: boolean;
   naMesa: boolean;
+  /** Com o grupo dividido, "na mesa" é a cena que o mestre olha. */
+  dividido: boolean;
+  /** Os jogadores que estão nesta cena (grupo dividido). */
+  jogadores: readonly Membro[];
   aoAlternar: () => void;
   aoUsar: () => Promise<void>;
   aoNovaSubcena: () => void;
@@ -263,74 +278,78 @@ function MapaNaLista({
       style={nivel > 0 ? { paddingLeft: `${String(Math.min(nivel, 4) * 14)}px` } : undefined}
     >
       {janela}
-      <div className="mapa-na-lista-linha">
-        {subcenas > 0 ? (
-          <button
-            type="button"
-            className="mapa-dobra"
-            aria-expanded={!recolhida}
-            aria-label={`${recolhida ? 'Abrir' : 'Recolher'} as subcenas de ${mapa.nome}`}
-            onClick={aoAlternar}
-          >
-            <Icon name="down" size="sm" className={cx('dados-seta', !recolhida && 'aberta')} />
-          </button>
-        ) : (
-          <span className="mapa-dobra" aria-hidden="true" />
-        )}
-        <img className="mapa-miniatura" src={urlDaImagem(mapa.imagem)} alt="" loading="lazy" />
-        <div className="mapa-info">
-          <b title={mapa.nome}>{mapa.nome}</b>
-          <div className="row mapa-selos">
-            {naMesa && <span className="tag green">Na mesa</span>}
-            {mapa.tipo === 'exploracao' && <span className="tag ink">Exploração</span>}
-            {detalhes.length > 0 && <span className="small muted">{detalhes.join(' · ')}</span>}
+      <div className="mapa-na-lista-corpo">
+        <div className="mapa-na-lista-linha">
+          {subcenas > 0 ? (
+            <button
+              type="button"
+              className="mapa-dobra"
+              aria-expanded={!recolhida}
+              aria-label={`${recolhida ? 'Abrir' : 'Recolher'} as subcenas de ${mapa.nome}`}
+              onClick={aoAlternar}
+            >
+              <Icon name="down" size="sm" className={cx('dados-seta', !recolhida && 'aberta')} />
+            </button>
+          ) : (
+            <span className="mapa-dobra" aria-hidden="true" />
+          )}
+          <img className="mapa-miniatura" src={urlDaImagem(mapa.imagem)} alt="" loading="lazy" />
+          <div className="mapa-info">
+            <b title={mapa.nome}>{mapa.nome}</b>
+            <div className="row mapa-selos">
+              {naMesa && (
+                <span className="tag green">{dividido ? 'Você está aqui' : 'Na mesa'}</span>
+              )}
+              {dividido && <JogadoresNaCena jogadores={jogadores} />}
+              {mapa.tipo === 'exploracao' && <span className="tag ink">Exploração</span>}
+              {detalhes.length > 0 && <span className="small muted">{detalhes.join(' · ')}</span>}
+            </div>
           </div>
         </div>
-      </div>
-      <div className="row mapa-na-lista-acoes">
-        {!naMesa && (
-          <Button size="sm" loading={usar.enviando} onClick={() => void usar.enviar()}>
-            Usar na mesa
-          </Button>
-        )}
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={<Icon name="plus" size="sm" />}
-          aria-label={`Nova subcena em ${mapa.nome}`}
-          title="Nova subcena"
-          onClick={aoNovaSubcena}
-        />
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={<Icon name="edit" size="sm" />}
-          aria-label={`Editar ${mapa.nome}`}
-          title="Editar cena"
-          onClick={aoEditar}
-        />
-        {!naMesa && (
+        <div className="row mapa-na-lista-acoes">
+          {!naMesa && (
+            <Button size="sm" loading={usar.enviando} onClick={() => void usar.enviar()}>
+              {dividido ? 'Ir para esta cena' : 'Usar na mesa'}
+            </Button>
+          )}
           <Button
             size="sm"
             variant="ghost"
-            icon={<Icon name="trash" size="sm" />}
-            aria-label={`Apagar ${mapa.nome}`}
-            title="Apagar cena"
-            loading={apagar.enviando}
-            onClick={() => {
-              confirmar({
-                titulo: `Apagar ${mapa.nome}?`,
-                mensagem:
-                  subcenas > 0
-                    ? `A cena sai do caso, com a imagem. ${subcenas === 1 ? 'A subcena dela sobe' : `As ${String(subcenas)} subcenas dela sobem`} um nível e continuam no caso.`
-                    : 'A cena sai do caso, com a imagem.',
-                rotulo: 'Apagar',
-                aoConfirmar: () => apagar.enviar(),
-              });
-            }}
+            icon={<Icon name="plus" size="sm" />}
+            aria-label={`Nova subcena em ${mapa.nome}`}
+            title="Nova subcena"
+            onClick={aoNovaSubcena}
           />
-        )}
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={<Icon name="edit" size="sm" />}
+            aria-label={`Editar ${mapa.nome}`}
+            title="Editar cena"
+            onClick={aoEditar}
+          />
+        </div>
       </div>
+      {naMesa || jogadores.length > 0 ? (
+        <EspacoDoRemover />
+      ) : (
+        <BotaoDeRemover
+          rotulo={`Apagar ${mapa.nome}`}
+          dica="Apagar cena"
+          carregando={apagar.enviando}
+          onClick={() => {
+            confirmar({
+              titulo: `Apagar ${mapa.nome}?`,
+              mensagem:
+                subcenas > 0
+                  ? `A cena sai do caso, com a imagem. ${subcenas === 1 ? 'A subcena dela sobe' : `As ${String(subcenas)} subcenas dela sobem`} um nível e continuam no caso.`
+                  : 'A cena sai do caso, com a imagem.',
+              rotulo: 'Apagar',
+              aoConfirmar: () => apagar.enviar(),
+            });
+          }}
+        />
+      )}
     </li>
   );
 }
@@ -360,7 +379,14 @@ function GradeRecolhivel({ mapa, enviar }: { mapa: MapaNaMesa; enviar: Props['en
 type Janela =
   { tipo: 'nova'; paiId: string | null } | { tipo: 'editar'; cena: MapaDoCaso } | { tipo: 'grafo' };
 
-export function MapaUpload({ campanhaId, mapaNaMesa, enviar, aoMudarCenas }: Props) {
+export function MapaUpload({
+  campanhaId,
+  mapaNaMesa,
+  enviar,
+  aoMudarCenas,
+  dividido = false,
+  jogadoresPorCena,
+}: Props) {
   const avisos = useToast();
   const caminho = `/api/campanhas/${encodeURIComponent(campanhaId)}/mapas`;
   const carga = useCarga(caminho, (signal) =>
@@ -510,7 +536,8 @@ export function MapaUpload({ campanhaId, mapaNaMesa, enviar, aoMudarCenas }: Pro
               await usar(cena);
               setJanela(null);
             }}
-            rotuloAbrir="Usar na mesa"
+            rotuloAbrir={dividido ? 'Ir para esta cena' : 'Usar na mesa'}
+            {...(dividido && jogadoresPorCena && { jogadoresPorCena })}
             aoMudarConexoes={() => {
               carga.recarregar();
               aoMudarCenas?.();
@@ -549,6 +576,8 @@ export function MapaUpload({ campanhaId, mapaNaMesa, enviar, aoMudarCenas }: Pro
                   subcenas={subcenasDe(d.mapas, mapa.id).length}
                   recolhida={recolhidas.has(mapa.id)}
                   naMesa={mapaNaMesa?.id === mapa.id}
+                  dividido={dividido}
+                  jogadores={dividido ? (jogadoresPorCena?.get(mapa.id) ?? []) : []}
                   aoAlternar={() => {
                     alternar(mapa.id);
                   }}

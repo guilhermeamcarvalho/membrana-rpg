@@ -23,6 +23,8 @@ export type EventoDaMesa =
       eventos: readonly EventoDaMesaAoVivo[];
       antes: EstadoDaMesa;
       depois: EstadoDaMesa;
+      /** A cena do comando (grupo dividido, #233), como `Mesa.aplicar` devolve. */
+      cena?: string | null;
     }
   /**
    * Só para o servidor (não vai para a sala): um comando mandado pelo socket deu certo. O Mestre do

@@ -4,6 +4,7 @@
 // e a que não tem uma (as de antes) deixa a névoa como está.
 import { nomeDoAmbiente, podeConduzirMesa, type EventoDaMesaSemSeq } from '@membrana/shared';
 import { novaCena } from './cena.ts';
+import { grupoDividido, mestreVaiPara } from './grupo-dividido.ts';
 import { exigirMapa, Recusa, type Contexto, type Tratadores } from './contexto.ts';
 
 function exigirMestre(ctx: Contexto) {
@@ -59,6 +60,8 @@ export function ativarMapa(ctx: Contexto, mapaId: string): EventoDaMesaSemSeq[] 
 export const tratadoresDoMapa: Tratadores = {
   'map.activate'(ctx, { mapaId }) {
     exigirMestre(ctx);
+    // Com o grupo dividido, só a visão do mestre muda: os jogadores ficam onde estão (#233).
+    if (grupoDividido(ctx)) return mestreVaiPara(ctx, mapaId);
     return ativarMapa(ctx, mapaId);
   },
 

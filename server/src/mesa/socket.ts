@@ -22,7 +22,7 @@ import { limparImagensDePistasOrfas } from '../http/uploads/imagens.ts';
 import { registrarErro } from '../observabilidade.ts';
 import { criarBalde } from './limite.ts';
 import { type Mesa } from './Mesa.ts';
-import { projetarEstado, projetarEventos, type Espectador } from './projecao.ts';
+import { estadoPara, eventosPara, type Espectador } from './projecao.ts';
 
 interface DadosDaConexao {
   usuario: Usuario;
@@ -109,13 +109,15 @@ export function ligarMesaAoVivo(app: FastifyInstance): ServidorDaMesa {
     depois: EstadoDaMesa,
     /** Quem mandou o comando: não recebe de volta o próprio arrasto (já vê o movimento na tela). */
     autor?: string,
+    /** A cena do comando (grupo dividido, #233): os eventos dela vão a quem está nela. */
+    cena: string | null = null,
   ) {
     const ids = io.sockets.adapter.rooms.get(salaDa(campanhaId));
     if (!ids) return;
     for (const id of ids) {
       const conexao = io.sockets.sockets.get(id);
       if (!conexao) continue;
-      for (const evento of projetarEventos(espectador(conexao.data), eventos, antes, depois)) {
+      for (const evento of eventosPara(espectador(conexao.data), eventos, antes, depois, cena)) {
         // Arrasto não volta para quem está arrastando (já vê na tela); pulso volta para todos.
         if (id === autor && (evento.type === 'token.dragging' || evento.type === 'prop.dragging')) {
           continue;
@@ -149,7 +151,7 @@ export function ligarMesaAoVivo(app: FastifyInstance): ServidorDaMesa {
     // Ao entrar (e ao voltar de uma queda): o estado completo, do jeito que esta pessoa pode ver.
     conexao.emit('evt', {
       type: 'mesa.estado',
-      estado: projetarEstado(espectador(conexao.data), mesa.estado),
+      estado: estadoPara(espectador(conexao.data), mesa.estado),
       seq: mesa.seq,
     });
     avisarPresenca(mesa);
@@ -179,7 +181,14 @@ export function ligarMesaAoVivo(app: FastifyInstance): ServidorDaMesa {
         return;
       }
       responda({ ok: true });
-      transmitir(campanhaId, resultado.eventos, resultado.antes, resultado.depois, conexao.id);
+      transmitir(
+        campanhaId,
+        resultado.eventos,
+        resultado.antes,
+        resultado.depois,
+        conexao.id,
+        resultado.cena,
+      );
       app.mesa.emitir({
         type: 'mesa.comando',
         campanhaId,
@@ -231,7 +240,7 @@ export function ligarMesaAoVivo(app: FastifyInstance): ServidorDaMesa {
       });
       conexao.emit('evt', {
         type: 'mesa.estado',
-        estado: projetarEstado(espectador(conexao.data), mesa.estado),
+        estado: estadoPara(espectador(conexao.data), mesa.estado),
         seq: mesa.seq,
       });
     }
@@ -244,7 +253,14 @@ export function ligarMesaAoVivo(app: FastifyInstance): ServidorDaMesa {
     const sala = salaDa(evento.campanhaId);
     if (!io.sockets.adapter.rooms.has(sala)) return;
     if (evento.type === 'mesa.aplicados') {
-      transmitir(evento.campanhaId, evento.eventos, evento.antes, evento.depois);
+      transmitir(
+        evento.campanhaId,
+        evento.eventos,
+        evento.antes,
+        evento.depois,
+        undefined,
+        evento.cena ?? null,
+      );
       return;
     }
     if (evento.type === 'membro.mudou') {

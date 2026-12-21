@@ -2,7 +2,11 @@
 // passa todo comando. A ordem é sempre: valida o contrato, confere a permissão, aplica num
 // rascunho, numera os eventos e, só então, troca o estado. Recusado, nada muda.
 import {
+  arrumarCenas,
+  cenaDoUsuario,
+  comCenaEmCima,
   estadoVazioDaMesa,
+  focar,
   podeVerCampanha,
   rngCripto,
   validarComando,
@@ -65,6 +69,8 @@ export type ResultadoDoComando =
       /** O estado antes e depois: a projeção usa os dois (um token que sumiu da vista, por exemplo). */
       antes: EstadoDaMesa;
       depois: EstadoDaMesa;
+      /** A cena onde o comando aconteceu: com o grupo dividido, os eventos dela vão só a quem está nela. */
+      cena: string | null;
     }
   | { ok: false; motivo: string };
 
@@ -112,6 +118,22 @@ export interface DependenciasDaMesa {
   registrar?: (eventos: EventoDaMesa[]) => void;
 }
 
+/** Com o grupo dividido, a conversa, as rolagens e os testes dizem de que cena vieram. */
+function comCenaDeOrigem(
+  evento: EventoDaMesaSemSeq,
+  cena: { id: string; nome: string } | null,
+): EventoDaMesaSemSeq {
+  if (!cena) return evento;
+  if (
+    evento.type === 'chat.message' ||
+    evento.type === 'dice.rolled' ||
+    evento.type === 'test.resolved'
+  ) {
+    return { ...evento, cena };
+  }
+  return evento;
+}
+
 export class Mesa {
   readonly campanhaId: string;
   #estado: EstadoDaMesa;
@@ -143,8 +165,15 @@ export class Mesa {
     return this.#seq;
   }
 
-  /** Valida, confere a permissão e aplica o comando de `quem`. */
-  aplicar(quem: { id: string }, entrada: unknown): ResultadoDoComando {
+  /**
+   * Valida, confere a permissão e aplica o comando de `quem`, na cena em que ele está (com o grupo
+   * dividido, #233) ou em `opcoes.cena`, se ela estiver aberta (uma rota que mexe numa cena).
+   */
+  aplicar(
+    quem: { id: string },
+    entrada: unknown,
+    opcoes: { cena?: string } = {},
+  ): ResultadoDoComando {
     const validacao = validarComando(entrada);
     if (!validacao.ok) return validacao;
 
@@ -154,14 +183,24 @@ export class Mesa {
     };
     if (!podeVerCampanha(quem, campanha)) return { ok: false, motivo: 'Você não está neste caso.' };
 
-    const rascunho = structuredClone(this.#estado);
+    const foco = opcoes.cena ?? cenaDoUsuario(this.#estado, quem.id);
+    const trabalho = {
+      estado: focar(structuredClone(this.#estado), foco),
+    };
+    const cena = trabalho.estado.mapa?.id ?? null;
     let saida: EventoDaMesaSemSeq[];
     try {
       saida = tratar(
         {
           quem,
           campanha,
-          estado: rascunho,
+          // O tratador pode trocar a cena de cima (grupo dividido): o estado volta pelo `ctx`.
+          get estado() {
+            return trabalho.estado;
+          },
+          set estado(estado) {
+            trabalho.estado = estado;
+          },
           sorteio: this.#sorteio,
           personagem: this.#deps.personagem,
           grupo: this.#deps.grupo,
@@ -187,14 +226,29 @@ export class Mesa {
 
     // Nada a fazer (como ativar o mapa que já está na mesa): o estado fica como está.
     if (saida.length === 0) {
-      return { ok: true, eventos: [], antes: this.#estado, depois: this.#estado };
+      return { ok: true, eventos: [], antes: this.#estado, depois: this.#estado, cena };
     }
 
+    const dividido = this.#estado.grupoDividido === true || trabalho.estado.grupoDividido === true;
+    const origem =
+      dividido && trabalho.estado.mapa
+        ? { id: trabalho.estado.mapa.id, nome: trabalho.estado.mapa.nome }
+        : null;
+    const { estado: rascunho, fechadas } = arrumarCenas(
+      trabalho.estado,
+      new Set(campanha.membros.map((m) => m.userId)),
+    );
+
     let seq = this.#seq;
-    const eventos = saida.map((evento) => ({ ...evento, seq: ++seq }));
+    const eventos = saida.map((evento) => ({
+      ...comCenaDeOrigem(evento, origem),
+      seq: ++seq,
+    })) as EventoDaMesa[];
     if (this.#estado.mapa && eventos.some((e) => e.type === 'map.activated')) {
       this.#deps.guardarMapa?.(this.#estado);
     }
+    // Cenas que ficaram sem ninguém (grupo dividido): gravadas antes de sair da memória.
+    for (const fechada of fechadas) this.#deps.guardarMapa?.(comCenaEmCima(rascunho, fechada));
     const importantes = eventos.filter((e) => REGISTRADOS.has(e.type));
     if (importantes.length > 0) this.#deps.registrar?.(importantes);
 
@@ -202,7 +256,7 @@ export class Mesa {
     this.#estado = rascunho;
     this.#seq = seq;
     if (eventos.some((e) => !TRANSITORIOS.has(e.type))) this.#deps.aoMudar?.();
-    return { ok: true, eventos, antes, depois: rascunho };
+    return { ok: true, eventos, antes, depois: rascunho, cena };
   }
 
   /** Dá número a um evento que não nasceu de um comando (presença, ficha editada numa rota). */

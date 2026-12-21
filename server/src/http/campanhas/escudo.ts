@@ -107,6 +107,7 @@ export function rotaEscudo(app: FastifyInstance) {
       eventos: r.eventos,
       antes: r.antes,
       depois: r.depois,
+      cena: r.cena,
     });
     // O comando já valeu e foi para a mesa: uma falha na limpeza vai para o log, não vira 500
     // (que faria o mestre repetir uma edição que já aconteceu).

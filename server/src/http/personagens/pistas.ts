@@ -93,6 +93,7 @@ export function rotasDePistasDoPersonagem(app: FastifyInstance) {
         eventos: r.eventos,
         antes: r.antes,
         depois: r.depois,
+        cena: r.cena,
       });
 
       const apresentado = r.eventos.find((e) => e.type === 'clue.presented');

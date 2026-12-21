@@ -17,6 +17,7 @@ import { iniciais } from '../casos/formatos.ts';
 import { primeiroNome, TOM_DO_PERFIL } from '../personagens/formatos.ts';
 import { Avatar, Button, cx, Icon, Input, Select } from '../ui/index.ts';
 import { CampoBusca } from './CampoBusca.tsx';
+import { SeloDaCena } from './GrupoDividido.tsx';
 import { CartaoItemCompartilhado } from './CartaoItemCompartilhado.tsx';
 
 /** Distância máxima do rodapé (em px) em que a lista ainda acompanha novas mensagens sozinha. */
@@ -340,7 +341,8 @@ export function Chat({
                   <Avatar initials={autor.iniciais} name={autor.nome} tone={autor.tom} size="sm" />
                   <div className="msg-corpo">
                     <b className="gold">{rotulo}</b>{' '}
-                    <span className="small muted">{horarioCurto(item.em)}</span>
+                    <span className="small muted">{horarioCurto(item.em)}</span>{' '}
+                    <SeloDaCena cena={item.cena} />
                     <p>{item.texto}</p>
                   </div>
                 </div>
@@ -350,7 +352,8 @@ export function Chat({
               <div key={item.seq} className="msg">
                 <Avatar initials={autor.iniciais} name={autor.nome} tone={autor.tom} size="sm" />
                 <div className="msg-corpo">
-                  <b>{autor.nome}</b> <span className="small muted">{horarioCurto(item.em)}</span>
+                  <b>{autor.nome}</b> <span className="small muted">{horarioCurto(item.em)}</span>{' '}
+                  <SeloDaCena cena={item.cena} />
                   <p>{item.texto}</p>
                 </div>
               </div>

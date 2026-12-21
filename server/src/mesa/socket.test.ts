@@ -807,3 +807,45 @@ describe('limite de comandos por conexão', () => {
     );
   });
 });
+
+describe('grupo dividido (#233)', () => {
+  it('cada um recebe só a sua cena: o porão não vaza para quem ficou na rua', async () => {
+    const { a, url, caso, ana, bia, caio } = await servidor();
+    const porao = mapaDeTeste(a, caso, { nome: 'Porão', largura: 1000, altura: 800 });
+    const mestre = abrir(url, ana, caso);
+    const daBia = abrir(url, bia, caso);
+    const doCaio = abrir(url, caio, caso);
+    await Promise.all([conectado(mestre), conectado(daBia), conectado(doCaio)]);
+
+    const criou = await mestre.emitir({
+      type: 'portal.create',
+      destinoMapaId: porao.id,
+      rotulo: 'Escada',
+      x: 300,
+      y: 400,
+      acesso: 'livre',
+    });
+    expect(criou).toEqual({ ok: true });
+    const evento = await daBia.esperar(ehDo('portal.changed'));
+    if (evento.type !== 'portal.changed' || !evento.passagem) throw new Error('sem passagem');
+    expect(await mestre.emitir({ type: 'group.split', ativo: true })).toEqual({ ok: true });
+
+    const antes = daBia.eventos.length;
+    expect(await daBia.emitir({ type: 'portal.enter', passagemId: evento.passagem.id })).toEqual({
+      ok: true,
+    });
+    const cenaDaBia = await daBia.esperar(ehDo('mesa.estado'), antes);
+    expect(cenaDaBia).toMatchObject({ estado: { mapa: { id: porao.id } } });
+    // O Caio fica sabendo que alguém mudou de cena (e perde o token do Davi da vista).
+    const ligou = await doCaio.esperar(ehDo('group.scenesChanged'));
+    await doCaio.esperar(ehDo('group.scenesChanged'), doCaio.eventos.indexOf(ligou) + 1);
+
+    // No porão, a Bia aponta no mapa: o Caio, na rua, não recebe; a conversa chega a todos.
+    const doCaioAntes = doCaio.eventos.length;
+    expect(await daBia.emitir({ type: 'board.ping', x: 10, y: 10 })).toEqual({ ok: true });
+    expect(await daBia.emitir({ type: 'chat.send', texto: 'Desci.' })).toEqual({ ok: true });
+    const conversa = await doCaio.esperar(ehDo('chat.message'), doCaioAntes);
+    expect(conversa).toMatchObject({ cena: { id: porao.id, nome: 'Porão' } });
+    expect(doCaio.eventos.slice(doCaioAntes).map((e) => e.type)).toEqual(['chat.message']);
+  });
+});

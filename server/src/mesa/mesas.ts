@@ -1,6 +1,6 @@
 // As mesas em memória, uma por campanha, ligadas ao banco: carregam o último estado salvo,
 // agendam o salvamento a cada mudança e gravam os eventos importantes no registro da sessão.
-import type { Rng } from '@membrana/shared';
+import { cenasAbertas, type Rng } from '@membrana/shared';
 import type { Banco } from '../db/index.ts';
 import { membrosDe } from '../http/campanhas/dados.ts';
 import {
@@ -86,14 +86,14 @@ export class Mesas {
   casosQueUsam(nome: string): string[] {
     const casos: string[] = [];
     for (const mesa of this.#mesas.values()) {
-      const { mapa, tokens, props } = mesa.estado;
-      if (
-        mapa?.imagem === nome ||
-        tokens.some((t) => t.imagem === nome) ||
-        props.some((p) => p.imagem === nome)
-      ) {
-        casos.push(mesa.campanhaId);
-      }
+      // Com o grupo dividido, todas as cenas abertas contam (#233).
+      const usa = cenasAbertas(mesa.estado).some(
+        ({ mapa, tokens, props }) =>
+          mapa.imagem === nome ||
+          tokens.some((t) => t.imagem === nome) ||
+          props.some((p) => p.imagem === nome),
+      );
+      if (usa) casos.push(mesa.campanhaId);
     }
     return casos;
   }
@@ -102,7 +102,8 @@ export class Mesas {
   casosComPistaQueUsa(nome: string): string[] {
     const casos: string[] = [];
     for (const mesa of this.#mesas.values()) {
-      const { pistas, comAlguem } = mesa.estado;
+      const pistas = cenasAbertas(mesa.estado).flatMap((c) => c.pistas);
+      const { comAlguem } = mesa.estado;
       if (pistas.some((p) => p.imagem === nome) || comAlguem.some((c) => c.imagem === nome)) {
         casos.push(mesa.campanhaId);
       }

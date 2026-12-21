@@ -133,3 +133,53 @@ describe('Ações de grupo do mestre (#96)', () => {
     expect(screen.queryByRole('button', { name: 'Sussurrar para Vigia Noturno' })).toBeNull();
   });
 });
+
+describe('grupo dividido no painel Grupo (issue 233)', () => {
+  it('a chave, o "Reunir" e, por jogador, onde ele está com ir e puxar', async () => {
+    servidor({
+      'GET /api/personagens/chr_davi': json(200, { personagem: personagem({ id: 'chr_davi' }) }),
+    });
+    const enviar = vi.fn().mockResolvedValue({ ok: true });
+    render(
+      <ToastProvider>
+        <Grupo
+          membros={[{ id: MARTA.id, nome: MARTA.nome, papel: 'jogador' }]}
+          personagens={[
+            { id: 'chr_davi', donoId: MARTA.id, nome: 'Davi Rocha', perfil: 'executor' },
+          ]}
+          online={[MARTA.id]}
+          versaoPersonagens={{}}
+          enviar={enviar}
+          divisao={{
+            ligado: true,
+            minhaCena: 'porao',
+            cenaDe: () => 'rua',
+            nomeDaCena: (id) => (id === 'rua' ? 'Rua' : 'Porão'),
+            alguemFora: true,
+          }}
+        />
+      </ToastProvider>,
+    );
+
+    expect(
+      screen.getByRole('switch', { name: 'Permitir grupo dividido' }).getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(screen.getByText('Em Rua')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Puxar Davi para minha cena' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reunir grupo nesta cena' }));
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledWith({ type: 'group.pull', usuarioId: MARTA.id });
+      expect(enviar).toHaveBeenCalledWith({ type: 'group.reunite' });
+    });
+  });
+
+  it('sem a divisão, o painel fica como antes', () => {
+    servidor({});
+    render(
+      <ToastProvider>
+        <Grupo membros={[]} personagens={[]} online={[]} versaoPersonagens={{}} enviar={vi.fn()} />
+      </ToastProvider>,
+    );
+    expect(screen.queryByRole('switch', { name: 'Permitir grupo dividido' })).toBeNull();
+  });
+});

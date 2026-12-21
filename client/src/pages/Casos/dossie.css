@@ -264,8 +264,17 @@
   list-style: none;
 }
 
+/* O card da cena e, fora dele, à direita, o botão de apagar. */
+.cena-com-remover {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+}
+
 .dossie-cena {
   display: flex;
+  flex: 1;
+  min-width: 0;
   flex-wrap: wrap;
   gap: var(--s2) var(--s3);
   align-items: center;

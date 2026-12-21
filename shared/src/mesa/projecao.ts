@@ -472,6 +472,7 @@ export function projetarEstado(quem: Espectador, estado: EstadoDaMesa): VisaoDaM
     usosDeItens: estado.usosDeItens ?? [],
     iniciativa: iniciativaPara(quem, estado.iniciativa),
     pedidosDePassagem: pedidosDePassagemPara(quem, estado.pedidosDePassagem),
+    ...(estado.grupoDividido && { grupoDividido: true }),
   };
   if (quem.papel === 'mestre') {
     return {
@@ -489,6 +490,10 @@ export function projetarEstado(quem: Espectador, estado: EstadoDaMesa): VisaoDaM
       salas: estado.salas,
       guia: estado.guia,
       escudo: estado.escudo,
+      ...(estado.grupoDividido && {
+        cenaPrincipal: estado.cenaPrincipal ?? estado.mapa?.id ?? null,
+        cenaDe: estado.cenaDe ?? {},
+      }),
     };
   }
   return {
@@ -626,6 +631,10 @@ function projetarParaJogador(
     case 'ritual.ended':
     case 'power.used':
       return [evento];
+
+    // Onde cada um está é do mestre: o jogador fica sabendo só se o grupo está dividido.
+    case 'group.scenesChanged':
+      return [{ ...evento, cenaPrincipal: null, cenaDe: {} }];
 
     // A DT e o veredito do teste do ritual são do mestre, como os do teste: o jogador vê o total.
     case 'ritual.performed':

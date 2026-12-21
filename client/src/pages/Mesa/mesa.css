@@ -382,10 +382,11 @@
   background: var(--red-a10);
 }
 
+/* A cena da lista e, fora dela, à direita, o botão de apagar. */
 .mapa-na-lista {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  align-items: center;
   padding: 8px 0;
   border-bottom: 1px solid var(--line);
 }
@@ -393,6 +394,14 @@
 /* A cena que está na mesa: um fio vermelho à esquerda, sem mexer no recuo da árvore. */
 .mapa-na-lista.na-mesa {
   box-shadow: inset 2px 0 0 var(--red-hi);
+}
+
+.mapa-na-lista-corpo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
 }
 
 .mapa-na-lista-linha {
@@ -3845,4 +3854,92 @@ select.fld.ordem-modo:focus-visible {
 .combate-aviso {
   color: var(--red-soft);
   font-size: var(--t-2xs);
+}
+
+/* ---------- Grupo dividido (issue 233) ---------- */
+
+/* Os jogadores de uma cena, em rostos pequenos sobrepostos. */
+.jogadores-na-cena {
+  display: inline-flex;
+  align-items: center;
+}
+
+.jogadores-na-cena .av.sm {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--panel);
+  animation: rosto-entra var(--dur-enter) var(--ease-out) both;
+}
+
+.jogadores-na-cena .av.sm + .av.sm {
+  margin-left: -6px;
+}
+
+.jogadores-na-cena-mais {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: var(--t-2xs);
+}
+
+/* A cena de onde veio a mensagem, a rolagem ou o teste. */
+.selo-da-cena {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  vertical-align: middle;
+}
+
+/* O aviso do mestre no alto do mapa: nem todos estão aqui. */
+.mesa-aviso-grupo {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  z-index: 7;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--blue);
+  border-radius: var(--r);
+  background: var(--panel-glass);
+  box-shadow: var(--shadow-md);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  animation: aviso-grupo-entra var(--dur-enter) var(--ease-out) both;
+}
+
+.grupo-cena {
+  align-items: center;
+  min-height: 28px;
+}
+
+@keyframes rosto-entra {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+@keyframes aviso-grupo-entra {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jogadores-na-cena .av.sm,
+  .mesa-aviso-grupo {
+    animation: none;
+  }
+}
+
+@media (width <= 860px) {
+  .mesa-aviso-grupo {
+    left: 8px;
+    max-width: calc(100% - 16px);
+    white-space: normal;
+    transform: none;
+    animation: none;
+  }
 }

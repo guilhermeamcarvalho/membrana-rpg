@@ -644,6 +644,37 @@ describe('cenas (#229)', () => {
     });
   });
 
+  it('com o grupo dividido, a cena aberta ao lado muda ao vivo e não pode ser apagada', async () => {
+    const { a, caso, ana, bia } = await montar();
+    const rua = mapaDeTeste(a, caso, { nome: 'Rua', ativo: true });
+    const porao = mapaDeTeste(a, caso, { nome: 'Porão' });
+    const mesa = a.mesas.obter(caso);
+    const criada = mesa.aplicar(ana, {
+      type: 'portal.create',
+      destinoMapaId: porao.id,
+      rotulo: 'Escada',
+      x: 10,
+      y: 10,
+      acesso: 'livre',
+    });
+    const passagem =
+      criada.ok && criada.eventos[0]?.type === 'portal.changed' && criada.eventos[0].passagem;
+    if (!passagem) throw new Error('sem passagem');
+    mesa.aplicar(ana, { type: 'group.split', ativo: true });
+    mesa.aplicar(bia, { type: 'portal.enter', passagemId: passagem.id });
+
+    expect((await editar(a, ana, caso, porao.id, { nome: 'Porão úmido' })).statusCode).toBe(200);
+    expect(mesa.estado.mapa?.id).toBe(rua.id);
+    expect(mesa.estado.outrasCenas?.[porao.id]?.mapa.nome).toBe('Porão úmido');
+
+    const apagar = await a.inject({
+      method: 'DELETE',
+      url: `/api/campanhas/${caso}/mapas/${porao.id}`,
+      cookies: ana.cookies,
+    });
+    expect(apagar.statusCode).toBe(409);
+  });
+
   it('apagar uma cena sobe as subcenas dela um nível', async () => {
     const { a, caso, ana } = await montar();
     const rua = mapaDeTeste(a, caso, { nome: 'Rua' });
