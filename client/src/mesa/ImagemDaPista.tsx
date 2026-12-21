@@ -198,10 +198,13 @@ export function ImagemDaPista({
   imagem,
   titulo,
   compacta = false,
+  miniatura = false,
 }: {
   imagem: string;
   titulo: string;
   compacta?: boolean;
+  /** Ainda menor, para o cartão da pista numa barra estreita: o selo vira só a lupa. */
+  miniatura?: boolean;
 }) {
   const [aberta, setAberta] = useState(false);
   const src = urlDaImagem(imagem);
@@ -210,7 +213,7 @@ export function ImagemDaPista({
     <>
       <button
         type="button"
-        className={cx('pista-anexo', compacta && 'compacta')}
+        className={cx('pista-anexo', compacta && 'compacta', miniatura && 'miniatura')}
         aria-label={`Ampliar imagem da pista ${titulo}`}
         onClick={() => {
           setAberta(true);
@@ -219,7 +222,7 @@ export function ImagemDaPista({
         <img src={src} alt={titulo} loading="lazy" />
         <span className="pista-anexo-selo" aria-hidden="true">
           <Icon name="search" size="sm" />
-          Ampliar
+          {!miniatura && 'Ampliar'}
         </span>
       </button>
 

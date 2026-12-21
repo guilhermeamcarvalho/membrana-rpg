@@ -1725,7 +1725,9 @@ describe('pistas na mesa (#87, #88, #89)', () => {
     const painel = await screen.findByRole('complementary', { name: 'Pistas' });
     expect(within(painel).getByText('Fita 33')).toBeDefined();
 
-    // Envia para Davi com um clique.
+    // Envia para Davi pelo "+ Enviar", que abre a lista de quem ainda não tem.
+    expect(within(painel).getByText('Ninguém ainda.')).toBeDefined();
+    fireEvent.click(within(painel).getByRole('button', { name: 'Enviar pista Fita 33' }));
     fireEvent.click(within(painel).getByRole('button', { name: 'Enviar pista Fita 33 para Davi' }));
     await waitFor(() => {
       expect(socket().comandos).toContainEqual({

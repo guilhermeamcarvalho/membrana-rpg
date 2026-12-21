@@ -105,3 +105,12 @@
   transform-origin: center;
   user-select: none;
 }
+
+/* Miniatura do cartão da pista (barra estreita, celular): baixa, e a própria imagem amplia. */
+.pista-anexo.miniatura img {
+  max-height: 72px;
+}
+
+.pista-anexo.miniatura .pista-anexo-selo {
+  padding: 2px 4px;
+}

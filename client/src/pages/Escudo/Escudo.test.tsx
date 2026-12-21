@@ -340,6 +340,103 @@ describe('Escudo do mestre', () => {
     expect(within(dialog).getByText(/Sem mapa aberto/)).toBeDefined();
   });
 
+  it('cartão da pista compacto: título no topo, um toggle de visibilidade, só quem tem e "+ Enviar"', async () => {
+    const pista = {
+      id: 'pst_1',
+      titulo: 'Recibo do hotel Estrela do Norte',
+      texto: '',
+      imagem: 'pista:carta',
+      notaMestre: '',
+      x: 100,
+      y: 100,
+      visivel: false,
+      descoberta: false,
+    };
+    const carga = {
+      ...dadosIniciais(),
+      personagens: [
+        { id: 'chr_1', donoId: 'usr_1', nome: 'Davi', perfil: 'investigador' },
+        { id: 'chr_2', donoId: 'usr_2', nome: 'Lia', perfil: 'executor' },
+      ],
+      pistas: [pista],
+      inventario: [
+        {
+          pistaId: 'pst_1',
+          personagemId: 'chr_1',
+          apresentada: false,
+          em: '2026-01-01T00:00:00.000Z',
+          titulo: pista.titulo,
+          texto: '',
+          imagem: 'pista:carta',
+        },
+      ],
+    };
+    pedirMock.mockResolvedValue(carga);
+    abrirEscudo();
+    const titulo = await screen.findByText('Recibo do hotel Estrela do Norte');
+    expect(titulo.className).toContain('pista-cartao-titulo');
+    const cartao = titulo.closest('.pista-cartao');
+    if (!(cartao instanceof HTMLElement)) throw new Error('sem cartão');
+
+    // Um só controle de visibilidade, sem a caixa repetida.
+    expect(within(cartao).queryByRole('checkbox')).toBeNull();
+    const toggle = within(cartao).getByRole('button', {
+      name: 'Oculta no mapa para os jogadores: Recibo do hotel Estrela do Norte',
+    });
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    pedirMock.mockResolvedValueOnce({ ...carga, pistas: [{ ...pista, visivel: true }] });
+    fireEvent.click(toggle);
+    await waitFor(() => {
+      expect(pedirMock).toHaveBeenCalledWith(
+        '/api/campanhas/cmp_1/escudo/comandos',
+        expect.objectContaining({
+          body: JSON.stringify({ type: 'clue.update', pistaId: 'pst_1', visivel: true }),
+        }),
+      );
+    });
+
+    // A miniatura é a própria imagem clicável.
+    const imagem = within(cartao).getByRole('button', {
+      name: 'Ampliar imagem da pista Recibo do hotel Estrela do Norte',
+    });
+    expect(imagem.className).toContain('miniatura');
+
+    // Só quem tem aparece; "+ Enviar" abre a lista de quem ainda não tem.
+    expect(await within(cartao).findByText('Davi · guardada')).toBeDefined();
+    expect(within(cartao).queryByText('Lia')).toBeNull();
+    const maisEnviar = within(cartao).getByRole('button', {
+      name: 'Enviar pista Recibo do hotel Estrela do Norte',
+    });
+    fireEvent.click(maisEnviar);
+    expect(maisEnviar.getAttribute('aria-expanded')).toBe('true');
+    expect(
+      within(cartao).queryByRole('button', {
+        name: 'Enviar pista Recibo do hotel Estrela do Norte para Davi',
+      }),
+    ).toBeNull();
+    pedirMock.mockResolvedValueOnce(carga);
+    fireEvent.click(
+      within(cartao).getByRole('button', {
+        name: 'Enviar pista Recibo do hotel Estrela do Norte para Lia',
+      }),
+    );
+    await waitFor(() => {
+      expect(pedirMock).toHaveBeenCalledWith(
+        '/api/campanhas/cmp_1/escudo/comandos',
+        expect.objectContaining({
+          body: JSON.stringify({ type: 'clue.send', pistaId: 'pst_1', personagemId: 'chr_2' }),
+        }),
+      );
+    });
+
+    // Editar e remover viram ícones com dica, no rodapé.
+    const editar = within(cartao).getByRole('button', {
+      name: 'Editar pista Recibo do hotel Estrela do Norte',
+    });
+    expect(editar.getAttribute('title')).toBe('Editar');
+    expect(editar.closest('.pista-cartao-rodape')).not.toBeNull();
+  });
+
   it('sincroniza em tempo real quando chegam eventos da mesa pelo socket', async () => {
     abrirEscudo();
     await screen.findByRole('button', { name: /Pistas \(0\)/i });
