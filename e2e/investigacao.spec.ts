@@ -147,7 +147,7 @@ test('jornada de investigação e tranca: mestre e jogador, sem sorte e sem vaza
     await expect(page.getByText('Ao vivo')).toBeVisible();
     await expect(page.locator('.mesa-palco canvas').first()).toBeVisible();
     await clicarNoPoi(page);
-    const cartao = page.getByRole('dialog', { name: `Ponto 1: ${PONTO}` });
+    const cartao = page.getByRole('dialog', { name: `Ponto de interesse: ${PONTO}` });
     await expect(cartao).toBeVisible();
     const pericia = (nome: string) => cartao.getByRole('radio', { name: new RegExp(`^${nome}`) });
 
