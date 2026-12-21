@@ -18,6 +18,8 @@ import {
   type EventoDaMesa,
   type FichaOp2,
   type IdDeAmbientePronto,
+  type ItemDaFicha,
+  type ItemNoChao,
   type MapaNaMesa,
   type PassagemNaMesa,
   type OrigemDoTeste,
@@ -36,12 +38,14 @@ import {
   type TokenNaMesa,
 } from '@membrana/shared';
 import type { Banco } from '../db/index.ts';
+import { novoId } from '../db/ids.ts';
 import {
   campaigns,
   characters,
   clueHolders,
   clues,
   mapDoors,
+  mapDroppedItems,
   mapPortals,
   maps,
   memberships,
@@ -80,6 +84,7 @@ export interface ConteudoDoMapa {
   pois: PoiNaMesa[];
   passagens: PassagemNaMesa[];
   portas: PortaNaMesa[];
+  itensNoChao: ItemNoChao[];
   pistas: PistaNaMesa[];
 }
 
@@ -175,6 +180,20 @@ export function lerMapa(db: Banco, campanhaId: string, mapaId: string): Conteudo
     .orderBy(sql`"map_doors"."rowid"`)
     .all()
     .map(portaDaLinha);
+  const itensNoChaoDoMapa: ItemNoChao[] = db
+    .select()
+    .from(mapDroppedItems)
+    .where(eq(mapDroppedItems.mapId, mapaId))
+    .orderBy(sql`"map_dropped_items"."rowid"`)
+    .all()
+    .map((l) => ({
+      id: l.id,
+      x: l.x,
+      y: l.y,
+      item: l.item,
+      largadoPorNome: l.largadoPorNome,
+      em: l.em,
+    }));
   const pistasDoMapa = db
     .select({
       id: clues.id,
@@ -218,6 +237,7 @@ export function lerMapa(db: Banco, campanhaId: string, mapaId: string): Conteudo
     pois: comProgressoDosPois(db, campanhaId, poisDoMapa),
     passagens: passagensDoMapa,
     portas: portasDoMapa,
+    itensNoChao: itensNoChaoDoMapa,
     pistas: pistasDoMapa,
   };
 }
@@ -370,6 +390,7 @@ function semOMapa(salvo: Partial<EstadoDaMesa>): Partial<RestoDaMesa> {
   delete resto.pois;
   delete resto.passagens;
   delete resto.portas;
+  delete resto.itensNoChao;
   delete resto.pistas;
   delete resto.comAlguem;
   // Um molde de forma que saiu do app (a linha, que o livro não traz) não volta para o mapa.
@@ -453,6 +474,7 @@ export function lerEstadoSalvo(db: Banco, campanhaId: string): EstadoSalvo | nul
       pois: conteudo?.pois ?? [],
       passagens: conteudo?.passagens ?? [],
       portas: conteudo?.portas ?? [],
+      itensNoChao: conteudo?.itensNoChao ?? [],
       pistas: conteudo?.pistas ?? [],
       comAlguem: lerPosseDasPistas(db, campanhaId),
     },
@@ -626,6 +648,37 @@ function escreverMapa(tx: Transacao, estado: EstadoDaMesa) {
       .values({ id: d.id, ...linha })
       .onConflictDoUpdate({ target: mapDoors.id, set: linha })
       .run();
+  }
+
+  const itensAtuais = estado.itensNoChao ?? [];
+  if (itensAtuais.length === 0) {
+    tx.delete(mapDroppedItems).where(eq(mapDroppedItems.mapId, mapa.id)).run();
+  } else {
+    tx.delete(mapDroppedItems)
+      .where(
+        and(
+          eq(mapDroppedItems.mapId, mapa.id),
+          notInArray(
+            mapDroppedItems.id,
+            itensAtuais.map((i) => i.id),
+          ),
+        ),
+      )
+      .run();
+    for (const i of itensAtuais) {
+      const linha = {
+        mapId: mapa.id,
+        x: i.x,
+        y: i.y,
+        item: i.item,
+        largadoPorNome: i.largadoPorNome,
+        em: i.em,
+      };
+      tx.insert(mapDroppedItems)
+        .values({ id: i.id, ...linha })
+        .onConflictDoUpdate({ target: mapDroppedItems.id, set: linha })
+        .run();
+    }
   }
 
   // Atualiza `clues` sem apagar as que continuam existindo: assim `ON DELETE CASCADE` só roda
@@ -1107,6 +1160,156 @@ export function mudarFichaDoPersonagem(
     .set({ ficha: fichaNova, atualizadoEm: new Date() })
     .where(eq(characters.id, personagemId))
     .run();
+}
+
+export type ResultadoTransferenciaItem =
+  | { ok: true; item: ItemDaFicha; origem: FichaOp2; destino: FichaOp2 }
+  | { ok: false; motivo: string };
+
+/**
+ * Move um item da ficha de origem para a ficha de destino numa única transação (issue 242).
+ * Preserva cargas, ações, descrição e demais dados; entra desequipado e desligado na mochila
+ * do destinatário, e gera novo id apenas se houver colisão.
+ */
+export function transferirItemEntrePersonagens(
+  db: Banco,
+  origemId: string,
+  destinoId: string,
+  itemId: string,
+): ResultadoTransferenciaItem {
+  return db.transaction((tx) => {
+    const linhaOrigem = tx
+      .select({ ficha: characters.ficha })
+      .from(characters)
+      .where(eq(characters.id, origemId))
+      .get();
+    const linhaDestino = tx
+      .select({ ficha: characters.ficha })
+      .from(characters)
+      .where(eq(characters.id, destinoId))
+      .get();
+    if (!linhaOrigem || !linhaDestino) {
+      return { ok: false, motivo: 'Esse personagem não está neste caso.' };
+    }
+
+    const origem = migrarFicha(linhaOrigem.ficha);
+    const destino = migrarFicha(linhaDestino.ficha);
+    const item = origem.itens.find((i) => i.id === itemId);
+    if (!item) {
+      return { ok: false, motivo: 'Esse item não está na ficha.' };
+    }
+    if (destino.itens.length >= 100) {
+      return {
+        ok: false,
+        motivo: `O inventário de ${destino.nome} já atingiu o limite de 100 itens.`,
+      };
+    }
+
+    const colidiu = destino.itens.some((i) => i.id === item.id);
+    const itemTransferido: ItemDaFicha = {
+      ...item,
+      ...(colidiu ? { id: novoId('itm') } : {}),
+    };
+    delete itemTransferido.equipado;
+    delete itemTransferido.ligado;
+
+    const origemNova = esquemaFichaOp2.parse({
+      ...origem,
+      itens: origem.itens.filter((i) => i.id !== itemId),
+    });
+    const destinoNova = esquemaFichaOp2.parse({
+      ...destino,
+      itens: [...destino.itens, itemTransferido],
+    });
+    const agora = new Date();
+    tx.update(characters)
+      .set({ ficha: origemNova, atualizadoEm: agora })
+      .where(eq(characters.id, origemId))
+      .run();
+    tx.update(characters)
+      .set({ ficha: destinoNova, atualizadoEm: agora })
+      .where(eq(characters.id, destinoId))
+      .run();
+
+    return { ok: true, item: itemTransferido, origem: origemNova, destino: destinoNova };
+  });
+}
+
+export type ResultadoOperacaoItem =
+  { ok: true; item: ItemDaFicha; ficha: FichaOp2 } | { ok: false; motivo: string };
+
+/** Remove um item da ficha para largá-lo no chão do mapa (issue 242). */
+export function largarItemDaFicha(
+  db: Banco,
+  personagemId: string,
+  itemId: string,
+): ResultadoOperacaoItem {
+  return db.transaction((tx) => {
+    const linha = tx
+      .select({ ficha: characters.ficha })
+      .from(characters)
+      .where(eq(characters.id, personagemId))
+      .get();
+    if (!linha) return { ok: false, motivo: 'Esse personagem não está neste caso.' };
+    const ficha = migrarFicha(linha.ficha);
+    const item = ficha.itens.find((i) => i.id === itemId);
+    if (!item) return { ok: false, motivo: 'Esse item não está na ficha.' };
+
+    const itemLargado: ItemDaFicha = { ...item };
+    delete itemLargado.equipado;
+    delete itemLargado.ligado;
+
+    const fichaNova = esquemaFichaOp2.parse({
+      ...ficha,
+      itens: ficha.itens.filter((i) => i.id !== itemId),
+    });
+    tx.update(characters)
+      .set({ ficha: fichaNova, atualizadoEm: new Date() })
+      .where(eq(characters.id, personagemId))
+      .run();
+    return { ok: true, item: itemLargado, ficha: fichaNova };
+  });
+}
+
+/** Adiciona um item largado no chão à ficha do personagem (issue 242). */
+export function pegarItemParaFicha(
+  db: Banco,
+  personagemId: string,
+  item: ItemDaFicha,
+): ResultadoOperacaoItem {
+  return db.transaction((tx) => {
+    const linha = tx
+      .select({ ficha: characters.ficha })
+      .from(characters)
+      .where(eq(characters.id, personagemId))
+      .get();
+    if (!linha) return { ok: false, motivo: 'Esse personagem não está neste caso.' };
+    const ficha = migrarFicha(linha.ficha);
+    if (ficha.itens.length >= 100) {
+      return {
+        ok: false,
+        motivo: `O inventário de ${ficha.nome} já atingiu o limite de 100 itens.`,
+      };
+    }
+
+    const colidiu = ficha.itens.some((i) => i.id === item.id);
+    const itemRecebido: ItemDaFicha = {
+      ...item,
+      ...(colidiu ? { id: novoId('itm') } : {}),
+    };
+    delete itemRecebido.equipado;
+    delete itemRecebido.ligado;
+
+    const fichaNova = esquemaFichaOp2.parse({
+      ...ficha,
+      itens: [...ficha.itens, itemRecebido],
+    });
+    tx.update(characters)
+      .set({ ficha: fichaNova, atualizadoEm: new Date() })
+      .where(eq(characters.id, personagemId))
+      .run();
+    return { ok: true, item: itemRecebido, ficha: fichaNova };
+  });
 }
 
 /** Marca uma habilidade de 1×/cena (ex.: Faro ao Examinar) como usada na ficha do personagem. */

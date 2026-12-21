@@ -18,12 +18,17 @@ import {
   alvosNaArea,
   armaDoAlcanceDoItem,
   beneficioDoItem,
+  DESARMADO,
   devolverCarga,
   ErroDeRegra,
+  espacosDeItens,
+  espacosOcupados,
+  estadoDaCarga,
   gastarCarga,
   itemEquipado,
   itemVestido,
   luzAcesaDosItens,
+  MAX_ITENS_NO_CHAO,
   MAX_VESTIDOS,
   MOLDES_NO_MAPA,
   vestidosEquipados,
@@ -33,13 +38,16 @@ import {
   recarregar,
   recarregarItensDaCena,
   rolarExpressao,
+  sobBreu,
   temCargaPara,
   testarPericia,
+  textoDaCarga,
   USOS_DE_ITENS_GUARDADOS,
   type AcaoDoItem,
   type EventoDaMesaSemSeq,
   type FichaOp2,
   type ItemDaFicha,
+  type ItemNoChao,
   type MaldicaoPendenteDoUso,
   type ModoDeAutomacao,
   type MoldeDeArea,
@@ -863,5 +871,221 @@ export const tratadoresDeItens: Tratadores = {
       maldicao: { ...maldicao, estado: 'aplicada', totalTeste: teste.resultado.total },
     };
     return [...eventos, ...eventosPd, guardarUso(ctx, atualizado)];
+  },
+
+  'item.share'(ctx, cmd) {
+    const personagemId = resolverPersonagemId(ctx, cmd.personagemId);
+    const { ficha, item } = lerItem(ctx, personagemId, cmd.itemId);
+    return [
+      {
+        type: 'item.shared',
+        autorId: ctx.quem.id,
+        em: new Date().toISOString(),
+        personagemId,
+        personagemNome: ficha.nome,
+        item,
+      },
+    ];
+  },
+
+  'item.transfer'(ctx, cmd) {
+    const origemId = resolverPersonagemId(ctx, cmd.personagemId);
+    const destinoId = cmd.destinoPersonagemId;
+    if (destinoId === origemId) {
+      throw new Recusa('Escolha outro personagem para passar o item.');
+    }
+    if (!ctx.personagem(destinoId)) {
+      throw new Recusa('Esse personagem não está neste caso.');
+    }
+    lerItem(ctx, origemId, cmd.itemId);
+    fichaDe(ctx, destinoId);
+
+    const combateAtivo = ctx.estado.combate?.ativo ? ctx.estado.combate : null;
+    if (combateAtivo && !mestre(ctx) && ctx.estado.mapa && ctx.estado.mapa.grade.celula > 0) {
+      const tokenOrigem = ctx.estado.tokens.find((t) => t.personagemId === origemId);
+      const tokenDestino = ctx.estado.tokens.find((t) => t.personagemId === destinoId);
+      if (!tokenDestino && tokenOrigem) {
+        throw new Recusa(
+          'Em combate, o aliado precisa estar na cena ao seu lado (ou peça ao mestre).',
+        );
+      }
+      if (tokenOrigem && tokenDestino) {
+        const distancia =
+          Math.hypot(tokenDestino.x - tokenOrigem.x, tokenDestino.y - tokenOrigem.y) /
+          ctx.estado.mapa.grade.celula;
+        if (!alcanceDoAtaque(DESARMADO, distancia).dentro) {
+          throw new Recusa(
+            'Em combate, aproxime-se do aliado para passar o item (ou peça ao mestre).',
+          );
+        }
+      }
+    }
+
+    if (!ctx.transferirItem) {
+      throw new Recusa('Não foi possível transferir o item agora.');
+    }
+    const resultado = ctx.transferirItem(origemId, destinoId, cmd.itemId);
+    if (!resultado.ok) {
+      throw new Recusa(resultado.motivo);
+    }
+
+    const ocupados = espacosOcupados(resultado.destino.itens);
+    const maximo = espacosDeItens(resultado.destino.atributos);
+    const sobrecargaDestino = textoDaCarga(estadoDaCarga(resultado.destino)) ?? undefined;
+
+    const eventos: EventoDaMesaSemSeq[] = [
+      fichaMudou(ctx, origemId),
+      fichaMudou(ctx, destinoId),
+      ...sincronizarLuzDoToken(ctx, origemId),
+      ...sincronizarLuzDoToken(ctx, destinoId),
+    ];
+
+    if (combateAtivo) {
+      const combate = {
+        ...combateAtivo,
+        participantes: combateAtivo.participantes.map((p) =>
+          p.personagemId === origemId || p.personagemId === destinoId ? comVidaDaFicha(ctx, p) : p,
+        ),
+      };
+      ctx.estado.combate = combate;
+      eventos.push({ type: 'combat.updated', combate });
+    }
+
+    eventos.push({
+      type: 'item.transferred',
+      autorId: ctx.quem.id,
+      em: new Date().toISOString(),
+      origemPersonagemId: origemId,
+      origemNome: resultado.origem.nome,
+      destinoPersonagemId: destinoId,
+      destinoNome: resultado.destino.nome,
+      itemId: resultado.item.id,
+      itemNome: resultado.item.nome,
+      ...(sobrecargaDestino && { sobrecargaDestino }),
+      espacosDestino: { ocupados, maximo },
+    });
+
+    return eventos;
+  },
+
+  'item.drop'(ctx, cmd) {
+    const mapa = exigirMapa(ctx);
+    const personagemId = resolverPersonagemId(ctx, cmd.personagemId);
+    lerItem(ctx, personagemId, cmd.itemId);
+    const atuais = ctx.estado.itensNoChao ?? [];
+    if (atuais.length >= MAX_ITENS_NO_CHAO) {
+      throw new Recusa(`O mapa já tem ${String(MAX_ITENS_NO_CHAO)} itens largados no chão.`);
+    }
+    if (!ctx.largarItem) throw new Recusa('Não foi possível largar o item agora.');
+
+    let x: number;
+    let y: number;
+    if (cmd.x !== undefined && cmd.y !== undefined) {
+      x = Math.min(mapa.largura, Math.max(0, cmd.x));
+      y = Math.min(mapa.altura, Math.max(0, cmd.y));
+    } else {
+      const token = ctx.estado.tokens.find((t) => t.personagemId === personagemId);
+      if (token) {
+        const desloc =
+          mapa.grade.celula > 0 ? Math.min(36, Math.round(mapa.grade.celula * 0.4)) : 28;
+        x = Math.min(mapa.largura, Math.max(0, token.x + desloc));
+        y = Math.min(mapa.altura, Math.max(0, token.y + Math.round(desloc * 0.75)));
+      } else {
+        x = Math.round(mapa.largura / 2);
+        y = Math.round(mapa.altura / 2);
+      }
+    }
+
+    const res = ctx.largarItem(personagemId, cmd.itemId);
+    if (!res.ok) throw new Recusa(res.motivo);
+
+    const itemNoChao: ItemNoChao = {
+      id: novoId('drp'),
+      x,
+      y,
+      item: res.item,
+      largadoPorNome: res.ficha.nome,
+      em: new Date().toISOString(),
+    };
+    ctx.estado.itensNoChao = [...atuais, itemNoChao];
+
+    const eventos: EventoDaMesaSemSeq[] = [
+      fichaMudou(ctx, personagemId),
+      ...sincronizarLuzDoToken(ctx, personagemId),
+    ];
+    if (ctx.estado.combate?.ativo) {
+      const combate = {
+        ...ctx.estado.combate,
+        participantes: ctx.estado.combate.participantes.map((p) =>
+          p.personagemId === personagemId ? comVidaDaFicha(ctx, p) : p,
+        ),
+      };
+      ctx.estado.combate = combate;
+      eventos.push({ type: 'combat.updated', combate });
+    }
+    eventos.push(
+      { type: 'item.groundChanged', itemChaoId: itemNoChao.id, itemNoChao },
+      {
+        type: 'item.dropped',
+        autorId: ctx.quem.id,
+        em: itemNoChao.em,
+        personagemId,
+        personagemNome: res.ficha.nome,
+        itemChaoId: itemNoChao.id,
+        itemNome: itemNoChao.item.nome,
+      },
+    );
+    return eventos;
+  },
+
+  'item.pickup'(ctx, cmd) {
+    exigirMapa(ctx);
+    const personagemId = resolverPersonagemId(ctx, cmd.personagemId);
+    const atuais = ctx.estado.itensNoChao ?? [];
+    const itemNoChao = atuais.find((i) => i.id === cmd.itemChaoId);
+    if (!itemNoChao) throw new Recusa('Esse item não está mais no chão.');
+    if (!mestre(ctx) && sobBreu(ctx.estado.breu, itemNoChao)) {
+      throw new Recusa('Você não enxerga esse item no breu.');
+    }
+    if (!ctx.pegarItem) throw new Recusa('Não foi possível pegar o item agora.');
+
+    const res = ctx.pegarItem(personagemId, itemNoChao.item);
+    if (!res.ok) throw new Recusa(res.motivo);
+
+    ctx.estado.itensNoChao = atuais.filter((i) => i.id !== itemNoChao.id);
+    const ocupados = espacosOcupados(res.ficha.itens);
+    const maximo = espacosDeItens(res.ficha.atributos);
+    const sobrecarga = textoDaCarga(estadoDaCarga(res.ficha)) ?? undefined;
+
+    const eventos: EventoDaMesaSemSeq[] = [
+      fichaMudou(ctx, personagemId),
+      ...sincronizarLuzDoToken(ctx, personagemId),
+    ];
+    if (ctx.estado.combate?.ativo) {
+      const combate = {
+        ...ctx.estado.combate,
+        participantes: ctx.estado.combate.participantes.map((p) =>
+          p.personagemId === personagemId ? comVidaDaFicha(ctx, p) : p,
+        ),
+      };
+      ctx.estado.combate = combate;
+      eventos.push({ type: 'combat.updated', combate });
+    }
+    eventos.push(
+      { type: 'item.groundChanged', itemChaoId: itemNoChao.id, itemNoChao: null },
+      {
+        type: 'item.pickedUp',
+        autorId: ctx.quem.id,
+        em: new Date().toISOString(),
+        personagemId,
+        personagemNome: res.ficha.nome,
+        itemChaoId: itemNoChao.id,
+        itemId: res.item.id,
+        itemNome: res.item.nome,
+        ...(sobrecarga && { sobrecarga }),
+        espacos: { ocupados, maximo },
+      },
+    );
+    return eventos;
   },
 };

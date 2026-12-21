@@ -33,6 +33,7 @@ import {
   type Formato,
   type GradeDoMapa,
   type IdDeAmbientePronto,
+  type ItemDaFicha,
   type InformacaoDoPoi,
   type NotasDoEscudo,
   type PericiaDoPoi,
@@ -553,6 +554,25 @@ export const mapDoors = sqliteTable(
     index('map_doors_map').on(t.mapId),
     check('map_doors_acesso', sql`${t.acesso} in ('mestre', 'livre')`),
   ],
+);
+
+/** Itens da ficha largados no chão do mapa (issue 242). Persistem com a cena. */
+export const mapDroppedItems = sqliteTable(
+  'map_dropped_items',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => novoId('drp')),
+    mapId: text('map_id')
+      .notNull()
+      .references(() => maps.id, { onDelete: 'cascade' }),
+    x: real('x').notNull(),
+    y: real('y').notNull(),
+    item: text('item', { mode: 'json' }).$type<ItemDaFicha>().notNull(),
+    largadoPorNome: text('largado_por_nome'),
+    em: text('em').notNull(),
+  },
+  (t) => [index('map_dropped_items_map').on(t.mapId)],
 );
 
 /** Descobertas salvas por campanha (#86): o que o grupo já revelou de cada ponto de interesse. */

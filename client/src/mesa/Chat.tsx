@@ -17,6 +17,7 @@ import { iniciais } from '../casos/formatos.ts';
 import { primeiroNome, TOM_DO_PERFIL } from '../personagens/formatos.ts';
 import { Avatar, Button, cx, Icon, Input, Select } from '../ui/index.ts';
 import { CampoBusca } from './CampoBusca.tsx';
+import { CartaoItemCompartilhado } from './CartaoItemCompartilhado.tsx';
 
 /** Distância máxima do rodapé (em px) em que a lista ainda acompanha novas mensagens sozinha. */
 export const FOLGA_DO_FIM_PX = 48;
@@ -79,11 +80,13 @@ export function interpretarEntradaDoChat(
   };
 }
 
-/** O chat é só conversa: testes e rolagens ficam no Registro. */
-export type ItemDoChat = Extract<EventoDaMesa, { type: 'chat.message' }>;
+/** O chat traz conversa e itens compartilhados; testes e rolagens ficam no Registro. */
+export type ItemDoChat = Extract<EventoDaMesa, { type: 'chat.message' | 'item.shared' }>;
 
 export function filtrarEventosDoChat(eventos: readonly EventoDaMesa[]): ItemDoChat[] {
-  return eventos.filter((e): e is ItemDoChat => e.type === 'chat.message');
+  return eventos.filter(
+    (e): e is ItemDoChat => e.type === 'chat.message' || e.type === 'item.shared',
+  );
 }
 
 function horarioCurto(iso: string): string {
@@ -141,10 +144,19 @@ export function Chat({
 
   const termo = busca.trim().toLowerCase();
   const filtrados = itens.filter((item) => {
-    if (filtro === 'falas' && item.para !== null) return false;
-    if (filtro === 'sussurros' && item.para === null) return false;
+    if (item.type === 'chat.message') {
+      if (filtro === 'falas' && item.para !== null) return false;
+      if (filtro === 'sussurros' && item.para === null) return false;
+    } else if (filtro === 'sussurros') {
+      return false;
+    }
     if (!termo) return true;
     const autorNome = autorDe(item.autorId).nome.toLowerCase();
+    if (item.type === 'item.shared') {
+      const alvo =
+        `${item.personagemNome} ${item.item.nome} ${item.item.categoria ?? ''} ${item.item.descricao}`.toLowerCase();
+      return autorNome.includes(termo) || alvo.includes(termo);
+    }
     return item.texto.toLowerCase().includes(termo) || autorNome.includes(termo);
   });
 
@@ -294,6 +306,19 @@ export function Chat({
           <p className="small muted chat-vazio">Nenhuma mensagem encontrada com esse filtro.</p>
         ) : (
           visiveis.map((item) => {
+            if (item.type === 'item.shared') {
+              const autor = autorDe(item.autorId);
+              return (
+                <div key={item.seq} className="msg">
+                  <Avatar initials={autor.iniciais} name={autor.nome} tone={autor.tom} size="sm" />
+                  <div className="msg-corpo">
+                    <b>{autor.nome}</b>{' '}
+                    <span className="small muted">mostrou um item · {horarioCurto(item.em)}</span>
+                    <CartaoItemCompartilhado item={item.item} />
+                  </div>
+                </div>
+              );
+            }
             if (item.narracao) {
               return (
                 <div key={item.seq} className="narr">

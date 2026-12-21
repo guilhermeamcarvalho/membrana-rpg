@@ -32,6 +32,10 @@ const TIPOS_REGISTRADOS: ReadonlySet<TipoDeEvento> = new Set([
   'combat.conditionsChanged',
   'combat.attackResolved',
   'item.used',
+  'item.shared',
+  'item.transferred',
+  'item.dropped',
+  'item.pickedUp',
   'ritual.performed',
   'ritual.mishap',
   'ritual.ended',
@@ -350,6 +354,16 @@ export function aplicarEvento(mesa: MesaNoCliente, evento: EventoDaMesa): MesaNo
         seq,
         eventos,
         visao: { ...visao, portas: trocar(visao.portas ?? [], evento.portaId, evento.porta) },
+      };
+    case 'item.groundChanged':
+      return {
+        ...mesa,
+        seq,
+        eventos,
+        visao: {
+          ...visao,
+          itensNoChao: trocar(visao.itensNoChao ?? [], evento.itemChaoId, evento.itemNoChao),
+        },
       };
     case 'poi.infoRevealed':
       return {

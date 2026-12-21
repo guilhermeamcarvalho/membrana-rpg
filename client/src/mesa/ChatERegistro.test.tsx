@@ -630,4 +630,174 @@ describe('Chat com muitas mensagens', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Rolar dado' }));
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Mensagem' }).value).toBe('/r ');
   });
+
+  it('mostra cartão estruturado de item compartilhado no Chat e no Registro, com filtros e busca', () => {
+    const eventos: EventoDaMesa[] = [
+      {
+        type: 'item.shared',
+        autorId: 'usr_bia',
+        em: '2026-12-18T17:15:00.000Z',
+        personagemId: 'chr_davi',
+        personagemNome: 'Davi Rocha',
+        item: {
+          id: 'lanterna',
+          nome: 'Lanterna tática',
+          categoria: 'Exploração',
+          descricao: 'Ilumina 6 quadrados.',
+          espacos: 1,
+          cargas: { atual: 2, maxima: 2, recarga: 'cena' },
+          passivo: { luzQuadrados: 6 },
+          acoes: [{ tipo: 'alternar', nome: 'Acender / Apagar' }],
+        },
+        seq: 10,
+      },
+      {
+        type: 'chat.message',
+        id: 'msg_sussurro',
+        autorId: 'usr_caio',
+        texto: 'Segredo entre nós.',
+        para: 'usr_bia',
+        narracao: false,
+        em: '2026-12-18T17:16:00.000Z',
+        seq: 11,
+      },
+      {
+        type: 'chat.message',
+        id: 'msg_fala1',
+        autorId: 'usr_bia',
+        texto: 'Achei isto no armário.',
+        para: null,
+        narracao: false,
+        em: '2026-12-18T17:17:00.000Z',
+        seq: 12,
+      },
+      {
+        type: 'chat.message',
+        id: 'msg_fala2',
+        autorId: 'usr_caio',
+        texto: 'Boa!',
+        para: null,
+        narracao: false,
+        em: '2026-12-18T17:18:00.000Z',
+        seq: 13,
+      },
+      {
+        type: 'chat.message',
+        id: 'msg_fala3',
+        autorId: 'usr_ana',
+        texto: 'Continuem.',
+        para: null,
+        narracao: false,
+        em: '2026-12-18T17:19:00.000Z',
+        seq: 14,
+      },
+    ];
+
+    render(
+      <Chat
+        eventos={eventos}
+        meuId="usr_bia"
+        papel="jogador"
+        membros={MEMBROS}
+        personagens={PERSONAGENS}
+        meuPersonagemNome="Davi Rocha"
+        enviar={() => Promise.resolve({ ok: true })}
+      />,
+    );
+
+    const cartao = screen.getByRole('group', { name: 'Item: Lanterna tática' });
+    expect(within(cartao).getByText('Exploração')).toBeDefined();
+    expect(within(cartao).getByText('1 esp.')).toBeDefined();
+    expect(within(cartao).getByText('2/2 cargas')).toBeDefined();
+    expect(within(cartao).getByText('Ilumina 6 quadrados.')).toBeDefined();
+    expect(within(cartao).getByText(/Acender \/ Apagar/)).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sussurros' }));
+    expect(screen.queryByRole('group', { name: 'Item: Lanterna tática' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Falas' }));
+    expect(screen.getByRole('group', { name: 'Item: Lanterna tática' })).toBeDefined();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar no chat' }), {
+      target: { value: 'exploração' },
+    });
+    expect(screen.getByRole('group', { name: 'Item: Lanterna tática' })).toBeDefined();
+
+    cleanup();
+    render(
+      <Registro eventos={eventos} papel="jogador" membros={MEMBROS} personagens={PERSONAGENS} />,
+    );
+    expect(screen.getByRole('group', { name: 'Item: Lanterna tática' })).toBeDefined();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar no registro' }), {
+      target: { value: 'lanterna' },
+    });
+    expect(screen.getByRole('group', { name: 'Item: Lanterna tática' })).toBeDefined();
+  });
+
+  it('mostra transferência de item e aviso de sobrecarga no Registro, com busca', () => {
+    const eventos: EventoDaMesa[] = [
+      {
+        type: 'item.transferred',
+        autorId: 'usr_bia',
+        em: '2026-12-21T11:30:00.000Z',
+        origemPersonagemId: 'chr_davi',
+        origemNome: 'Davi',
+        destinoPersonagemId: 'chr_iara',
+        destinoNome: 'Iara',
+        itemId: 'lanterna',
+        itemNome: 'Lanterna',
+        sobrecargaDestino: 'Sobrecarregado: −1 passo em perícias físicas.',
+        espacosDestino: { ocupados: 10, maximo: 8 },
+        seq: 20,
+      },
+    ];
+    render(
+      <Registro eventos={eventos} papel="jogador" membros={MEMBROS} personagens={PERSONAGENS} />,
+    );
+    expect(screen.getByText(/passou/i)).toBeDefined();
+    expect(
+      screen.getByText('Iara: Sobrecarregado: −1 passo em perícias físicas. (10/8 esp.)'),
+    ).toBeDefined();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar no registro' }), {
+      target: { value: 'lanterna' },
+    });
+    expect(screen.getByText(/passou/i)).toBeDefined();
+  });
+
+  it('mostra item largado e item recolhido no Registro, com sobrecarga e busca', () => {
+    const eventos: EventoDaMesa[] = [
+      {
+        type: 'item.dropped',
+        autorId: 'usr_bia',
+        em: '2026-12-21T12:00:00.000Z',
+        personagemId: 'chr_davi',
+        personagemNome: 'Davi',
+        itemChaoId: 'drp_1',
+        itemNome: 'Lanterna',
+        seq: 30,
+      },
+      {
+        type: 'item.pickedUp',
+        autorId: 'usr_caio',
+        em: '2026-12-21T12:01:00.000Z',
+        personagemId: 'chr_iara',
+        personagemNome: 'Iara',
+        itemChaoId: 'drp_1',
+        itemId: 'lanterna',
+        itemNome: 'Lanterna',
+        sobrecarga: 'Sobrecarregado: −1 passo.',
+        espacos: { ocupados: 9, maximo: 8 },
+        seq: 31,
+      },
+    ];
+    render(
+      <Registro eventos={eventos} papel="jogador" membros={MEMBROS} personagens={PERSONAGENS} />,
+    );
+    expect(screen.getByText(/largou/i)).toBeDefined();
+    expect(screen.getByText(/pegou/i)).toBeDefined();
+    expect(screen.getByText('Iara: Sobrecarregado: −1 passo. (9/8 esp.)')).toBeDefined();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar no registro' }), {
+      target: { value: 'pegou' },
+    });
+    expect(screen.getByText(/pegou/i)).toBeDefined();
+    expect(screen.queryByText(/largou/i)).toBeNull();
+  });
 });
