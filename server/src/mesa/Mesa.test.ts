@@ -1191,6 +1191,56 @@ describe('salas e pontos de interesse (#82, #83)', () => {
       });
     });
 
+    it('o NPC investigável do Escudo já entra no mapa com o ponto, numa cópia do quadro', () => {
+      const m = montar();
+      const investigacao = {
+        descricao: 'Um senhor de macacão.',
+        contextoMestre: 'Ele roubou a chave.',
+        pericias: [{ periciaId: 'enganacao', oculta: true }],
+        informacoes: [
+          { id: 'inf_e', periciaId: 'enganacao', nivel: 6, texto: 'Ele mente.', descoberta: true },
+        ],
+      };
+      const criado = eventos(
+        m.mesa.aplicar(m.ana, {
+          type: 'token.create',
+          nome: 'Zelador',
+          x: 300,
+          y: 200,
+          investigacao,
+        }),
+      );
+      const token = m.mesa.estado.tokens[0];
+      expect(m.mesa.estado.pois).toMatchObject([
+        {
+          nome: 'Zelador',
+          tokenId: token?.id,
+          x: 300,
+          y: 200,
+          descricao: 'Um senhor de macacão.',
+          contextoMestre: 'Ele roubou a chave.',
+          pericias: [{ periciaId: 'enganacao', oculta: true }],
+          // A cópia começa sem nada descoberto.
+          informacoes: [{ id: 'inf_e', texto: 'Ele mente.', descoberta: false }],
+        },
+      ]);
+      expect(criado.map((e) => e.type)).toEqual(['token.changed', 'poi.changed']);
+
+      // Token de personagem não é investigável.
+      expect(
+        motivo(
+          m.mesa.aplicar(m.ana, {
+            type: 'token.create',
+            nome: 'Davi',
+            x: 10,
+            y: 10,
+            personagemId: m.davi,
+            investigacao,
+          }),
+        ),
+      ).toBe('Só um NPC pode ser investigado como ponto.');
+    });
+
     it('a ligação com o token volta ao reabrir a mesa', () => {
       const m = montar();
       const { npc } = npcInvestigavel(m);

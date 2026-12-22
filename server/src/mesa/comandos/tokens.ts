@@ -4,12 +4,14 @@ import {
   ehMestre,
   luzAcesaDosItens,
   migrarFicha,
+  periciasDoPoi,
   podeAlterarToken,
   podeConduzirMesa,
   podeMoverToken,
   sobBreu,
   NOME_DE_ARQUIVO,
   type EventoDaMesaSemSeq,
+  type PoiNaMesa,
   type Ponto,
   type TokenNaMesa,
 } from '@membrana/shared';
@@ -156,6 +158,9 @@ export const tratadoresDeTokens: Tratadores = {
     exigirMapa(ctx);
     conferirDestino(ctx, comando.x, comando.y);
     const personagemId = comando.personagemId ?? null;
+    if (comando.investigacao && personagemId !== null) {
+      throw new Recusa('Só um NPC pode ser investigado como ponto.');
+    }
     let donoId: string | null = null;
     if (personagemId !== null) {
       const personagem = ctx.personagem(personagemId);
@@ -179,7 +184,33 @@ export const tratadoresDeTokens: Tratadores = {
       ...(luzQuadrados > 0 && { luzQuadrados }),
     };
     ctx.estado.tokens.push(token);
-    return [{ type: 'token.changed', tokenId: token.id, token }];
+    if (!comando.investigacao) return [{ type: 'token.changed', tokenId: token.id, token }];
+
+    // NPC investigável do Escudo: o ponto preso ao token nasce com uma cópia do quadro, sem nada
+    // descoberto (cada cena tem a sua investigação).
+    const { descricao, contextoMestre, pericias, informacoes } = comando.investigacao;
+    const copia = informacoes.map((info) => ({ ...info, descoberta: false }));
+    const poi: PoiNaMesa = {
+      id: novoId('poi'),
+      salaId: null,
+      numero: Math.max(0, ...ctx.estado.pois.map((p) => p.numero)) + 1,
+      nome: token.nome,
+      descricao,
+      x: token.x,
+      y: token.y,
+      pericias: periciasDoPoi(pericias, copia),
+      informacoes: copia,
+      desafio: null,
+      contextoMestre: contextoMestre ?? '',
+      destinoMapaId: null,
+      oculto: false,
+      tokenId: token.id,
+    };
+    ctx.estado.pois.push(poi);
+    return [
+      { type: 'token.changed', tokenId: token.id, token },
+      { type: 'poi.changed', poiId: poi.id, poi },
+    ];
   },
 
   'token.update'(ctx, { tokenId, nome, imagem, tamanho, oculto }) {

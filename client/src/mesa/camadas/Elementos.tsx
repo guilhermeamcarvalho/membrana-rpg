@@ -12,7 +12,7 @@ import type {
   TokenNaMesa,
 } from '@membrana/shared';
 import { cores } from '../cores.ts';
-import { posicaoDoPoi } from '../poiDoNpc.ts';
+import { marcadorDoPoi } from '../poiDoNpc.ts';
 import { useImagem } from '../useImagem.ts';
 import { MarcadorDePoi } from './MarcadorDePoi.tsx';
 
@@ -316,7 +316,7 @@ export const CamadaDePois = memo(function CamadaDePois({
   dosNpcs = false,
   tokens = SEM_TOKENS,
   arrastando = SEM_ARRASTO,
-  celula = 1,
+  celula,
   aoAbrirPoi,
   aoMoverPoi,
 }: {
@@ -327,18 +327,20 @@ export const CamadaDePois = memo(function CamadaDePois({
   dosNpcs?: boolean;
   tokens?: readonly TokenNaMesa[];
   arrastando?: Readonly<Record<string, { x: number; y: number }>>;
-  celula?: number;
+  /** A célula da grade, em pixels do mapa: dá o tamanho do marcador. */
+  celula: number;
   aoAbrirPoi?: (poiId: string) => void;
   aoMoverPoi?: (poiId: string, ponto: { x: number; y: number }) => void;
 }) {
   const [hoverId, setHoverId] = useState<string | null>(null);
   const pois = todos.flatMap((poi) => {
     if (Boolean(poi.tokenId) !== dosNpcs) return [];
-    const ponto = posicaoDoPoi(poi, tokens, arrastando, celula);
-    return ponto ? [{ poi, ponto }] : [];
+    const marcador = marcadorDoPoi(poi, tokens, arrastando, celula, escala);
+    return marcador ? [{ poi, marcador }] : [];
   });
   if (pois.length === 0) return null;
-  // Tamanho fixo na tela: o marcador e o número não encolhem com o zoom afastado.
+  // O grupo compensa o zoom (a etiqueta fica do mesmo tamanho na tela); o losango cresce com o
+  // zoom pela `escala` de cada marcador (poiDoNpc.ts).
   const inv = 1 / Math.max(0.1, escala);
   const interativo = Boolean(!bloqueado && aoAbrirPoi);
   // O ponto do NPC anda com o token: não se arrasta sozinho.
@@ -346,14 +348,14 @@ export const CamadaDePois = memo(function CamadaDePois({
 
   return (
     <Layer listening={interativo || arrastavel}>
-      {pois.map(({ poi, ponto }) => (
+      {pois.map(({ poi, marcador }) => (
         <Group
           key={poi.id}
           // Nome e id para os testes de navegador acharem o marcador no palco.
           name="ponto-de-interesse"
           id={poi.id}
-          x={ponto.x}
-          y={ponto.y}
+          x={marcador.x}
+          y={marcador.y}
           scaleX={inv}
           scaleY={inv}
           draggable={arrastavel}
@@ -393,6 +395,7 @@ export const CamadaDePois = memo(function CamadaDePois({
             nome={poi.nome}
             descoberto={poiTudoDescoberto(poi)}
             oculto={'oculto' in poi && Boolean(poi.oculto)}
+            escala={marcador.escala}
             hover={hoverId === poi.id}
           />
         </Group>

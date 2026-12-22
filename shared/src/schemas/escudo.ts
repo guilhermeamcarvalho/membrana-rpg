@@ -4,6 +4,9 @@ import { esquemaDado } from '../sistemas.ts';
 import type { Dado } from '../regras/dados.ts';
 import { ELEMENTOS_OP2, type ElementoOp2 } from '../regras/op2/paranormal.ts';
 import { NPCS_PRONTOS } from '../mesa/prontos.ts';
+import { esquemaInvestigacaoDoNpc, type InvestigacaoDoNpc } from './investigacao.ts';
+
+export { esquemaInvestigacaoDoNpc, type InvestigacaoDoNpc };
 
 const IDS_DOS_ELEMENTOS_OP2 = ELEMENTOS_OP2.map((e) => e.id) as [ElementoOp2, ...ElementoOp2[]];
 
@@ -52,6 +55,11 @@ export interface BlocoDoEscudo {
   imagem?: string | null | undefined;
   /** O tamanho do token, em células (como no token da mesa). */
   tamanho?: number | undefined;
+  /**
+   * NPC investigável: o que ele sabe, preparado no Escudo. Cada token dele que entra no mapa
+   * ganha o ponto de interesse com uma cópia deste quadro. Sem ele, o NPC não é investigável.
+   */
+  investigacao?: InvestigacaoDoNpc | null | undefined;
 }
 
 export interface RelogioDoEscudo {
@@ -138,6 +146,7 @@ export const esquemaBlocoDoEscudo = z.object({
     .min(0.25, { error: 'O tamanho vai de 0,25 a 10 células.' })
     .max(10, { error: 'O tamanho vai de 0,25 a 10 células.' })
     .optional(),
+  investigacao: esquemaInvestigacaoDoNpc.nullable().optional(),
 });
 
 export const esquemaRelogioDoEscudo = z

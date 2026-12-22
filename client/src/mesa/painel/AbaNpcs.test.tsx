@@ -183,9 +183,67 @@ describe('aba NPCs do mestre', () => {
     expect(within(form).getByLabelText<HTMLInputElement>('Nome').value).toBe('Segurança Brito');
     fireEvent.change(within(form).getByLabelText('Tamanho'), { target: { value: '2' } });
     await clicar(within(form).getByRole('button', { name: 'Salvar e pôr no mapa' }));
-    expect(aoSalvar).toHaveBeenCalledWith({ ...BRITO, ficha: null, tamanho: 2 });
+    expect(aoSalvar).toHaveBeenCalledWith({
+      ...BRITO,
+      ficha: null,
+      tamanho: 2,
+      investigacao: null,
+    });
     expect(enviar).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'token.create', nome: 'Segurança Brito', tamanho: 2 }),
+    );
+  });
+
+  it('NPC investigável: o quadro fica no Escudo e o token entra no mapa com ele', async () => {
+    const { aoSalvar, enviar } = montar({ npcs: [] });
+    await clicar(screen.getByRole('button', { name: 'Novo NPC' }));
+    const form = screen.getByRole('form', { name: 'Novo NPC' });
+    fireEvent.change(within(form).getByLabelText('Nome'), { target: { value: 'Dona Cida' } });
+    fireEvent.change(within(form).getByLabelText('Descrição'), {
+      target: { value: 'Viu o carro preto.' },
+    });
+    fireEvent.click(within(form).getByLabelText('Investigável (ponto de interesse)'));
+    fireEvent.change(within(form).getByLabelText('Descrição para cena'), {
+      target: { value: 'Uma senhora na janela.' },
+    });
+    fireEvent.change(within(form).getByLabelText('Perícia da informação'), {
+      target: { value: 'intuicao' },
+    });
+    fireEvent.change(within(form).getByLabelText('O que descobrem'), {
+      target: { value: 'Ela tem medo de alguém.' },
+    });
+    await clicar(within(form).getByRole('button', { name: '+ Info' }));
+    await clicar(within(form).getByRole('button', { name: 'Salvar e pôr no mapa' }));
+
+    const investigacao = {
+      descricao: 'Uma senhora na janela.',
+      pericias: [{ periciaId: 'intuicao' }],
+      informacoes: [
+        expect.objectContaining({
+          periciaId: 'intuicao',
+          nivel: 6,
+          texto: 'Ela tem medo de alguém.',
+        }),
+      ],
+    };
+    expect(aoSalvar).toHaveBeenCalledWith(expect.objectContaining({ investigacao }));
+    // As notas do NPC viram o contexto do mestre do ponto.
+    expect(enviar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'token.create',
+        investigacao: { ...investigacao, contextoMestre: 'Viu o carro preto.' },
+      }),
+    );
+  });
+
+  it('pôr no mapa um NPC investigável manda o quadro dele junto', async () => {
+    const investigacao = { descricao: 'Guarda a porta.', pericias: [], informacoes: [] };
+    const { enviar } = montar({ npcs: [{ ...BRITO, investigacao }] });
+    await clicar(screen.getByRole('button', { name: 'Pôr Segurança Brito no mapa' }));
+    expect(enviar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        investigacao: { ...investigacao, contextoMestre: 'Sabe mais do que diz.' },
+      }),
     );
   });
 

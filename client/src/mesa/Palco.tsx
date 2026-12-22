@@ -945,6 +945,7 @@ export function Palco({
           <CamadaDePois
             pois={visao.pois}
             escala={camera.escala}
+            celula={celula}
             mestre={mestre}
             bloqueado={bloqueado}
             {...(aoAbrirPoi && { aoAbrirPoi })}
