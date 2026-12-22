@@ -15,7 +15,7 @@ export interface AcoesDaPaleta {
   trazerGrupo: () => void;
   enquadrarMapa: () => void;
   abrirAtalhos: () => void;
-  /** Modo Foco (H), a própria ficha (C, jogador) e o mini-Escudo (E, mestre): issue 246. */
+  /** Modo Foco (H), a própria ficha (C, jogador) e o Escudo numa nova guia (E, mestre): issue 246. */
   alternarFoco: () => void;
   abrirMinhaFicha: () => void;
   abrirEscudo: () => void;

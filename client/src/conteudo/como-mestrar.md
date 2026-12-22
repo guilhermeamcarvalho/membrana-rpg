@@ -70,7 +70,7 @@ Uma missão é um mistério com começo, meio e fim. Prepare nesta ordem:
 
 categoria: Preparação
 resumo: suas anotações secretas, ameaças, relógios, itens e pistas
-etiquetas: Só o mestre vê; E abre o mini-Escudo na mesa
+etiquetas: Só o mestre vê; E abre o Escudo numa nova guia
 
 O Escudo é a sua tela de mestre: tudo o que você precisa consultar sem que os jogadores vejam.
 
@@ -78,7 +78,7 @@ O Escudo é a sua tela de mestre: tudo o que você precisa consultar sem que os 
 - **Segredos e relógios:** a verdade do caso e os relógios que avançam a ameaça.
 - **Salas, pontos de interesse e pistas:** os mesmos da mesa, editáveis daqui.
 - **Itens:** o que você pode entregar aos personagens durante a sessão.
-- **No Membrana:** abra pelo caso ou pela Central, em **Escudo**. Na mesa, a tecla **E** abre o mini-Escudo, com as ameaças, os relógios, os itens e as pistas da cena; arraste-o para onde quiser no mapa. **Virar o escudo** esconde os segredos e deixa só a tabela de DT, para quando alguém estiver olhando a sua tela.
+- **No Membrana:** abra pelo caso ou pela Central, em **Escudo**. Na mesa, o botão **Escudo** do topo (ou a tecla **E**) abre o Escudo numa nova guia: deixe a mesa numa guia e o Escudo na outra (ou noutra tela) e alterne entre elas. **Virar o escudo** esconde os segredos e deixa só a tabela de DT, para quando alguém estiver olhando a sua tela.
 
 ## Montar a cena
 
@@ -131,7 +131,7 @@ Peça um teste só quando a ação pode falhar e a falha importa. Escolha a per�
 | 16  | Quase impossível |
 
 - **No Membrana:** peça de viva voz ou no chat. O jogador rola em **Testes da ficha** e o resultado aparece para todos. Se ele rolou sem DT, você define a DT depois de ver o total.
-- As ameaças você rola em segredo, pelo Escudo ou pelo mini-Escudo (**Rolar em segredo**): só você vê o resultado.
+- As ameaças você rola em segredo, pelo Escudo (**Rolar em segredo**) ou pela ficha da ameaça, no duplo clique no token: só você vê o resultado.
 
 ## Pistas e relógios
 
@@ -144,7 +144,7 @@ etiquetas: C pistas; relógios no Escudo
 **Relógios** dão urgência sem obrigar você a apressar ninguém: a cada cena (ou hora da história), a ameaça avança um passo. Diga aos jogadores que o relógio existe; não precisa dizer quanto falta.
 
 - **No Membrana:** a ferramenta **Pistas (C)** cria as pistas no mapa. Marque **Visível no mapa** para os jogadores verem, e em **Com quem está** toque num personagem para entregar ou recolher.
-- No mini-Escudo (**E**), a aba **Pistas** mostra ou esconde cada pista num toque, e a aba **Cena** avança e recua os relógios.
+- Na aba **Guia**, abra uma pista da cena para mostrá-la ou escondê-la. Os relógios avançam e recuam no **Escudo** (**E**, numa nova guia).
 
 ## Combate
 
@@ -169,7 +169,7 @@ etiquetas: ? todos os atalhos; Ctrl+K paleta
 O mestre faz muita coisa ao mesmo tempo; as teclas poupam cliques.
 
 - **No Membrana:** a tecla **?** mostra todos os atalhos. Os que mais ajudam:
-- **E:** mini-Escudo. **C:** pistas. **I:** pontos de interesse. **B:** breu. **S:** salas. **T:** tokens.
+- **E:** Escudo, numa nova guia. **C:** pistas. **I:** pontos de interesse. **B:** breu. **S:** salas. **T:** tokens.
 - **H:** Modo Foco, só o mapa e o que é do jogo agora.
 - **Ctrl+K:** a paleta de comandos, para achar qualquer ação pelo nome.
 - **Esc:** sai da ferramenta ou fecha a gaveta aberta.

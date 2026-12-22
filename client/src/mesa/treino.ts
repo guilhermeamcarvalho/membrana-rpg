@@ -50,13 +50,13 @@ export interface TarefaDoTreino {
    * adiantado que está na tela. Os pontos do mapa vêm do estado da mesa (onde o token está agora).
    */
   passos: (visao: VisaoDaMesa) => PassoDoTutorial[];
-  /** A gaveta em que a missão se faz (o Escudo): aberta, ela não atrapalha. */
+  /** A gaveta em que a missão se faz: aberta, ela não atrapalha. */
   gaveta?: Gaveta['tipo'];
   /** O painel da barra de ferramentas em que a missão se faz (os Testes, o Breu). */
   painel?: string;
 }
 
-/** Uma gaveta aberta (o Escudo, uma ficha) cobre a barra de ferramentas e parte do mapa. */
+/** Uma gaveta aberta (uma ficha, uma ameaça) cobre a barra de ferramentas e parte do mapa. */
 const FECHAR_A_GAVETA: PassoDoTutorial = {
   alvo: { papel: 'button', nome: 'Fechar ', parcial: true, dentro: '.mesa-gaveta' },
   texto:
@@ -110,7 +110,7 @@ const pontoDe = (lista: readonly { x: number; y: number }[] | undefined) => {
 };
 
 const ESCUDO: PassoDoTutorial = {
-  alvo: { papel: 'button', nome: 'Escudo' },
+  alvo: { papel: 'link', nome: 'Escudo' },
   texto: 'Clique em Escudo, no topo (ou aperte E).',
 };
 
@@ -118,14 +118,14 @@ const ESCUDO: PassoDoTutorial = {
 export const TAREFAS_DO_MESTRE: readonly TarefaDoTreino[] = [
   {
     id: 'escudo',
-    titulo: 'Abra o mini-Escudo',
-    dica: 'Aperte E (ou Escudo, na barra de cima) e veja a ameaça e o relógio do caso.',
+    titulo: 'Abra o Escudo',
+    dica: 'Aperte E (ou Escudo, na barra de cima): o Escudo abre numa nova guia, com a ameaça e o relógio do caso.',
     porQue: 'o-escudo',
     passos: () => [
       {
         ...ESCUDO,
         texto:
-          'Clique em Escudo, no topo (ou aperte E). É a sua tela secreta: a ameaça, o relógio e as pistas do caso, sem os jogadores verem.',
+          'Clique em Escudo, no topo (ou aperte E). Ele abre numa nova guia: é a sua tela secreta, com a ameaça, o relógio e as pistas do caso, sem os jogadores verem. Depois, volte para esta guia.',
       },
     ],
   },
@@ -209,19 +209,21 @@ export const TAREFAS_DO_MESTRE: readonly TarefaDoTreino[] = [
   {
     id: 'pista',
     titulo: 'Mostre o bilhete',
-    dica: 'No mini-Escudo, aba Pistas, mostre o Bilhete rasgado, ou entregue-o a alguém.',
+    dica: 'Na aba Guia, abra o Bilhete rasgado e marque Visível no mapa, ou entregue-o a alguém.',
     porQue: 'pistas-e-relogios',
-    gaveta: 'escudo',
     passos: () => [
-      ESCUDO,
       {
-        alvo: { papel: 'tab', nome: 'Pistas', dentro: '.mesa-gaveta' },
-        texto: 'Abra a aba Pistas do mini-Escudo.',
+        alvo: { papel: 'tab', nome: 'Guia' },
+        texto: 'Abra a aba Guia, no painel da direita.',
       },
       {
-        alvo: { css: '[aria-label="Visível para os jogadores: Bilhete rasgado"]' },
+        alvo: { papel: 'button', nome: 'Abrir pista Bilhete rasgado' },
+        texto: 'Nas pistas da cena, abra o Bilhete rasgado.',
+      },
+      {
+        alvo: { css: '[aria-label="Visível no mapa para os jogadores"]' },
         texto:
-          'Ligue o olho do Bilhete rasgado: ele aparece no mapa para os jogadores. Mostre uma pista quando alguém procura no lugar certo.',
+          'Marque Visível no mapa: o bilhete aparece no mapa para os jogadores. Mostre uma pista quando alguém procura no lugar certo.',
       },
     ],
   },

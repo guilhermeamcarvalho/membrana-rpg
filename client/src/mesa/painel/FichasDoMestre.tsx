@@ -17,7 +17,7 @@ import {
 } from '@membrana/shared';
 import { RoladorDeAmeaca } from '../../pages/Escudo/Ameacas.tsx';
 import { primeiroNome } from '../../personagens/formatos.ts';
-import { linkDaCampanha } from '../../casos/formatos.ts';
+import { linkDaCampanha, EM_NOVA_GUIA } from '../../casos/formatos.ts';
 import { Button, cx, Icon, Note, Tag } from '../../ui/index.ts';
 import { temFicha, type AmeacaComFicha } from '../ameacas.ts';
 import { useDadosDoMestre } from '../dadosDoMestre.ts';
@@ -78,7 +78,11 @@ export function AmeacaSemFicha({
         {ameaca.titulo} e pô-lo no combate.
       </Note>
       {campanhaId && (
-        <Link className="btn sm mesa-link-painel" to={linkDaCampanha(campanhaId, 'escudo')}>
+        <Link
+          className="btn sm mesa-link-painel"
+          to={linkDaCampanha(campanhaId, 'escudo')}
+          {...EM_NOVA_GUIA}
+        >
           <Icon name="shield" size="sm" />
           Abrir o Escudo
         </Link>

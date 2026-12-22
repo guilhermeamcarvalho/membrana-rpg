@@ -85,7 +85,7 @@ describe('tarefas do treino de mestre', () => {
     expect([...tarefasCumpridas(sinais())]).toEqual([]);
   });
 
-  it('abrir o mini-Escudo', () => {
+  it('abrir o Escudo (numa nova guia)', () => {
     expect(tarefasCumpridas(sinais({ escudoAberto: true })).has('escudo')).toBe(true);
   });
 
@@ -208,11 +208,19 @@ describe('passos das tarefas', () => {
     const fechar: unknown = expect.objectContaining({
       alvo: expect.objectContaining({ nome: 'Fechar ', dentro: '.mesa-gaveta' }) as unknown,
     });
-    expect(passosDaTarefa(breu, visao, 'escudo').at(-1)).toEqual(fechar);
+    expect(passosDaTarefa(breu, visao, 'ameaca').at(-1)).toEqual(fechar);
     expect(passosDaTarefa(breu, visao, null)).not.toContainEqual(fechar);
-    // A missão do bilhete se faz no próprio Escudo: aberto, ele não atrapalha.
-    expect(passosDaTarefa(pista, visao, 'escudo')).not.toContainEqual(fechar);
     expect(passosDaTarefa(pista, visao, 'ficha').at(-1)).toEqual(fechar);
+  });
+
+  it('o bilhete se mostra pela aba Guia, no cartão da pista', () => {
+    const pista = TAREFAS_DO_MESTRE.find((t) => t.id === 'pista');
+    const alvos = pista?.passos(visaoInicial()).map((passo) => passo.alvo);
+    expect(alvos).toEqual([
+      { papel: 'tab', nome: 'Guia' },
+      { papel: 'button', nome: 'Abrir pista Bilhete rasgado' },
+      expect.objectContaining({ css: expect.stringContaining('Visível no mapa') as unknown }),
+    ]);
   });
 
   it('a ficha aberta no modal cobre a mesa: depois da missão da ficha, o balão pede para fechá-la', () => {
