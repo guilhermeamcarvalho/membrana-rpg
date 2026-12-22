@@ -73,7 +73,7 @@ function estadoDaCena(mesa: Mesa, cena: CenaDoEscudo): EstadoDaMesa {
   return cena.mapaId ? focar(mesa.estado, cena.mapaId) : mesa.estado;
 }
 
-/** O que o Escudo mostra de uma cena (e do caso: pistas guardadas e quem tem cada pista). */
+/** O que o Escudo mostra de uma cena (e do caso: pistas guardadas, quem tem cada pista, a sessão). */
 function daCena(usuarioId: string, estado: EstadoDaMesa) {
   const visao = projetarEstado({ id: usuarioId, papel: 'mestre', personagemId: null }, estado);
   return {
@@ -83,6 +83,10 @@ function daCena(usuarioId: string, estado: EstadoDaMesa) {
     pistas: visao.pistas,
     pistasDoCaso: visao.pistasDoCaso ?? [],
     inventario: visao.inventario,
+    /** Os tokens da cena mostrada: o modo sessão vê quais NPCs estão no mapa. */
+    tokens: visao.tokens,
+    /** A sessão de jogo aberta na mesa (nula entre sessões): liga o modo sessão. */
+    sessao: visao.sessao ?? null,
   };
 }
 

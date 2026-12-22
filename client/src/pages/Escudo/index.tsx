@@ -33,6 +33,8 @@ import {
   type PoiNaMesa,
   type RespostaDoComando,
   type SalaNaMesa,
+  type SessaoDeJogo,
+  type TokenNaMesa,
 } from '@membrana/shared';
 import { ErroDaApi, pedir } from '../../auth/api.ts';
 import { linkDaCampanha } from '../../casos/formatos.ts';
@@ -85,6 +87,47 @@ interface DadosDoEscudo {
   /** PV e PD reais de cada personagem do caso (RF-61). */
   grupo?: PersonagemNoEscudo[];
   notas?: NotasDoEscudo;
+  /** A sessão de jogo aberta na mesa (nula entre sessões). */
+  sessao?: SessaoDeJogo | null;
+  /** Os tokens da cena mostrada: dizem quais NPCs estão no mapa. */
+  tokens?: TokenNaMesa[];
+}
+
+/** Os cards que o modo sessão abre ao entrar; os outros (de preparo) fecham. */
+const CARDS_DE_JOGO = [
+  'escudo-grupo',
+  'escudo-ameacas',
+  'escudo-pistas',
+  'escudo-segredos',
+  'escudo-regras',
+] as const;
+
+/** A chave manual do modo sessão: vale só na sessão em que foi virada. */
+interface EscolhaDoModoSessao {
+  ligado: boolean;
+  sessao: number | null;
+}
+
+const chaveDoModoSessao = (campanhaId: string) => `membrana:escudo-modo-sessao:${campanhaId}`;
+
+function lerEscolhaDoModoSessao(campanhaId: string): EscolhaDoModoSessao | null {
+  try {
+    const bruto = window.localStorage.getItem(chaveDoModoSessao(campanhaId));
+    if (!bruto) return null;
+    const lido = JSON.parse(bruto) as Partial<EscolhaDoModoSessao>;
+    if (typeof lido.ligado !== 'boolean') return null;
+    return { ligado: lido.ligado, sessao: typeof lido.sessao === 'number' ? lido.sessao : null };
+  } catch {
+    return null;
+  }
+}
+
+function guardarEscolhaDoModoSessao(campanhaId: string, escolha: EscolhaDoModoSessao) {
+  try {
+    window.localStorage.setItem(chaveDoModoSessao(campanhaId), JSON.stringify(escolha));
+  } catch {
+    // Sem armazenamento (modo privado cheio): a escolha vale só nesta guia.
+  }
 }
 
 function SalaNoEscudo({
@@ -849,6 +892,32 @@ export function Escudo() {
     document.title = tituloDaPagina(dados ? `Escudo · ${dados.campanha.nome}` : 'Escudo');
   }, [dados]);
 
+  // Modo sessão: vale sozinho com uma sessão aberta e o Escudo olhando a cena da mesa. A chave
+  // manual reforça, e só até a sessão abrir ou fechar.
+  const [escolhaDoModo, setEscolhaDoModo] = useState(() => lerEscolhaDoModoSessao(id));
+  const numeroDaSessao = dados?.sessao?.numero ?? null;
+  const olhandoACenaDaMesa = Boolean(dados) && (!cena || cena === dados?.cenaDaMesa);
+  const escolhaValida = escolhaDoModo?.sessao === numeroDaSessao ? escolhaDoModo : null;
+  const modoSessao = olhandoACenaDaMesa && (escolhaValida?.ligado ?? numeroDaSessao !== null);
+  function alternarModoSessao() {
+    const escolha = { ligado: !modoSessao, sessao: numeroDaSessao };
+    setEscolhaDoModo(escolha);
+    guardarEscolhaDoModoSessao(id, escolha);
+  }
+  // Ao entrar, os cards de jogo abrem e os de preparo fecham; ao sair, voltam como estavam.
+  const [modoAnterior, setModoAnterior] = useState(false);
+  const [abertasAntes, setAbertasAntes] = useState<ReadonlySet<string> | null>(null);
+  if (modoAnterior !== modoSessao) {
+    setModoAnterior(modoSessao);
+    if (modoSessao) {
+      setAbertasAntes(abertas);
+      setAbertas(new Set(CARDS_DE_JOGO));
+    } else {
+      setAbertas(abertasAntes ?? new Set());
+      setAbertasAntes(null);
+    }
+  }
+
   // Sincronização em tempo real: mantém o Escudo atualizado quando a Mesa sofre alterações.
   useEffect(() => {
     if (!id) return;
@@ -875,9 +944,36 @@ export function Escudo() {
               pois: evento.estado.pois.filter((p): p is PoiNaMesa => 'contextoMestre' in p),
               pistas: evento.estado.pistas.filter((p): p is PistaNaMesa => 'notaMestre' in p),
             }),
+            ...(olhando && { tokens: evento.estado.tokens }),
             pistasDoCaso: evento.estado.pistasDoCaso ?? base.pistasDoCaso ?? [],
             inventario: evento.estado.inventario,
+            sessao: evento.estado.sessao ?? null,
           };
+        });
+      } else if (evento.type === 'token.changed') {
+        const { tokenId, token } = evento;
+        setAtual((prev) => {
+          const base = baseDe(prev);
+          if (!base) return null;
+          if (!olhandoAMesa(base)) return base;
+          const atuais = base.tokens ?? [];
+          if (!token) return { ...base, tokens: atuais.filter((t) => t.id !== tokenId) };
+          const existe = atuais.some((t) => t.id === tokenId);
+          return {
+            ...base,
+            tokens: existe ? atuais.map((t) => (t.id === tokenId ? token : t)) : [...atuais, token],
+          };
+        });
+      } else if (evento.type === 'session.started') {
+        const { sessao } = evento;
+        setAtual((prev) => {
+          const base = baseDe(prev);
+          return base ? { ...base, sessao } : null;
+        });
+      } else if (evento.type === 'session.ended') {
+        setAtual((prev) => {
+          const base = baseDe(prev);
+          return base ? { ...base, sessao: null } : null;
         });
       } else if (evento.type === 'clue.changed') {
         const { pistaId, pista } = evento;
@@ -1011,6 +1107,8 @@ export function Escudo() {
         pistas?: PistaNaMesa[];
         pistasDoCaso?: PistaDoCaso[];
         inventario?: ItemDoInventario[];
+        tokens?: TokenNaMesa[];
+        sessao?: SessaoDeJogo | null;
       }>(`/api/campanhas/${encodeURIComponent(id)}/escudo/comandos${daCena}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -1087,6 +1185,16 @@ export function Escudo() {
                       <Icon name="lock" size="sm" />
                       <span>Só você vê esta página</span>
                     </span>
+                    {modoSessao && (
+                      <span className="escudo-selo-sessao" role="status">
+                        <Icon name="play" size="sm" />
+                        <span>
+                          {numeroDaSessao !== null
+                            ? `Sessão ${String(numeroDaSessao)} em andamento`
+                            : 'Modo sessão'}
+                        </span>
+                      </span>
+                    )}
                     {situacaoNotas === 'salvando' && (
                       <span className="small muted" role="status">
                         Salvando…
@@ -1112,6 +1220,23 @@ export function Escudo() {
                   )}
                 </div>
                 <div className="row wrapx" style={{ gap: 8 }}>
+                  {!virado && (
+                    <Button
+                      size="sm"
+                      variant={modoSessao ? 'primary' : 'ghost'}
+                      aria-pressed={modoSessao}
+                      disabled={!olhandoACenaDaMesa}
+                      title={
+                        olhandoACenaDaMesa
+                          ? 'Abre o que se usa no jogo e põe em cima os NPCs do mapa'
+                          : 'Volte à cena da mesa'
+                      }
+                      icon={<Icon name="play" size="sm" />}
+                      onClick={alternarModoSessao}
+                    >
+                      Modo sessão
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     variant={virado ? 'primary' : 'ghost'}
@@ -1291,6 +1416,8 @@ export function Escudo() {
                       <NpcsDoEscudo
                         campanhaId={escudo.campanha.id}
                         npcs={notas.ameacas}
+                        tokens={escudo.tokens ?? []}
+                        emSessao={modoSessao}
                         aoMudar={(ameacas) => salvarNotas({ ...notas, ameacas })}
                       />
                     </SecaoEscudo>

@@ -368,6 +368,20 @@
   stroke-width: 1.5;
 }
 
+/* Modo sessão (melhoria 3): o selo diz que o Escudo está arrumado para o jogo. */
+.escudo-selo-sessao {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--green-dark);
+  border-radius: var(--r-full);
+  background: var(--green-a10);
+  color: var(--green-hi);
+  font-size: var(--t-xs);
+  font-weight: 700;
+}
+
 .escudo-privado {
   display: inline-flex;
   align-items: center;

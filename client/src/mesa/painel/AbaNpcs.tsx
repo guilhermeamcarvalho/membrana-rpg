@@ -14,6 +14,7 @@ import { FormularioDoNpc, RostoDoNpc } from '../../mestre/FormularioDoNpc.tsx';
 import { investigacaoParaOToken } from '../../mestre/CamposDeInvestigacao.tsx';
 import { Button, Checkbox, Icon, Modal, Tag, useToast } from '../../ui/index.ts';
 import type { Ponto } from '../camera.ts';
+import { quantosNoMapa } from '../ameacas.ts';
 import { pontoLivre } from '../interacao.ts';
 
 export interface AbaNpcsProps {
@@ -26,12 +27,6 @@ export interface AbaNpcsProps {
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   /** O meio da tela, em pixels do mapa: onde o token do NPC aparece. */
   centroRef?: RefObject<Ponto | null> | undefined;
-}
-
-/** Quantos tokens deste NPC estão no mapa: os sem personagem com o mesmo nome (como o combate). */
-function noMapa(npc: BlocoDoEscudo, visao: VisaoDaMesa): number {
-  const nome = npc.titulo.trim().toLowerCase();
-  return visao.tokens.filter((t) => !t.personagemId && t.nome.trim().toLowerCase() === nome).length;
 }
 
 export function AbaNpcs({ campanhaId, visao, npcs, aoSalvar, enviar, centroRef }: AbaNpcsProps) {
@@ -96,7 +91,7 @@ export function AbaNpcs({ campanhaId, visao, npcs, aoSalvar, enviar, centroRef }
       ) : (
         <ul className="npcs-lista" aria-label="NPCs do caso">
           {npcs.map((npc) => {
-            const quantos = noMapa(npc, visao);
+            const quantos = quantosNoMapa(npc, visao.tokens);
             return (
               <li key={npc.id} className="npc-na-lista">
                 <RostoDoNpc npc={npc} />

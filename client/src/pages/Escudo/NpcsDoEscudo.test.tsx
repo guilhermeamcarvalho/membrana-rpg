@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { BlocoDoEscudo, FichaDeAmeaca } from '@membrana/shared';
+import type { BlocoDoEscudo, FichaDeAmeaca, TokenNaMesa } from '@membrana/shared';
 import { ToastProvider } from '../../ui/index.ts';
 import { NpcsDoEscudo } from './NpcsDoEscudo.tsx';
 
@@ -209,5 +209,74 @@ describe('a ficha de combate dentro do formulário', () => {
     fireEvent.change(within(segunda).getByLabelText('Elemento'), { target: { value: '' } });
     await salvar(segunda, outro);
     expect(fichaSalva(outro)).toEqual(FICHA);
+  });
+});
+
+describe('NPCs do Escudo no modo sessão', () => {
+  const VULTO: BlocoDoEscudo = { id: 'blk_2', titulo: 'Vulto', texto: '' };
+  const GUARDA: BlocoDoEscudo = { id: 'blk_3', titulo: 'Guarda', texto: '' };
+  const token = (id: string, nome: string, personagemId: string | null = null): TokenNaMesa => ({
+    id,
+    nome,
+    imagem: null,
+    x: 0,
+    y: 0,
+    tamanho: 1,
+    oculto: false,
+    personagemId,
+    donoId: null,
+  });
+  const tokens = [
+    token('tok_1', 'vulto '),
+    token('tok_2', 'Vulto'),
+    token('tok_3', 'Guarda', 'chr_1'),
+  ];
+
+  function montarComTokens(emSessao: boolean) {
+    render(
+      <ToastProvider>
+        <NpcsDoEscudo
+          campanhaId="cmp_1"
+          npcs={[GUARDA, ZUMBI, VULTO]}
+          tokens={tokens}
+          emSessao={emSessao}
+          aoMudar={() => Promise.resolve(null)}
+        />
+      </ToastProvider>,
+    );
+  }
+  const nomes = () => [...document.querySelectorAll('.mesa-bloco b')].map((b) => b.textContent);
+
+  it('fora do modo sessão, segue a ordem do mestre e diz quantos estão no mapa', () => {
+    montarComTokens(false);
+    // O token de personagem com o mesmo nome não conta como NPC no mapa.
+    expect(nomes()).toEqual(['Guarda', 'Zumbi', 'Vulto · 2 no mapa']);
+    expect(screen.queryByRole('button', { name: /Fora de cena/ })).toBeNull();
+  });
+
+  it('no modo sessão, os do mapa vêm primeiro e o resto fica recolhido em "Fora de cena"', () => {
+    montarComTokens(true);
+    expect(nomes()).toEqual(['Vulto · 2 no mapa']);
+    const fora = screen.getByRole('button', { name: 'Fora de cena (2)' });
+    expect(fora.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(fora);
+    expect(fora.getAttribute('aria-expanded')).toBe('true');
+    expect(nomes()).toEqual(['Vulto · 2 no mapa', 'Guarda', 'Zumbi']);
+  });
+
+  it('no modo sessão, sem nenhum no mapa, avisa e deixa todos em "Fora de cena"', () => {
+    render(
+      <ToastProvider>
+        <NpcsDoEscudo
+          campanhaId="cmp_1"
+          npcs={[GUARDA]}
+          tokens={[]}
+          emSessao
+          aoMudar={() => Promise.resolve(null)}
+        />
+      </ToastProvider>,
+    );
+    expect(screen.getByText('Nenhum deles está no mapa desta cena.')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Fora de cena (1)' })).toBeDefined();
   });
 });

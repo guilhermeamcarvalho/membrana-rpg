@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fichaDoDavi, type EventoDaMesa } from '@membrana/shared';
+import { fichaDoDavi, modeloPadraoDoEscudo, type EventoDaMesa } from '@membrana/shared';
 
 const ouvintes: ((evento: EventoDaMesa) => void)[] = [];
 const socketMock = {
@@ -1238,5 +1238,153 @@ describe('seletor de cena do Escudo', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Voltar à cena da mesa' }));
     expect(await screen.findByRole('combobox', { name: 'Cena' })).toBeDefined();
     expect(screen.queryByText(/Esta cena não abriu/)).toBeNull();
+  });
+});
+
+describe('modo sessão do Escudo', () => {
+  const sessao = { numero: 3, iniciadaEm: '2026-12-22T20:00:00.000Z' };
+  const mapas = [
+    { id: 'map_1', nome: 'Estúdio', parentMapId: null, tipo: 'tatico' },
+    { id: 'map_2', nome: 'Porão', parentMapId: null, tipo: 'tatico' },
+  ];
+  const notas = {
+    ...modeloPadraoDoEscudo(),
+    ameacas: [
+      { id: 'amc_1', titulo: 'Vulto', texto: '' },
+      { id: 'amc_2', titulo: 'Guarda', texto: '' },
+    ],
+  };
+  const vulto = {
+    id: 'tok_1',
+    nome: 'Vulto',
+    imagem: null,
+    x: 100,
+    y: 100,
+    tamanho: 1,
+    oculto: false,
+    personagemId: null,
+    donoId: null,
+  };
+  const comSessao = (s: typeof sessao | null) => ({
+    ...dadosIniciais(),
+    mapas,
+    cenaDaMesa: 'map_1',
+    notas,
+    tokens: [],
+    sessao: s,
+  });
+
+  beforeEach(() => {
+    ouvintes.length = 0;
+    pedirMock.mockReset();
+  });
+
+  afterEach(() => {
+    cleanup();
+    window.localStorage.clear();
+  });
+
+  const chave = () => screen.getByRole('button', { name: 'Modo sessão' });
+  const card = (nome: RegExp) => screen.getByRole('button', { name: nome });
+  const aberto = (nome: RegExp) => card(nome).getAttribute('aria-expanded') === 'true';
+  const emitir = (evento: EventoDaMesa) => {
+    act(() => {
+      for (const ouvir of ouvintes) ouvir(evento);
+    });
+  };
+
+  it('sem sessão fica no preparo; com sessão entra sozinho, mostra o selo e abre os cards de jogo', async () => {
+    pedirMock.mockResolvedValue(comSessao(null));
+    renderizarEscudo();
+    await screen.findByRole('button', { name: 'Mover Grupo' });
+    expect(chave().getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByText(/em andamento/)).toBeNull();
+    expect(aberto(/^Grupo \(/)).toBe(false);
+
+    // O mestre abre Salas no preparo; a sessão começa na mesa.
+    fireEvent.click(card(/^Salas \(1\)/));
+    emitir({ type: 'session.started', seq: 7, sessao });
+
+    expect(screen.getByText('Sessão 3 em andamento')).toBeDefined();
+    expect(chave().getAttribute('aria-pressed')).toBe('true');
+    for (const nome of [/^Grupo \(/, /^Ameaças e NPCs/, /^Pistas \(/, /^Segredos/, /^Regras/]) {
+      expect(aberto(nome)).toBe(true);
+    }
+    for (const nome of [/^Salas \(1\)/, /^Pontos de interesse/, /^Itens/]) {
+      expect(aberto(nome)).toBe(false);
+    }
+
+    // Acabou a sessão: os cards voltam como estavam antes de entrar.
+    emitir({ type: 'session.ended', seq: 8, numero: 3, em: '2026-12-22T23:00:00.000Z' });
+    expect(screen.queryByText(/em andamento/)).toBeNull();
+    expect(aberto(/^Salas \(1\)/)).toBe(true);
+    expect(aberto(/^Grupo \(/)).toBe(false);
+  });
+
+  it('a chave desliga e liga na mão, e volta ao automático quando a sessão muda', async () => {
+    pedirMock.mockResolvedValue(comSessao(sessao));
+    renderizarEscudo();
+    await screen.findByText('Sessão 3 em andamento');
+
+    fireEvent.click(chave());
+    expect(chave().getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByText(/em andamento/)).toBeNull();
+    expect(aberto(/^Grupo \(/)).toBe(false);
+    expect(window.localStorage.getItem('membrana:escudo-modo-sessao:cmp_1')).toBe(
+      JSON.stringify({ ligado: false, sessao: 3 }),
+    );
+
+    // A sessão fecha e outra abre: a escolha da sessão 3 não vale mais.
+    emitir({ type: 'session.ended', seq: 8, numero: 3, em: '2026-12-22T23:00:00.000Z' });
+    expect(chave().getAttribute('aria-pressed')).toBe('false');
+    emitir({ type: 'session.started', seq: 9, sessao: { ...sessao, numero: 4 } });
+    expect(screen.getByText('Sessão 4 em andamento')).toBeDefined();
+
+    // Sem sessão, ligada na mão: o selo diz só "Modo sessão".
+    emitir({ type: 'session.ended', seq: 10, numero: 4, em: '2026-12-23T01:00:00.000Z' });
+    fireEvent.click(chave());
+    expect(chave().getAttribute('aria-pressed')).toBe('true');
+    expect(document.querySelector('.escudo-selo-sessao')?.textContent).toBe('Modo sessão');
+  });
+
+  it('a escolha guardada vale ao reabrir o Escudo na mesma sessão', async () => {
+    window.localStorage.setItem(
+      'membrana:escudo-modo-sessao:cmp_1',
+      JSON.stringify({ ligado: false, sessao: 3 }),
+    );
+    pedirMock.mockResolvedValue(comSessao(sessao));
+    renderizarEscudo();
+    await screen.findByRole('button', { name: 'Mover Grupo' });
+    expect(chave().getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('preparando outra cena, o modo sessão não vale e a chave fica desabilitada', async () => {
+    pedirMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        url.includes('cena=map_2')
+          ? { ...comSessao(sessao), mapa: { ...dadosIniciais().mapa, id: 'map_2', nome: 'Porão' } }
+          : comSessao(sessao),
+      ),
+    );
+    renderizarEscudo('/campanhas/cmp_1/escudo?cena=map_2');
+    await screen.findByRole('button', { name: 'Mover Grupo' });
+    expect(chave().hasAttribute('disabled')).toBe(true);
+    expect(chave().getAttribute('title')).toBe('Volte à cena da mesa');
+    expect(screen.queryByText(/em andamento/)).toBeNull();
+  });
+
+  it('os NPCs do mapa vêm primeiro, e os tokens da mesa entram ao vivo', async () => {
+    pedirMock.mockResolvedValue(comSessao(sessao));
+    renderizarEscudo();
+    await screen.findByText('Sessão 3 em andamento');
+    expect(screen.getByRole('button', { name: 'Fora de cena (2)' })).toBeDefined();
+    expect(screen.getByText('Nenhum deles está no mapa desta cena.')).toBeDefined();
+
+    emitir({ type: 'token.changed', seq: 7, tokenId: 'tok_1', token: vulto });
+    expect(screen.getByText('· 1 no mapa')).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Fora de cena (1)' })).toBeDefined();
+
+    emitir({ type: 'token.changed', seq: 8, tokenId: 'tok_1', token: null });
+    expect(screen.getByRole('button', { name: 'Fora de cena (2)' })).toBeDefined();
   });
 });

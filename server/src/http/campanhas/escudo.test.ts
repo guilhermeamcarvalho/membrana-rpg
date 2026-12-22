@@ -8,6 +8,7 @@ import type {
   PistaNaMesa,
   PoiNaMesa,
   SalaNaMesa,
+  TokenNaMesa,
 } from '@membrana/shared';
 import { appDeTeste, pessoaLogada } from '../../teste/apoio.ts';
 
@@ -28,6 +29,8 @@ interface CenaNoEscudo {
 }
 
 interface Escudo extends CenaNoEscudo {
+  tokens: TokenNaMesa[];
+  sessao: { numero: number; iniciadaEm: string } | null;
   cenaDaMesa: string | null;
   mapas: { id: string; nome: string; parentMapId: string | null; tipo: string }[];
 }
@@ -221,5 +224,23 @@ describe('seletor de cena do Escudo', () => {
       expect(lido.statusCode).toBe(404);
       expect((await comando(SALA, cena)).statusCode).toBe(404);
     }
+  });
+});
+
+describe('modo sessão: o Escudo sabe da sessão e dos tokens da cena', () => {
+  it('traz a sessão aberta da mesa e os tokens da cena mostrada', async () => {
+    const { porao, comando, escudo } = await montar();
+    expect((await escudo()).sessao).toBeNull();
+    expect((await comando({ type: 'session.start' })).statusCode).toBe(200);
+    expect((await escudo()).sessao).toMatchObject({ numero: 1 });
+
+    expect(
+      (await comando({ type: 'token.create', nome: 'Vulto', x: 100, y: 100 })).statusCode,
+    ).toBe(200);
+    expect((await escudo()).tokens.map((t) => t.nome)).toEqual(['Vulto']);
+    // Outra cena: os tokens dela (nenhum), e a sessão continua a da mesa.
+    const doPorao = await escudo(porao);
+    expect(doPorao.tokens).toEqual([]);
+    expect(doPorao.sessao).toMatchObject({ numero: 1 });
   });
 });
