@@ -86,6 +86,7 @@ export const tratadoresDeSalas: Tratadores = {
       contextoMestre,
       destinoMapaId,
       oculto,
+      tokenId,
     },
   ) {
     exigirMestre(ctx);
@@ -93,8 +94,19 @@ export const tratadoresDeSalas: Tratadores = {
     if (salaId && !ctx.estado.salas.some((s) => s.id === salaId)) {
       throw new Recusa('Essa sala não existe neste mapa.');
     }
+    // Preso a um NPC, o ponto nasce onde o token está e anda com ele (tokens.ts).
+    const npc = tokenId === undefined ? null : ctx.estado.tokens.find((t) => t.id === tokenId);
+    if (tokenId !== undefined) {
+      if (!npc) throw new Recusa('Esse token não está mais no mapa.');
+      if (npc.personagemId !== null) {
+        throw new Recusa('Só um NPC pode ser investigado como ponto.');
+      }
+      if (ctx.estado.pois.some((p) => p.tokenId === tokenId)) {
+        throw new Recusa('Este NPC já é um ponto de interesse.');
+      }
+    }
     const proximo = Math.max(0, ...ctx.estado.pois.map((p) => p.numero)) + 1;
-    const pos = dentroDoMapa(x, y, mapa.largura, mapa.altura);
+    const pos = dentroDoMapa(npc?.x ?? x, npc?.y ?? y, mapa.largura, mapa.altura);
     const poi: PoiNaMesa = {
       id: novoId('poi'),
       salaId: salaId ?? null,
@@ -112,6 +124,7 @@ export const tratadoresDeSalas: Tratadores = {
       contextoMestre: contextoMestre ?? '',
       destinoMapaId: destinoMapaId ?? null,
       oculto: oculto ?? false,
+      ...(npc && { tokenId: npc.id }),
     };
     ctx.estado.pois.push(poi);
     return [{ type: 'poi.changed', poiId: poi.id, poi }];
@@ -148,7 +161,8 @@ export const tratadoresDeSalas: Tratadores = {
     if (numero !== undefined) poi.numero = numero;
     if (nome !== undefined) poi.nome = nome;
     if (descricao !== undefined) poi.descricao = descricao;
-    if (x !== undefined || y !== undefined) {
+    // O ponto preso a um NPC fica onde o token está: só o token move.
+    if (!poi.tokenId && (x !== undefined || y !== undefined)) {
       const pos = dentroDoMapa(x ?? poi.x, y ?? poi.y, mapa.largura, mapa.altura);
       poi.x = pos.x;
       poi.y = pos.y;

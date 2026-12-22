@@ -510,6 +510,22 @@ describe('escudo do mestre (#92, #93)', () => {
       antes.ameacas.length + 1,
     );
 
+    // NPC investigável: o quadro de perícias modelo fica guardado no Escudo.
+    const investigacao = {
+      descricao: 'Fica na guarita.',
+      pericias: [{ periciaId: 'intuicao', oculta: true }],
+      informacoes: [{ id: 'inf_1', periciaId: 'intuicao', nivel: 6, texto: 'Ele foi pago.' }],
+    };
+    const investigavel = await a.inject({
+      method: 'PUT',
+      url: url('npc_brito'),
+      cookies: ana.cookies,
+      payload: { ...brito, investigacao },
+    });
+    expect(
+      investigavel.json<{ notas: NotasDoEscudo }>().notas.ameacas.at(-1)?.investigacao,
+    ).toEqual(investigacao);
+
     // Arte que não é modelo nem imagem enviada, id trocado e jogador: recusados.
     expect(
       (

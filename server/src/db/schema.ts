@@ -475,6 +475,12 @@ export const pois = sqliteTable(
     destinoMapId: text('destino_map_id').references(() => maps.id, { onDelete: 'set null' }),
     /** Escondido dos jogadores até o mestre revelar. */
     oculto: integer('oculto', { mode: 'boolean' }).notNull().default(false),
+    /**
+     * O token de NPC a que o ponto está preso. Sem chave estrangeira de propósito: os tokens do
+     * mapa são apagados e gravados de novo a cada salvamento, e um `ON DELETE` levaria o ponto (e
+     * as descobertas dele) junto. Apagar o token pela mesa apaga o ponto (comandos/tokens.ts).
+     */
+    tokenId: text('token_id'),
   },
   (t) => [index('pois_map').on(t.mapId)],
 );

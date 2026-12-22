@@ -33,6 +33,17 @@ import type {
 } from '../regras/op2/ataque.ts';
 import { esquemaFichaDeAmeaca, type FichaDeAmeaca } from './escudo.ts';
 import {
+  esquemaInformacaoDoPoi,
+  esquemaInvestigacaoDoNpc,
+  esquemaPericiaDoPoi,
+  type InformacaoDoPoi,
+  type PericiaDoPoi,
+} from './investigacao.ts';
+
+// O quadro de perícias mora em investigacao.ts (o Escudo também usa); daqui sai como sempre saiu.
+export { esquemaInformacaoDoPoi, esquemaPericiaDoPoi };
+export type { InformacaoDoPoi, PericiaDoPoi };
+import {
   esquemaDadosInformados,
   esquemaPedidoDeTeste,
   esquemaTesteInformado,
@@ -179,6 +190,13 @@ const tokenCreate = comando('token.create', {
   oculto: z.boolean().optional(),
   /** O token de um personagem do caso; sem ele, é um NPC. */
   personagemId: id.nullable().optional(),
+  /**
+   * NPC investigável (o quadro preparado no Escudo): o token já nasce com o ponto de interesse
+   * preso a ele, com uma cópia deste quadro e as notas do NPC como contexto do mestre.
+   */
+  investigacao: esquemaInvestigacaoDoNpc
+    .extend({ contextoMestre: textoLongo.optional() })
+    .optional(),
 });
 const tokenUpdate = comando('token.update', {
   tokenId: id,
@@ -317,26 +335,6 @@ const roomUpdate = comando('room.update', {
 }).refine(algumCampo('salaId'), NADA_PARA_MUDAR);
 const roomDelete = comando('room.delete', { salaId: id });
 
-/**
- * Perícia disponível no ponto. A DT não fica aqui: cada informação tem a sua (#193). Oculta, só o
- * mestre sabe que ela existe: o jogador não vê o teste nem as informações dela até o mestre revelar.
- */
-export const esquemaPericiaDoPoi = z
-  .object({
-    periciaId: z.string().trim().min(1).max(40),
-    oculta: z.boolean().optional(),
-  })
-  .strict();
-/** Uma informação do ponto: sai só pela sua perícia, a partir da sua DT (`nivel`). */
-export const esquemaInformacaoDoPoi = z
-  .object({
-    id: z.string().trim().min(1).max(40),
-    periciaId: z.string().trim().min(1).max(40),
-    nivel: z.int().min(1).max(30),
-    texto: textoLongo,
-    descoberta: z.boolean().optional(),
-  })
-  .strict();
 export const esquemaConfigDaTranca = z
   .object({
     dados: z
@@ -393,6 +391,8 @@ const poiCreate = comando('poi.create', {
   contextoMestre: textoLongo.optional(),
   destinoMapaId: id.nullable().optional(),
   oculto: z.boolean().optional(),
+  /** Prende o ponto a um token de NPC: ele anda com o token. */
+  tokenId: id.optional(),
 });
 const poiUpdate = comando('poi.update', {
   poiId: id,
@@ -1402,8 +1402,6 @@ export interface SalaNaMesa {
   notasMestre: string;
 }
 
-export type PericiaDoPoi = z.infer<typeof esquemaPericiaDoPoi>;
-export type InformacaoDoPoi = z.infer<typeof esquemaInformacaoDoPoi>;
 export type DesafioDoPoi = z.infer<typeof esquemaDesafioDoPoi>;
 export type DesafioTranca = Extract<NonNullable<DesafioDoPoi>, { tipo: 'tranca' }>;
 export type DesafioSimples = Exclude<NonNullable<DesafioDoPoi>, { tipo: 'tranca' }>;
@@ -1431,6 +1429,11 @@ export interface PoiNaMesa {
   destinoMapaId?: string | null | undefined;
   /** Escondido dos jogadores até o mestre revelar: o jogador nem recebe o ponto. */
   oculto?: boolean | undefined;
+  /**
+   * O token de NPC a que o ponto está preso: uma pessoa para investigar. O ponto anda com ele, e o
+   * jogador só o vê quando vê o token.
+   */
+  tokenId?: string | null | undefined;
 }
 
 /**
@@ -1472,6 +1475,8 @@ export interface PoiParaJogador {
   desafio: DesafioParaJogador | null;
   estadoDesafio?: EstadoDoDesafioParaJogador | null;
   tudoDescoberto: boolean;
+  /** O token de NPC a que o ponto está preso: o "?" fica nele. */
+  tokenId?: string;
   /** Investigação generosa: o primeiro examinar neste ponto ainda sai de graça (sem PD). */
   examinarGratis?: boolean;
 }

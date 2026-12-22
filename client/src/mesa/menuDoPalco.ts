@@ -15,6 +15,9 @@ export type AcaoDoMenu =
   | 'ocultar'
   | 'mostrar'
   | 'duplicar-npc'
+  | 'investigar-npc'
+  | 'editar-investigacao'
+  | 'tirar-investigacao'
   | 'apagar-token'
   | 'travar'
   | 'destravar'
@@ -39,6 +42,9 @@ const ITENS: Record<AcaoDoMenu, Omit<ItemDoMenu, 'acao'>> = {
   ocultar: { rotulo: 'Ocultar dos jogadores', icone: 'eyeoff' },
   mostrar: { rotulo: 'Mostrar aos jogadores', icone: 'eye' },
   'duplicar-npc': { rotulo: 'Duplicar NPC', icone: 'copy' },
+  'investigar-npc': { rotulo: 'Tornar investigável', icone: 'search' },
+  'editar-investigacao': { rotulo: 'Editar investigação', icone: 'edit' },
+  'tirar-investigacao': { rotulo: 'Deixar de ser investigável', icone: 'close' },
   'apagar-token': { rotulo: 'Apagar token', icone: 'trash' },
   travar: { rotulo: 'Travar', icone: 'lock' },
   destravar: { rotulo: 'Destravar', icone: 'lock' },
@@ -56,11 +62,16 @@ const item = (acao: AcaoDoMenu): ItemDoMenu => ({ acao, ...ITENS[acao] });
 
 /**
  * Os itens do menu para este alvo. `podeAtacar`: a HUD do turno pode atacar este token agora
- * (combate, vez de quem olha, nenhum ataque em andamento).
+ * (combate, vez de quem olha, nenhum ataque em andamento). `investigavel`: o NPC já é um ponto
+ * de interesse (um ponto preso ao token).
  */
 export function itensDoMenu(
   alvo: AlvoDoMenu,
-  { mestre, podeAtacar }: { mestre: boolean; podeAtacar: boolean },
+  {
+    mestre,
+    podeAtacar,
+    investigavel = false,
+  }: { mestre: boolean; podeAtacar: boolean; investigavel?: boolean },
 ): ItemDoMenu[] {
   if (alvo.tipo === 'token') {
     const { token } = alvo;
@@ -70,7 +81,14 @@ export function itensDoMenu(
       ...(mestre
         ? [
             item(token.oculto ? 'mostrar' : 'ocultar'),
-            ...(token.personagemId === null ? [item('duplicar-npc')] : []),
+            ...(token.personagemId === null
+              ? [
+                  item('duplicar-npc'),
+                  ...(investigavel
+                    ? [item('editar-investigacao'), item('tirar-investigacao')]
+                    : [item('investigar-npc')]),
+                ]
+              : []),
             item('apagar-token'),
           ]
         : []),
@@ -167,6 +185,9 @@ export function comandoDoItem(
           oculto: t.oculto,
         };
       }
+      case 'investigar-npc':
+        // O ponto nasce com o nome do NPC, preso ao token: o servidor põe onde o token está.
+        return { type: 'poi.create', nome: t.nome, x: t.x, y: t.y, tokenId: t.id };
       default:
         return null;
     }

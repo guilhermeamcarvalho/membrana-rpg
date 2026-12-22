@@ -12,6 +12,7 @@ import {
   type BlocoDoEscudo,
   type ComandoDaMesa,
   type FichaDeAmeaca,
+  type InvestigacaoDoNpc,
   type RespostaDoComando,
   type VisaoDaMesa,
 } from '@membrana/shared';
@@ -38,6 +39,10 @@ import { enviarImagemDaMesa } from '../imagens.ts';
 import { pontoLivre } from '../interacao.ts';
 import { urlDaImagem } from '../prontos.ts';
 import { SeletorDePronto } from './SeletorDePronto.tsx';
+import {
+  CamposDeInvestigacao,
+  investigacaoParaOToken,
+} from '../../mestre/CamposDeInvestigacao.tsx';
 
 const nomeDoModelo = (id: string | null) => NPCS_PRONTOS.find((n) => n.id === id)?.nome ?? '';
 const ehModelo = (imagem: string | null | undefined): imagem is string =>
@@ -97,6 +102,9 @@ function FormularioDoNpc({
   const [ficha, setFicha] = useState<FichaDeAmeaca>(
     inicial?.ficha ?? { ...PRESETS_PATAMAR.capanga },
   );
+  const [investigacao, setInvestigacao] = useState<InvestigacaoDoNpc | null>(
+    inicial?.investigacao ?? null,
+  );
   const [erro, setErro] = useState<string | null>(null);
   const modelo = ehModelo(arte) ? arte : null;
 
@@ -138,6 +146,7 @@ function FormularioDoNpc({
       ficha: comFicha ? fichaParaSalvar(ficha) : null,
       imagem,
       tamanho: celulas,
+      investigacao,
     };
     const motivo = await aoSalvar(npc);
     if (motivo) {
@@ -265,6 +274,8 @@ function FormularioDoNpc({
       />
       {comFicha && <CamposDeFicha ficha={ficha} aoMudar={setFicha} />}
 
+      <CamposDeInvestigacao investigacao={investigacao} aoMudar={setInvestigacao} />
+
       <div className="row wrapx" style={{ gap: 8 }}>
         <Button type="submit" size="sm" variant="primary" loading={salvar.enviando}>
           Salvar
@@ -303,6 +314,8 @@ export function AbaNpcs({ campanhaId, visao, npcs, aoSalvar, enviar, centroRef }
       oculto: entraOculto,
       ...(npc.tamanho !== undefined && { tamanho: npc.tamanho }),
       ...(npc.imagem && { imagem: npc.imagem }),
+      // NPC investigável: o token já entra com o "?" e uma cópia do quadro do Escudo.
+      ...investigacaoParaOToken(npc),
     });
     if (!r.ok) {
       avisos.show({ type: 'err', title: 'Não deu', text: r.motivo });

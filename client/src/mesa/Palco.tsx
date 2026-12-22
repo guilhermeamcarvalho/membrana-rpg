@@ -29,6 +29,7 @@ import type {
   FormaDoBreu,
   MapaNaMesa,
   MoldeNaMesa,
+  PoiNaMesa,
   RespostaDoComando,
   TokenNaMesa,
   VisaoDaMesa,
@@ -36,6 +37,7 @@ import type {
 import { Icon, useConfirmacao, useToast } from '../ui/index.ts';
 import { BarraDoProp, BarraDoToken, nomeDoProp } from './Barras.tsx';
 import { MenuDeContexto } from './MenuDeContexto.tsx';
+import { ModalEditarPoi } from '../mestre/EditorPoi.tsx';
 import {
   alvoNoPonto,
   cliqueParado,
@@ -278,6 +280,15 @@ export function Palco({
   const [focoPuxado, setFocoPuxado] = useState<Ponto | null>(null);
   const [turnoVisto, setTurnoVisto] = useState(turnoTokenId);
   const { confirmar, janela: janelaDeConfirmacao } = useConfirmacao();
+  // O NPC cuja investigação o mestre está editando (o ponto preso ao token). Guarda o token, e não
+  // o ponto: logo depois de "Tornar investigável", o ponto ainda não chegou.
+  const [npcEmEdicao, setNpcEmEdicao] = useState<string | null>(null);
+  const poiDoNpcEmEdicao =
+    npcEmEdicao === null
+      ? null
+      : (visao.pois.find(
+          (p): p is PoiNaMesa => p.tokenId === npcEmEdicao && 'contextoMestre' in p,
+        ) ?? null);
   /** Onde o botão direito apertou (na tela): soltar perto dali abre o menu. */
   const inicioDoDireito = useRef<Ponto | null>(null);
   const abrirMenuNoToque = useRef<(tela: Ponto) => void>(() => undefined);
@@ -543,6 +554,7 @@ export function Palco({
     const itens = itensDoMenu(alvo, {
       mestre,
       podeAtacar: alvo.tipo === 'token' && (podeAtacarToken?.(alvo.token) ?? false),
+      investigavel: alvo.tipo === 'token' && visao.pois.some((p) => p.tokenId === alvo.token.id),
     });
     if (itens.length === 0) return;
     setMedicao(null);
@@ -578,6 +590,36 @@ export function Palco({
       }
       if (acao === 'atacar') {
         aoAtacarToken?.(token);
+        return;
+      }
+      if (acao === 'investigar-npc' || acao === 'editar-investigacao') {
+        if (acao === 'editar-investigacao') {
+          setNpcEmEdicao(token.id);
+          return;
+        }
+        const comando = comandoDoItem(acao, alvo, ponto, {
+          mapa,
+          tokens: visao.tokens,
+          props: visao.props,
+        });
+        if (comando) {
+          void enviar(comando).then((r) => {
+            resposta(r);
+            // Já abre a edição: o mestre escreve o que o NPC sabe.
+            if (r.ok) setNpcEmEdicao(token.id);
+          });
+        }
+        return;
+      }
+      if (acao === 'tirar-investigacao') {
+        const poi = visao.pois.find((p) => p.tokenId === token.id);
+        if (!poi) return;
+        confirmar({
+          titulo: `${token.nome} deixa de ser investigável?`,
+          mensagem: 'O ponto de interesse do NPC sai do mapa, com as informações dele.',
+          rotulo: 'Remover',
+          aoConfirmar: () => enviar({ type: 'poi.delete', poiId: poi.id }).then(resposta),
+        });
         return;
       }
       if (acao === 'apagar-token') {
@@ -903,6 +945,7 @@ export function Palco({
           <CamadaDePois
             pois={visao.pois}
             escala={camera.escala}
+            celula={celula}
             mestre={mestre}
             bloqueado={bloqueado}
             {...(aoAbrirPoi && { aoAbrirPoi })}
@@ -966,6 +1009,18 @@ export function Palco({
             enviar={enviar}
             aoRecusar={recusado}
             cancelarArrasto={cancelarArrasto}
+          />
+          {/* O "?" dos NPCs investigáveis vai no canto do token, por cima dele. */}
+          <CamadaDePois
+            pois={visao.pois}
+            escala={camera.escala}
+            mestre={mestre}
+            bloqueado={bloqueado}
+            dosNpcs
+            tokens={visao.tokens}
+            arrastando={arrastando}
+            celula={celula}
+            {...(aoAbrirPoi && { aoAbrirPoi })}
           />
           {pincelDaNevoa && aoDesenharNevoa && (
             <CamadaDeDesenhoDoBreu
@@ -1077,6 +1132,17 @@ export function Palco({
         />
       )}
       {janelaDeConfirmacao}
+      {mestre && poiDoNpcEmEdicao && (
+        <ModalEditarPoi
+          poi={poiDoNpcEmEdicao}
+          salas={'salas' in visao ? visao.salas : []}
+          aoExecutar={enviar}
+          aberto
+          aoFechar={() => {
+            setNpcEmEdicao(null);
+          }}
+        />
+      )}
 
       <div className="zoom" role="toolbar" aria-label="Zoom do mapa">
         <button

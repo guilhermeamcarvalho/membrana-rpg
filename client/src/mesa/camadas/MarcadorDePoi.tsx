@@ -5,11 +5,13 @@
 // - Descoberto: esmeralda fechado, 70% de opacidade, sem brilho nem pulso, e um selo ✓ no canto, para
 //   o estado não depender só da cor.
 // - Oculto dos jogadores (só o mestre vê): contorno tracejado, apagado, sem brilho nem pulso.
-// O tamanho é fixo na tela (o grupo de fora compensa o zoom). No hover, cresce um pouco, fica opaco
+// O losango acompanha o zoom (`escala`, de poiDoNpc.ts), mas a etiqueta não: o grupo de fora
+// compensa o zoom, e só o losango cresce. No hover, cresce um pouco, fica opaco
 // e mostra uma etiqueta ao lado com o número, o nome e o estado. A etiqueta vai à direita (longe da
 // barra de ferramentas, que fica à esquerda do mapa) e vira para a esquerda perto da borda direita.
 // O losango é do mapa (tokens --map-*, iguais nos dois temas); a etiqueta segue o tema.
 // O jogador vê só um "?" no losango: o número é a referência do mestre (Escudo, Guia).
+// No canto do token de um NPC investigável, o losango é um selo proporcional ao token.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Konva from 'konva';
 import { Circle, Group, Label, Rect, Tag, Text } from 'react-konva';
@@ -28,6 +30,8 @@ const MEIA_DIAGONAL = (ANEL / 2) * Math.SQRT2;
 const DISTANCIA_DA_ETIQUETA = MEIA_DIAGONAL * ESCALA_NO_HOVER + 4;
 /** Largura que a etiqueta precisa à direita antes de virar para a esquerda. */
 const FOLGA_DA_ETIQUETA = 220;
+/** A diagonal do losango (com o anel), em pixels de tela, na escala 1. */
+export const DIAGONAL_DO_MARCADOR = ANEL * Math.SQRT2;
 
 function menosMovimento(): boolean {
   return (
@@ -63,6 +67,7 @@ export function MarcadorDePoi({
   nome,
   descoberto,
   oculto = false,
+  escala = 1,
   hover,
 }: {
   /** Nulo na visão do jogador: o losango mostra "?". */
@@ -71,6 +76,8 @@ export function MarcadorDePoi({
   descoberto: boolean;
   /** Escondido dos jogadores: só o mestre recebe o ponto assim. */
   oculto?: boolean;
+  /** Tamanho do losango (1 = a base em pixels de tela; proporcional ao mapa e ao zoom). */
+  escala?: number;
   hover: boolean;
 }) {
   const c = cores();
@@ -111,7 +118,7 @@ export function MarcadorDePoi({
   useEffect(() => {
     const no = corpo.current;
     if (!no?.getLayer()) return;
-    const alvo = hover ? ESCALA_NO_HOVER : 1;
+    const alvo = (hover ? ESCALA_NO_HOVER : 1) * escala;
     if (menosMovimento()) {
       no.scale({ x: alvo, y: alvo });
       return;
@@ -126,11 +133,11 @@ export function MarcadorDePoi({
     return () => {
       tween.destroy();
     };
-  }, [hover]);
+  }, [hover, escala]);
 
   return (
     <>
-      <Group ref={corpo} opacity={opacidade}>
+      <Group ref={corpo} opacity={opacidade} scaleX={escala} scaleY={escala}>
         {pulsa && (
           <Rect
             ref={pulso}
@@ -190,10 +197,7 @@ export function MarcadorDePoi({
         )}
       </Group>
       {hover && (
-        <Label
-          x={etiquetaAEsquerda ? -DISTANCIA_DA_ETIQUETA : DISTANCIA_DA_ETIQUETA}
-          listening={false}
-        >
+        <Label x={(etiquetaAEsquerda ? -1 : 1) * DISTANCIA_DA_ETIQUETA * escala} listening={false}>
           {/* A etiqueta flutua sobre o mapa como um controle: segue o tema (escuro ou papel). */}
           <Tag
             fill={c['panel-glass']}

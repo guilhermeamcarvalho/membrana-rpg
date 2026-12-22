@@ -210,11 +210,39 @@ export async function recursosDaFicha(request: APIRequestContext, personagemId: 
 }
 
 interface NoDoKonva {
+  id(): string;
   getAbsolutePosition(): { x: number; y: number };
 }
 interface PalcoDoKonva {
   container(): { getBoundingClientRect(): { left: number; top: number } };
-  find(seletor: string): NoDoKonva[];
+  find(seletor: string | ((no: NoDoKonva) => boolean)): NoDoKonva[];
+}
+
+/** Quantos pontos de interesse estão desenhados no palco agora. */
+export async function pontosNoPalco(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const konva = (globalThis as unknown as { Konva?: { stages: PalcoDoKonva[] } }).Konva;
+    return (konva?.stages ?? []).reduce(
+      (n, palco) => n + palco.find('.ponto-de-interesse').length,
+      0,
+    );
+  });
+}
+
+/** Onde está, na tela, o primeiro token do palco (o grupo do token leva o id `tok_...`). */
+export async function posicaoDoPrimeiroToken(page: Page): Promise<{ x: number; y: number }> {
+  const alvo = await page.waitForFunction(() => {
+    const konva = (globalThis as unknown as { Konva?: { stages: PalcoDoKonva[] } }).Konva;
+    for (const palco of konva?.stages ?? []) {
+      const [no] = palco.find((n) => n.id().startsWith('tok_'));
+      if (!no) continue;
+      const caixa = palco.container().getBoundingClientRect();
+      const p = no.getAbsolutePosition();
+      return { x: caixa.left + p.x, y: caixa.top + p.y };
+    }
+    return null;
+  });
+  return (await alvo.jsonValue()) as { x: number; y: number };
 }
 
 /**

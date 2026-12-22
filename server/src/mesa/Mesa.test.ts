@@ -1127,6 +1127,130 @@ describe('salas e pontos de interesse (#82, #83)', () => {
     expect(r.ok).toBe(false);
   });
 
+  describe('ponto preso a um NPC', () => {
+    function npcInvestigavel(m: ReturnType<typeof montar>, campos: Record<string, unknown> = {}) {
+      const npc = criarToken(m, { nome: 'Zelador', x: 300, y: 200, ...campos });
+      eventos(
+        m.mesa.aplicar(m.ana, {
+          type: 'poi.create',
+          nome: 'Zelador',
+          x: 0,
+          y: 0,
+          tokenId: npc.id,
+          informacoes: [{ id: 'inf_z', periciaId: 'intuicao', nivel: 1, texto: 'Ele mente.' }],
+        }),
+      );
+      const poi = m.mesa.estado.pois.find((p) => p.tokenId === npc.id);
+      if (!poi) throw new Error('ponto não criado');
+      return { npc, poi };
+    }
+
+    it('nasce na posição do token e anda com ele', () => {
+      const m = montar();
+      const { npc, poi } = npcInvestigavel(m);
+      expect(poi).toMatchObject({ x: 300, y: 200, tokenId: npc.id });
+
+      const movido = eventos(
+        m.mesa.aplicar(m.ana, { type: 'token.move', tokenId: npc.id, x: 420, y: 380 }),
+      );
+      expect(m.mesa.estado.pois[0]).toMatchObject({ x: 420, y: 380 });
+      expect(movido).toContainEqual(
+        expect.objectContaining({ type: 'poi.changed', poiId: poi.id }),
+      );
+    });
+
+    it('só prende a um token de NPC que está no mapa, e um ponto por token', () => {
+      const m = montar();
+      const davi = criarToken(m, { personagemId: m.davi });
+      const criar = (tokenId: string) =>
+        m.mesa.aplicar(m.ana, { type: 'poi.create', nome: 'X', x: 0, y: 0, tokenId });
+      expect(motivo(criar('tok_nenhum'))).toBe('Esse token não está mais no mapa.');
+      expect(motivo(criar(davi.id))).toBe('Só um NPC pode ser investigado como ponto.');
+      const { npc } = npcInvestigavel(m);
+      expect(motivo(criar(npc.id))).toBe('Este NPC já é um ponto de interesse.');
+    });
+
+    it('apagar o token apaga o ponto; esconder o token esconde o ponto do jogador', () => {
+      const m = montar({ sorteio: () => 0.99 });
+      const { npc, poi } = npcInvestigavel(m);
+      const investigar = { type: 'poi.investigate', poiId: poi.id, modo: 'investigar' };
+
+      eventos(m.mesa.aplicar(m.ana, { type: 'token.update', tokenId: npc.id, oculto: true }));
+      expect(motivo(m.mesa.aplicar(m.bia, { ...investigar, periciaId: 'intuicao' }))).toBe(
+        'Esse ponto de interesse não existe neste mapa.',
+      );
+
+      eventos(m.mesa.aplicar(m.ana, { type: 'token.update', tokenId: npc.id, oculto: false }));
+      const apagado = eventos(m.mesa.aplicar(m.ana, { type: 'token.delete', tokenId: npc.id }));
+      expect(m.mesa.estado.pois).toEqual([]);
+      expect(apagado).toContainEqual({
+        type: 'poi.changed',
+        poiId: poi.id,
+        poi: null,
+        seq: expect.any(Number) as number,
+      });
+    });
+
+    it('o NPC investigável do Escudo já entra no mapa com o ponto, numa cópia do quadro', () => {
+      const m = montar();
+      const investigacao = {
+        descricao: 'Um senhor de macacão.',
+        contextoMestre: 'Ele roubou a chave.',
+        pericias: [{ periciaId: 'enganacao', oculta: true }],
+        informacoes: [
+          { id: 'inf_e', periciaId: 'enganacao', nivel: 6, texto: 'Ele mente.', descoberta: true },
+        ],
+      };
+      const criado = eventos(
+        m.mesa.aplicar(m.ana, {
+          type: 'token.create',
+          nome: 'Zelador',
+          x: 300,
+          y: 200,
+          investigacao,
+        }),
+      );
+      const token = m.mesa.estado.tokens[0];
+      expect(m.mesa.estado.pois).toMatchObject([
+        {
+          nome: 'Zelador',
+          tokenId: token?.id,
+          x: 300,
+          y: 200,
+          descricao: 'Um senhor de macacão.',
+          contextoMestre: 'Ele roubou a chave.',
+          pericias: [{ periciaId: 'enganacao', oculta: true }],
+          // A cópia começa sem nada descoberto.
+          informacoes: [{ id: 'inf_e', texto: 'Ele mente.', descoberta: false }],
+        },
+      ]);
+      expect(criado.map((e) => e.type)).toEqual(['token.changed', 'poi.changed']);
+
+      // Token de personagem não é investigável.
+      expect(
+        motivo(
+          m.mesa.aplicar(m.ana, {
+            type: 'token.create',
+            nome: 'Davi',
+            x: 10,
+            y: 10,
+            personagemId: m.davi,
+            investigacao,
+          }),
+        ),
+      ).toBe('Só um NPC pode ser investigado como ponto.');
+    });
+
+    it('a ligação com o token volta ao reabrir a mesa', () => {
+      const m = montar();
+      const { npc } = npcInvestigavel(m);
+      m.mesas.salvarTudo();
+      const recarregada = new Mesas(m.db).obter(m.caso);
+      expect(recarregada.estado.pois[0]?.tokenId).toBe(npc.id);
+      expect(recarregada.estado.tokens.some((t) => t.id === npc.id)).toBe(true);
+    });
+  });
+
   it('o jogador não investiga um ponto de interesse sob o breu; o mestre pode', () => {
     const m = montar({ sorteio: () => 0.5 });
     eventos(m.mesa.aplicar(m.ana, { type: 'poi.create', nome: 'Porão', x: 100, y: 100 }));

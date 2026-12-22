@@ -88,3 +88,70 @@ describe('elemento da ameaça (Cap. 6 e 8)', () => {
     expect(fichaSalva(outra.aoMudar)).toEqual(FICHA);
   });
 });
+
+describe('NPC investigável no Escudo', () => {
+  function montarNpcs(blocos: BlocoDoEscudo[]) {
+    const aoMudar = vi.fn<(b: BlocoDoEscudo[]) => void>();
+    render(
+      <BlocosEditaveis
+        blocos={blocos}
+        rotuloAdicionar="Adicionar NPC"
+        tituloModal="Novo NPC"
+        placeholderTitulo=""
+        placeholderTexto=""
+        vazio=""
+        comFicha
+        aoMudar={aoMudar}
+      />,
+    );
+    return aoMudar;
+  }
+  const ultimo = (aoMudar: { mock: { calls: BlocoDoEscudo[][][] } }) =>
+    aoMudar.mock.calls.at(-1)?.[0];
+
+  it('cria o NPC já investigável, com a descrição e o quadro de perícias', () => {
+    const aoMudar = montarNpcs([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar NPC' }));
+    const janela = screen.getByRole('dialog');
+    fireEvent.change(within(janela).getByLabelText('Título'), { target: { value: 'Zelador' } });
+    fireEvent.click(within(janela).getByLabelText('Montar ficha de combate (entra na iniciativa)'));
+    fireEvent.click(within(janela).getByLabelText('Investigável (ponto de interesse)'));
+    fireEvent.change(within(janela).getByLabelText('Descrição para cena'), {
+      target: { value: 'Um senhor de macacão.' },
+    });
+    fireEvent.change(within(janela).getByLabelText('Perícia da informação'), {
+      target: { value: 'enganacao' },
+    });
+    fireEvent.change(within(janela).getByLabelText('O que descobrem'), {
+      target: { value: 'Ele mente sobre a chave.' },
+    });
+    fireEvent.click(within(janela).getByRole('button', { name: '+ Info' }));
+    // O teste da perícia oculto dos jogadores.
+    fireEvent.click(within(janela).getByLabelText('Ocultar dos jogadores o teste de Enganação'));
+    fireEvent.click(within(janela).getByRole('button', { name: 'Adicionar NPC' }));
+
+    expect(ultimo(aoMudar)?.[0]).toMatchObject({
+      titulo: 'Zelador',
+      investigacao: {
+        descricao: 'Um senhor de macacão.',
+        pericias: [{ periciaId: 'enganacao', oculta: true }],
+        informacoes: [{ periciaId: 'enganacao', nivel: 6, texto: 'Ele mente sobre a chave.' }],
+      },
+    });
+  });
+
+  it('na edição, liga e desliga a investigação do NPC', () => {
+    const investigacao = { descricao: 'Guarda a porta.', pericias: [], informacoes: [] };
+    const aoMudar = montarNpcs([{ id: 'blk_z', titulo: 'Zelador', texto: '', investigacao }]);
+    expect(screen.getByText(/Investigável · 0 informações/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar Zelador' }));
+    const janela = screen.getByRole('dialog');
+    expect(within(janela).getByLabelText<HTMLTextAreaElement>('Descrição para cena').value).toBe(
+      'Guarda a porta.',
+    );
+    fireEvent.click(within(janela).getByLabelText('Investigável (ponto de interesse)'));
+    fireEvent.click(within(janela).getByRole('button', { name: 'Salvar' }));
+    expect(ultimo(aoMudar)?.[0]).toMatchObject({ id: 'blk_z', investigacao: null });
+  });
+});

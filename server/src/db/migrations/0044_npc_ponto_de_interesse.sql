@@ -1,0 +1,1 @@
+ALTER TABLE `pois` ADD `token_id` text;

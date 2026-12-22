@@ -309,6 +309,13 @@
       "when": 1797880126769,
       "tag": "0043_pistas_do_caso",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "6",
+      "when": 1797938999360,
+      "tag": "0044_npc_ponto_de_interesse",
+      "breakpoints": true
     }
   ]
 }

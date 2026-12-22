@@ -7,6 +7,7 @@ import {
   type Dado,
   type FichaDeAmeaca,
   type GolpeDaAmeaca,
+  type InvestigacaoDoNpc,
 } from '@membrana/shared';
 import {
   Button,
@@ -20,6 +21,7 @@ import {
   useConfirmacao,
 } from '../../ui/index.ts';
 import { RoladorDeAmeaca } from './Ameacas.tsx';
+import { CamposDeInvestigacao } from '../../mestre/CamposDeInvestigacao.tsx';
 
 // Patamares de ameaça conforme Ordem 2 · Livro de Regras da Mesa v1.2 (Cap. 8, p. 53).
 // NPCs e criaturas não usam PD nem barra de perfil (usam Disciplina).
@@ -365,8 +367,14 @@ export function BlocosEditaveis({
   aoMudar: (proximos: BlocoDoEscudo[]) => void;
 }) {
   const [modalAberto, setModalAberto] = useState(false);
-  /** O bloco em edição no modal, com o rascunho do título e do conteúdo. */
-  const [edicao, setEdicao] = useState<{ id: string; titulo: string; texto: string } | null>(null);
+  /** O bloco em edição no modal, com o rascunho do título, do conteúdo e da investigação. */
+  const [edicao, setEdicao] = useState<{
+    id: string;
+    titulo: string;
+    texto: string;
+    investigacao: InvestigacaoDoNpc | null;
+  } | null>(null);
+  const [investigacaoNova, setInvestigacaoNova] = useState<InvestigacaoDoNpc | null>(null);
   const [tituloNovo, setTituloNovo] = useState('');
   const [textoNovo, setTextoNovo] = useState('');
   const [incluirFichaNova, setIncluirFichaNova] = useState(true);
@@ -401,7 +409,16 @@ export function BlocosEditaveis({
     const titulo = edicao.titulo.trim();
     if (!titulo) return;
     aoMudar(
-      blocos.map((b) => (b.id === edicao.id ? { ...b, titulo, texto: edicao.texto.trim() } : b)),
+      blocos.map((b) =>
+        b.id === edicao.id
+          ? {
+              ...b,
+              titulo,
+              texto: edicao.texto.trim(),
+              ...(comFicha && { investigacao: edicao.investigacao }),
+            }
+          : b,
+      ),
     );
     setEdicao(null);
   }
@@ -415,8 +432,10 @@ export function BlocosEditaveis({
         titulo,
         texto: textoNovo.trim(),
         ...(comFicha && incluirFichaNova && { ficha: fichaParaSalvar(fichaNova) }),
+        ...(comFicha && investigacaoNova && { investigacao: investigacaoNova }),
       },
     ]);
+    setInvestigacaoNova(null);
     setTituloNovo('');
     setTextoNovo('');
     setFichaNova({ ...PRESETS_PATAMAR.capanga });
@@ -449,6 +468,12 @@ export function BlocosEditaveis({
                 <div className="row between" style={{ gap: 8 }}>
                   <div className="col" style={{ gap: 2, minWidth: 0 }}>
                     <b className="small">{bloco.titulo}</b>
+                    {comFicha && bloco.investigacao && (
+                      <span className="small muted">
+                        Investigável · {bloco.investigacao.informacoes.length}{' '}
+                        {bloco.investigacao.informacoes.length === 1 ? 'informação' : 'informações'}
+                      </span>
+                    )}
                     {comFicha && bloco.ficha && (
                       <span className="small gold">
                         Ficha: FÍS {bloco.ficha.fisico} · PER {bloco.ficha.percepcao ?? 'd4'} · PV{' '}
@@ -474,7 +499,12 @@ export function BlocosEditaveis({
                       aria-label={`Editar ${bloco.titulo}`}
                       aria-haspopup="dialog"
                       onClick={() => {
-                        setEdicao({ id: bloco.id, titulo: bloco.titulo, texto: bloco.texto });
+                        setEdicao({
+                          id: bloco.id,
+                          titulo: bloco.titulo,
+                          texto: bloco.texto,
+                          investigacao: bloco.investigacao ?? null,
+                        });
                       }}
                     >
                       Editar
@@ -590,6 +620,14 @@ export function BlocosEditaveis({
                 }}
               />
             </Field>
+            {comFicha && (
+              <CamposDeInvestigacao
+                investigacao={edicao.investigacao}
+                aoMudar={(investigacao) => {
+                  setEdicao({ ...edicao, investigacao });
+                }}
+              />
+            )}
           </div>
         )}
       </Modal>
@@ -631,6 +669,7 @@ export function BlocosEditaveis({
                 }}
               />
               {incluirFichaNova && <CamposDeFicha ficha={fichaNova} aoMudar={setFichaNova} />}
+              <CamposDeInvestigacao investigacao={investigacaoNova} aoMudar={setInvestigacaoNova} />
             </>
           )}
           <div className="row">
