@@ -575,3 +575,17 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Seletor de cena: olhar e preparar outra cena sem abri-la na mesa. */
+.escudo-cena {
+  max-width: 360px;
+  margin-top: 4px;
+}
+
+.escudo-cena-fechada {
+  align-items: center;
+}
+
+.escudo-cena-fechada > button {
+  margin-left: auto;
+}

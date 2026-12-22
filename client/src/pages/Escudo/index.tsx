@@ -11,7 +11,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { io, type Socket } from 'socket.io-client';
 import {
   ESCALA_DT_OP2,
@@ -64,12 +64,16 @@ import { BlocosEditaveis } from './BlocosEditaveis.tsx';
 import { GrupoDoEscudo } from './GrupoDoEscudo.tsx';
 import { ItensDoEscudo } from './Itens.tsx';
 import { PainelRelogiosESegredos } from './Relogio.tsx';
+import { FaixaDaCenaFechada, SeletorDeCena, type CenaDoCaso } from './SeletorDeCena.tsx';
 import './escudo.css';
 
 interface DadosDoEscudo {
   campanha: { id: string; nome: string };
+  /** O mapa da cena que o Escudo mostra: a da mesa ou a escolhida no seletor. */
   mapa: MapaNaMesa | null;
-  mapas?: { id: string; nome: string }[];
+  mapas?: CenaDoCaso[];
+  /** A cena que está na mesa agora. */
+  cenaDaMesa?: string | null;
   salas: SalaNaMesa[];
   pois: PoiNaMesa[];
   pistas?: PistaNaMesa[];
@@ -716,6 +720,31 @@ export function Escudo() {
   const avisos = useToast();
   const colunas = useColunasDoEscudo();
   const [atual, setAtual] = useState<DadosDoEscudo | null>(null);
+  // A cena escolhida no seletor (`?cena=`); sem ela, o Escudo segue a cena da mesa.
+  const [parametros, setParametros] = useSearchParams();
+  const cena = parametros.get('cena');
+  const daCena = cena ? `?cena=${encodeURIComponent(cena)}` : '';
+  const cenaRef = useRef(cena);
+  useEffect(() => {
+    cenaRef.current = cena;
+  }, [cena]);
+  // Outra cena: o que veio da anterior (comandos, tempo real) sai, e a carga nova manda.
+  const [cenaDoAtual, setCenaDoAtual] = useState(cena);
+  if (cenaDoAtual !== cena) {
+    setCenaDoAtual(cena);
+    setAtual(null);
+  }
+  function escolherCena(nova: string | null) {
+    setParametros(
+      (antes) => {
+        const proximos = new URLSearchParams(antes);
+        if (nova) proximos.set('cena', nova);
+        else proximos.delete('cena');
+        return proximos;
+      },
+      { replace: true },
+    );
+  }
   const [virado, setVirado] = useState(false);
   const [situacaoNotas, setSituacaoNotas] = useState<'ocioso' | 'salvando' | 'salvo'>('ocioso');
   const { confirmar, janela } = useConfirmacao();
@@ -805,8 +834,8 @@ export function Escudo() {
     };
   }
 
-  const uso = useCarga(`/api/campanhas/${id}/escudo`, (signal) =>
-    pedir<DadosDoEscudo>(`/api/campanhas/${encodeURIComponent(id)}/escudo`, { signal }),
+  const uso = useCarga(`/api/campanhas/${id}/escudo${daCena}`, (signal) =>
+    pedir<DadosDoEscudo>(`/api/campanhas/${encodeURIComponent(id)}/escudo${daCena}`, { signal }),
   );
 
   const dados = atual ?? (uso.carga.estado === 'pronto' ? uso.carga.dados : null);
@@ -825,18 +854,26 @@ export function Escudo() {
     let ativo = true;
     const baseDe = (prev: DadosDoEscudo | null) =>
       prev ?? (cargaRef.current.estado === 'pronto' ? cargaRef.current.dados : null);
+    // O que acontece numa cena da mesa só entra se o Escudo estiver olhando essa cena.
+    const olhandoAMesa = (base: DadosDoEscudo) =>
+      cenaRef.current === null || cenaRef.current === base.cenaDaMesa;
     const socket: Socket<EventosDoServidor, EventosDoCliente> = io({ auth: { campanhaId: id } });
     socket.on('evt', (evento) => {
       if (evento.type === 'mesa.estado' && evento.estado.papel === 'mestre') {
         setAtual((prev) => {
           const base = baseDe(prev);
           if (!base) return null;
+          const cenaDaMesa = evento.estado.mapa?.id ?? null;
+          const olhando = cenaRef.current === null || cenaRef.current === cenaDaMesa;
           return {
             ...base,
-            mapa: evento.estado.mapa,
-            salas: evento.estado.salas ?? base.salas,
-            pois: evento.estado.pois.filter((p): p is PoiNaMesa => 'contextoMestre' in p),
-            pistas: evento.estado.pistas.filter((p): p is PistaNaMesa => 'notaMestre' in p),
+            cenaDaMesa,
+            ...(olhando && {
+              mapa: evento.estado.mapa,
+              salas: evento.estado.salas ?? base.salas,
+              pois: evento.estado.pois.filter((p): p is PoiNaMesa => 'contextoMestre' in p),
+              pistas: evento.estado.pistas.filter((p): p is PistaNaMesa => 'notaMestre' in p),
+            }),
             pistasDoCaso: evento.estado.pistasDoCaso ?? base.pistasDoCaso ?? [],
             inventario: evento.estado.inventario,
           };
@@ -846,6 +883,7 @@ export function Escudo() {
         setAtual((prev) => {
           const base = baseDe(prev);
           if (!base) return null;
+          if (!olhandoAMesa(base)) return base;
           const atuais = base.pistas ?? [];
           if (!pista) return { ...base, pistas: atuais.filter((p) => p.id !== pistaId) };
           if (!('notaMestre' in pista)) return base;
@@ -875,6 +913,7 @@ export function Escudo() {
         setAtual((prev) => {
           const base = baseDe(prev);
           if (!base) return null;
+          if (!olhandoAMesa(base)) return base;
           if (!poi) return { ...base, pois: base.pois.filter((p) => p.id !== poiId) };
           if (!('contextoMestre' in poi)) return base;
           const existe = base.pois.some((p) => p.id === poiId);
@@ -971,7 +1010,7 @@ export function Escudo() {
         pistas?: PistaNaMesa[];
         pistasDoCaso?: PistaDoCaso[];
         inventario?: ItemDoInventario[];
-      }>(`/api/campanhas/${encodeURIComponent(id)}/escudo/comandos`, {
+      }>(`/api/campanhas/${encodeURIComponent(id)}/escudo/comandos${daCena}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(comando),
@@ -1017,6 +1056,21 @@ export function Escudo() {
 
   return (
     <div className="wrap col escudo">
+      {cena && uso.carga.estado === 'erro' && (
+        <div className="banner err" role="alert">
+          <Icon name="alert" size="sm" />
+          <span>Esta cena não abriu: ela pode ter sido apagada do caso.</span>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              escolherCena(null);
+            }}
+          >
+            Voltar à cena da mesa
+          </Button>
+        </div>
+      )}
       <Async uso={uso} falha="O escudo não abriu." esqueleto={<Skeleton />}>
         {(carregado) => {
           const escudo = atual ?? carregado;
@@ -1047,6 +1101,14 @@ export function Escudo() {
                     Salas e pontos de interesse ligados à mesa ao vivo. Editar aqui atualiza a mesa
                     na hora; notas e contexto nunca vão para os jogadores.
                   </p>
+                  {!virado && (
+                    <SeletorDeCena
+                      mapas={escudo.mapas ?? []}
+                      escolhida={cena}
+                      cenaDaMesa={escudo.cenaDaMesa ?? null}
+                      aoEscolher={escolherCena}
+                    />
+                  )}
                 </div>
                 <div className="row wrapx" style={{ gap: 8 }}>
                   <Button
@@ -1097,6 +1159,17 @@ export function Escudo() {
                   </Link>
                 </div>
               </div>
+
+              {!virado && cena && cena !== escudo.cenaDaMesa && (
+                <FaixaDaCenaFechada
+                  nome={
+                    escudo.mapa?.nome ?? escudo.mapas?.find((m) => m.id === cena)?.nome ?? 'a cena'
+                  }
+                  aoVoltar={() => {
+                    escolherCena(null);
+                  }}
+                />
+              )}
 
               {virado ? (
                 <div className="col" style={{ gap: 16 }}>
