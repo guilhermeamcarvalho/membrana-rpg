@@ -657,7 +657,7 @@ function SecaoEscudo({
   aoAlternar?: () => void;
   arraste?: ArrasteDoCard;
 }) {
-  const [abertaAqui, setAbertaAqui] = useState(true);
+  const [abertaAqui, setAbertaAqui] = useState(false);
   const aberta = abertaDeFora ?? abertaAqui;
   // O nome sem a contagem: "Mover Salas", não "Mover Salas (3)".
   const nome = titulo.replace(/\s*\(\d+\)$/, '');
@@ -726,7 +726,8 @@ export function Escudo() {
   const [solto, setSolto] = useState<string | null>(null);
   const focarAlca = useRef<string | null>(null);
   const [anuncio, setAnuncio] = useState('');
-  const [fechadas, setFechadas] = useState<ReadonlySet<string>>(() => new Set());
+  // Os cards abrem fechados: o mestre abre só o que vai usar.
+  const [abertas, setAbertas] = useState<ReadonlySet<string>>(() => new Set());
 
   // Mudar de coluna remonta o card: a alça volta a ter o foco, para seguir nas setas.
   useEffect(() => {
@@ -1345,9 +1346,9 @@ export function Escudo() {
                               if (!secao) return [];
                               const nome = secao.props.titulo.replace(/\s*\(\d+\)$/, '');
                               const elemento = cloneElement(secao, {
-                                aberta: !fechadas.has(card),
+                                aberta: abertas.has(card),
                                 aoAlternar: () => {
-                                  setFechadas((atuais) => {
+                                  setAbertas((atuais) => {
                                     const proximas = new Set(atuais);
                                     if (!proximas.delete(card)) proximas.add(card);
                                     return proximas;
