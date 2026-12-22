@@ -346,6 +346,8 @@ export interface CamadaDeTokensProps {
   /** Navegando o mapa (espaço segurado) ou escolhendo um ponto: nada se arrasta. */
   bloqueado: boolean;
   selecionado: string | null;
+  /** O token com as alças de redimensionar: só o aberto pelo clique direito (ou o toque longo). */
+  alcasEm: string | null;
   turnoTokenId?: string | null;
   /** Até onde o token da vez anda neste turno (issue 238): halo para quem pode movê-lo. */
   movimento?: AlcanceDoMovimento | null;
@@ -370,6 +372,7 @@ export function CamadaDeTokens({
   escala,
   bloqueado,
   selecionado,
+  alcasEm,
   turnoTokenId = null,
   movimento = null,
   vidas,
@@ -390,11 +393,12 @@ export function CamadaDeTokens({
   const corDe = useMemo(() => coresDosTokens(tokens), [tokens]);
   const celula = mapa.grade.celula;
   const emFoco = tokens.find((t) => t.id === sobre);
-  const escolhido = tokens.find((t) => t.id === selecionado);
+  const escolhido = tokens.find((t) => t.id === selecionado && t.id === alcasEm);
   const comAlcas =
     escolhido && !bloqueado && podeArrastar(escolhido, meuId, mestre) ? escolhido : undefined;
 
-  // As alças de redimensionar ficam no token selecionado por quem pode mexer nele.
+  // As alças de redimensionar ficam no token aberto pelo clique direito, por quem pode mexer nele;
+  // o clique esquerdo só seleciona (o contorno tracejado).
   useEffect(() => {
     const transformador = alcas.current;
     if (!transformador) return;

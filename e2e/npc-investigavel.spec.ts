@@ -60,7 +60,12 @@ test('NPC investigável: o mestre cria pelo menu do token e o jogador investiga 
     await mestre.goto(`/campanhas/${campanha.id}/mesa`);
     await expect(mestre.getByText('Ao vivo')).toBeVisible();
     const { x, y } = await posicaoDoPrimeiroToken(mestre);
+    // O clique esquerdo só seleciona; a barra de tamanho e imagem vem com o direito.
+    const barra = mestre.getByRole('toolbar', { name: `Token ${NPC}` });
+    await mestre.mouse.click(x, y);
+    await expect(barra).toHaveCount(0);
     await mestre.mouse.click(x, y, { button: 'right' });
+    await expect(barra).toBeVisible();
     await mestre.getByRole('menuitem', { name: 'Tornar investigável' }).click();
     // A edição abre na hora, com o nome do NPC.
     const edicao = mestre.getByRole('dialog', { name: new RegExp(`Editar ponto 1 · ${NPC}`) });

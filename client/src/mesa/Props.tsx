@@ -64,6 +64,8 @@ export interface CamadaDePropsProps {
   arrastando: Record<string, { x: number; y: number }>;
   bloqueado: boolean;
   selecionado: string | null;
+  /** O prop com as alças de redimensionar e girar: só o aberto pelo clique direito. */
+  alcasEm: string | null;
   aoSelecionar: (id: string) => void;
   enviar: (comando: ComandoDaMesa) => Promise<RespostaDoComando>;
   aoRecusar: (motivo: string) => void;
@@ -77,6 +79,7 @@ export function CamadaDeProps({
   arrastando,
   bloqueado,
   selecionado,
+  alcasEm,
   aoSelecionar,
   enviar,
   aoRecusar,
@@ -89,8 +92,10 @@ export function CamadaDeProps({
   const celula = mapa.grade.celula;
   const escolhido = mestre ? props.find((p) => p.id === selecionado) : undefined;
   const comAlcas = escolhido && !escolhido.travado && !bloqueado ? escolhido : undefined;
+  const redimensionavel = comAlcas !== undefined && comAlcas.id === alcasEm;
 
-  // As alças de redimensionar e girar ficam no prop escolhido (destravado).
+  // O prop escolhido (destravado) ganha a borda da seleção; as alças de redimensionar e girar, só
+  // quando aberto pelo clique direito.
   useEffect(() => {
     const transformador = alcas.current;
     if (!transformador) return;
@@ -176,6 +181,8 @@ export function CamadaDeProps({
         <Transformer
           ref={alcas}
           keepRatio
+          resizeEnabled={redimensionavel}
+          rotateEnabled={redimensionavel}
           enabledAnchors={['top-left', 'top-right', 'bottom-left', 'bottom-right']}
           rotationSnaps={GIROS}
           rotationSnapTolerance={6}

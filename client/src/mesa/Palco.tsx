@@ -276,6 +276,9 @@ export function Palco({
   const ponteiroDaMira = useMemo(() => criarCanal<Ponto | null>(), []);
   const [pulsos, setPulsos] = useState<PulsoNoMapa[]>([]);
   const [menu, setMenu] = useState<MenuAberto | null>(null);
+  // O token ou o prop com a barra e as alças de redimensionar abertas: só aparecem pelo clique
+  // direito (ou o toque longo) no item, não a cada clique que o seleciona.
+  const [barraAberta, setBarraAberta] = useState<string | null>(null);
   // Para onde a câmera desliza: o ponto puxado pelo mestre ou o token da vez no combate.
   const [focoPuxado, setFocoPuxado] = useState<Ponto | null>(null);
   const [turnoVisto, setTurnoVisto] = useState(turnoTokenId);
@@ -475,6 +478,11 @@ export function Palco({
   const propEscolhido =
     selecao?.tipo === 'prop' && mestre ? visao.props.find((p) => p.id === selecao.id) : undefined;
   const meuToken = visao.tokens.find((t) => t.donoId === meuId);
+  // A barra fecha quando a seleção sai do item dela (outro item, o vazio, Esc). O clique que segue
+  // o direito e o toque que solta o toque longo selecionam o mesmo item: ela fica.
+  if (barraAberta !== null && selecao?.id !== barraAberta) {
+    setBarraAberta(null);
+  }
 
   // Teclado: espaço navega, setas movem uma célula, Esc tira a seleção (e cancela a escolha).
   // O evento lê sempre o estado atual (a seleção, o mapa) sem refazer os ouvintes da janela.
@@ -551,6 +559,18 @@ export function Palco({
     if (!camera || !tamanho || escolhendo || desenhando) return;
     const ponto = dentroDoMapa(paraOMapa(camera, tela), mapa);
     const alvo = alvoNoPonto(ponto, visao, mapa.grade.celula);
+    // No token que a pessoa edita (e no prop, para o mestre), o clique direito abre a barra e as alças.
+    if (
+      alvo.tipo === 'token' &&
+      (mestre || (alvo.token.donoId !== null && alvo.token.donoId === meuId))
+    ) {
+      setSelecao({ tipo: 'token', id: alvo.token.id });
+      setBarraAberta(alvo.token.id);
+    }
+    if (alvo.tipo === 'prop' && mestre) {
+      setSelecao({ tipo: 'prop', id: alvo.prop.id });
+      setBarraAberta(alvo.prop.id);
+    }
     const itens = itensDoMenu(alvo, {
       mestre,
       podeAtacar: alvo.tipo === 'token' && (podeAtacarToken?.(alvo.token) ?? false),
@@ -861,6 +881,7 @@ export function Palco({
     combateAtivo && !mira ? alcanceDoMovimento(combateAtivo, visao.tokens, celula) : null;
   const podeEditarToken =
     tokenEscolhido &&
+    barraAberta === tokenEscolhido.id &&
     (mestre || (tokenEscolhido.donoId !== null && tokenEscolhido.donoId === meuId));
 
   return (
@@ -907,6 +928,7 @@ export function Palco({
             arrastando={arrastando}
             bloqueado={bloqueado}
             selecionado={selecao?.tipo === 'prop' ? selecao.id : null}
+            alcasEm={barraAberta}
             aoSelecionar={selecionarProp}
             enviar={enviar}
             aoRecusar={recusado}
@@ -1001,6 +1023,7 @@ export function Palco({
             escala={camera.escala}
             bloqueado={bloqueado}
             selecionado={selecao?.tipo === 'token' ? selecao.id : null}
+            alcasEm={barraAberta}
             turnoTokenId={turnoTokenId}
             movimento={movimento}
             {...(vidas && { vidas })}
@@ -1099,7 +1122,7 @@ export function Palco({
           )}
         />
       )}
-      {propEscolhido && !escolhendo && (
+      {propEscolhido && barraAberta === propEscolhido.id && !escolhendo && (
         <BarraDoProp
           key={propEscolhido.id}
           prop={propEscolhido}
