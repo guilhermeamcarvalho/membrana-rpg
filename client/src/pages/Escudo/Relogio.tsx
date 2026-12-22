@@ -201,7 +201,12 @@ export function PainelRelogiosESegredos({
         ) : (
           <div className="col" style={{ gap: 8 }}>
             {relogios.map((rel) => (
-              <div key={rel.id} className="mesa-bloco card" style={{ padding: '10px 12px' }}>
+              <div
+                key={rel.id}
+                className="mesa-bloco card"
+                style={{ padding: '10px 12px' }}
+                data-busca={`relogio:${rel.id}`}
+              >
                 <div className="row between" style={{ gap: 10 }}>
                   <div className="row" style={{ gap: 10, minWidth: 0 }}>
                     <MostradorDoRelogio
@@ -300,7 +305,12 @@ export function PainelRelogiosESegredos({
           <div className="col" style={{ gap: 8 }}>
             {segredos.map((seg) => {
               return (
-                <div key={seg.id} className="mesa-bloco card" style={{ padding: '10px 12px' }}>
+                <div
+                  key={seg.id}
+                  className="mesa-bloco card"
+                  style={{ padding: '10px 12px' }}
+                  data-busca={`segredo:${seg.id}`}
+                >
                   <div className="row between" style={{ gap: 8 }}>
                     <div className="row wrapx" style={{ gap: 6, minWidth: 0 }}>
                       <b className="small">{seg.titulo}</b>

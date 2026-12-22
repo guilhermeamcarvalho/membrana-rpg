@@ -22,6 +22,7 @@ import {
   type EventosDoCliente,
   type EventosDoServidor,
   type ItemDoInventario,
+  type ItemDoMestre,
   type MapaNaMesa,
   type NotasDoEscudo,
   type Personagem,
@@ -38,6 +39,7 @@ import {
 } from '@membrana/shared';
 import { ErroDaApi, pedir } from '../../auth/api.ts';
 import { linkDaCampanha } from '../../casos/formatos.ts';
+import { URL_DOS_ITENS } from '../../itens/entrega.ts';
 import { urlDaImagem } from '../../mesa/prontos.ts';
 import { FerramentaDePistas } from '../../mesa/painel/Pistas.tsx';
 import { EditorPoi } from '../../mestre/EditorPoi.tsx';
@@ -68,6 +70,13 @@ import { ItensDoEscudo } from './Itens.tsx';
 import { PainelRelogiosESegredos } from './Relogio.tsx';
 import { FaixaDaCenaFechada, SeletorDeCena, type CenaDoCaso } from './SeletorDeCena.tsx';
 import { NpcsDoEscudo } from './NpcsDoEscudo.tsx';
+import { BuscaDoEscudo } from './BuscaDoEscudo.tsx';
+import {
+  resultadosDaBusca,
+  type AlvoDaBusca,
+  type CenaNaBusca,
+  type IndiceDaBusca,
+} from './busca.ts';
 import './escudo.css';
 
 interface DadosDoEscudo {
@@ -186,7 +195,11 @@ function SalaNoEscudo({
   }
 
   return (
-    <div className="mesa-bloco card" style={{ padding: '10px 12px' }}>
+    <div
+      className="mesa-bloco card"
+      style={{ padding: '10px 12px' }}
+      data-busca={`sala:${sala.id}`}
+    >
       <div className="row between" style={{ gap: 8 }}>
         <div className="row" style={{ gap: 8, minWidth: 0 }}>
           <Icon name="door" size="sm" />
@@ -918,6 +931,88 @@ export function Escudo() {
     }
   }
 
+  // Busca (Ctrl+K): ao abrir, lê o que há em todas as cenas e os itens do mestre. Escolher leva à
+  // cena (se for de outra), abre o card e acende o item por um instante.
+  const [busca, setBusca] = useState<{ cenas: CenaNaBusca[]; itens: ItemDoMestre[] } | null>(null);
+  const abrindoBusca = useRef(false);
+  const [destaque, setDestaque] = useState<AlvoDaBusca | null>(null);
+  async function abrirBusca() {
+    if (virado || !dados || abrindoBusca.current) return;
+    abrindoBusca.current = true;
+    const [indice, itens] = await Promise.all([
+      pedir<IndiceDaBusca>(`/api/campanhas/${encodeURIComponent(id)}/escudo/busca`).catch(
+        () => null,
+      ),
+      pedir<{ itens?: ItemDoMestre[] }>(URL_DOS_ITENS).then(
+        (r) => r.itens ?? [],
+        () => [],
+      ),
+    ]);
+    abrindoBusca.current = false;
+    if (!indice) {
+      avisos.show({
+        type: 'warn',
+        title: 'Não deu para buscar nas cenas',
+        text: 'A busca mostra só as notas, as pistas do caso e os itens.',
+      });
+    }
+    setBusca({ cenas: indice?.cenas ?? [], itens });
+  }
+  const abrirBuscaRef = useRef(abrirBusca);
+  useEffect(() => {
+    abrirBuscaRef.current = abrirBusca;
+  });
+  useEffect(() => {
+    const aoTeclar = (e: globalThis.KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        void abrirBuscaRef.current();
+      }
+    };
+    window.addEventListener('keydown', aoTeclar);
+    return () => {
+      window.removeEventListener('keydown', aoTeclar);
+    };
+  }, []);
+  function irPara(alvo: AlvoDaBusca) {
+    const mostrada = cena ?? dados?.cenaDaMesa ?? null;
+    if (alvo.cena !== undefined && alvo.cena !== mostrada) {
+      escolherCena(alvo.cena === dados?.cenaDaMesa ? null : alvo.cena);
+    }
+    setDestaque({ ...alvo });
+  }
+  // Enquanto procura, o card do item fica aberto (mesmo se o modo sessão rearrumar os cards).
+  if (destaque && !abertas.has(destaque.card)) {
+    setAbertas(new Set(abertas).add(destaque.card));
+  }
+  useEffect(() => {
+    if (!destaque) return;
+    let tentativas = 0;
+    let apagar: number | undefined;
+    // O item pode demorar a aparecer (outra cena carregando, card montando): procura por um tempo.
+    const procurar = window.setInterval(() => {
+      tentativas += 1;
+      const el = document.querySelector<HTMLElement>(`[data-busca="${destaque.chave}"]`);
+      if (el) {
+        window.clearInterval(procurar);
+        // Nem todo ambiente tem scrollIntoView (o jsdom dos testes não tem).
+        (el as Partial<HTMLElement>).scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+        el.classList.add('escudo-acende');
+        apagar = window.setTimeout(() => {
+          el.classList.remove('escudo-acende');
+          setDestaque(null);
+        }, 1600);
+      } else if (tentativas > 60) {
+        window.clearInterval(procurar);
+        setDestaque(null);
+      }
+    }, 50);
+    return () => {
+      window.clearInterval(procurar);
+      window.clearTimeout(apagar);
+    };
+  }, [destaque]);
+
   // Sincronização em tempo real: mantém o Escudo atualizado quando a Mesa sofre alterações.
   useEffect(() => {
     if (!id) return;
@@ -1223,6 +1318,21 @@ export function Escudo() {
                   {!virado && (
                     <Button
                       size="sm"
+                      variant="ghost"
+                      icon={<Icon name="search" size="sm" />}
+                      title="Buscar no Escudo (Ctrl+K)"
+                      aria-keyshortcuts="Control+K Meta+K"
+                      aria-haspopup="dialog"
+                      onClick={() => {
+                        void abrirBusca();
+                      }}
+                    >
+                      Buscar
+                    </Button>
+                  )}
+                  {!virado && (
+                    <Button
+                      size="sm"
                       variant={modoSessao ? 'primary' : 'ghost'}
                       aria-pressed={modoSessao}
                       disabled={!olhandoACenaDaMesa}
@@ -1279,6 +1389,24 @@ export function Escudo() {
                     </Button>
                   )}
                   {janela}
+                  <BuscaDoEscudo
+                    open={busca !== null && !virado}
+                    onClose={() => {
+                      setBusca(null);
+                    }}
+                    campanhaId={id}
+                    montarResultados={() =>
+                      resultadosDaBusca({
+                        cenas: busca?.cenas ?? [],
+                        cenaMostrada: cena ?? escudo.cenaDaMesa ?? null,
+                        cenaDaMesa: escudo.cenaDaMesa ?? null,
+                        notas,
+                        pistasDoCaso: escudo.pistasDoCaso ?? [],
+                        itens: busca?.itens ?? [],
+                      })
+                    }
+                    aoEscolher={irPara}
+                  />
                   <Link className="btn red" to={linkDaCampanha(id, 'mesa')}>
                     <Icon name="map" size="sm" />
                     Abrir mesa
@@ -1418,6 +1546,7 @@ export function Escudo() {
                         npcs={notas.ameacas}
                         tokens={escudo.tokens ?? []}
                         emSessao={modoSessao}
+                        destaque={destaque?.chave ?? null}
                         aoMudar={(ameacas) => salvarNotas({ ...notas, ameacas })}
                       />
                     </SecaoEscudo>
@@ -1425,7 +1554,10 @@ export function Escudo() {
 
                   const secaoItens = (
                     <SecaoEscudo key="escudo-itens" id="escudo-itens" titulo="Itens" icone="layers">
-                      <ItensDoEscudo personagens={escudo.personagens ?? []} />
+                      <ItensDoEscudo
+                        personagens={escudo.personagens ?? []}
+                        destaque={destaque?.chave ?? null}
+                      />
                     </SecaoEscudo>
                   );
 

@@ -457,7 +457,7 @@ function CartaoDoPoi({
   }
 
   return (
-    <div className="mesa-bloco card" style={{ padding: '10px 12px' }}>
+    <div className="mesa-bloco card" style={{ padding: '10px 12px' }} data-busca={`poi:${poi.id}`}>
       <div className="row between" style={{ gap: 8 }}>
         <div className="row" style={{ gap: 8, minWidth: 0, flex: 1 }}>
           <SeloDoPoi numero={poi.numero} descoberto={tudoDescoberto} oculto={Boolean(poi.oculto)} />

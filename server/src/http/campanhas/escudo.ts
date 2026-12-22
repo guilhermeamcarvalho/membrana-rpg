@@ -90,6 +90,37 @@ function daCena(usuarioId: string, estado: EstadoDaMesa) {
   };
 }
 
+/**
+ * O que a busca do Escudo acha numa cena: salas, pontos e pistas, com o texto em que se busca. As
+ * cenas abertas vêm da mesa em memória (o banco pode estar atrás); as fechadas, do banco.
+ */
+function cenaNaBusca(app: FastifyInstance, mesa: Mesa, campanhaId: string, mapaId: string) {
+  const estado =
+    mapaId === mesa.estado.mapa?.id
+      ? mesa.estado
+      : cenaAberta(mesa.estado, mapaId)
+        ? focar(mesa.estado, mapaId)
+        : null;
+  const conteudo = estado ? null : lerMapa(app.db, campanhaId, mapaId);
+  const salas = estado?.salas ?? conteudo?.salas ?? [];
+  const pois = estado?.pois ?? conteudo?.pois ?? [];
+  const pistas = estado?.pistas ?? conteudo?.pistas ?? [];
+  const juntar = (...textos: string[]) => textos.filter(Boolean).join(' ');
+  return {
+    salas: salas.map((s) => ({ id: s.id, nome: s.nome, texto: s.notasMestre })),
+    pois: pois.map((p) => ({
+      id: p.id,
+      nome: p.nome,
+      texto: juntar(p.descricao, p.contextoMestre),
+    })),
+    pistas: pistas.map((p) => ({
+      id: p.id,
+      titulo: p.titulo,
+      texto: juntar(p.texto, p.notaMestre),
+    })),
+  };
+}
+
 /** Os comandos que preparam a própria cena: valem numa cena fechada. */
 const DA_CENA: ReadonlySet<ComandoDaMesa['type']> = new Set<ComandoDaMesa['type']>([
   'room.create',
@@ -165,6 +196,27 @@ export function rotaEscudo(app: FastifyInstance) {
       personagens: personagensNaMesa(app.db, campanha.id),
       grupo: grupoNoEscudo(app.db, campanha.id),
       notas: carregarNotas(app, campanha.id),
+    };
+  });
+
+  // A busca do Escudo (Ctrl+K): salas, pontos e pistas de todas as cenas do caso. O resto (notas,
+  // pistas do caso, itens) o Escudo já tem na tela.
+  app.get<{ Params: { id: string } }>('/:id/escudo/busca', (request) => {
+    const usuario = usuarioLogado(request);
+    const { campanha } = exigirMestreDoCaso(app, request.params.id, usuario);
+    const mesa = app.mesas.obter(campanha.id);
+    const mapasDoCaso = app.db
+      .select({ id: maps.id, nome: maps.nome })
+      .from(maps)
+      .where(eq(maps.campaignId, campanha.id))
+      .orderBy(maps.criadoEm)
+      .all();
+    return {
+      cenas: mapasDoCaso.map((m) => ({
+        mapaId: m.id,
+        nome: m.nome,
+        ...cenaNaBusca(app, mesa, campanha.id, m.id),
+      })),
     };
   });
 

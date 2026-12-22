@@ -1388,3 +1388,158 @@ describe('modo sessão do Escudo', () => {
     expect(screen.getByRole('button', { name: 'Fora de cena (2)' })).toBeDefined();
   });
 });
+
+describe('busca do Escudo', () => {
+  const mapas = [
+    { id: 'map_1', nome: 'Estúdio', parentMapId: null, tipo: 'tatico' },
+    { id: 'map_2', nome: 'Porão', parentMapId: null, tipo: 'tatico' },
+  ];
+  const notas = {
+    ...modeloPadraoDoEscudo(),
+    ameacas: [
+      { id: 'amc_1', titulo: 'Vulto', texto: '' },
+      { id: 'amc_2', titulo: 'Guarda noturno', texto: 'Ronda o corredor.' },
+    ],
+  };
+  const daMesa = () => ({
+    ...dadosIniciais(),
+    mapas,
+    cenaDaMesa: 'map_1',
+    notas,
+    tokens: [],
+    sessao: null,
+  });
+  const doPorao = () => ({
+    ...daMesa(),
+    mapa: { ...dadosIniciais().mapa, id: 'map_2', nome: 'Porão' },
+    salas: [{ id: 'rom_9', nome: 'Caldeira', area: [], notasMestre: 'Vapor quente.' }],
+  });
+  const indice = {
+    cenas: [
+      {
+        mapaId: 'map_1',
+        nome: 'Estúdio',
+        salas: [{ id: 'rom_1', nome: 'Cabine', texto: 'Porta trancada.' }],
+        pois: [],
+        pistas: [],
+      },
+      {
+        mapaId: 'map_2',
+        nome: 'Porão',
+        salas: [{ id: 'rom_9', nome: 'Caldeira', texto: 'Vapor quente.' }],
+        pois: [],
+        pistas: [],
+      },
+    ],
+  };
+  const item = (id: string, nome: string, categoria: string) => ({
+    id,
+    nome,
+    categoria,
+    espacos: 1,
+    descricao: '',
+    dados: [],
+    criadoEm: '2026-12-01T10:00:00.000Z',
+  });
+
+  beforeEach(() => {
+    ouvintes.length = 0;
+    pedirMock.mockReset();
+    pedirMock.mockImplementation((url: string) => {
+      if (url.endsWith('/escudo/busca')) return Promise.resolve(indice);
+      if (url === '/api/me/itens') {
+        return Promise.resolve({
+          itens: [item('itm_1', 'Facão', 'Armas'), item('itm_2', 'Lanterna tática', 'Luz')],
+        });
+      }
+      return Promise.resolve(url.includes('cena=map_2') ? doPorao() : daMesa());
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    window.localStorage.clear();
+  });
+
+  const campo = () => screen.getByRole('combobox', { name: 'Buscar no Escudo' });
+  const acesa = (chave: string) =>
+    document.querySelector(`[data-busca="${chave}"]`)?.classList.contains('escudo-acende');
+
+  it('Ctrl+K abre a busca; uma sala de outra cena leva à cena, abre o card e acende a sala', async () => {
+    renderizarEscudo();
+    await screen.findByRole('button', { name: 'Mover Grupo' });
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    expect(await screen.findByRole('dialog', { name: 'Buscar no Escudo' })).toBeDefined();
+
+    // Sem acento: "porao" acha o que há na cena Porão.
+    fireEvent.change(campo(), { target: { value: 'porao vapor' } });
+    expect(screen.getByRole('option', { name: /Caldeira/ })).toBeDefined();
+    fireEvent.keyDown(campo(), { key: 'Enter' });
+
+    expect(screen.queryByRole('dialog', { name: 'Buscar no Escudo' })).toBeNull();
+    expect(await screen.findByText(/Preparando «Porão»/)).toBeDefined();
+    await waitFor(() => {
+      expect(acesa('sala:rom_9')).toBe(true);
+    });
+    expect(screen.getByRole('button', { name: /^Salas \(1\)/ }).getAttribute('aria-expanded')).toBe(
+      'true',
+    );
+  });
+
+  it('o botão abre a busca; um NPC fora de cena abre o grupo e acende', async () => {
+    pedirMock.mockImplementation((url: string) => {
+      if (url.endsWith('/escudo/busca')) return Promise.resolve(indice);
+      if (url === '/api/me/itens') return Promise.resolve({ itens: [] });
+      return Promise.resolve({
+        ...daMesa(),
+        sessao: { numero: 1, iniciadaEm: '2026-12-22T20:00:00.000Z' },
+      });
+    });
+    renderizarEscudo();
+    await screen.findByText('Sessão 1 em andamento');
+    expect(
+      screen.getByRole('button', { name: 'Fora de cena (2)' }).getAttribute('aria-expanded'),
+    ).toBe('false');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar' }));
+    await screen.findByRole('dialog', { name: 'Buscar no Escudo' });
+    fireEvent.change(campo(), { target: { value: 'corredor' } });
+    fireEvent.click(screen.getByRole('option', { name: /Guarda noturno/ }));
+
+    await waitFor(() => {
+      expect(acesa('npc:amc_2')).toBe(true);
+    });
+    expect(
+      screen.getByRole('button', { name: 'Fora de cena (2)' }).getAttribute('aria-expanded'),
+    ).toBe('true');
+  });
+
+  it('um item de outra categoria troca a categoria do card de Itens e acende', async () => {
+    renderizarEscudo();
+    await screen.findByRole('button', { name: 'Mover Grupo' });
+    fireEvent.keyDown(window, { key: 'K', metaKey: true });
+    await screen.findByRole('dialog', { name: 'Buscar no Escudo' });
+    fireEvent.change(campo(), { target: { value: 'lanterna' } });
+    fireEvent.keyDown(campo(), { key: 'Enter' });
+
+    await waitFor(() => {
+      expect(acesa('item:itm_2')).toBe(true);
+    });
+    expect(
+      screen.getByRole<HTMLSelectElement>('combobox', { name: 'Categoria para consultar' }).value,
+    ).toBe('Luz');
+  });
+
+  it('com o escudo virado, a busca não abre', async () => {
+    renderizarEscudo();
+    await screen.findByRole('button', { name: 'Mover Grupo' });
+    fireEvent.click(screen.getByRole('button', { name: 'Virar o escudo' }));
+    expect(screen.queryByRole('button', { name: 'Buscar' })).toBeNull();
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByRole('dialog', { name: 'Buscar no Escudo' })).toBeNull();
+    expect(pedirMock).not.toHaveBeenCalledWith('/api/campanhas/cmp_1/escudo/busca');
+  });
+});

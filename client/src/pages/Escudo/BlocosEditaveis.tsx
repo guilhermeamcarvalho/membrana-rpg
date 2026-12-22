@@ -408,7 +408,12 @@ export function BlocosEditaveis({
       ) : (
         <div className="col" style={{ gap: 8 }}>
           {blocos.map((bloco) => (
-            <div key={bloco.id} className="mesa-bloco card" style={{ padding: '10px 12px' }}>
+            <div
+              key={bloco.id}
+              className="mesa-bloco card"
+              style={{ padding: '10px 12px' }}
+              data-busca={`regra:${bloco.id}`}
+            >
               <div className="row between" style={{ gap: 8 }}>
                 <b className="small">{bloco.titulo}</b>
                 <div className="row" style={{ gap: 4 }}>

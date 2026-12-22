@@ -298,7 +298,11 @@ function CartaoDaPistaNoPainel({
   });
 
   return (
-    <div ref={cartaoRef} className="mesa-bloco card col pista-cartao">
+    <div
+      ref={cartaoRef}
+      className="mesa-bloco card col pista-cartao"
+      data-busca={`pista:${pista.id}`}
+    >
       <b className="pista-cartao-titulo">{pista.titulo}</b>
 
       <div className="row">

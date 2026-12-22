@@ -603,3 +603,181 @@
 .escudo-cena-fechada > button {
   margin-left: auto;
 }
+
+/* Busca do Escudo (melhoria 4): o item achado acende por um instante. */
+.escudo-acende {
+  animation: escudo-acende 1.6s ease-out;
+}
+
+@keyframes escudo-acende {
+  0%,
+  40% {
+    box-shadow: 0 0 0 2px var(--gold);
+  }
+
+  100% {
+    box-shadow: 0 0 0 2px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .escudo-acende {
+    animation: none;
+    outline: 2px solid var(--gold);
+  }
+}
+
+/* ---------- Buscar no Escudo (Ctrl+K, melhoria 4) ---------- */
+/* A janela abre num portal, fora de .escudo: as regras não dependem do card em volta. */
+.busca-escudo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-width: min(520px, 80vw);
+}
+
+/* Filtros por tipo: uma linha só, rolando de lado se não couber. */
+.busca-escudo-filtros {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+
+.busca-escudo-filtro {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--muted);
+  font: 600 var(--t-xs) / 1.4 var(--f-ui);
+  cursor: pointer;
+}
+
+.busca-escudo-filtro:hover {
+  border-color: var(--line-3);
+  color: var(--text);
+}
+
+.busca-escudo-filtro.on {
+  border-color: var(--gold-dark);
+  background: var(--gold-a08);
+  color: var(--gold);
+}
+
+.busca-escudo-filtro:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+
+.busca-escudo-lista {
+  max-height: min(52vh, 420px);
+  overflow-y: auto;
+}
+
+.busca-escudo-bloco + .busca-escudo-bloco {
+  margin-top: var(--s1);
+}
+
+/* Cabeçalho do grupo: mais contraste que o texto das linhas, e fica no topo ao rolar. */
+.busca-escudo-grupo {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 5px 8px 3px;
+  background: var(--panel);
+  color: var(--text-forte);
+  font: 700 var(--t-2xs) / 1.4 var(--f-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.busca-escudo-grupo-nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.busca-escudo-na-mesa {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: var(--r-full);
+  background: var(--red-a10);
+  color: var(--red-hi);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* A linha: título à esquerda (corta com reticências), pill do tipo à direita. */
+.busca-escudo-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  min-height: 30px;
+  padding: 0 8px 0 10px;
+  border-radius: var(--r-sm);
+  color: var(--text);
+  font-size: var(--t-sm);
+  cursor: pointer;
+}
+
+.busca-escudo-linha.ativo {
+  background: var(--panel-3);
+  box-shadow: inset 2px 0 0 var(--gold);
+  color: var(--text-forte);
+}
+
+.busca-escudo-titulo {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.busca-escudo-pill {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-full);
+  color: var(--muted);
+  font: 600 var(--t-2xs) / 1.4 var(--f-ui);
+}
+
+.busca-escudo-linha.ativo .busca-escudo-pill {
+  border-color: var(--line-3);
+  color: var(--text);
+}
+
+.busca-escudo-mais {
+  color: var(--muted);
+  font-size: var(--t-xs);
+}
+
+.busca-escudo-vazia {
+  padding: var(--s2);
+}
+
+.busca-escudo-teclas {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--t-2xs);
+}
+
+.busca-escudo-teclas kbd {
+  display: inline-block;
+  min-width: 18px;
+  margin-right: 2px;
+  padding: 0 5px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--panel-2);
+  font: 700 var(--t-2xs) / 1.5 var(--f-ui);
+  text-align: center;
+}

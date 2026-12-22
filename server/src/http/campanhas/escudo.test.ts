@@ -227,6 +227,72 @@ describe('seletor de cena do Escudo', () => {
   });
 });
 
+interface ItemDaBusca {
+  id: string;
+  nome?: string;
+  titulo?: string;
+  texto: string;
+}
+
+interface IndiceDaBusca {
+  cenas: {
+    mapaId: string;
+    nome: string;
+    salas: ItemDaBusca[];
+    pois: ItemDaBusca[];
+    pistas: ItemDaBusca[];
+  }[];
+}
+
+describe('busca do Escudo: o que há em todas as cenas do caso', () => {
+  it('traz salas, pontos e pistas da cena da mesa e das fechadas, com o texto do mestre', async () => {
+    const { a, ana, caso, hospital, porao, comando } = await montar();
+    expect((await comando({ ...SALA, nome: 'Corredor' })).statusCode).toBe(200);
+    expect(
+      (
+        await comando(
+          { type: 'poi.create', nome: 'Caldeira', x: 300, y: 300, contextoMestre: 'O bilhete' },
+          porao,
+        )
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await comando(
+          { type: 'clue.create', titulo: 'Fita', texto: 'Chiado', x: 50, y: 50, notaMestre: 'Eco' },
+          porao,
+        )
+      ).statusCode,
+    ).toBe(200);
+
+    const resposta = await a.inject({
+      method: 'GET',
+      url: `/api/campanhas/${caso}/escudo/busca`,
+      cookies: ana.cookies,
+    });
+    expect(resposta.statusCode).toBe(200);
+    const { cenas } = resposta.json<IndiceDaBusca>();
+    expect(cenas.map((c) => c.mapaId)).toEqual([hospital, porao]);
+    const [doHospital, doPorao] = cenas;
+    expect(doHospital?.salas.map((s) => s.nome)).toEqual(['Corredor']);
+    expect(doPorao?.salas).toEqual([]);
+    expect(doPorao?.pois.map((p) => p.nome)).toEqual(['Caldeira']);
+    expect(doPorao?.pois[0]?.texto).toContain('O bilhete');
+    expect(doPorao?.pistas.map((p) => [p.titulo, p.texto])).toEqual([['Fita', 'Chiado Eco']]);
+  });
+
+  it('só o mestre do caso lê a busca', async () => {
+    const { a, caso } = await montar();
+    const bia = pessoaLogada(a, 'Bia');
+    const resposta = await a.inject({
+      method: 'GET',
+      url: `/api/campanhas/${caso}/escudo/busca`,
+      cookies: bia.cookies,
+    });
+    expect(resposta.statusCode).toBeGreaterThanOrEqual(403);
+  });
+});
+
 describe('modo sessão: o Escudo sabe da sessão e dos tokens da cena', () => {
   it('traz a sessão aberta da mesa e os tokens da cena mostrada', async () => {
     const { porao, comando, escudo } = await montar();

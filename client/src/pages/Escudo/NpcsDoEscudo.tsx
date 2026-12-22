@@ -14,6 +14,7 @@ export function NpcsDoEscudo({
   npcs,
   tokens = [],
   emSessao = false,
+  destaque = null,
   aoMudar,
 }: {
   campanhaId: string;
@@ -22,6 +23,8 @@ export function NpcsDoEscudo({
   tokens?: readonly TokenNaMesa[];
   /** Modo sessão: os que estão no mapa primeiro, o resto em "Fora de cena". */
   emSessao?: boolean;
+  /** O que a busca do Escudo procura agora (`npc:<id>`): se estiver fora de cena, o grupo abre. */
+  destaque?: string | null;
   /** Grava a lista nova; devolve o motivo quando não deu. */
   aoMudar: (proximos: BlocoDoEscudo[]) => Promise<string | null>;
 }) {
@@ -32,10 +35,20 @@ export function NpcsDoEscudo({
   const noMapa = new Map(npcs.map((n) => [n.id, quantosNoMapa(n, tokens)]));
   const emCena = emSessao ? npcs.filter((n) => (noMapa.get(n.id) ?? 0) > 0) : npcs;
   const foraDeCena = emSessao ? npcs.filter((n) => (noMapa.get(n.id) ?? 0) === 0) : [];
+  const [destaqueVisto, setDestaqueVisto] = useState(destaque);
+  if (destaque !== destaqueVisto) {
+    setDestaqueVisto(destaque);
+    if (foraDeCena.some((n) => `npc:${n.id}` === destaque)) setForaAberto(true);
+  }
 
   function cartaoDe(npc: BlocoDoEscudo) {
     return (
-      <div key={npc.id} className="mesa-bloco card" style={{ padding: '10px 12px' }}>
+      <div
+        key={npc.id}
+        className="mesa-bloco card"
+        style={{ padding: '10px 12px' }}
+        data-busca={`npc:${npc.id}`}
+      >
         <div className="row between" style={{ gap: 8 }}>
           <div className="row" style={{ gap: 10, minWidth: 0, alignItems: 'center' }}>
             <RostoDoNpc npc={npc} />
