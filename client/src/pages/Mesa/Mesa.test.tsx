@@ -2697,41 +2697,27 @@ describe('gaveta sobre a mesa, seguir a vez e Modo Foco (issue 246)', () => {
     expect(screen.queryByRole('complementary', { name: /^Ficha/ })).toBeNull();
   });
 
-  it('E abre o mini-Escudo do mestre: ameaça na mesma gaveta e relógio que avança', async () => {
-    const chamadas = await naMesa(visao({ papel: 'mestre' }), {
-      'GET /api/campanhas/cmp_1/escudo/notas': json(200, { notas: NOTAS }),
-      'PUT /api/campanhas/cmp_1/escudo/notas': json(200, { notas: NOTAS }),
-    });
-    await screen.findByTestId('palco');
-    fireEvent.keyDown(window, { key: 'e' });
-    const escudo = await screen.findByRole('complementary', { name: 'Escudo' });
-    // O E não abre mais as Passagens: elas foram para o R.
-    expect(screen.queryByRole('complementary', { name: 'Passagens' })).toBeNull();
+  it('o Escudo do mestre sempre abre numa nova guia: pelo botão do topo e pela tecla E', async () => {
+    const abrir = vi.spyOn(window, 'open').mockReturnValue(null);
+    try {
+      await naMesa(visao({ papel: 'mestre' }));
+      await screen.findByTestId('palco');
+      const botao = screen.getByRole('link', { name: 'Escudo' });
+      expect(botao.getAttribute('href')).toBe('/campanhas/cmp_1/escudo');
+      expect(botao.getAttribute('target')).toBe('_blank');
+      expect(botao.getAttribute('rel')).toContain('noopener');
 
-    fireEvent.click(await within(escudo).findByRole('button', { name: 'Avançar Ritual' }));
-    await waitFor(() => {
-      const put = chamadas.find((c) => c.metodo === 'PUT');
-      expect(put?.corpo).toMatchObject({
-        relogios: [{ id: 'rel_1', preenchidos: 2 }],
-        ameacas: [{ id: 'amc_z' }],
-      });
-    });
-
-    // A ameaça abre ali mesmo, em acordeão; a ficha rápida vem pelo "Ficha completa".
-    fireEvent.click(within(escudo).getByRole('button', { name: 'Zumbi' }));
-    expect(within(escudo).getByText('PV 8/8')).toBeDefined();
-    fireEvent.click(within(escudo).getByRole('button', { name: 'Ficha completa' }));
-    const ameaca = await screen.findByRole('complementary', { name: 'Zumbi' });
-    expect(within(ameaca).getByText('PV 8')).toBeDefined();
-    fireEvent.click(within(ameaca).getByRole('button', { name: 'Voltar ao Escudo' }));
-    expect(await screen.findByRole('complementary', { name: 'Escudo' })).toBeDefined();
-
-    fireEvent.keyDown(window, { key: 'e' });
-    await waitFor(() => {
+      fireEvent.keyDown(window, { key: 'e' });
+      expect(abrir).toHaveBeenCalledWith('/campanhas/cmp_1/escudo', '_blank', 'noopener');
+      // Nada abre sobre a mesa: o Escudo vai para a outra guia.
       expect(screen.queryByRole('complementary', { name: 'Escudo' })).toBeNull();
-    });
-    fireEvent.keyDown(window, { key: 'r' });
-    expect(await screen.findByRole('complementary', { name: /^Passagens/ })).toBeDefined();
+      // O E não abre as Passagens: elas são do R.
+      expect(screen.queryByRole('complementary', { name: 'Passagens' })).toBeNull();
+      fireEvent.keyDown(window, { key: 'r' });
+      expect(await screen.findByRole('complementary', { name: /^Passagens/ })).toBeDefined();
+    } finally {
+      abrir.mockRestore();
+    }
   });
 
   it('duplo clique num NPC com o nome de uma ameaça abre a ficha rápida dela (mestre)', async () => {
@@ -2747,6 +2733,8 @@ describe('gaveta sobre a mesa, seguir a vez e Modo Foco (issue 246)', () => {
       });
       expect(screen.getByRole('complementary', { name: 'Zumbi' })).toBeDefined();
     });
+    // O Escudo fica noutra guia: a gaveta da ameaça não tem para onde "voltar".
+    expect(screen.queryByRole('button', { name: 'Voltar ao Escudo' })).toBeNull();
   });
 
   it('seguir a vez vem ligado e o botão desliga (e lembra neste navegador)', async () => {
@@ -2788,10 +2776,12 @@ describe('gaveta sobre a mesa, seguir a vez e Modo Foco (issue 246)', () => {
     await screen.findByTestId('palco');
     const campo = document.createElement('input');
     document.body.append(campo);
+    const abrir = vi.spyOn(window, 'open').mockReturnValue(null);
     fireEvent.keyDown(campo, { key: 'h' });
     fireEvent.keyDown(campo, { key: 'e' });
     expect(document.querySelector('.mesa.foco')).toBeNull();
-    expect(screen.queryByRole('complementary', { name: 'Escudo' })).toBeNull();
+    expect(abrir).not.toHaveBeenCalled();
+    abrir.mockRestore();
     campo.remove();
   });
 });
@@ -2891,7 +2881,11 @@ describe('treino de mestre (tutorial)', () => {
       expect(within(dica).getByText(/Clique em Escudo, no topo/)).toBeDefined();
     });
     expect(document.querySelector('.tut-anel')).not.toBeNull();
+    // O Escudo abre numa nova guia; a missão conta como feita mesmo assim.
+    const abrir = vi.spyOn(window, 'open').mockReturnValue(null);
     fireEvent.keyDown(window, { key: 'e' });
+    expect(abrir).toHaveBeenCalled();
+    abrir.mockRestore();
     await waitFor(() => {
       const nova = screen.getByRole('region', { name: 'Dica do treino' });
       expect(within(nova).getByText('Narre a abertura')).toBeDefined();

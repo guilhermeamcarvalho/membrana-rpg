@@ -122,7 +122,7 @@ describe('itens da paleta (issue 245)', () => {
     expect(lista).not.toContain('token:tok_1');
   });
 
-  it('Modo Foco para todos; a própria ficha para o jogador; o mini-Escudo para o mestre (issue 246)', () => {
+  it('Modo Foco para todos; a própria ficha para o jogador; o Escudo para o mestre (issue 246)', () => {
     expect(ids(contexto())).toEqual(expect.arrayContaining(['acao:foco', 'acao:minha-ficha']));
     expect(ids(contexto())).not.toContain('acao:escudo');
     expect(ids(contexto({ temFicha: false }))).not.toContain('acao:minha-ficha');

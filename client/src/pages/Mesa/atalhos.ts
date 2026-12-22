@@ -82,7 +82,7 @@ export function atalhosDaMesa(mestre: boolean): SecaoDeAtalhos[] {
       titulo: 'Mestre',
       coluna: 3,
       atalhos: [
-        um('Mini-Escudo', 'E'),
+        um('Escudo, numa nova guia', 'E'),
         ...ferramentas(true),
         um('Puxar câmera de todos', 'Shift', 'clique'),
       ],

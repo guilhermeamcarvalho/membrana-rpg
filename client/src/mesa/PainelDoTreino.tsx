@@ -37,6 +37,7 @@ interface SinaisDoPainel {
   eventos: readonly EventoDaMesa[];
   meuId: string;
   gaveta: Gaveta['tipo'] | null;
+  escudoAberto: boolean;
   fichaAberta: boolean;
 }
 
@@ -60,8 +61,8 @@ const TREINOS: Record<PapelDoTreino, Treino> = {
     tarefas: TAREFAS_DO_MESTRE,
     apresentacao: APRESENTACAO_DA_MESA,
     chaveDaApresentacao: CHAVE_DA_APRESENTACAO,
-    cumpridas: ({ visao, eventos, meuId, gaveta }) =>
-      tarefasCumpridas({ visao, eventos, meuId, escudoAberto: gaveta === 'escudo' }),
+    cumpridas: ({ visao, eventos, meuId, escudoAberto }) =>
+      tarefasCumpridas({ visao, eventos, meuId, escudoAberto }),
     fim: 'Pronto: você passou por uma sessão inteira. Recomece (no menu) quando quiser praticar de novo.',
     aoSair: 'O caso de treino e os dois investigadores são apagados.',
   },
@@ -132,8 +133,10 @@ interface PainelDoTreinoProps {
   visao: VisaoDaMesa;
   eventos: readonly EventoDaMesa[];
   meuId: string;
-  /** A gaveta aberta sobre a mesa (o mini-Escudo, a ficha), que algumas missões pedem. */
+  /** A gaveta aberta sobre a mesa (uma ficha, uma ameaça), que algumas missões pedem. */
   gaveta: Gaveta['tipo'] | null;
+  /** O mestre já abriu o Escudo (numa nova guia) desta mesa: a 1ª missão do mestre. */
+  escudoAberto: boolean;
   /** A ficha do personagem aberta (no modal do topo ou na gaveta): a 1ª missão de quem joga. */
   fichaAberta?: boolean;
   /** Onde um ponto do mapa está na tela, para o anel cair em cima do token. */
@@ -147,6 +150,7 @@ export function PainelDoTreino({
   eventos,
   meuId,
   gaveta,
+  escudoAberto,
   fichaAberta = false,
   pontoNaTela,
 }: PainelDoTreinoProps) {
@@ -164,8 +168,8 @@ export function PainelDoTreino({
   const [progresso, setProgresso] = useState(() => lerProgresso(campanhaId, tarefas));
 
   const agora = useMemo(
-    () => treino.cumpridas({ visao, eventos, meuId, gaveta, fichaAberta }),
-    [treino, visao, eventos, meuId, gaveta, fichaAberta],
+    () => treino.cumpridas({ visao, eventos, meuId, gaveta, escudoAberto, fichaAberta }),
+    [treino, visao, eventos, meuId, gaveta, escudoAberto, fichaAberta],
   );
   // O que a mesa mostrou uma vez fica feito: guarda já, durante a renderização.
   const novas = [...agora].filter((id) => !progresso.feitas.includes(id));

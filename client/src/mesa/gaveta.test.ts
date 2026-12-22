@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BlocoDoEscudo, EstadoDoCombate, TokenNaMesa } from '@membrana/shared';
-import { gavetaDoToken, mesmaGaveta, type QuemAbre } from './gaveta.ts';
+import { gavetaDoToken, type QuemAbre } from './gaveta.ts';
 
 const token = (campos: Partial<TokenNaMesa> = {}): TokenNaMesa => ({
   id: 'tok_1',
@@ -57,13 +57,5 @@ describe('o duplo clique no token (issue 246)', () => {
       tipo: 'ameaca',
       ameacaId: 'amc_c',
     });
-  });
-
-  it('mesmaGaveta compara o conteúdo', () => {
-    expect(mesmaGaveta({ tipo: 'escudo' }, { tipo: 'escudo' })).toBe(true);
-    expect(
-      mesmaGaveta({ tipo: 'ficha', personagemId: 'a' }, { tipo: 'ficha', personagemId: 'b' }),
-    ).toBe(false);
-    expect(mesmaGaveta(null, { tipo: 'escudo' })).toBe(false);
   });
 });

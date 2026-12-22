@@ -85,6 +85,17 @@ export function linkDaCampanha(id: string, pagina: PaginaDaCampanha) {
   return `/campanhas/${encodeURIComponent(id)}/${pagina}`;
 }
 
+/**
+ * O Escudo do mestre sempre abre numa nova guia: a mesa (ou a página de onde ele veio) continua
+ * aberta na outra. Espalhe em todo link para o Escudo.
+ */
+export const EM_NOVA_GUIA = { target: '_blank', rel: 'noopener noreferrer' } as const;
+
+/** O Escudo numa nova guia, para o que não é link (a tecla E, a paleta de comandos). */
+export function abrirEscudoEmNovaGuia(id: string) {
+  window.open(linkDaCampanha(id, 'escudo'), '_blank', 'noopener');
+}
+
 export function linkDoDossie(id: string) {
   return `/casos/${encodeURIComponent(id)}`;
 }

@@ -50,8 +50,9 @@ function montar(escudoAberto = false, papel: PapelDoTreino = 'mestre') {
           visao={VISAO}
           eventos={[]}
           meuId="usr_1"
-          // O mestre abre o mini-Escudo; quem joga, a ficha (no modal do topo).
-          gaveta={aberto && papel === 'mestre' ? 'escudo' : null}
+          // O mestre abre o Escudo (numa nova guia); quem joga, a ficha (no modal do topo).
+          gaveta={null}
+          escudoAberto={aberto && papel === 'mestre'}
           fichaAberta={aberto && papel === 'jogador'}
         />
         <Endereco />
@@ -108,14 +109,16 @@ describe('missão da vez', () => {
   it('o balão diz a missão, o passo e o porquê', () => {
     montar();
     expect(within(dica()).getByText(`1 de ${TOTAL}`)).toBeDefined();
-    expect(within(dica()).getByText('Abra o mini-Escudo')).toBeDefined();
+    expect(within(dica()).getByText('Abra o Escudo')).toBeDefined();
     const porQue = within(dica()).getByRole('link', { name: /por que isso/i });
     expect(porQue.getAttribute('href')).toBe('/arquivo?secao=como-mestrar&entrada=o-escudo');
     expect(porQue.getAttribute('target')).toBe('_blank');
   });
 
   it('com o botão na tela, o balão diz exatamente onde clicar e o anel aparece', () => {
-    const botao = document.createElement('button');
+    // O Escudo do topo é um link para a nova guia.
+    const botao = document.createElement('a');
+    botao.href = '/campanhas/cmp_t/escudo';
     botao.textContent = 'Escudo';
     document.body.append(botao);
     montar();
@@ -127,13 +130,13 @@ describe('missão da vez', () => {
   it('feita, comemora na própria faixa (sem aviso por cima do chat) e passa para a próxima', async () => {
     const { trocar } = montar();
     trocar(true);
-    expect(await within(barra()).findByText('Feito: Abra o mini-Escudo')).toBeDefined();
-    expect(screen.getAllByText('Feito: Abra o mini-Escudo')).toHaveLength(1);
+    expect(await within(barra()).findByText('Feito: Abra o Escudo')).toBeDefined();
+    expect(screen.getAllByText('Feito: Abra o Escudo')).toHaveLength(1);
     expect(within(dica()).getByText('Narre a abertura')).toBeDefined();
     expect(within(barra()).getByText(`1 de ${TOTAL}`)).toBeDefined();
     trocar(false);
     abrirLista();
-    expect(within(tarefa('Abra o mini-Escudo')).getByText('Feita:')).toBeDefined();
+    expect(within(tarefa('Abra o Escudo')).getByText('Feita:')).toBeDefined();
   });
 
   it('Pular tarefa passa para a próxima e marca como pulada', () => {
@@ -141,7 +144,7 @@ describe('missão da vez', () => {
     fireEvent.click(within(dica()).getByRole('button', { name: 'Pular tarefa' }));
     expect(within(dica()).getByText('Narre a abertura')).toBeDefined();
     abrirLista();
-    expect(within(tarefa('Abra o mini-Escudo')).getByText('Pulada:')).toBeDefined();
+    expect(within(tarefa('Abra o Escudo')).getByText('Pulada:')).toBeDefined();
   });
 
   it('lembra o que já foi feito ao voltar à mesa', () => {
@@ -165,7 +168,7 @@ describe('barra do treino', () => {
     montar();
     expect(within(barra()).getByText(`0 de ${TOTAL}`)).toBeDefined();
     expect(within(barra()).getByText('Missão 1')).toBeDefined();
-    expect(within(barra()).getByText('Abra o mini-Escudo')).toBeDefined();
+    expect(within(barra()).getByText('Abra o Escudo')).toBeDefined();
     expect(within(barra()).queryByRole('list')).toBeNull();
     abrirLista();
     expect(within(barra()).getAllByRole('listitem').length).toBe(TAREFAS_DO_MESTRE.length);

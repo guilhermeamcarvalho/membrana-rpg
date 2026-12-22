@@ -21,6 +21,7 @@ import {
   etiquetaDoSistema,
   hora,
   iniciais,
+  EM_NOVA_GUIA,
   linkDaCampanha,
   linkDoDossie,
   mesaAbertaHa,
@@ -181,7 +182,7 @@ function ContinuarInvestigacao({
             {mestra ? 'Abrir mesa' : 'Entrar na mesa'}
           </Link>
           {mestra ? (
-            <Link className="btn" to={linkDaCampanha(caso.id, 'escudo')}>
+            <Link className="btn" to={linkDaCampanha(caso.id, 'escudo')} {...EM_NOVA_GUIA}>
               <Icon name="shield" size="sm" />
               Escudo
             </Link>

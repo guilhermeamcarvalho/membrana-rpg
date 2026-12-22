@@ -20,7 +20,7 @@ import {
   type RespostaDoComando,
   type VisaoDaMesa,
 } from '@membrana/shared';
-import { linkDaCampanha } from '../../casos/formatos.ts';
+import { linkDaCampanha, EM_NOVA_GUIA } from '../../casos/formatos.ts';
 import { Icon, TabPanel, Tabs } from '../../ui/index.ts';
 import { AbaItens, type MiraDeArmaPedido, type MiraDeItemPedido } from '../Inventario.tsx';
 import { AcoesDaCenaDoJogador, CenaDoMestre } from './AcoesDaCena.tsx';
@@ -219,7 +219,11 @@ export function Jogador({
     />
   );
   const linkDoEscudo = campanhaId && mestre && (
-    <Link className="btn sm mesa-link-painel" to={linkDaCampanha(campanhaId, 'escudo')}>
+    <Link
+      className="btn sm mesa-link-painel"
+      to={linkDaCampanha(campanhaId, 'escudo')}
+      {...EM_NOVA_GUIA}
+    >
       <Icon name="shield" size="sm" />
       Escudo do mestre
     </Link>

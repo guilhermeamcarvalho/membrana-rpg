@@ -12,7 +12,7 @@ import {
 } from '@membrana/shared';
 import { TopoDoCelular, useCelularProprio } from '../../app/celular.tsx';
 import { ErroDaApi, pedir } from '../../auth/api.ts';
-import { iniciais, linkDaCampanha } from '../../casos/formatos.ts';
+import { iniciais, linkDaCampanha, EM_NOVA_GUIA } from '../../casos/formatos.ts';
 import {
   NOME_DO_PERFIL,
   TOM_DO_PERFIL,
@@ -313,7 +313,7 @@ function Cartao({
 
           <div className="row wrapx pers-acoes">
             {doEscudoDoMestre && (
-              <Link className="btn sm" to={linkDaCampanha(campanha.id, 'escudo')}>
+              <Link className="btn sm" to={linkDaCampanha(campanha.id, 'escudo')} {...EM_NOVA_GUIA}>
                 <Icon name="shield" size="sm" />
                 Abrir Escudo
               </Link>

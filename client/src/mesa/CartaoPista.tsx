@@ -114,6 +114,7 @@ export function CartaoPista({
             )}
             <Checkbox
               label="Visível no mapa para os jogadores"
+              aria-label="Visível no mapa para os jogadores"
               checked={pista.visivel}
               onChange={() => {
                 void enviar({

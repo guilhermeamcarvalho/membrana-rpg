@@ -20,7 +20,7 @@ import {
 } from '@membrana/shared';
 import { pedir } from '../../auth/api.ts';
 import { useMe } from '../../auth/sessao.tsx';
-import { linkDaCampanha } from '../../casos/formatos.ts';
+import { abrirEscudoEmNovaGuia, EM_NOVA_GUIA, linkDaCampanha } from '../../casos/formatos.ts';
 import type { Camera, Ponto } from '../../mesa/camera.ts';
 import type { PontoNaTela } from '../../tutorial/alvo.ts';
 import { filtrarEventosDoChat } from '../../mesa/Chat.tsx';
@@ -109,7 +109,7 @@ import { GuiaDeAtalhos } from '../../mesa/GuiaDeAtalhos.tsx';
 import { ConteudoDaGavetaDaMesa } from '../../mesa/GavetaDaMesa.tsx';
 import { ModalDaFicha } from '../../mesa/ModalDaFicha.tsx';
 import { PainelDoTreino } from '../../mesa/PainelDoTreino.tsx';
-import { gavetaDoToken, mesmaGaveta, type Gaveta as GavetaSobreAMesa } from '../../mesa/gaveta.ts';
+import { gavetaDoToken, type Gaveta as GavetaSobreAMesa } from '../../mesa/gaveta.ts';
 import { PaletaDeComandos } from '../../mesa/PaletaDeComandos.tsx';
 import { atalhosDaMesa } from './atalhos.ts';
 import { comandosDaPaleta } from './comandosDaPaleta.ts';
@@ -241,8 +241,10 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
   const [paletaAberta, setPaletaAberta] = useState(false);
   const [atalhosAbertos, setAtalhosAbertos] = useState(false);
   const [enquadrarSeq, setEnquadrarSeq] = useState(0);
-  // A gaveta sobre a mesa (ficha, ameaça ou mini-Escudo), o Modo Foco e o seguir a vez (issue 246).
+  // A gaveta sobre a mesa (ficha ou ameaça), o Modo Foco e o seguir a vez (issue 246).
   const [gavetaAberta, setGavetaAberta] = useState<GavetaSobreAMesa | null>(null);
+  // O Escudo abre sempre numa nova guia; a mesa só lembra que o mestre já o abriu (para o treino).
+  const [escudoAberto, setEscudoAberto] = useState(false);
   // A ficha completa num modal: a do jogador (o botão "Ficha de …" do topo e a tecla C) ou, no
   // duplo clique num token, a daquele investigador (o mestre abre qualquer um).
   const [fichaNoModal, setFichaNoModal] = useState<{ personagemId: string; nome: string } | null>(
@@ -536,18 +538,16 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
         setAtalhosAbertos(true);
         return;
       }
-      // H: Modo Foco; E: mini-Escudo do mestre; C: a ficha do jogador (issue 246). Para o mestre,
-      // o C continua sendo Pistas.
+      // H: Modo Foco; E: o Escudo do mestre, numa nova guia; C: a ficha do jogador (issue 246).
+      // Para o mestre, o C continua sendo Pistas.
       const letra = e.key.toLowerCase();
-      const alternarGaveta = (g: GavetaSobreAMesa) => {
-        setGavetaAberta((atual) => (mesmaGaveta(atual, g) ? null : g));
-      };
       if (letra === 'h' && !celular) {
         setFoco((ligado) => !ligado);
         return;
       }
       if (letra === 'e' && mestre) {
-        alternarGaveta({ tipo: 'escudo' });
+        abrirEscudoEmNovaGuia(campanhaId);
+        setEscudoAberto(true);
         return;
       }
       const meuPersonagem = detalhe?.meuPersonagem;
@@ -601,6 +601,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
       window.removeEventListener('keydown', aoTeclar);
     };
   }, [
+    campanhaId,
     visao,
     mestre,
     temMapa,
@@ -946,7 +947,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               if (meu) setFichaNoModal({ personagemId: meu.id, nome: meu.nome });
             },
             abrirEscudo: () => {
-              setGavetaAberta({ tipo: 'escudo' });
+              abrirEscudoEmNovaGuia(campanhaId);
+              setEscudoAberto(true);
             },
             trocarCena: (mapaId) => {
               void enviar({ type: 'map.activate', mapaId }).then((r) => {
@@ -1378,24 +1380,19 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
             </Button>
           )}
           {visao && <TrilhaNoTopo trilha={visao.trilha} />}
-          {/* Escudo e Ficha abrem numa gaveta sobre a mesa (issue 246): ninguém sai da mesa. */}
-          {mestre && !celular && (
-            <Button
-              size="sm"
-              className="mesa-link-topo"
-              icon={<Icon name="shield" size="sm" />}
-              aria-pressed={gavetaAberta?.tipo === 'escudo'}
-              aria-keyshortcuts="e"
-              title="Mini-Escudo sobre a mesa (tecla E)"
+          {/* O Escudo abre sempre numa nova guia: a mesa segue aberta nesta. A Ficha do jogador
+              abre num modal sobre a mesa (issue 246). */}
+          {mestre && (
+            <Link
+              className="btn sm mesa-link-topo"
+              to={linkDaCampanha(campanhaId, 'escudo')}
+              {...EM_NOVA_GUIA}
+              {...(!celular && { 'aria-keyshortcuts': 'e' })}
+              title={celular ? 'Escudo numa nova guia' : 'Escudo numa nova guia (tecla E)'}
               onClick={() => {
-                setGavetaAberta((atual) => (atual?.tipo === 'escudo' ? null : { tipo: 'escudo' }));
+                setEscudoAberto(true);
               }}
             >
-              Escudo
-            </Button>
-          )}
-          {mestre && celular && (
-            <Link className="btn sm mesa-link-topo" to={linkDaCampanha(campanhaId, 'escudo')}>
               <Icon name="shield" size="sm" />
               Escudo
             </Link>
@@ -1984,6 +1981,7 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               eventos={eventosRegistrados}
               meuId={meuId}
               gaveta={gavetaAberta?.tipo ?? null}
+              escudoAberto={escudoAberto}
               fichaAberta={fichaNoModal !== null || gavetaAberta?.tipo === 'ficha'}
               pontoNaTela={pontoNaTela}
             />
@@ -2008,18 +2006,8 @@ function MesaDoCaso({ campanhaId }: { campanhaId: string }) {
               caso={detalhe}
               ameacas={ameacasDoEscudo}
               personagens={personagens}
-              versaoPersonagens={mesa.versaoPersonagens}
-              pistas={visao.pistas.filter((p) => 'notaMestre' in p)}
-              enviar={enviar}
-              aoAbrirPista={abrirPistaDaGuia}
-              aoAbrir={setGavetaAberta}
               aoFechar={() => {
                 setGavetaAberta(null);
-              }}
-              aoAbrirItens={() => {
-                setFoco(false);
-                trocarAba('itens');
-                if (!paineis.direito) setConversaMovel(true);
               }}
             />
           )}

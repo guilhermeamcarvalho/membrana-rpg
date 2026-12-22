@@ -14,7 +14,7 @@ import type {
   TokenNaMesa,
   TrilhaTocando,
 } from '@membrana/shared';
-import { linkDaCampanha } from '../../casos/formatos.ts';
+import { linkDaCampanha, EM_NOVA_GUIA } from '../../casos/formatos.ts';
 import { Grupo } from '../../mesa/painel/Grupo.tsx';
 import { Button, Icon, useToast } from '../../ui/index.ts';
 
@@ -210,7 +210,11 @@ export function ControleCelular({
         )}
       </section>
 
-      <Link className="btn sm mesa-link-painel" to={linkDaCampanha(campanhaId, 'escudo')}>
+      <Link
+        className="btn sm mesa-link-painel"
+        to={linkDaCampanha(campanhaId, 'escudo')}
+        {...EM_NOVA_GUIA}
+      >
         <Icon name="shield" size="sm" />
         Abrir Escudo (acordeão)
       </Link>

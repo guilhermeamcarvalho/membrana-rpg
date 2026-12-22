@@ -35,7 +35,10 @@ describe('guia de atalhos (issue 245)', () => {
     for (const f of FERRAMENTAS) expect(teclas(true)).toContain(f.tecla.toUpperCase());
     expect(teclas(true)).toContain(']');
     const mestre = atalhosDaMesa(true).find((s) => s.titulo === 'Mestre');
-    expect(mestre?.atalhos[0]).toEqual({ descricao: 'Mini-Escudo', combinacoes: [['E']] });
+    expect(mestre?.atalhos[0]).toEqual({
+      descricao: 'Escudo, numa nova guia',
+      combinacoes: [['E']],
+    });
     // O mestre não tem ficha própria: o C dele é Pistas.
     expect(teclas(true).filter((t) => t === 'C')).toHaveLength(1);
   });

@@ -1,11 +1,8 @@
-// O que a gaveta sobre a mesa mostra (issue 246): a ficha de um personagem, a ficha rápida de uma
-// ameaça do Escudo ou o mini-Escudo do mestre. E o que o duplo clique num token abre.
+// O que a gaveta sobre a mesa mostra (issue 246): a ficha de um personagem ou a ficha rápida de
+// uma ameaça do Escudo. E o que o duplo clique num token abre.
 import type { BlocoDoEscudo, EstadoDoCombate, TokenNaMesa } from '@membrana/shared';
 
-export type Gaveta =
-  | { tipo: 'ficha'; personagemId: string }
-  | { tipo: 'ameaca'; ameacaId: string }
-  | { tipo: 'escudo' };
+export type Gaveta = { tipo: 'ficha'; personagemId: string } | { tipo: 'ameaca'; ameacaId: string };
 
 export interface QuemAbre {
   mestre: boolean;
@@ -35,9 +32,4 @@ export function gavetaDoToken(token: TokenNaMesa, quem: QuemAbre): Gaveta | null
   }
   const peloNome = quem.ameacas.find((a) => mesmoNome(a.titulo, token.nome));
   return peloNome ? { tipo: 'ameaca', ameacaId: peloNome.id } : null;
-}
-
-/** A mesma gaveta (para as teclas C e E fecharem o que abriram). */
-export function mesmaGaveta(a: Gaveta | null, b: Gaveta | null): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
 }
