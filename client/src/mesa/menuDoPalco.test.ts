@@ -21,11 +21,23 @@ const prop = { id: 'prp_1', travado: false } as PropNaMesa;
 const acoes = (...args: Parameters<typeof itensDoMenu>) => itensDoMenu(...args).map((i) => i.acao);
 
 describe('itens do menu de contexto (issue 244)', () => {
-  it('token, para o mestre: centralizar, ocultar, duplicar o NPC e apagar', () => {
+  it('token, para o mestre: centralizar, ocultar, duplicar o NPC, investigar e apagar', () => {
     expect(acoes({ tipo: 'token', token: npc }, { mestre: true, podeAtacar: false })).toEqual([
       'centralizar',
       'ocultar',
       'duplicar-npc',
+      'investigar-npc',
+      'apagar-token',
+    ]);
+    // NPC que já é ponto de interesse: abre a investigação ou deixa de ser investigável.
+    expect(
+      acoes({ tipo: 'token', token: npc }, { mestre: true, podeAtacar: false, investigavel: true }),
+    ).toEqual([
+      'centralizar',
+      'ocultar',
+      'duplicar-npc',
+      'editar-investigacao',
+      'tirar-investigacao',
       'apagar-token',
     ]);
     // Token de personagem não se duplica; oculto mostra.
@@ -149,6 +161,12 @@ describe('o comando de cada item (issue 244)', () => {
     });
   });
 
+  it('token: tornar o NPC investigável cria o ponto preso a ele, com o nome dele', () => {
+    expect(comandoDoItem('investigar-npc', { tipo: 'token', token: tokenNpc }, ponto, ctx)).toEqual(
+      { type: 'poi.create', nome: 'Zumbi', x: 100, y: 100, tokenId: 'tok_z' },
+    );
+  });
+
   it('prop: travar, girar 45°, trazer para frente, enviar para trás e duplicar', () => {
     const alvo = { tipo: 'prop', prop: p } as const;
     expect(comandoDoItem('travar', alvo, ponto, ctx)).toEqual({
@@ -184,7 +202,14 @@ describe('o comando de cada item (issue 244)', () => {
   });
 
   it('o que a mesa faz sem comando direto devolve nulo', () => {
-    for (const acao of ['centralizar', 'atacar', 'apagar-token', 'trazer-grupo'] as const) {
+    for (const acao of [
+      'centralizar',
+      'atacar',
+      'apagar-token',
+      'trazer-grupo',
+      'editar-investigacao',
+      'tirar-investigacao',
+    ] as const) {
       expect(comandoDoItem(acao, { tipo: 'token', token: tokenNpc }, ponto, ctx)).toBeNull();
     }
   });

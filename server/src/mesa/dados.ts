@@ -166,6 +166,7 @@ export function lerMapa(db: Banco, campanhaId: string, mapaId: string): Conteudo
       contextoMestre: pois.contextoMestre,
       destinoMapaId: pois.destinoMapId,
       oculto: pois.oculto,
+      tokenId: pois.tokenId,
     })
     .from(pois)
     .where(eq(pois.mapId, mapaId))
@@ -687,6 +688,7 @@ function escreverMapa(tx: Transacao, estado: EstadoDaMesa) {
       contextoMestre: p.contextoMestre,
       destinoMapId: p.destinoMapaId ?? null,
       oculto: p.oculto ?? false,
+      tokenId: p.tokenId ?? null,
     };
     tx.insert(pois)
       .values({ id: p.id, ...poi })

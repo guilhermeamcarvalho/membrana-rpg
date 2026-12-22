@@ -90,8 +90,26 @@ function registroDoTeste(quem: Espectador, registro: RegistroDeTeste): RegistroD
  * O jogador vê o ponto de interesse que o mestre não escondeu e que não está sob o breu (como as
  * pistas, RF-41).
  */
-export function poiVisivel(quem: Espectador, poi: PoiNaMesa, estado: Pick<EstadoDaMesa, 'breu'>) {
-  return quem.papel === 'mestre' || (!poi.oculto && !sobBreu(estado.breu, poi));
+export function poiVisivel(
+  quem: Espectador,
+  poi: PoiNaMesa,
+  estado: Pick<EstadoDaMesa, 'breu' | 'tokens'>,
+) {
+  return quem.papel === 'mestre' || !poiEscondidoDoJogador(poi, estado);
+}
+
+/**
+ * Escondido pelo mestre ou sob o breu. O ponto preso a um NPC segue o token: some quando o token
+ * está oculto, sob o breu ou fora do mapa.
+ */
+export function poiEscondidoDoJogador(
+  poi: PoiNaMesa,
+  estado: Pick<EstadoDaMesa, 'breu' | 'tokens'>,
+): boolean {
+  if (poi.oculto) return true;
+  if (!poi.tokenId) return sobBreu(estado.breu, poi);
+  const token = estado.tokens.find((t) => t.id === poi.tokenId);
+  return !token || token.oculto || sobBreu(estado.breu, token);
 }
 
 /**
@@ -155,6 +173,7 @@ export function poiParaJogador(
     ...(estadoDesafio !== undefined && { estadoDesafio }),
     tudoDescoberto:
       poi.informacoes.length > 0 && poi.informacoes.every((info) => info.descoberta === true),
+    ...(poi.tokenId && { tokenId: poi.tokenId }),
     ...(estado && { examinarGratis: examinarGratis(estado, poi.id) }),
   };
 }

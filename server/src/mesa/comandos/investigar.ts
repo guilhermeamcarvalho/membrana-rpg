@@ -1,5 +1,6 @@
 // Investigar, Examinar, Interagir e Desafios de acesso nos pontos de interesse (#84, #85, #86, #194).
 import {
+  poiEscondidoDoJogador,
   aplicarTentativaDeDesafio,
   criarEstadoDoDesafio,
   ehDesafioTranca,
@@ -17,7 +18,6 @@ import {
   desafioOculto,
   examinarGratis,
   podeExaminar,
-  sobBreu,
   testarPericia,
   TIPOS_DE_DESAFIO,
   type EventoDaMesaSemSeq,
@@ -117,10 +117,7 @@ export const tratadoresDeInvestigacao: Tratadores = {
     if (!poi) throw new Recusa('Esse ponto de interesse não existe neste mapa.');
 
     // Escondido pelo mestre ou sob o breu, o jogador nem recebe o ponto: responde como se não existisse.
-    if (
-      !podeConduzirMesa(ctx.quem, ctx.campanha) &&
-      (poi.oculto || sobBreu(ctx.estado.breu, poi))
-    ) {
+    if (!podeConduzirMesa(ctx.quem, ctx.campanha) && poiEscondidoDoJogador(poi, ctx.estado)) {
       throw new Recusa('Esse ponto de interesse não existe neste mapa.');
     }
 

@@ -949,6 +949,62 @@ describe('pontos de interesse sob o breu', () => {
   });
 });
 
+describe('pontos de interesse presos a um NPC', () => {
+  const poiDoNpc = (tokenId: string) => ({
+    id: 'poi_npc',
+    salaId: null,
+    numero: 9,
+    nome: 'Zelador',
+    descricao: 'Um senhor de macacão.',
+    // A posição do próprio ponto fica fora do breu: vale a do token.
+    x: 50,
+    y: 50,
+    pericias: [{ periciaId: 'intuicao' }],
+    informacoes: [{ id: 'inf_npc', periciaId: 'intuicao', nivel: 6, texto: 'Ele mente.' }],
+    desafio: null,
+    contextoMestre: '',
+    tokenId,
+  });
+  const comPoiDoNpc = (tokenId: string, tokens?: TokenNaMesa[]): EstadoDaMesa => {
+    const base = mesaCheiaDeSegredos();
+    return { ...base, tokens: tokens ?? base.tokens, pois: [poiDoNpc(tokenId)] };
+  };
+
+  it('chega ao jogador com o token, e o token dele junto', () => {
+    const estado = comPoiDoNpc('tok_npc', [token({ id: 'tok_npc' })]);
+    expect(projetarEstado(BIA, estado).pois).toEqual([
+      expect.objectContaining({ id: 'poi_npc', tokenId: 'tok_npc' }),
+    ]);
+  });
+
+  it('com o token oculto ou sob o breu, o jogador não recebe o ponto; o mestre recebe', () => {
+    for (const tokenId of [SEGREDOS.tokenOculto, SEGREDOS.tokenNoBreu]) {
+      const estado = comPoiDoNpc(tokenId);
+      expect(projetarEstado(BIA, estado).pois).toEqual([]);
+      expect(projetarEstado(ANA, estado).pois.map((p) => p.id)).toEqual(['poi_npc']);
+    }
+  });
+
+  it('sem o token no mapa, o ponto não chega ao jogador', () => {
+    expect(projetarEstado(BIA, comPoiDoNpc('tok_que_saiu')).pois).toEqual([]);
+  });
+
+  it('revelar o token faz o ponto chegar; esconder de novo, sumir', () => {
+    const oculto = comPoiDoNpc('tok_npc', [token({ id: 'tok_npc', oculto: true })]);
+    const revelado = comPoiDoNpc('tok_npc', [token({ id: 'tok_npc' })]);
+    const evento = { type: 'poi.changed' as const, poiId: 'poi_npc', poi: null, seq: 50 };
+    expect(projetarEventos(BIA, [evento], oculto, revelado)).toEqual([
+      expect.objectContaining({
+        type: 'poi.changed',
+        poi: expect.objectContaining({ nome: 'Zelador', tokenId: 'tok_npc' }) as unknown,
+      }),
+    ]);
+    expect(projetarEventos(BIA, [evento], revelado, oculto)).toEqual([
+      { type: 'poi.changed', poiId: 'poi_npc', poi: null, seq: 50 },
+    ]);
+  });
+});
+
 describe('DT e veredito só para o mestre', () => {
   const registro: RegistroDeTeste = {
     id: 'tst_1',

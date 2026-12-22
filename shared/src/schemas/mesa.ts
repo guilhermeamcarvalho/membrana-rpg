@@ -393,6 +393,8 @@ const poiCreate = comando('poi.create', {
   contextoMestre: textoLongo.optional(),
   destinoMapaId: id.nullable().optional(),
   oculto: z.boolean().optional(),
+  /** Prende o ponto a um token de NPC: ele anda com o token. */
+  tokenId: id.optional(),
 });
 const poiUpdate = comando('poi.update', {
   poiId: id,
@@ -1431,6 +1433,11 @@ export interface PoiNaMesa {
   destinoMapaId?: string | null | undefined;
   /** Escondido dos jogadores até o mestre revelar: o jogador nem recebe o ponto. */
   oculto?: boolean | undefined;
+  /**
+   * O token de NPC a que o ponto está preso: uma pessoa para investigar. O ponto anda com ele, e o
+   * jogador só o vê quando vê o token.
+   */
+  tokenId?: string | null | undefined;
 }
 
 /**
@@ -1472,6 +1479,8 @@ export interface PoiParaJogador {
   desafio: DesafioParaJogador | null;
   estadoDesafio?: EstadoDoDesafioParaJogador | null;
   tudoDescoberto: boolean;
+  /** O token de NPC a que o ponto está preso: o "?" fica nele. */
+  tokenId?: string;
   /** Investigação generosa: o primeiro examinar neste ponto ainda sai de graça (sem PD). */
   examinarGratis?: boolean;
 }

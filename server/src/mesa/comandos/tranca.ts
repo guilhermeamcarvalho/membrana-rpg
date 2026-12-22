@@ -2,6 +2,7 @@
 // senha de novo, abrir com a chave e reiniciar. Do jogador: Destrancar, adivinhando a senha número
 // a número (#196), e Arrombar, com teste de Atletismo somando o RA até a PA (#197).
 import {
+  poiEscondidoDoJogador,
   abrirTrancaComChave,
   criarEstadoDaTranca,
   desafioOculto,
@@ -13,7 +14,6 @@ import {
   PERICIA_DO_ARROMBAR,
   podeConduzirMesa,
   reiniciarTranca,
-  sobBreu,
   sortearNovaSenhaDaTranca,
   temHabilidade,
   testarPericia,
@@ -163,7 +163,7 @@ function trancaDoPoi(ctx: Contexto, poiId: string, soJogador: boolean): DonoDaTr
   if (
     soJogador &&
     !podeConduzirMesa(ctx.quem, ctx.campanha) &&
-    (poi.oculto || sobBreu(ctx.estado.breu, poi))
+    poiEscondidoDoJogador(poi, ctx.estado)
   ) {
     throw new Recusa(POI_NAO_EXISTE);
   }

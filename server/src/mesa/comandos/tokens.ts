@@ -23,6 +23,11 @@ function acharToken(ctx: Contexto, tokenId: string): TokenNaMesa {
   return token;
 }
 
+/** Os pontos de interesse presos a este token (um NPC para investigar). */
+function poisDoToken(ctx: Contexto, tokenId: string) {
+  return ctx.estado.pois.filter((p) => p.tokenId === tokenId);
+}
+
 function conferirDestino(ctx: Contexto, x: number, y: number) {
   const { mapa, breu } = ctx.estado;
   if (mapa && (x > mapa.largura || y > mapa.altura)) throw new Recusa('Fora do mapa.');
@@ -125,7 +130,17 @@ export const tratadoresDeTokens: Tratadores = {
     const eventosDoTurno = conferirMovimentoNoTurno(ctx, token, { x, y }, true);
     token.x = x;
     token.y = y;
-    return [...eventosDoTurno, { type: 'token.moved', tokenId, x, y }];
+    // O ponto de interesse preso a este NPC anda junto.
+    const doNpc = poisDoToken(ctx, tokenId);
+    for (const poi of doNpc) {
+      poi.x = x;
+      poi.y = y;
+    }
+    return [
+      ...eventosDoTurno,
+      { type: 'token.moved', tokenId, x, y },
+      ...doNpc.map((poi) => ({ type: 'poi.changed' as const, poiId: poi.id, poi })),
+    ];
   },
 
   // A posição no meio do arrasto: confere igual, mas não grava.
@@ -183,7 +198,12 @@ export const tratadoresDeTokens: Tratadores = {
     if (imagem !== undefined) token.imagem = imagem;
     if (tamanho !== undefined) token.tamanho = tamanho;
     if (oculto !== undefined) token.oculto = oculto;
-    return [{ type: 'token.changed', tokenId, token }];
+    // Esconder ou mostrar o NPC esconde ou mostra o ponto preso a ele (a projeção decide quem vê).
+    const doNpc = oculto === undefined ? [] : poisDoToken(ctx, tokenId);
+    return [
+      { type: 'token.changed', tokenId, token },
+      ...doNpc.map((poi) => ({ type: 'poi.changed' as const, poiId: poi.id, poi })),
+    ];
   },
 
   'token.gather'(ctx, { x, y }) {
@@ -199,6 +219,12 @@ export const tratadoresDeTokens: Tratadores = {
     exigirMestre(ctx, 'Só o mestre remove tokens.');
     acharToken(ctx, tokenId);
     ctx.estado.tokens = ctx.estado.tokens.filter((t) => t.id !== tokenId);
-    return [{ type: 'token.changed', tokenId, token: null }];
+    // O ponto preso ao NPC sai com ele.
+    const doNpc = poisDoToken(ctx, tokenId);
+    ctx.estado.pois = ctx.estado.pois.filter((p) => p.tokenId !== tokenId);
+    return [
+      { type: 'token.changed', tokenId, token: null },
+      ...doNpc.map((poi) => ({ type: 'poi.changed' as const, poiId: poi.id, poi: null })),
+    ];
   },
 };

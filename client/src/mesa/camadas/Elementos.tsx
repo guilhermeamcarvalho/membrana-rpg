@@ -9,8 +9,10 @@ import type {
   PoiNaMesa,
   PoiParaJogador,
   SalaNaMesa,
+  TokenNaMesa,
 } from '@membrana/shared';
 import { cores } from '../cores.ts';
+import { posicaoDoPoi } from '../poiDoNpc.ts';
 import { useImagem } from '../useImagem.ts';
 import { MarcadorDePoi } from './MarcadorDePoi.tsx';
 
@@ -294,16 +296,27 @@ export const CamadaDePistas = memo(function CamadaDePistas({
 
 /* ---------- Pontos de interesse (#83) ---------- */
 
+const SEM_TOKENS: readonly TokenNaMesa[] = [];
+const SEM_ARRASTO: Readonly<Record<string, { x: number; y: number }>> = {};
+
 function poiTudoDescoberto(poi: PoiNaMesa | PoiParaJogador): boolean {
   if ('tudoDescoberto' in poi) return poi.tudoDescoberto;
   return poi.informacoes.length > 0 && poi.informacoes.every((info) => info.descoberta === true);
 }
 
+/**
+ * Os marcadores dos pontos de interesse. Com `dosNpcs`, só os presos a um NPC, no canto do token
+ * (a camada vai por cima dos tokens); sem, só os soltos no mapa, que o mestre arrasta.
+ */
 export const CamadaDePois = memo(function CamadaDePois({
-  pois,
+  pois: todos,
   escala,
   mestre = false,
   bloqueado = false,
+  dosNpcs = false,
+  tokens = SEM_TOKENS,
+  arrastando = SEM_ARRASTO,
+  celula = 1,
   aoAbrirPoi,
   aoMoverPoi,
 }: {
@@ -311,26 +324,36 @@ export const CamadaDePois = memo(function CamadaDePois({
   escala: number;
   mestre?: boolean;
   bloqueado?: boolean;
+  dosNpcs?: boolean;
+  tokens?: readonly TokenNaMesa[];
+  arrastando?: Readonly<Record<string, { x: number; y: number }>>;
+  celula?: number;
   aoAbrirPoi?: (poiId: string) => void;
   aoMoverPoi?: (poiId: string, ponto: { x: number; y: number }) => void;
 }) {
   const [hoverId, setHoverId] = useState<string | null>(null);
+  const pois = todos.flatMap((poi) => {
+    if (Boolean(poi.tokenId) !== dosNpcs) return [];
+    const ponto = posicaoDoPoi(poi, tokens, arrastando, celula);
+    return ponto ? [{ poi, ponto }] : [];
+  });
   if (pois.length === 0) return null;
   // Tamanho fixo na tela: o marcador e o número não encolhem com o zoom afastado.
   const inv = 1 / Math.max(0.1, escala);
   const interativo = Boolean(!bloqueado && aoAbrirPoi);
-  const arrastavel = Boolean(mestre && !bloqueado && aoMoverPoi);
+  // O ponto do NPC anda com o token: não se arrasta sozinho.
+  const arrastavel = Boolean(mestre && !bloqueado && aoMoverPoi && !dosNpcs);
 
   return (
     <Layer listening={interativo || arrastavel}>
-      {pois.map((poi) => (
+      {pois.map(({ poi, ponto }) => (
         <Group
           key={poi.id}
           // Nome e id para os testes de navegador acharem o marcador no palco.
           name="ponto-de-interesse"
           id={poi.id}
-          x={poi.x}
-          y={poi.y}
+          x={ponto.x}
+          y={ponto.y}
           scaleX={inv}
           scaleY={inv}
           draggable={arrastavel}
