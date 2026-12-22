@@ -138,7 +138,8 @@ test('jornada completa do jogador: convite, personagem, mesa, token, teste e pis
     const clickY = box.y + box.height / 2;
     await page.mouse.click(clickX, clickY);
 
-    await expect(page.getByRole('toolbar', { name: 'Token Davi Rocha' })).toBeVisible();
+    // O clique esquerdo só seleciona: a barra de tamanho e imagem fica para o clique direito.
+    await expect(page.getByRole('toolbar', { name: 'Token Davi Rocha' })).toHaveCount(0);
     await page.keyboard.press('ArrowRight');
 
     // Confirma que o servidor emitiu `token.moved` com a nova posição.
