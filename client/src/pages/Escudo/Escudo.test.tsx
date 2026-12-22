@@ -47,7 +47,21 @@ function dadosIniciais() {
   };
 }
 
-function abrirEscudo() {
+/** Os cards abrem fechados; a maioria dos testes mexe no conteúdo, então abre todos. */
+async function abrirEscudo({ abrirCards = true }: { abrirCards?: boolean } = {}) {
+  const tela = renderizarEscudo();
+  if (abrirCards) {
+    await screen.findByRole('button', { name: 'Mover Grupo' });
+    for (const toggle of document.querySelectorAll<HTMLElement>(
+      '.escudo-cabeca [aria-expanded="false"]',
+    )) {
+      fireEvent.click(toggle);
+    }
+  }
+  return tela;
+}
+
+function renderizarEscudo() {
   return render(
     <ToastProvider>
       <MemoryRouter initialEntries={['/campanhas/cmp_1/escudo']}>
@@ -78,7 +92,7 @@ describe('Escudo do mestre', () => {
     within(trilhas()[i] ?? document.body).queryByRole('button', { name: `Mover ${nome}` });
 
   it('muda os cards de lugar pelas setas da alça, mantém o card fechado e restaura', async () => {
-    abrirEscudo();
+    await abrirEscudo();
     const alcaGrupo = await screen.findByRole('button', { name: 'Mover Grupo' });
     expect(naTrilha(0, 'Grupo')).not.toBeNull();
     expect(screen.queryByRole('button', { name: 'Restaurar arrumação' })).toBeNull();
@@ -109,7 +123,7 @@ describe('Escudo do mestre', () => {
   });
 
   it('arrasta um card para cima de outro, em outra coluna, com a marca de onde ele cai', async () => {
-    abrirEscudo();
+    await abrirEscudo();
     const alcaRegras = await screen.findByRole('button', { name: 'Mover Regras na mão' });
     expect(naTrilha(2, 'Regras na mão')).not.toBeNull();
     fireEvent.dragStart(alcaRegras);
@@ -143,11 +157,12 @@ describe('Escudo do mestre', () => {
   });
 
   it('recolhe e expande seções como dropdown e cria pista via modal com mini-mapa', async () => {
-    abrirEscudo();
+    await abrirEscudo({ abrirCards: false });
     const toggleSalas = await screen.findByRole('button', { name: /Salas \(1\)/i });
-    expect(screen.getByText('Cabine')).toBeDefined();
-    // Ao abrir o escudo, todas as seções vêm abertas (Itens também).
+    // Ao abrir o escudo, todas as seções vêm fechadas (Itens também).
+    expect(screen.queryByText('Cabine')).toBeNull();
     for (const secao of [
+      /^Grupo/,
       /^Salas/,
       /^Pistas/,
       /^Pontos de interesse/,
@@ -155,15 +170,18 @@ describe('Escudo do mestre', () => {
       /^Itens$/,
     ]) {
       expect(screen.getByRole('button', { name: secao }).getAttribute('aria-expanded')).toBe(
-        'true',
+        'false',
       );
     }
 
-    // Recolhe e expande o dropdown de Salas.
+    // Expande e recolhe o dropdown de Salas.
+    fireEvent.click(toggleSalas);
+    expect(toggleSalas.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('Cabine')).toBeDefined();
     fireEvent.click(toggleSalas);
     expect(screen.queryByText('Cabine')).toBeNull();
     fireEvent.click(toggleSalas);
-    expect(screen.getByText('Cabine')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: /^Pistas/ }));
 
     // Abre o modal de Nova pista e cria uma pista escolhendo posição no mini-mapa.
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar pista' }));
@@ -238,7 +256,7 @@ describe('Escudo do mestre', () => {
       descoberta: false,
     };
     pedirMock.mockResolvedValue({ ...dadosIniciais(), pistas: [mapaPista], pistasDoCaso: [] });
-    abrirEscudo();
+    await abrirEscudo();
     await screen.findByRole('button', { name: /^Pistas \(1\)/ });
     expect(screen.getByText('Pistas do caso (0)')).toBeDefined();
 
@@ -329,7 +347,7 @@ describe('Escudo do mestre', () => {
 
   it('sem mapa aberto, a pista nova só pode ficar no caso', async () => {
     pedirMock.mockResolvedValue({ ...dadosIniciais(), mapa: null });
-    abrirEscudo();
+    await abrirEscudo();
     fireEvent.click(await screen.findByRole('button', { name: 'Adicionar pista' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nova pista' });
     const soNoCaso = within(dialog).getByLabelText<HTMLInputElement>(
@@ -372,7 +390,7 @@ describe('Escudo do mestre', () => {
       ],
     };
     pedirMock.mockResolvedValue(carga);
-    abrirEscudo();
+    await abrirEscudo();
     const titulo = await screen.findByText('Recibo do hotel Estrela do Norte');
     expect(titulo.className).toContain('pista-cartao-titulo');
     const cartao = titulo.closest('.pista-cartao');
@@ -438,7 +456,7 @@ describe('Escudo do mestre', () => {
   });
 
   it('sincroniza em tempo real quando chegam eventos da mesa pelo socket', async () => {
-    abrirEscudo();
+    await abrirEscudo();
     await screen.findByRole('button', { name: /Pistas \(0\)/i });
 
     const emitir = ouvintes[0];
@@ -482,7 +500,7 @@ describe('Escudo do mestre', () => {
       ],
     };
     pedirMock.mockResolvedValue(comPoi);
-    abrirEscudo();
+    await abrirEscudo();
 
     expect(await screen.findByText('1 POI')).toBeDefined();
 
@@ -544,7 +562,7 @@ describe('Escudo do mestre', () => {
   });
 
   it('avança relógio, marca segredo na sessão, vira escudo e restaura modelo (#92, #93)', async () => {
-    abrirEscudo();
+    await abrirEscudo();
     expect(await screen.findByText('A Membrana afina')).toBeDefined();
     expect(screen.getByText('0/6 segmentos')).toBeDefined();
 
@@ -611,7 +629,7 @@ describe('Escudo do mestre', () => {
       descoberta: false,
     };
     pedirMock.mockResolvedValue({ ...dadosIniciais(), pois: [poi], pistas: [pista] });
-    abrirEscudo();
+    await abrirEscudo();
 
     // Ponto: o contexto digitado é salvo ao concluir, e o modal fecha.
     fireEvent.click(await screen.findByRole('button', { name: 'Editar Mesa de som' }));
@@ -687,7 +705,7 @@ describe('Escudo do mestre', () => {
       desafio: null,
     };
     pedirMock.mockResolvedValue({ ...dadosIniciais(), pois: [poi] });
-    abrirEscudo();
+    await abrirEscudo();
     fireEvent.click(await screen.findByRole('button', { name: 'Editar Gaveta' }));
     const modal = await screen.findByRole('dialog', { name: 'Editar ponto 1 · Gaveta' });
 
@@ -765,7 +783,7 @@ describe('Escudo do mestre', () => {
       desafio: null,
     };
     pedirMock.mockResolvedValue({ ...dadosIniciais(), pois: [poi] });
-    abrirEscudo();
+    await abrirEscudo();
 
     const ocultar = await screen.findByRole('button', { name: 'Ocultar Alçapão' });
     pedirMock.mockResolvedValueOnce({ ...dadosIniciais(), pois: [{ ...poi, oculto: true }] });
@@ -811,7 +829,7 @@ describe('Escudo do mestre', () => {
           : { ...dadosIniciais(), grupo: [davi] },
       ),
     );
-    abrirEscudo();
+    await abrirEscudo();
 
     const item = await screen.findByRole('listitem', { name: 'Davi' });
     expect(within(item).getByText('10/12')).toBeDefined();
@@ -876,7 +894,7 @@ describe('Escudo do mestre', () => {
       desafio: null,
     };
     pedirMock.mockResolvedValue({ ...dadosIniciais(), pois: [poi] });
-    abrirEscudo();
+    await abrirEscudo();
     fireEvent.click(await screen.findByRole('button', { name: 'Editar Mesa de som' }));
     const modal = await screen.findByRole('dialog', { name: 'Editar ponto 1 · Mesa de som' });
 
@@ -951,7 +969,7 @@ describe('Escudo do mestre', () => {
       },
     };
     pedirMock.mockResolvedValue({ ...dadosIniciais(), pois: [poiInicial] });
-    abrirEscudo();
+    await abrirEscudo();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Editar Cofre' }));
     fireEvent.change(screen.getByLabelText('Modelo pronto de tranca'), { target: { value: '3' } });
@@ -999,7 +1017,7 @@ describe('Escudo do mestre', () => {
   });
 
   it('edita título e segmentos de um relógio em modal, mantendo o progresso limitado ao novo total (issue 218)', async () => {
-    abrirEscudo();
+    await abrirEscudo();
     expect(await screen.findByText('A Membrana afina')).toBeDefined();
     expect(screen.getByText('0/6 segmentos')).toBeDefined();
 
@@ -1093,7 +1111,7 @@ describe('Escudo do mestre', () => {
   });
 
   it('organiza as 8 abas em trilhas verticais sem afetar os outros painéis ao recolher', async () => {
-    const { container } = abrirEscudo();
+    const { container } = await abrirEscudo();
     const toggleSalas = await screen.findByRole('button', { name: /Salas \(1\)/i });
 
     const grade = container.querySelector('.escudo-grade');

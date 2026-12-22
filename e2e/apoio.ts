@@ -9,6 +9,7 @@ import type {
   BrowserContextOptions,
   Page,
 } from '@playwright/test';
+import { expect } from '@playwright/test';
 
 let contador = 1;
 
@@ -236,6 +237,14 @@ export async function clicarNoPoi(page: Page, indice = 0) {
   await page.mouse.click(x, y);
 }
 
+/** Abre o Escudo do mestre com todos os cards abertos (eles começam fechados). */
+export async function abrirEscudoComCards(page: Page, campanhaId: string) {
+  await page.goto(`/campanhas/${campanhaId}/escudo`);
+  await expect(page.getByRole('button', { name: 'Mover Grupo' })).toBeVisible();
+  const fechados = page.locator('.escudo-cabeca [aria-expanded="false"]');
+  while ((await fechados.count()) > 0) await fechados.first().click();
+}
+
 /**
  * Pela tela do Escudo do mestre: cria o ponto de interesse, as informações por perícia e a tranca
  * de um modelo pronto. Devolve a senha sorteada, como o mestre a lê na tela.
@@ -254,7 +263,7 @@ export async function criarPoiComTrancaPelaTela(
     modeloDeTranca: string;
   },
 ): Promise<number[]> {
-  await page.goto(`/campanhas/${campanhaId}/escudo`);
+  await abrirEscudoComCards(page, campanhaId);
   await page.getByRole('button', { name: 'Adicionar ponto' }).click();
   const modal = page.getByRole('dialog', { name: 'Novo ponto de interesse' });
   await modal.getByLabel('Nome do ponto de interesse').fill(nome);

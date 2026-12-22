@@ -3,6 +3,7 @@
 // encerrar o combate — confirmando que o jogador conectado não recebe nada do Escudo.
 import { expect, test } from '@playwright/test';
 import {
+  abrirEscudoComCards,
   abrirFerramentaDoMestre,
   cadastrarPelaTela,
   capturarTrafegoMesa,
@@ -111,7 +112,7 @@ test('jornada completa do mestre e isolamento dos segredos do escudo', async ({
 
     // 5. No Escudo do mestre: cria sala secreta, ponto de interesse com contexto secreto, pista
     // oculta com nota secreta e segredo do escudo.
-    await page.goto(`/campanhas/${campanhaId}/escudo`);
+    await abrirEscudoComCards(page, campanhaId);
     await expect(page.getByRole('heading', { name: 'Escudo do mestre', level: 1 })).toBeVisible();
 
     // 5a. Sala secreta
