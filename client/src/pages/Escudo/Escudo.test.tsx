@@ -658,7 +658,7 @@ describe('Escudo do mestre', () => {
     // Ameaça: rascunho no modal; Cancelar não muda nada, Salvar grava nas notas.
     fireEvent.click(screen.getByRole('button', { name: 'Editar Vulto na estática' }));
     let modalAmeaca = await screen.findByRole('dialog', { name: 'Editar Vulto na estática' });
-    fireEvent.change(within(modalAmeaca).getByLabelText('Título'), {
+    fireEvent.change(within(modalAmeaca).getByLabelText('Nome'), {
       target: { value: 'Vulto no corredor' },
     });
     fireEvent.click(within(modalAmeaca).getByRole('button', { name: 'Cancelar' }));
@@ -666,7 +666,7 @@ describe('Escudo do mestre', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Editar Vulto na estática' }));
     modalAmeaca = await screen.findByRole('dialog', { name: 'Editar Vulto na estática' });
-    fireEvent.change(within(modalAmeaca).getByLabelText('Título'), {
+    fireEvent.change(within(modalAmeaca).getByLabelText('Nome'), {
       target: { value: 'Vulto no corredor' },
     });
     pedirMock.mockResolvedValueOnce({ notas: {} });

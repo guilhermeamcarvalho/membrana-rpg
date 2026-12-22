@@ -1,0 +1,27 @@
+/* O formulário e o rosto do NPC: os mesmos na aba NPCs da mesa e no Escudo. */
+.npc-rosto {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.npc-iniciais {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--av-npc);
+  color: var(--white);
+  font: 900 var(--t-2xs) var(--f-ui);
+}
+
+.npc-arquivo {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

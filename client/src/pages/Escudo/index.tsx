@@ -65,6 +65,7 @@ import { GrupoDoEscudo } from './GrupoDoEscudo.tsx';
 import { ItensDoEscudo } from './Itens.tsx';
 import { PainelRelogiosESegredos } from './Relogio.tsx';
 import { FaixaDaCenaFechada, SeletorDeCena, type CenaDoCaso } from './SeletorDeCena.tsx';
+import { NpcsDoEscudo } from './NpcsDoEscudo.tsx';
 import './escudo.css';
 
 interface DadosDoEscudo {
@@ -1028,7 +1029,8 @@ export function Escudo() {
     }
   }
 
-  async function salvarNotas(proximas: NotasDoEscudo) {
+  /** Grava as notas do escudo; devolve o motivo quando não deu (e avisa). */
+  async function salvarNotas(proximas: NotasDoEscudo): Promise<string | null> {
     setAtual((prev) => {
       const base = prev ?? (uso.carga.estado === 'pronto' ? uso.carga.dados : null);
       return base ? { ...base, notas: proximas } : null;
@@ -1044,13 +1046,12 @@ export function Escudo() {
         },
       );
       setSituacaoNotas('salvo');
+      return null;
     } catch (erro) {
       setSituacaoNotas('ocioso');
-      avisos.show({
-        type: 'err',
-        title: 'Não deu para salvar as notas do escudo',
-        text: erro instanceof ErroDaApi ? erro.message : 'Tente novamente.',
-      });
+      const motivo = erro instanceof ErroDaApi ? erro.message : 'Tente novamente.';
+      avisos.show({ type: 'err', title: 'Não deu para salvar as notas do escudo', text: motivo });
+      return motivo;
     }
   }
 
@@ -1287,17 +1288,10 @@ export function Escudo() {
                         campanhaId={escudo.campanha.id}
                         campanhaNome={escudo.campanha.nome}
                       />
-                      <BlocosEditaveis
-                        blocos={notas.ameacas}
-                        comFicha
-                        rotuloAdicionar="Adicionar ameaça ou NPC"
-                        tituloModal="Nova ameaça ou NPC"
-                        placeholderTitulo="Ex.: Vulto na estática, Delegado…"
-                        placeholderTexto="Comportamento, gatilhos e notas rápidas…"
-                        vazio="Nenhuma ameaça ou NPC anotado ainda."
-                        aoMudar={(ameacas) => {
-                          void salvarNotas({ ...notas, ameacas });
-                        }}
+                      <NpcsDoEscudo
+                        campanhaId={escudo.campanha.id}
+                        npcs={notas.ameacas}
+                        aoMudar={(ameacas) => salvarNotas({ ...notas, ameacas })}
                       />
                     </SecaoEscudo>
                   );
