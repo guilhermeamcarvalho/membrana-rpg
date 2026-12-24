@@ -40,6 +40,7 @@ import {
 import { ErroDaApi, pedir } from '../../auth/api.ts';
 import { linkDaCampanha } from '../../casos/formatos.ts';
 import { URL_DOS_ITENS } from '../../itens/entrega.ts';
+import { MenuSuspenso } from '../../mesa/MenuSuspenso.tsx';
 import { urlDaImagem } from '../../mesa/prontos.ts';
 import { FerramentaDePistas } from '../../mesa/painel/Pistas.tsx';
 import { EditorPoi } from '../../mestre/EditorPoi.tsx';
@@ -1372,21 +1373,35 @@ export function Escudo() {
                     </Button>
                   )}
                   {!virado && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        confirmar({
-                          titulo: 'Restaurar o modelo do escudo?',
-                          mensagem:
-                            'Ameaças, regras, relógios e segredos voltam ao modelo padrão. O que você anotou some.',
+                    // O que se usa pouco e não deve estar à mão no meio do jogo. Escolher só abre a
+                    // confirmação.
+                    <MenuSuspenso
+                      rotulo="Mais ações do Escudo"
+                      className="ghost"
+                      title="Mais ações do Escudo"
+                      conteudo={
+                        <>
+                          <Icon name="more" size="sm" />
+                          Mais
+                        </>
+                      }
+                      itens={[
+                        {
                           rotulo: 'Restaurar modelo',
-                          aoConfirmar: () => salvarNotas(modeloPadraoDoEscudo()),
-                        });
-                      }}
-                    >
-                      Restaurar modelo
-                    </Button>
+                          icone: 'refresh',
+                          perigo: true,
+                          aoEscolher: () => {
+                            confirmar({
+                              titulo: 'Restaurar o modelo do escudo?',
+                              mensagem:
+                                'Ameaças, regras, relógios e segredos voltam ao modelo padrão. O que você anotou some.',
+                              rotulo: 'Restaurar modelo',
+                              aoConfirmar: () => salvarNotas(modeloPadraoDoEscudo()),
+                            });
+                          },
+                        },
+                      ]}
+                    />
                   )}
                   {janela}
                   <BuscaDoEscudo

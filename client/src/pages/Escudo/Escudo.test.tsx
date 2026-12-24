@@ -588,11 +588,16 @@ describe('Escudo do mestre', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Virar o escudo' }));
     expect(screen.queryByText('A Membrana afina')).toBeNull();
     expect(screen.getByText(/Escudo virado/)).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Mais' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Desvirar escudo' }));
     expect(screen.getByText('A Membrana afina')).toBeDefined();
 
-    // Restaurar modelo volta relógio para 0/6.
-    fireEvent.click(screen.getByRole('button', { name: 'Restaurar modelo' }));
+    // Restaurar modelo, no menu "Mais", volta relógio para 0/6.
+    expect(screen.queryByRole('button', { name: 'Restaurar modelo' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Mais' }));
+    const mais = screen.getByRole('menu', { name: 'Mais ações do Escudo' });
+    fireEvent.click(within(mais).getByRole('menuitem', { name: 'Restaurar modelo' }));
+    expect(screen.queryByRole('menu', { name: 'Mais ações do Escudo' })).toBeNull();
     const restaurar = await screen.findByRole('dialog', { name: 'Restaurar o modelo do escudo?' });
     fireEvent.click(within(restaurar).getByRole('button', { name: 'Restaurar modelo' }));
     expect(await screen.findByText('0/6 segmentos')).toBeDefined();
