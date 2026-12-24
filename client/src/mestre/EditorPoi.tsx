@@ -201,6 +201,7 @@ function EdicaoDoPoi({
         pericias={poi.pericias}
         informacoes={poi.informacoes}
         comDescoberta
+        origem={{ tipo: 'poi', poiId: poi.id }}
         aoMudar={(campos) => atualizar(campos)}
       />
 

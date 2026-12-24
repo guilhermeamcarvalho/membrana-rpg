@@ -13,6 +13,7 @@ import {
   modeloPadraoDoEscudo,
   podeEditarCampanha,
   validarComando,
+  type CaminhosDosSegredos,
   type CenaAberta,
   type ComandoDaMesa,
   type EstadoDaMesa,
@@ -32,6 +33,7 @@ import { usuarioLogado } from '../auth/sessao.ts';
 import { ErroDaApi } from '../erros.ts';
 import { registrarErro } from '../../observabilidade.ts';
 import { limparImagensDePistasOrfas } from '../uploads/imagens.ts';
+import { resolverCaminhos } from './caminhos.ts';
 import { campanhaVisivel } from './dados.ts';
 
 function exigirMestreDoCaso(app: FastifyInstance, campanhaId: string, usuario: { id: string }) {
@@ -91,10 +93,10 @@ function daCena(usuarioId: string, estado: EstadoDaMesa) {
 }
 
 /**
- * O que a busca do Escudo acha numa cena: salas, pontos e pistas, com o texto em que se busca. As
- * cenas abertas vêm da mesa em memória (o banco pode estar atrás); as fechadas, do banco.
+ * Salas, pontos, pistas e tokens de uma cena do caso. As cenas abertas vêm da mesa em memória (o
+ * banco pode estar atrás); as fechadas, do banco, já com as informações descobertas.
  */
-function cenaNaBusca(app: FastifyInstance, mesa: Mesa, campanhaId: string, mapaId: string) {
+function conteudoDaCena(app: FastifyInstance, mesa: Mesa, campanhaId: string, mapaId: string) {
   const estado =
     mapaId === mesa.estado.mapa?.id
       ? mesa.estado
@@ -102,9 +104,48 @@ function cenaNaBusca(app: FastifyInstance, mesa: Mesa, campanhaId: string, mapaI
         ? focar(mesa.estado, mapaId)
         : null;
   const conteudo = estado ? null : lerMapa(app.db, campanhaId, mapaId);
-  const salas = estado?.salas ?? conteudo?.salas ?? [];
-  const pois = estado?.pois ?? conteudo?.pois ?? [];
-  const pistas = estado?.pistas ?? conteudo?.pistas ?? [];
+  return {
+    salas: estado?.salas ?? conteudo?.salas ?? [],
+    pois: estado?.pois ?? conteudo?.pois ?? [],
+    pistas: estado?.pistas ?? conteudo?.pistas ?? [],
+    tokens: estado?.tokens ?? conteudo?.tokens ?? [],
+  };
+}
+
+function mapasDoCaso(app: FastifyInstance, campanhaId: string) {
+  return app.db
+    .select({ id: maps.id, nome: maps.nome })
+    .from(maps)
+    .where(eq(maps.campaignId, campanhaId))
+    .orderBy(maps.criadoEm)
+    .all();
+}
+
+/**
+ * Os caminhos até cada segredo, como estão agora no caso inteiro. Sem caminho ligado, nem lê as
+ * cenas.
+ */
+function caminhosDoCaso(
+  app: FastifyInstance,
+  mesa: Mesa,
+  campanhaId: string,
+  notas: NotasDoEscudo,
+): CaminhosDosSegredos {
+  if (!notas.segredos.some((s) => (s.caminhos?.length ?? 0) > 0)) return {};
+  const cenas = mapasDoCaso(app, campanhaId).map((m) => ({
+    mapaId: m.id,
+    nome: m.nome,
+    ...conteudoDaCena(app, mesa, campanhaId, m.id),
+  }));
+  return resolverCaminhos(notas, cenas, mesa.estado.pistasDoCaso ?? [], mesa.estado.comAlguem);
+}
+
+/**
+ * O que a busca do Escudo acha numa cena: salas, pontos e pistas, com o texto em que se busca. Os
+ * pontos levam as informações e o token, para a janela de ligar um caminho a um segredo.
+ */
+function cenaNaBusca(app: FastifyInstance, mesa: Mesa, campanhaId: string, mapaId: string) {
+  const { salas, pois, pistas } = conteudoDaCena(app, mesa, campanhaId, mapaId);
   const juntar = (...textos: string[]) => textos.filter(Boolean).join(' ');
   return {
     salas: salas.map((s) => ({ id: s.id, nome: s.nome, texto: s.notasMestre })),
@@ -112,6 +153,13 @@ function cenaNaBusca(app: FastifyInstance, mesa: Mesa, campanhaId: string, mapaI
       id: p.id,
       nome: p.nome,
       texto: juntar(p.descricao, p.contextoMestre),
+      tokenId: p.tokenId ?? null,
+      informacoes: p.informacoes.map((i) => ({
+        id: i.id,
+        periciaId: i.periciaId,
+        nivel: i.nivel,
+        texto: i.texto,
+      })),
     })),
     pistas: pistas.map((p) => ({
       id: p.id,
@@ -181,21 +229,23 @@ export function rotaEscudo(app: FastifyInstance) {
     const { campanha } = exigirMestreDoCaso(app, request.params.id, usuario);
     const mesa = app.mesas.obter(request.params.id);
     const cena = cenaPedida(app, mesa, campanha.id, request.query.cena);
-    const mapasDoCaso = app.db
+    const mapas = app.db
       .select({ id: maps.id, nome: maps.nome, parentMapId: maps.parentMapId, tipo: maps.tipo })
       .from(maps)
       .where(eq(maps.campaignId, campanha.id))
       .orderBy(maps.criadoEm)
       .all();
+    const notas = carregarNotas(app, campanha.id);
     return {
       campanha: { id: campanha.id, nome: campanha.nome },
       ...daCena(usuario.id, estadoDaCena(mesa, cena)),
       /** A cena que está na mesa agora (a de cima), para o seletor marcar. */
       cenaDaMesa: mesa.estado.mapa?.id ?? null,
-      mapas: mapasDoCaso,
+      mapas,
       personagens: personagensNaMesa(app.db, campanha.id),
       grupo: grupoNoEscudo(app.db, campanha.id),
-      notas: carregarNotas(app, campanha.id),
+      notas,
+      caminhos: caminhosDoCaso(app, mesa, campanha.id, notas),
     };
   });
 
@@ -205,19 +255,22 @@ export function rotaEscudo(app: FastifyInstance) {
     const usuario = usuarioLogado(request);
     const { campanha } = exigirMestreDoCaso(app, request.params.id, usuario);
     const mesa = app.mesas.obter(campanha.id);
-    const mapasDoCaso = app.db
-      .select({ id: maps.id, nome: maps.nome })
-      .from(maps)
-      .where(eq(maps.campaignId, campanha.id))
-      .orderBy(maps.criadoEm)
-      .all();
     return {
-      cenas: mapasDoCaso.map((m) => ({
+      cenas: mapasDoCaso(app, campanha.id).map((m) => ({
         mapaId: m.id,
         nome: m.nome,
         ...cenaNaBusca(app, mesa, campanha.id, m.id),
       })),
     };
+  });
+
+  // Os caminhos até cada segredo: o Escudo relê quando a mesa descobre uma informação ou entrega
+  // uma pista.
+  app.get<{ Params: { id: string } }>('/:id/escudo/caminhos', (request) => {
+    const usuario = usuarioLogado(request);
+    const { campanha } = exigirMestreDoCaso(app, request.params.id, usuario);
+    const mesa = app.mesas.obter(campanha.id);
+    return { caminhos: caminhosDoCaso(app, mesa, campanha.id, carregarNotas(app, campanha.id)) };
   });
 
   // Só as notas (ameaças, relógios, segredos): a mesa lê daqui as ameaças da aba do mestre e do
@@ -249,7 +302,11 @@ export function rotaEscudo(app: FastifyInstance) {
         set: { notas: lido.data, atualizadoEm: agora },
       })
       .run();
-    return { notas: lido.data, atualizadoEm: agora.toISOString() };
+    return {
+      notas: lido.data,
+      atualizadoEm: agora.toISOString(),
+      caminhos: caminhosDoCaso(app, app.mesas.obter(id), id, lido.data),
+    };
   });
 
   // Um NPC só (a aba NPCs da mesa): troca o bloco com o mesmo id, ou põe no fim. Não regrava o
@@ -301,9 +358,14 @@ export function rotaEscudo(app: FastifyInstance) {
       exigirMestreDoCaso(app, id, usuario);
       const mesa = app.mesas.obter(id);
       const cena = cenaPedida(app, mesa, id, request.query.cena);
+      // Uma informação descoberta ou um ponto apagado mudam os caminhos dos segredos.
+      const comCaminhos = <T extends object>(resposta: T) => ({
+        ...resposta,
+        caminhos: caminhosDoCaso(app, mesa, id, carregarNotas(app, id)),
+      });
       if (cena.aberta) {
         await aoVivo(app, mesa, usuario, request, cena.mapaId ? { cena: cena.mapaId } : {});
-        return daCena(usuario.id, estadoDaCena(mesa, cena));
+        return comCaminhos(daCena(usuario.id, estadoDaCena(mesa, cena)));
       }
 
       const validacao = validarComando(request.body);
@@ -320,7 +382,9 @@ export function rotaEscudo(app: FastifyInstance) {
         await limparImagens(app, request, id, r.antes, r.depois);
       }
       // A cena como ficou no banco, por cima do caso como está agora.
-      return daCena(usuario.id, estadoDaCena(mesa, cenaPedida(app, mesa, id, request.query.cena)));
+      return comCaminhos(
+        daCena(usuario.id, estadoDaCena(mesa, cenaPedida(app, mesa, id, request.query.cena))),
+      );
     },
   );
 }

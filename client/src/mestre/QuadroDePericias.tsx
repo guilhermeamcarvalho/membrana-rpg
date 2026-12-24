@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { PERICIAS_OP2, type InformacaoDoPoi, type PericiaDoPoi } from '@membrana/shared';
 import { Button, Checkbox, Field, Icon, Input, Select, Tag, useConfirmacao } from '../ui/index.ts';
 import '../pages/Escudo/escudo.css';
+import { useSegredosDasInformacoes, type OrigemDaInformacao } from './segredosDaInformacao.ts';
 
 const rotuloPericia = (id: string) => PERICIAS_OP2.find((p) => p.id === id)?.nome ?? id;
 
@@ -13,12 +14,15 @@ export function QuadroDePericias({
   pericias,
   informacoes,
   comDescoberta = false,
+  origem,
   aoMudar,
 }: {
   pericias: readonly PericiaDoPoi[];
   informacoes: readonly InformacaoDoPoi[];
   /** No ponto da mesa, cada informação se revela ou oculta na mão; no modelo do Escudo, não. */
   comDescoberta?: boolean;
+  /** De onde vêm as informações: no Escudo, a informação ligada a um segredo mostra o segredo. */
+  origem?: OrigemDaInformacao | undefined;
   aoMudar: (campos: {
     pericias?: PericiaDoPoi[];
     informacoes?: InformacaoDoPoi[];
@@ -28,6 +32,7 @@ export function QuadroDePericias({
   const [novoNivel, setNovoNivel] = useState('6');
   const [novoTextoInfo, setNovoTextoInfo] = useState('');
   const { confirmar, janela } = useConfirmacao();
+  const segredosDe = useSegredosDasInformacoes();
 
   /** Oferece a perícia sem informação nenhuma: a pista falsa, que só gasta o tempo do grupo. */
   function adicionarPericiaSemInfo() {
@@ -159,6 +164,12 @@ export function QuadroDePericias({
                       ) : (
                         <span>{info.texto}</span>
                       )}
+                      {origem &&
+                        segredosDe(origem, info.id).map((titulo) => (
+                          <Tag key={titulo} tone="gold">
+                            → {titulo}
+                          </Tag>
+                        ))}
                     </div>
                     <Button
                       size="sm"

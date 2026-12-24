@@ -781,3 +781,83 @@
   font: 700 var(--t-2xs) / 1.5 var(--f-ui);
   text-align: center;
 }
+
+/* Os caminhos até um segredo (Cap. 7, "A regra das três pistas"). */
+.escudo-caminhos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.escudo-caminhos-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.escudo-caminho {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel-2);
+}
+
+.escudo-caminho.achado .escudo-caminho-marca {
+  color: var(--green-hi);
+}
+
+.escudo-caminho.sumiu {
+  color: var(--muted);
+}
+
+.escudo-caminho-marca {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 16px;
+}
+
+.escudo-caminhos-opcoes {
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.escudo-caminho-opcao {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel-2);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.escudo-caminho-opcao:hover,
+.escudo-caminho-opcao:focus-visible {
+  background: var(--white-a06);
+}
+
+.escudo-caminho-opcao[aria-pressed='true'] {
+  border-color: var(--gold);
+}
+
+.escudo-caminho-opcao[aria-pressed='true'] .escudo-caminho-marca {
+  color: var(--gold);
+}
+
+.escudo-caminho-opcao:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

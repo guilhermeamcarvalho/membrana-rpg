@@ -1,6 +1,6 @@
 // Relógios de segmentos (2 a 12) e lista de segredos do Escudo (#93).
 import { useState } from 'react';
-import type { RelogioDoEscudo, SegredoDoEscudo } from '@membrana/shared';
+import type { CaminhosDosSegredos, RelogioDoEscudo, SegredoDoEscudo } from '@membrana/shared';
 import {
   Button,
   Field,
@@ -12,6 +12,7 @@ import {
   Textarea,
   useConfirmacao,
 } from '../../ui/index.ts';
+import { CaminhosDoSegredo, type OpcoesDeCaminho } from './CaminhosDoSegredo.tsx';
 
 const SEGMENTOS_DISPONIVEIS = [2, 3, 4, 5, 6, 8, 10, 12] as const;
 
@@ -73,11 +74,17 @@ export function PainelRelogiosESegredos({
   segredos,
   aoMudarRelogios,
   aoMudarSegredos,
+  caminhos = {},
+  carregarOpcoesDeCaminho,
 }: {
   relogios: readonly RelogioDoEscudo[];
   segredos: readonly SegredoDoEscudo[];
   aoMudarRelogios: (proximos: RelogioDoEscudo[]) => void;
   aoMudarSegredos: (proximos: SegredoDoEscudo[]) => void;
+  /** Os caminhos de cada segredo, como o servidor os resolveu. */
+  caminhos?: CaminhosDosSegredos;
+  /** As opções da janela "Ligar caminho". Sem ela, os segredos não mostram os caminhos. */
+  carregarOpcoesDeCaminho?: () => Promise<OpcoesDeCaminho>;
 }) {
   const [modalRelogio, setModalRelogio] = useState(false);
   const [tituloRelogio, setTituloRelogio] = useState('');
@@ -357,6 +364,18 @@ export function PainelRelogiosESegredos({
                     <p className="small muted" style={{ marginTop: 4 }}>
                       {seg.texto}
                     </p>
+                  )}
+                  {carregarOpcoesDeCaminho && (
+                    <CaminhosDoSegredo
+                      segredo={seg}
+                      resolvidos={caminhos[seg.id]}
+                      carregarOpcoes={carregarOpcoesDeCaminho}
+                      aoMudar={(proximos) => {
+                        aoMudarSegredos(
+                          segredos.map((s) => (s.id === seg.id ? { ...s, caminhos: proximos } : s)),
+                        );
+                      }}
+                    />
                   )}
                 </div>
               );

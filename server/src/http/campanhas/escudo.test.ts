@@ -1,14 +1,16 @@
 // O seletor de cena do Escudo: olhar e preparar uma cena que não está na mesa (`?cena=`).
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import type {
-  CampanhaDetalhe,
-  MapaNaMesa,
-  PistaDoCaso,
-  PistaNaMesa,
-  PoiNaMesa,
-  SalaNaMesa,
-  TokenNaMesa,
+import {
+  modeloPadraoDoEscudo,
+  type CaminhosDosSegredos,
+  type CampanhaDetalhe,
+  type MapaNaMesa,
+  type PistaDoCaso,
+  type PistaNaMesa,
+  type PoiNaMesa,
+  type SalaNaMesa,
+  type TokenNaMesa,
 } from '@membrana/shared';
 import { appDeTeste, pessoaLogada } from '../../teste/apoio.ts';
 
@@ -239,7 +241,10 @@ interface IndiceDaBusca {
     mapaId: string;
     nome: string;
     salas: ItemDaBusca[];
-    pois: ItemDaBusca[];
+    pois: (ItemDaBusca & {
+      tokenId: string | null;
+      informacoes: { id: string; periciaId: string; nivel: number; texto: string }[];
+    })[];
     pistas: ItemDaBusca[];
   }[];
 }
@@ -287,6 +292,117 @@ describe('busca do Escudo: o que há em todas as cenas do caso', () => {
     const resposta = await a.inject({
       method: 'GET',
       url: `/api/campanhas/${caso}/escudo/busca`,
+      cookies: bia.cookies,
+    });
+    expect(resposta.statusCode).toBeGreaterThanOrEqual(403);
+  });
+});
+
+describe('caminhos do segredo: o que leva a cada segredo, e o que já foi achado', () => {
+  const INFOS = [
+    { id: 'inf_1', periciaId: 'tecnologia', nivel: 8, texto: 'A fita ainda gira.' },
+    { id: 'inf_2', periciaId: 'tecnologia', nivel: 12, texto: 'Alguém trocou a fita.' },
+  ];
+
+  /** Um ponto com duas informações numa cena fechada (o porão), e o segredo ligado a elas. */
+  async function comCaminhos() {
+    const montado = await montar();
+    const { a, ana, caso, porao, comando } = montado;
+    const criado = await comando(
+      {
+        type: 'poi.create',
+        nome: 'Rádio',
+        x: 300,
+        y: 300,
+        pericias: [{ periciaId: 'tecnologia' }],
+        informacoes: INFOS,
+      },
+      porao,
+    );
+    const poiId = criado.json<CenaNoEscudo>().pois[0]?.id ?? '';
+    const caminho = (infoId: string) => ({
+      tipo: 'poi',
+      mapaId: porao,
+      poiId,
+      infoId,
+      rotulo: `Rádio · ${infoId}`,
+    });
+    const notas = {
+      ...modeloPadraoDoEscudo(),
+      segredos: [
+        {
+          ...modeloPadraoDoEscudo().segredos[0],
+          caminhos: [caminho('inf_1'), caminho('inf_2')],
+        },
+      ],
+    };
+    const salvo = await a.inject({
+      method: 'PUT',
+      url: `/api/campanhas/${caso}/escudo/notas`,
+      cookies: ana.cookies,
+      payload: notas,
+    });
+    const caminhos = async () =>
+      (
+        await a.inject({
+          method: 'GET',
+          url: `/api/campanhas/${caso}/escudo/caminhos`,
+          cookies: ana.cookies,
+        })
+      ).json<{ caminhos: CaminhosDosSegredos }>().caminhos;
+    return { ...montado, poiId, salvo, caminhos };
+  }
+
+  it('o PUT das notas e o GET do Escudo trazem os caminhos resolvidos, mesmo de cena fechada', async () => {
+    const { salvo, escudo } = await comCaminhos();
+    expect(salvo.statusCode).toBe(200);
+    const doPut = salvo.json<{ caminhos: CaminhosDosSegredos }>().caminhos['seg_1'];
+    expect(doPut?.map((c) => [c.estado, c.origem, c.texto, c.nivel])).toEqual([
+      ['pendente', 'Porão · Rádio', 'A fita ainda gira.', 8],
+      ['pendente', 'Porão · Rádio', 'Alguém trocou a fita.', 12],
+    ]);
+    const doGet = (await escudo()) as Escudo & { caminhos: CaminhosDosSegredos };
+    expect(doGet.caminhos['seg_1']?.map((c) => c.estado)).toEqual(['pendente', 'pendente']);
+  });
+
+  it('a informação descoberta vira achada; o ponto apagado faz o caminho sumir', async () => {
+    const { porao, poiId, comando, caminhos } = await comCaminhos();
+    const descoberta = INFOS.map((i) => (i.id === 'inf_1' ? { ...i, descoberta: true } : i));
+    expect(
+      (await comando({ type: 'poi.update', poiId, informacoes: descoberta }, porao)).statusCode,
+    ).toBe(200);
+    expect((await caminhos())['seg_1']?.map((c) => c.estado)).toEqual(['achado', 'pendente']);
+
+    expect((await comando({ type: 'poi.delete', poiId }, porao)).statusCode).toBe(200);
+    expect((await caminhos())['seg_1']?.map((c) => [c.estado, c.texto])).toEqual([
+      ['sumiu', 'Rádio · inf_1'],
+      ['sumiu', 'Rádio · inf_2'],
+    ]);
+  });
+
+  it('a busca traz as informações e o token de cada ponto, para ligar o caminho', async () => {
+    const { a, ana, caso, porao } = await comCaminhos();
+    const { cenas } = (
+      await a.inject({
+        method: 'GET',
+        url: `/api/campanhas/${caso}/escudo/busca`,
+        cookies: ana.cookies,
+      })
+    ).json<IndiceDaBusca>();
+    const radio = cenas.find((c) => c.mapaId === porao)?.pois[0];
+    expect(radio?.tokenId).toBeNull();
+    expect(radio?.informacoes).toEqual([
+      { id: 'inf_1', periciaId: 'tecnologia', nivel: 8, texto: 'A fita ainda gira.' },
+      { id: 'inf_2', periciaId: 'tecnologia', nivel: 12, texto: 'Alguém trocou a fita.' },
+    ]);
+  });
+
+  it('só o mestre do caso lê os caminhos', async () => {
+    const { a, caso } = await montar();
+    const bia = pessoaLogada(a, 'Bia');
+    const resposta = await a.inject({
+      method: 'GET',
+      url: `/api/campanhas/${caso}/escudo/caminhos`,
       cookies: bia.cookies,
     });
     expect(resposta.statusCode).toBeGreaterThanOrEqual(403);

@@ -1548,3 +1548,126 @@ describe('busca do Escudo', () => {
     expect(pedirMock).not.toHaveBeenCalledWith('/api/campanhas/cmp_1/escudo/busca');
   });
 });
+
+describe('caminhos do segredo no Escudo', () => {
+  const caminho = {
+    tipo: 'poi' as const,
+    mapaId: 'map_1',
+    poiId: 'poi_radio',
+    infoId: 'inf_1',
+    rotulo: 'Estúdio · Rádio · A fita ainda gira.',
+  };
+  const resolvido = (estado: 'achado' | 'pendente') => ({
+    caminho,
+    estado,
+    origem: 'Estúdio · Rádio',
+    texto: 'A fita ainda gira.',
+    periciaId: 'tecnologia',
+    nivel: 8,
+  });
+  const comCaminho = () => {
+    const modelo = modeloPadraoDoEscudo();
+    return {
+      ...dadosIniciais(),
+      notas: { ...modelo, segredos: modelo.segredos.map((s) => ({ ...s, caminhos: [caminho] })) },
+      caminhos: { seg_1: [resolvido('pendente')] },
+    };
+  };
+  const emitir = (evento: EventoDaMesa) => {
+    act(() => {
+      for (const ouvir of ouvintes) ouvir(evento);
+    });
+  };
+
+  beforeEach(() => {
+    ouvintes.length = 0;
+    pedirMock.mockReset();
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('mostra os caminhos que vieram do servidor e relê quando a mesa entrega ou descobre algo', async () => {
+    pedirMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        url.endsWith('/escudo/caminhos')
+          ? { caminhos: { seg_1: [resolvido('achado')] } }
+          : comCaminho(),
+      ),
+    );
+    await abrirEscudo();
+    expect(screen.getByRole('button', { name: '1 de 3 caminhos · 0 achados' })).toBeDefined();
+    expect(screen.getByText('Faltam 2 caminhos')).toBeDefined();
+
+    emitir({ type: 'clue.revoked', seq: 5, pistaId: 'pst_1', personagemId: 'chr_1' });
+    expect(await screen.findByRole('button', { name: '1 de 3 caminhos · 1 achado' })).toBeDefined();
+    expect(pedirMock).toHaveBeenCalledWith('/api/campanhas/cmp_1/escudo/caminhos');
+  });
+
+  it('sem caminho ligado, os eventos da mesa não pedem os caminhos', async () => {
+    pedirMock.mockResolvedValue(dadosIniciais());
+    await abrirEscudo();
+    expect(screen.getByRole('button', { name: '0 de 3 caminhos · 0 achados' })).toBeDefined();
+    emitir({ type: 'clue.revoked', seq: 5, pistaId: 'pst_1', personagemId: 'chr_1' });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(pedirMock).not.toHaveBeenCalledWith('/api/campanhas/cmp_1/escudo/caminhos');
+  });
+
+  it('liga a informação de um ponto pela janela e grava no segredo', async () => {
+    const indice = {
+      cenas: [
+        {
+          mapaId: 'map_1',
+          nome: 'Estúdio',
+          salas: [],
+          pois: [
+            {
+              id: 'poi_radio',
+              nome: 'Rádio',
+              texto: '',
+              tokenId: null,
+              informacoes: [
+                { id: 'inf_1', periciaId: 'tecnologia', nivel: 8, texto: 'A fita ainda gira.' },
+              ],
+            },
+          ],
+          pistas: [],
+        },
+      ],
+    };
+    pedirMock.mockImplementation((url: string, opcoes?: { method?: string; body?: string }) => {
+      if (url.endsWith('/escudo/busca')) return Promise.resolve(indice);
+      if (opcoes?.method === 'PUT') {
+        return Promise.resolve({
+          notas: JSON.parse(opcoes.body ?? '{}') as unknown,
+          caminhos: { seg_1: [resolvido('pendente')] },
+        });
+      }
+      return Promise.resolve(dadosIniciais());
+    });
+    await abrirEscudo();
+    fireEvent.click(screen.getByRole('button', { name: '0 de 3 caminhos · 0 achados' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ligar caminho' }));
+    const janela = await screen.findByRole('dialog', { name: /^Ligar caminho · / });
+    fireEvent.click(within(janela).getByRole('button', { name: /A fita ainda gira/ }));
+
+    await waitFor(() => {
+      const put = pedirMock.mock.calls.find(
+        ([url, o]) =>
+          url === '/api/campanhas/cmp_1/escudo/notas' &&
+          (o as { method?: string } | undefined)?.method === 'PUT',
+      );
+      expect(put).toBeDefined();
+      const notas = JSON.parse((put?.[1] as { body: string }).body) as {
+        segredos: { caminhos?: unknown[] }[];
+      };
+      expect(notas.segredos[0]?.caminhos).toEqual([caminho]);
+    });
+    expect(
+      within(janela)
+        .getByRole('button', { name: /A fita ainda gira/ })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
+});

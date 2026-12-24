@@ -243,7 +243,11 @@ export function FormularioDoNpc({
       />
       {comFicha && <CamposDeFicha ficha={ficha} aoMudar={setFicha} />}
 
-      <CamposDeInvestigacao investigacao={investigacao} aoMudar={setInvestigacao} />
+      <CamposDeInvestigacao
+        investigacao={investigacao}
+        origem={inicial ? { tipo: 'npc', npcId: inicial.id } : undefined}
+        aoMudar={setInvestigacao}
+      />
 
       <div className="row wrapx" style={{ gap: 8 }}>
         <Button type="submit" size="sm" variant="primary" loading={salvar.enviando}>

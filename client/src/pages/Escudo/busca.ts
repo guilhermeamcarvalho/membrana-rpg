@@ -14,7 +14,13 @@ export interface CenaNaBusca {
   mapaId: string;
   nome: string;
   salas: (CoisaDaCena & { nome: string })[];
-  pois: (CoisaDaCena & { nome: string })[];
+  pois: (CoisaDaCena & {
+    nome: string;
+    /** Preso ao token de um NPC: as informações são do NPC. */
+    tokenId?: string | null;
+    /** As informações do ponto: a janela "Ligar caminho" liga uma delas a um segredo. */
+    informacoes?: { id: string; periciaId: string; nivel: number; texto: string }[];
+  })[];
   pistas: (CoisaDaCena & { titulo: string })[];
 }
 
