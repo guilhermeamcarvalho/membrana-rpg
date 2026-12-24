@@ -69,11 +69,51 @@ export interface RelogioDoEscudo {
   preenchidos: number;
 }
 
+/**
+ * Um caminho até o segredo (Cap. 7, "A regra das três pistas"): a informação exata de um ponto de
+ * interesse ou de um NPC, ou uma pista. Guarda a origem junto do `infoId`, porque os ids das
+ * informações não são únicos no caso (a cópia do NPC e a cena duplicada repetem). O `rotulo` é o que
+ * o caminho mostrava ao ser ligado: diz o que era quando o ponto, o NPC ou a pista some.
+ */
+export type CaminhoDoSegredo =
+  | { tipo: 'poi'; mapaId: string; poiId: string; infoId: string; rotulo: string }
+  | { tipo: 'npc'; npcId: string; infoId: string; rotulo: string }
+  | { tipo: 'pista'; pistaId: string; rotulo: string };
+
+/** Cada conclusão de que a história precisa tem pelo menos três caminhos (Cap. 7). */
+export const CAMINHOS_POR_SEGREDO = 3;
+
+/** Se dois caminhos apontam a mesma coisa (o rótulo e a cena guardada não contam). */
+export function mesmoCaminho(a: CaminhoDoSegredo, b: CaminhoDoSegredo): boolean {
+  if (a.tipo === 'poi') return b.tipo === 'poi' && a.poiId === b.poiId && a.infoId === b.infoId;
+  if (a.tipo === 'npc') return b.tipo === 'npc' && a.npcId === b.npcId && a.infoId === b.infoId;
+  return b.tipo === 'pista' && a.pistaId === b.pistaId;
+}
+
+/**
+ * Um caminho como o servidor o vê agora: achado (a informação foi descoberta, ou alguém tem a
+ * pista), pendente, ou sumiu (o ponto, o NPC, a informação ou a pista não existe mais).
+ */
+export interface CaminhoResolvido {
+  caminho: CaminhoDoSegredo;
+  estado: 'achado' | 'pendente' | 'sumiu';
+  /** De onde vem: "Porão · Rádio", o nome do NPC, "Pista do caso". Vazio quando sumiu. */
+  origem: string;
+  /** O texto da informação ou o título da pista; quando sumiu, o rótulo guardado. */
+  texto: string;
+  periciaId?: string | undefined;
+  nivel?: number | undefined;
+}
+
+/** Os caminhos de cada segredo, pelo id do segredo. */
+export type CaminhosDosSegredos = Record<string, CaminhoResolvido[]>;
+
 export interface SegredoDoEscudo {
   id: string;
   titulo: string;
   texto: string;
   reveladoNaSessao: string | null;
+  caminhos?: CaminhoDoSegredo[] | undefined;
 }
 
 export interface ItemDoRoteiro {
@@ -161,11 +201,33 @@ export const esquemaRelogioDoEscudo = z
     path: ['preenchidos'],
   });
 
+const rotuloDoCaminho = z.string().max(300);
+
+export const esquemaCaminhoDoSegredo = z.discriminatedUnion('tipo', [
+  z
+    .object({
+      tipo: z.literal('poi'),
+      mapaId: textoId,
+      poiId: textoId,
+      infoId: textoId,
+      rotulo: rotuloDoCaminho,
+    })
+    .strict(),
+  z
+    .object({ tipo: z.literal('npc'), npcId: textoId, infoId: textoId, rotulo: rotuloDoCaminho })
+    .strict(),
+  z.object({ tipo: z.literal('pista'), pistaId: textoId, rotulo: rotuloDoCaminho }).strict(),
+]);
+
 export const esquemaSegredoDoEscudo = z.object({
   id: textoId,
   titulo: tituloCurto,
   texto: textoBloco,
   reveladoNaSessao: z.string().trim().min(1).max(40).nullable(),
+  caminhos: z
+    .array(esquemaCaminhoDoSegredo)
+    .max(12, { error: 'Um segredo tem no máximo 12 caminhos.' })
+    .optional(),
 });
 
 export const esquemaItemDoRoteiro = z.object({

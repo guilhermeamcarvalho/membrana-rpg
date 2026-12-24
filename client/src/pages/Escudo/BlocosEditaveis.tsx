@@ -1,4 +1,5 @@
-// Lista de blocos editáveis com cadastro em modal para painéis do Escudo (#92).
+// Blocos editáveis do Escudo (issue 92) e as peças da ficha de ameaça (patamares, golpes, campos),
+// que o formulário único do NPC usa (FormularioDoNpc).
 import { useState } from 'react';
 import {
   DADOS,
@@ -7,11 +8,9 @@ import {
   type Dado,
   type FichaDeAmeaca,
   type GolpeDaAmeaca,
-  type InvestigacaoDoNpc,
 } from '@membrana/shared';
 import {
   Button,
-  Checkbox,
   Field,
   Icon,
   Input,
@@ -20,8 +19,6 @@ import {
   Textarea,
   useConfirmacao,
 } from '../../ui/index.ts';
-import { RoladorDeAmeaca } from './Ameacas.tsx';
-import { CamposDeInvestigacao } from '../../mestre/CamposDeInvestigacao.tsx';
 
 // Patamares de ameaça conforme Ordem 2 · Livro de Regras da Mesa v1.2 (Cap. 8, p. 53).
 // NPCs e criaturas não usam PD nem barra de perfil (usam Disciplina).
@@ -347,6 +344,7 @@ export function CamposDeFicha({
   );
 }
 
+/** Blocos de texto do Escudo (Regras na mão): criar num modal, editar e remover. */
 export function BlocosEditaveis({
   blocos,
   rotuloAdicionar,
@@ -354,7 +352,6 @@ export function BlocosEditaveis({
   placeholderTitulo,
   placeholderTexto,
   vazio,
-  comFicha = false,
   aoMudar,
 }: {
   blocos: readonly BlocoDoEscudo[];
@@ -363,82 +360,30 @@ export function BlocosEditaveis({
   placeholderTitulo: string;
   placeholderTexto: string;
   vazio: string;
-  comFicha?: boolean;
   aoMudar: (proximos: BlocoDoEscudo[]) => void;
 }) {
   const [modalAberto, setModalAberto] = useState(false);
-  /** O bloco em edição no modal, com o rascunho do título, do conteúdo e da investigação. */
-  const [edicao, setEdicao] = useState<{
-    id: string;
-    titulo: string;
-    texto: string;
-    investigacao: InvestigacaoDoNpc | null;
-  } | null>(null);
-  const [investigacaoNova, setInvestigacaoNova] = useState<InvestigacaoDoNpc | null>(null);
+  /** O bloco em edição no modal, com o rascunho do título e do conteúdo. */
+  const [edicao, setEdicao] = useState<{ id: string; titulo: string; texto: string } | null>(null);
   const [tituloNovo, setTituloNovo] = useState('');
   const [textoNovo, setTextoNovo] = useState('');
-  const [incluirFichaNova, setIncluirFichaNova] = useState(true);
-  const [fichaNova, setFichaNova] = useState<FichaDeAmeaca>({ ...PRESETS_PATAMAR.capanga });
-  const [editandoFichaId, setEditandoFichaId] = useState<string | null>(null);
-  const [fichaDraft, setFichaDraft] = useState<FichaDeAmeaca>(PRESETS_PATAMAR.capanga);
   const { confirmar, janela } = useConfirmacao();
-
-  function abrirFicha(bloco: BlocoDoEscudo) {
-    setFichaDraft(bloco.ficha ?? { ...PRESETS_PATAMAR.capanga });
-    setEditandoFichaId(bloco.id);
-  }
-
-  function salvarFicha() {
-    if (!editandoFichaId) return;
-    aoMudar(
-      blocos.map((b) =>
-        b.id === editandoFichaId ? { ...b, ficha: fichaParaSalvar(fichaDraft) } : b,
-      ),
-    );
-    setEditandoFichaId(null);
-  }
-
-  function removerFicha() {
-    if (!editandoFichaId) return;
-    aoMudar(blocos.map((b) => (b.id === editandoFichaId ? { ...b, ficha: null } : b)));
-    setEditandoFichaId(null);
-  }
 
   function salvarEdicao() {
     if (!edicao) return;
     const titulo = edicao.titulo.trim();
     if (!titulo) return;
     aoMudar(
-      blocos.map((b) =>
-        b.id === edicao.id
-          ? {
-              ...b,
-              titulo,
-              texto: edicao.texto.trim(),
-              ...(comFicha && { investigacao: edicao.investigacao }),
-            }
-          : b,
-      ),
+      blocos.map((b) => (b.id === edicao.id ? { ...b, titulo, texto: edicao.texto.trim() } : b)),
     );
     setEdicao(null);
   }
 
   function adicionar() {
     const titulo = tituloNovo.trim() || `Bloco ${String(blocos.length + 1)}`;
-    aoMudar([
-      ...blocos,
-      {
-        id: `blk_${Date.now().toString(36)}`,
-        titulo,
-        texto: textoNovo.trim(),
-        ...(comFicha && incluirFichaNova && { ficha: fichaParaSalvar(fichaNova) }),
-        ...(comFicha && investigacaoNova && { investigacao: investigacaoNova }),
-      },
-    ]);
-    setInvestigacaoNova(null);
+    aoMudar([...blocos, { id: `blk_${Date.now().toString(36)}`, titulo, texto: textoNovo.trim() }]);
     setTituloNovo('');
     setTextoNovo('');
-    setFichaNova({ ...PRESETS_PATAMAR.capanga });
     setModalAberto(false);
   }
 
@@ -462,121 +407,54 @@ export function BlocosEditaveis({
         <p className="small muted">{vazio}</p>
       ) : (
         <div className="col" style={{ gap: 8 }}>
-          {blocos.map((bloco) => {
-            return (
-              <div key={bloco.id} className="mesa-bloco card" style={{ padding: '10px 12px' }}>
-                <div className="row between" style={{ gap: 8 }}>
-                  <div className="col" style={{ gap: 2, minWidth: 0 }}>
-                    <b className="small">{bloco.titulo}</b>
-                    {comFicha && bloco.investigacao && (
-                      <span className="small muted">
-                        Investigável · {bloco.investigacao.informacoes.length}{' '}
-                        {bloco.investigacao.informacoes.length === 1 ? 'informação' : 'informações'}
-                      </span>
-                    )}
-                    {comFicha && bloco.ficha && (
-                      <span className="small gold">
-                        Ficha: FÍS {bloco.ficha.fisico} · PER {bloco.ficha.percepcao ?? 'd4'} · PV{' '}
-                        {bloco.ficha.pvMax}
-                      </span>
-                    )}
-                  </div>
-                  <div className="row" style={{ gap: 4 }}>
-                    {comFicha && (
-                      <Button
-                        size="sm"
-                        variant={bloco.ficha ? 'ghost' : 'secondary'}
-                        onClick={() => {
-                          abrirFicha(bloco);
-                        }}
-                      >
-                        {bloco.ficha ? 'Ficha' : 'Montar ficha'}
-                      </Button>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`Editar ${bloco.titulo}`}
-                      aria-haspopup="dialog"
-                      onClick={() => {
-                        setEdicao({
-                          id: bloco.id,
-                          titulo: bloco.titulo,
-                          texto: bloco.texto,
-                          investigacao: bloco.investigacao ?? null,
-                        });
-                      }}
-                    >
-                      Editar
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="btn-excluir"
-                      icon={<Icon name="trash" size="sm" />}
-                      aria-label={`Remover ${bloco.titulo}`}
-                      onClick={() => {
-                        confirmar({
-                          titulo: `Remover ${bloco.titulo}?`,
-                          mensagem: 'O bloco sai do escudo.',
-                          rotulo: 'Remover',
-                          aoConfirmar: () => {
-                            aoMudar(blocos.filter((b) => b.id !== bloco.id));
-                          },
-                        });
-                      }}
-                    />
-                  </div>
+          {blocos.map((bloco) => (
+            <div
+              key={bloco.id}
+              className="mesa-bloco card"
+              style={{ padding: '10px 12px' }}
+              data-busca={`regra:${bloco.id}`}
+            >
+              <div className="row between" style={{ gap: 8 }}>
+                <b className="small">{bloco.titulo}</b>
+                <div className="row" style={{ gap: 4 }}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Editar ${bloco.titulo}`}
+                    aria-haspopup="dialog"
+                    onClick={() => {
+                      setEdicao({ id: bloco.id, titulo: bloco.titulo, texto: bloco.texto });
+                    }}
+                  >
+                    Editar
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="btn-excluir"
+                    icon={<Icon name="trash" size="sm" />}
+                    aria-label={`Remover ${bloco.titulo}`}
+                    onClick={() => {
+                      confirmar({
+                        titulo: `Remover ${bloco.titulo}?`,
+                        mensagem: 'O bloco sai do escudo.',
+                        rotulo: 'Remover',
+                        aoConfirmar: () => {
+                          aoMudar(blocos.filter((b) => b.id !== bloco.id));
+                        },
+                      });
+                    }}
+                  />
                 </div>
-                {bloco.texto && (
-                  <p className="small muted" style={{ marginTop: 4 }}>
-                    {bloco.texto}
-                  </p>
-                )}
-                {comFicha && bloco.ficha && (
-                  <RoladorDeAmeaca nome={bloco.titulo} ficha={bloco.ficha} />
-                )}
               </div>
-            );
-          })}
-        </div>
-      )}
-
-      {comFicha && (
-        <Modal
-          open={editandoFichaId !== null}
-          title={`Ficha: ${blocos.find((b) => b.id === editandoFichaId)?.titulo ?? 'Ameaça'}`}
-          onClose={() => {
-            setEditandoFichaId(null);
-          }}
-        >
-          <div className="col" style={{ gap: 12 }}>
-            <CamposDeFicha ficha={fichaDraft} aoMudar={setFichaDraft} />
-
-            <div className="row between wrapx" style={{ gap: 8 }}>
-              {blocos.find((b) => b.id === editandoFichaId)?.ficha ? (
-                <Button size="sm" variant="ghost" onClick={removerFicha}>
-                  Remover ficha
-                </Button>
-              ) : (
-                <span />
+              {bloco.texto && (
+                <p className="small muted" style={{ marginTop: 4 }}>
+                  {bloco.texto}
+                </p>
               )}
-              <div className="row" style={{ gap: 8 }}>
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setEditandoFichaId(null);
-                  }}
-                >
-                  Cancelar
-                </Button>
-                <Button variant="primary" onClick={salvarFicha}>
-                  Salvar ficha
-                </Button>
-              </div>
             </div>
-          </div>
-        </Modal>
+          ))}
+        </div>
       )}
 
       <Modal
@@ -620,14 +498,6 @@ export function BlocosEditaveis({
                 }}
               />
             </Field>
-            {comFicha && (
-              <CamposDeInvestigacao
-                investigacao={edicao.investigacao}
-                aoMudar={(investigacao) => {
-                  setEdicao({ ...edicao, investigacao });
-                }}
-              />
-            )}
           </div>
         )}
       </Modal>
@@ -659,19 +529,6 @@ export function BlocosEditaveis({
               }}
             />
           </Field>
-          {comFicha && (
-            <>
-              <Checkbox
-                label="Montar ficha de combate (entra na iniciativa)"
-                checked={incluirFichaNova}
-                onChange={(e) => {
-                  setIncluirFichaNova(e.target.checked);
-                }}
-              />
-              {incluirFichaNova && <CamposDeFicha ficha={fichaNova} aoMudar={setFichaNova} />}
-              <CamposDeInvestigacao investigacao={investigacaoNova} aoMudar={setInvestigacaoNova} />
-            </>
-          )}
           <div className="row">
             <Button size="sm" variant="primary" onClick={adicionar}>
               {rotuloAdicionar}

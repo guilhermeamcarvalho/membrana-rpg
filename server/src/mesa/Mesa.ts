@@ -11,6 +11,7 @@ import {
   rngCripto,
   validarComando,
   type CampanhaComMembros,
+  type CenaAberta,
   type EstadoDaMesa,
   type EventoDaMesa,
   type EventoDaMesaSemSeq,
@@ -72,6 +73,11 @@ export type ResultadoDoComando =
       /** A cena onde o comando aconteceu: com o grupo dividido, os eventos dela vão só a quem está nela. */
       cena: string | null;
     }
+  | { ok: false; motivo: string };
+
+/** O comando numa cena fechada (só no banco): o estado à parte, antes e depois, para gravar a cena. */
+export type ResultadoNaCenaFechada =
+  | { ok: true; eventos: EventoDaMesaSemSeq[]; antes: EstadoDaMesa; depois: EstadoDaMesa }
   | { ok: false; motivo: string };
 
 export interface DependenciasDaMesa {
@@ -190,35 +196,7 @@ export class Mesa {
     const cena = trabalho.estado.mapa?.id ?? null;
     let saida: EventoDaMesaSemSeq[];
     try {
-      saida = tratar(
-        {
-          quem,
-          campanha,
-          // O tratador pode trocar a cena de cima (grupo dividido): o estado volta pelo `ctx`.
-          get estado() {
-            return trabalho.estado;
-          },
-          set estado(estado) {
-            trabalho.estado = estado;
-          },
-          sorteio: this.#sorteio,
-          personagem: this.#deps.personagem,
-          grupo: this.#deps.grupo,
-          mapa: this.#deps.mapa,
-          fichaNoCaso: this.#deps.fichaNoCaso,
-          gravarTeste: this.#deps.gravarTeste,
-          faixa: this.#deps.faixa ?? (() => null),
-          julgarTeste: this.#deps.julgarTeste ?? (() => 'nao-encontrado'),
-          ...(this.#deps.ajustarRecurso && { ajustarRecurso: this.#deps.ajustarRecurso }),
-          ...(this.#deps.marcarUsadaNaCena && { marcarUsadaNaCena: this.#deps.marcarUsadaNaCena }),
-          ...(this.#deps.mudarFicha && { mudarFicha: this.#deps.mudarFicha }),
-          ...(this.#deps.transferirItem && { transferirItem: this.#deps.transferirItem }),
-          ...(this.#deps.largarItem && { largarItem: this.#deps.largarItem }),
-          ...(this.#deps.pegarItem && { pegarItem: this.#deps.pegarItem }),
-          ...(this.#deps.gravarPassagemEm && { gravarPassagemEm: this.#deps.gravarPassagemEm }),
-        },
-        validacao.comando,
-      );
+      saida = tratar(this.#contexto(quem, campanha, trabalho), validacao.comando);
     } catch (erro) {
       if (erro instanceof Recusa) return { ok: false, motivo: erro.message };
       throw erro;
@@ -257,6 +235,77 @@ export class Mesa {
     this.#seq = seq;
     if (eventos.some((e) => !TRANSITORIOS.has(e.type))) this.#deps.aoMudar?.();
     return { ok: true, eventos, antes, depois: rascunho, cena };
+  }
+
+  /**
+   * O estado do caso com uma cena fechada em cima (lida do banco), para o Escudo olhar ou preparar
+   * a cena sem abri-la na mesa. É uma cópia à parte: as outras cenas abertas e o grupo dividido
+   * ficam de fora, e o estado da mesa não muda.
+   */
+  estadoComCenaFechada(cena: CenaAberta): EstadoDaMesa {
+    const comACena = comCenaEmCima(structuredClone(this.#estado), structuredClone(cena));
+    delete comACena.outrasCenas;
+    delete comACena.cenaDe;
+    delete comACena.cenaPrincipal;
+    return { ...comACena, grupoDividido: false };
+  }
+
+  /**
+   * Aplica o comando de `quem` numa cena fechada, sobre `estadoComCenaFechada`: valida e confere a
+   * permissão como `aplicar`, mas não troca o estado da mesa nem numera eventos (ninguém está na
+   * cena). Quem chama grava a cena que volta em `depois`.
+   */
+  aplicarNaCenaFechada(
+    quem: { id: string },
+    entrada: unknown,
+    cena: CenaAberta,
+  ): ResultadoNaCenaFechada {
+    const validacao = validarComando(entrada);
+    if (!validacao.ok) return validacao;
+    const campanha: CampanhaComMembros = { id: this.campanhaId, membros: this.#deps.membros() };
+    if (!podeVerCampanha(quem, campanha)) return { ok: false, motivo: 'Você não está neste caso.' };
+    const antes = this.estadoComCenaFechada(cena);
+    const trabalho = { estado: structuredClone(antes) };
+    try {
+      const eventos = tratar(this.#contexto(quem, campanha, trabalho), validacao.comando);
+      return { ok: true, eventos, antes, depois: trabalho.estado };
+    } catch (erro) {
+      if (erro instanceof Recusa) return { ok: false, motivo: erro.message };
+      throw erro;
+    }
+  }
+
+  /** O contexto dos tratadores sobre `trabalho.estado`, que o tratador pode trocar (grupo dividido). */
+  #contexto(
+    quem: { id: string },
+    campanha: CampanhaComMembros,
+    trabalho: { estado: EstadoDaMesa },
+  ): Contexto {
+    return {
+      quem,
+      campanha,
+      get estado() {
+        return trabalho.estado;
+      },
+      set estado(estado) {
+        trabalho.estado = estado;
+      },
+      sorteio: this.#sorteio,
+      personagem: this.#deps.personagem,
+      grupo: this.#deps.grupo,
+      mapa: this.#deps.mapa,
+      fichaNoCaso: this.#deps.fichaNoCaso,
+      gravarTeste: this.#deps.gravarTeste,
+      faixa: this.#deps.faixa ?? (() => null),
+      julgarTeste: this.#deps.julgarTeste ?? (() => 'nao-encontrado'),
+      ...(this.#deps.ajustarRecurso && { ajustarRecurso: this.#deps.ajustarRecurso }),
+      ...(this.#deps.marcarUsadaNaCena && { marcarUsadaNaCena: this.#deps.marcarUsadaNaCena }),
+      ...(this.#deps.mudarFicha && { mudarFicha: this.#deps.mudarFicha }),
+      ...(this.#deps.transferirItem && { transferirItem: this.#deps.transferirItem }),
+      ...(this.#deps.largarItem && { largarItem: this.#deps.largarItem }),
+      ...(this.#deps.pegarItem && { pegarItem: this.#deps.pegarItem }),
+      ...(this.#deps.gravarPassagemEm && { gravarPassagemEm: this.#deps.gravarPassagemEm }),
+    };
   }
 
   /** Dá número a um evento que não nasceu de um comando (presença, ficha editada numa rota). */

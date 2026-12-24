@@ -11,17 +11,19 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { io, type Socket } from 'socket.io-client';
 import {
   ESCALA_DT_OP2,
   fichaNova,
   modeloPadraoDoEscudo,
   tituloDaPagina,
+  type CaminhosDosSegredos,
   type ComandoDaMesa,
   type EventosDoCliente,
   type EventosDoServidor,
   type ItemDoInventario,
+  type ItemDoMestre,
   type MapaNaMesa,
   type NotasDoEscudo,
   type Personagem,
@@ -33,9 +35,13 @@ import {
   type PoiNaMesa,
   type RespostaDoComando,
   type SalaNaMesa,
+  type SessaoDeJogo,
+  type TokenNaMesa,
 } from '@membrana/shared';
 import { ErroDaApi, pedir } from '../../auth/api.ts';
 import { linkDaCampanha } from '../../casos/formatos.ts';
+import { URL_DOS_ITENS } from '../../itens/entrega.ts';
+import { MenuSuspenso } from '../../mesa/MenuSuspenso.tsx';
 import { urlDaImagem } from '../../mesa/prontos.ts';
 import { FerramentaDePistas } from '../../mesa/painel/Pistas.tsx';
 import { EditorPoi } from '../../mestre/EditorPoi.tsx';
@@ -64,12 +70,31 @@ import { BlocosEditaveis } from './BlocosEditaveis.tsx';
 import { GrupoDoEscudo } from './GrupoDoEscudo.tsx';
 import { ItensDoEscudo } from './Itens.tsx';
 import { PainelRelogiosESegredos } from './Relogio.tsx';
+import { FaixaDaCenaFechada, SeletorDeCena, type CenaDoCaso } from './SeletorDeCena.tsx';
+import { NpcsDoEscudo } from './NpcsDoEscudo.tsx';
+import type { OpcoesDeCaminho } from './CaminhosDoSegredo.tsx';
+import { gruposDeCaminhos } from './caminhos.ts';
+import {
+  SegredosDasInformacoes,
+  segredosDaInformacao,
+  type OrigemDaInformacao,
+} from '../../mestre/segredosDaInformacao.ts';
+import { BuscaDoEscudo } from './BuscaDoEscudo.tsx';
+import {
+  resultadosDaBusca,
+  type AlvoDaBusca,
+  type CenaNaBusca,
+  type IndiceDaBusca,
+} from './busca.ts';
 import './escudo.css';
 
 interface DadosDoEscudo {
   campanha: { id: string; nome: string };
+  /** O mapa da cena que o Escudo mostra: a da mesa ou a escolhida no seletor. */
   mapa: MapaNaMesa | null;
-  mapas?: { id: string; nome: string }[];
+  mapas?: CenaDoCaso[];
+  /** A cena que está na mesa agora. */
+  cenaDaMesa?: string | null;
   salas: SalaNaMesa[];
   pois: PoiNaMesa[];
   pistas?: PistaNaMesa[];
@@ -80,6 +105,60 @@ interface DadosDoEscudo {
   /** PV e PD reais de cada personagem do caso (RF-61). */
   grupo?: PersonagemNoEscudo[];
   notas?: NotasDoEscudo;
+  /** A sessão de jogo aberta na mesa (nula entre sessões). */
+  sessao?: SessaoDeJogo | null;
+  /** Os tokens da cena mostrada: dizem quais NPCs estão no mapa. */
+  tokens?: TokenNaMesa[];
+  /** Os caminhos até cada segredo, resolvidos pelo servidor (achado, pendente, sumiu). */
+  caminhos?: CaminhosDosSegredos;
+}
+
+/** Os eventos da mesa que podem mudar um caminho: informação descoberta, pista entregue ou mexida. */
+const MUDAM_CAMINHOS: ReadonlySet<string> = new Set([
+  'mesa.estado',
+  'poi.changed',
+  'poi.infoRevealed',
+  'clue.changed',
+  'clue.caseChanged',
+  'clue.received',
+  'clue.revoked',
+]);
+
+/** Os cards que o modo sessão abre ao entrar; os outros (de preparo) fecham. */
+const CARDS_DE_JOGO = [
+  'escudo-grupo',
+  'escudo-ameacas',
+  'escudo-pistas',
+  'escudo-segredos',
+  'escudo-regras',
+] as const;
+
+/** A chave manual do modo sessão: vale só na sessão em que foi virada. */
+interface EscolhaDoModoSessao {
+  ligado: boolean;
+  sessao: number | null;
+}
+
+const chaveDoModoSessao = (campanhaId: string) => `membrana:escudo-modo-sessao:${campanhaId}`;
+
+function lerEscolhaDoModoSessao(campanhaId: string): EscolhaDoModoSessao | null {
+  try {
+    const bruto = window.localStorage.getItem(chaveDoModoSessao(campanhaId));
+    if (!bruto) return null;
+    const lido = JSON.parse(bruto) as Partial<EscolhaDoModoSessao>;
+    if (typeof lido.ligado !== 'boolean') return null;
+    return { ligado: lido.ligado, sessao: typeof lido.sessao === 'number' ? lido.sessao : null };
+  } catch {
+    return null;
+  }
+}
+
+function guardarEscolhaDoModoSessao(campanhaId: string, escolha: EscolhaDoModoSessao) {
+  try {
+    window.localStorage.setItem(chaveDoModoSessao(campanhaId), JSON.stringify(escolha));
+  } catch {
+    // Sem armazenamento (modo privado cheio): a escolha vale só nesta guia.
+  }
 }
 
 function SalaNoEscudo({
@@ -138,7 +217,11 @@ function SalaNoEscudo({
   }
 
   return (
-    <div className="mesa-bloco card" style={{ padding: '10px 12px' }}>
+    <div
+      className="mesa-bloco card"
+      style={{ padding: '10px 12px' }}
+      data-busca={`sala:${sala.id}`}
+    >
       <div className="row between" style={{ gap: 8 }}>
         <div className="row" style={{ gap: 8, minWidth: 0 }}>
           <Icon name="door" size="sm" />
@@ -716,6 +799,31 @@ export function Escudo() {
   const avisos = useToast();
   const colunas = useColunasDoEscudo();
   const [atual, setAtual] = useState<DadosDoEscudo | null>(null);
+  // A cena escolhida no seletor (`?cena=`); sem ela, o Escudo segue a cena da mesa.
+  const [parametros, setParametros] = useSearchParams();
+  const cena = parametros.get('cena');
+  const daCena = cena ? `?cena=${encodeURIComponent(cena)}` : '';
+  const cenaRef = useRef(cena);
+  useEffect(() => {
+    cenaRef.current = cena;
+  }, [cena]);
+  // Outra cena: o que veio da anterior (comandos, tempo real) sai, e a carga nova manda.
+  const [cenaDoAtual, setCenaDoAtual] = useState(cena);
+  if (cenaDoAtual !== cena) {
+    setCenaDoAtual(cena);
+    setAtual(null);
+  }
+  function escolherCena(nova: string | null) {
+    setParametros(
+      (antes) => {
+        const proximos = new URLSearchParams(antes);
+        if (nova) proximos.set('cena', nova);
+        else proximos.delete('cena');
+        return proximos;
+      },
+      { replace: true },
+    );
+  }
   const [virado, setVirado] = useState(false);
   const [situacaoNotas, setSituacaoNotas] = useState<'ocioso' | 'salvando' | 'salvo'>('ocioso');
   const { confirmar, janela } = useConfirmacao();
@@ -805,8 +913,8 @@ export function Escudo() {
     };
   }
 
-  const uso = useCarga(`/api/campanhas/${id}/escudo`, (signal) =>
-    pedir<DadosDoEscudo>(`/api/campanhas/${encodeURIComponent(id)}/escudo`, { signal }),
+  const uso = useCarga(`/api/campanhas/${id}/escudo${daCena}`, (signal) =>
+    pedir<DadosDoEscudo>(`/api/campanhas/${encodeURIComponent(id)}/escudo${daCena}`, { signal }),
   );
 
   const dados = atual ?? (uso.carga.estado === 'pronto' ? uso.carga.dados : null);
@@ -814,10 +922,144 @@ export function Escudo() {
   useEffect(() => {
     cargaRef.current = uso.carga;
   }, [uso.carga]);
+  // Sem caminho ligado, os eventos da mesa nem pedem os caminhos ao servidor.
+  const temCaminhos = (dados?.notas?.segredos ?? []).some((s) => (s.caminhos?.length ?? 0) > 0);
+  const temCaminhosRef = useRef(temCaminhos);
+  useEffect(() => {
+    temCaminhosRef.current = temCaminhos;
+  }, [temCaminhos]);
 
   useEffect(() => {
     document.title = tituloDaPagina(dados ? `Escudo · ${dados.campanha.nome}` : 'Escudo');
   }, [dados]);
+
+  // Modo sessão: vale sozinho com uma sessão aberta e o Escudo olhando a cena da mesa. A chave
+  // manual reforça, e só até a sessão abrir ou fechar.
+  const [escolhaDoModo, setEscolhaDoModo] = useState(() => lerEscolhaDoModoSessao(id));
+  const numeroDaSessao = dados?.sessao?.numero ?? null;
+  const olhandoACenaDaMesa = Boolean(dados) && (!cena || cena === dados?.cenaDaMesa);
+  const escolhaValida = escolhaDoModo?.sessao === numeroDaSessao ? escolhaDoModo : null;
+  const modoSessao = olhandoACenaDaMesa && (escolhaValida?.ligado ?? numeroDaSessao !== null);
+  function alternarModoSessao() {
+    const escolha = { ligado: !modoSessao, sessao: numeroDaSessao };
+    setEscolhaDoModo(escolha);
+    guardarEscolhaDoModoSessao(id, escolha);
+  }
+  // Ao entrar, os cards de jogo abrem e os de preparo fecham; ao sair, voltam como estavam.
+  const [modoAnterior, setModoAnterior] = useState(false);
+  const [abertasAntes, setAbertasAntes] = useState<ReadonlySet<string> | null>(null);
+  if (modoAnterior !== modoSessao) {
+    setModoAnterior(modoSessao);
+    if (modoSessao) {
+      setAbertasAntes(abertas);
+      setAbertas(new Set(CARDS_DE_JOGO));
+    } else {
+      setAbertas(abertasAntes ?? new Set());
+      setAbertasAntes(null);
+    }
+  }
+
+  // Busca (Ctrl+K): ao abrir, lê o que há em todas as cenas e os itens do mestre. Escolher leva à
+  // cena (se for de outra), abre o card e acende o item por um instante.
+  const [busca, setBusca] = useState<{ cenas: CenaNaBusca[]; itens: ItemDoMestre[] } | null>(null);
+  const abrindoBusca = useRef(false);
+  const [destaque, setDestaque] = useState<AlvoDaBusca | null>(null);
+  async function abrirBusca() {
+    if (virado || !dados || abrindoBusca.current) return;
+    abrindoBusca.current = true;
+    const [indice, itens] = await Promise.all([
+      pedir<IndiceDaBusca>(`/api/campanhas/${encodeURIComponent(id)}/escudo/busca`).catch(
+        () => null,
+      ),
+      pedir<{ itens?: ItemDoMestre[] }>(URL_DOS_ITENS).then(
+        (r) => r.itens ?? [],
+        () => [],
+      ),
+    ]);
+    abrindoBusca.current = false;
+    if (!indice) {
+      avisos.show({
+        type: 'warn',
+        title: 'Não deu para buscar nas cenas',
+        text: 'A busca mostra só as notas, as pistas do caso e os itens.',
+      });
+    }
+    setBusca({ cenas: indice?.cenas ?? [], itens });
+  }
+  /**
+   * As opções da janela "Ligar caminho": os pontos e as pistas de todas as cenas (o índice da busca,
+   * lido na hora), os NPCs investigáveis e as pistas do caso.
+   */
+  async function opcoesDeCaminho(): Promise<OpcoesDeCaminho> {
+    const indice = await pedir<IndiceDaBusca>(
+      `/api/campanhas/${encodeURIComponent(id)}/escudo/busca`,
+    ).catch(() => null);
+    return {
+      grupos: gruposDeCaminhos({
+        cenas: indice?.cenas ?? [],
+        npcs: dados?.notas?.ameacas ?? [],
+        pistasDoCaso: dados?.pistasDoCaso ?? [],
+      }),
+      ...(!indice && {
+        aviso: 'Não deu para ler as cenas: aparecem só os NPCs e as pistas do caso.',
+      }),
+    };
+  }
+
+  const abrirBuscaRef = useRef(abrirBusca);
+  useEffect(() => {
+    abrirBuscaRef.current = abrirBusca;
+  });
+  useEffect(() => {
+    const aoTeclar = (e: globalThis.KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        void abrirBuscaRef.current();
+      }
+    };
+    window.addEventListener('keydown', aoTeclar);
+    return () => {
+      window.removeEventListener('keydown', aoTeclar);
+    };
+  }, []);
+  function irPara(alvo: AlvoDaBusca) {
+    const mostrada = cena ?? dados?.cenaDaMesa ?? null;
+    if (alvo.cena !== undefined && alvo.cena !== mostrada) {
+      escolherCena(alvo.cena === dados?.cenaDaMesa ? null : alvo.cena);
+    }
+    setDestaque({ ...alvo });
+  }
+  // Enquanto procura, o card do item fica aberto (mesmo se o modo sessão rearrumar os cards).
+  if (destaque && !abertas.has(destaque.card)) {
+    setAbertas(new Set(abertas).add(destaque.card));
+  }
+  useEffect(() => {
+    if (!destaque) return;
+    let tentativas = 0;
+    let apagar: number | undefined;
+    // O item pode demorar a aparecer (outra cena carregando, card montando): procura por um tempo.
+    const procurar = window.setInterval(() => {
+      tentativas += 1;
+      const el = document.querySelector<HTMLElement>(`[data-busca="${destaque.chave}"]`);
+      if (el) {
+        window.clearInterval(procurar);
+        // Nem todo ambiente tem scrollIntoView (o jsdom dos testes não tem).
+        (el as Partial<HTMLElement>).scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+        el.classList.add('escudo-acende');
+        apagar = window.setTimeout(() => {
+          el.classList.remove('escudo-acende');
+          setDestaque(null);
+        }, 1600);
+      } else if (tentativas > 60) {
+        window.clearInterval(procurar);
+        setDestaque(null);
+      }
+    }, 50);
+    return () => {
+      window.clearInterval(procurar);
+      window.clearTimeout(apagar);
+    };
+  }, [destaque]);
 
   // Sincronização em tempo real: mantém o Escudo atualizado quando a Mesa sofre alterações.
   useEffect(() => {
@@ -825,27 +1067,85 @@ export function Escudo() {
     let ativo = true;
     const baseDe = (prev: DadosDoEscudo | null) =>
       prev ?? (cargaRef.current.estado === 'pronto' ? cargaRef.current.dados : null);
+    // O que acontece numa cena da mesa só entra se o Escudo estiver olhando essa cena.
+    const olhandoAMesa = (base: DadosDoEscudo) =>
+      cenaRef.current === null || cenaRef.current === base.cenaDaMesa;
+    // Os caminhos são do caso inteiro: relê uma vez depois de uma rajada de eventos.
+    let releitura: number | undefined;
+    function relerCaminhos() {
+      window.clearTimeout(releitura);
+      releitura = window.setTimeout(() => {
+        void pedir<{ caminhos: CaminhosDosSegredos }>(
+          `/api/campanhas/${encodeURIComponent(id)}/escudo/caminhos`,
+        ).then(
+          ({ caminhos }) => {
+            if (!ativo) return;
+            setAtual((prev) => {
+              const base = baseDe(prev);
+              return base ? { ...base, caminhos } : null;
+            });
+          },
+          () => {
+            // Sem rede: os caminhos ficam como estavam até o próximo evento.
+          },
+        );
+      }, 300);
+    }
     const socket: Socket<EventosDoServidor, EventosDoCliente> = io({ auth: { campanhaId: id } });
     socket.on('evt', (evento) => {
+      if (temCaminhosRef.current && MUDAM_CAMINHOS.has(evento.type)) relerCaminhos();
       if (evento.type === 'mesa.estado' && evento.estado.papel === 'mestre') {
         setAtual((prev) => {
           const base = baseDe(prev);
           if (!base) return null;
+          const cenaDaMesa = evento.estado.mapa?.id ?? null;
+          const olhando = cenaRef.current === null || cenaRef.current === cenaDaMesa;
           return {
             ...base,
-            mapa: evento.estado.mapa,
-            salas: evento.estado.salas ?? base.salas,
-            pois: evento.estado.pois.filter((p): p is PoiNaMesa => 'contextoMestre' in p),
-            pistas: evento.estado.pistas.filter((p): p is PistaNaMesa => 'notaMestre' in p),
+            cenaDaMesa,
+            ...(olhando && {
+              mapa: evento.estado.mapa,
+              salas: evento.estado.salas ?? base.salas,
+              pois: evento.estado.pois.filter((p): p is PoiNaMesa => 'contextoMestre' in p),
+              pistas: evento.estado.pistas.filter((p): p is PistaNaMesa => 'notaMestre' in p),
+            }),
+            ...(olhando && { tokens: evento.estado.tokens }),
             pistasDoCaso: evento.estado.pistasDoCaso ?? base.pistasDoCaso ?? [],
             inventario: evento.estado.inventario,
+            sessao: evento.estado.sessao ?? null,
           };
+        });
+      } else if (evento.type === 'token.changed') {
+        const { tokenId, token } = evento;
+        setAtual((prev) => {
+          const base = baseDe(prev);
+          if (!base) return null;
+          if (!olhandoAMesa(base)) return base;
+          const atuais = base.tokens ?? [];
+          if (!token) return { ...base, tokens: atuais.filter((t) => t.id !== tokenId) };
+          const existe = atuais.some((t) => t.id === tokenId);
+          return {
+            ...base,
+            tokens: existe ? atuais.map((t) => (t.id === tokenId ? token : t)) : [...atuais, token],
+          };
+        });
+      } else if (evento.type === 'session.started') {
+        const { sessao } = evento;
+        setAtual((prev) => {
+          const base = baseDe(prev);
+          return base ? { ...base, sessao } : null;
+        });
+      } else if (evento.type === 'session.ended') {
+        setAtual((prev) => {
+          const base = baseDe(prev);
+          return base ? { ...base, sessao: null } : null;
         });
       } else if (evento.type === 'clue.changed') {
         const { pistaId, pista } = evento;
         setAtual((prev) => {
           const base = baseDe(prev);
           if (!base) return null;
+          if (!olhandoAMesa(base)) return base;
           const atuais = base.pistas ?? [];
           if (!pista) return { ...base, pistas: atuais.filter((p) => p.id !== pistaId) };
           if (!('notaMestre' in pista)) return base;
@@ -875,6 +1175,7 @@ export function Escudo() {
         setAtual((prev) => {
           const base = baseDe(prev);
           if (!base) return null;
+          if (!olhandoAMesa(base)) return base;
           if (!poi) return { ...base, pois: base.pois.filter((p) => p.id !== poiId) };
           if (!('contextoMestre' in poi)) return base;
           const existe = base.pois.some((p) => p.id === poiId);
@@ -958,6 +1259,7 @@ export function Escudo() {
     });
     return () => {
       ativo = false;
+      window.clearTimeout(releitura);
       socket.disconnect();
     };
   }, [id]);
@@ -971,7 +1273,10 @@ export function Escudo() {
         pistas?: PistaNaMesa[];
         pistasDoCaso?: PistaDoCaso[];
         inventario?: ItemDoInventario[];
-      }>(`/api/campanhas/${encodeURIComponent(id)}/escudo/comandos`, {
+        tokens?: TokenNaMesa[];
+        sessao?: SessaoDeJogo | null;
+        caminhos?: CaminhosDosSegredos;
+      }>(`/api/campanhas/${encodeURIComponent(id)}/escudo/comandos${daCena}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(comando),
@@ -989,14 +1294,15 @@ export function Escudo() {
     }
   }
 
-  async function salvarNotas(proximas: NotasDoEscudo) {
+  /** Grava as notas do escudo; devolve o motivo quando não deu (e avisa). */
+  async function salvarNotas(proximas: NotasDoEscudo): Promise<string | null> {
     setAtual((prev) => {
       const base = prev ?? (uso.carga.estado === 'pronto' ? uso.carga.dados : null);
       return base ? { ...base, notas: proximas } : null;
     });
     setSituacaoNotas('salvando');
     try {
-      await pedir<{ notas: NotasDoEscudo }>(
+      const resposta = await pedir<{ notas: NotasDoEscudo; caminhos?: CaminhosDosSegredos }>(
         `/api/campanhas/${encodeURIComponent(id)}/escudo/notas`,
         {
           method: 'PUT',
@@ -1004,264 +1310,231 @@ export function Escudo() {
           body: JSON.stringify(proximas),
         },
       );
+      // Ligar ou tirar um caminho muda o que o servidor resolve.
+      const { caminhos } = resposta;
+      if (caminhos) {
+        setAtual((prev) => {
+          const base = prev ?? (uso.carga.estado === 'pronto' ? uso.carga.dados : null);
+          return base ? { ...base, caminhos } : null;
+        });
+      }
       setSituacaoNotas('salvo');
+      return null;
     } catch (erro) {
       setSituacaoNotas('ocioso');
-      avisos.show({
-        type: 'err',
-        title: 'Não deu para salvar as notas do escudo',
-        text: erro instanceof ErroDaApi ? erro.message : 'Tente novamente.',
-      });
+      const motivo = erro instanceof ErroDaApi ? erro.message : 'Tente novamente.';
+      avisos.show({ type: 'err', title: 'Não deu para salvar as notas do escudo', text: motivo });
+      return motivo;
     }
   }
 
+  // No Escudo, a informação ligada a um segredo mostra o segredo nos editores de ponto e de NPC.
+  const segredosDe = (origem: OrigemDaInformacao, infoId: string) =>
+    segredosDaInformacao(dados?.notas?.segredos ?? [], origem, infoId);
+
   return (
-    <div className="wrap col escudo">
-      <Async uso={uso} falha="O escudo não abriu." esqueleto={<Skeleton />}>
-        {(carregado) => {
-          const escudo = atual ?? carregado;
-          const notas = escudo.notas ?? modeloPadraoDoEscudo();
-          const grupo = escudo.grupo ?? [];
-          return (
-            <div className="col" style={{ gap: 24 }}>
-              <div className="row between wrapx" style={{ alignItems: 'flex-end', gap: 12 }}>
-                <div className="col" style={{ gap: 6 }}>
-                  <div className="row wrapx" style={{ alignItems: 'center', gap: 10 }}>
-                    <h1 className="h1">Escudo do mestre</h1>
-                    <span className="escudo-privado">
-                      <Icon name="lock" size="sm" />
-                      <span>Só você vê esta página</span>
-                    </span>
-                    {situacaoNotas === 'salvando' && (
-                      <span className="small muted" role="status">
-                        Salvando…
+    <SegredosDasInformacoes.Provider value={segredosDe}>
+      <div className="wrap col escudo">
+        {cena && uso.carga.estado === 'erro' && (
+          <div className="banner err" role="alert">
+            <Icon name="alert" size="sm" />
+            <span>Esta cena não abriu: ela pode ter sido apagada do caso.</span>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                escolherCena(null);
+              }}
+            >
+              Voltar à cena da mesa
+            </Button>
+          </div>
+        )}
+        <Async uso={uso} falha="O escudo não abriu." esqueleto={<Skeleton />}>
+          {(carregado) => {
+            const escudo = atual ?? carregado;
+            const notas = escudo.notas ?? modeloPadraoDoEscudo();
+            const grupo = escudo.grupo ?? [];
+            return (
+              <div className="col" style={{ gap: 24 }}>
+                <div className="row between wrapx" style={{ alignItems: 'flex-end', gap: 12 }}>
+                  <div className="col" style={{ gap: 6 }}>
+                    <div className="row wrapx" style={{ alignItems: 'center', gap: 10 }}>
+                      <h1 className="h1">Escudo do mestre</h1>
+                      <span className="escudo-privado">
+                        <Icon name="lock" size="sm" />
+                        <span>Só você vê esta página</span>
                       </span>
-                    )}
-                    {situacaoNotas === 'salvo' && (
-                      <span className="small muted" role="status">
-                        Salvo
-                      </span>
-                    )}
-                  </div>
-                  <p className="muted">
-                    Salas e pontos de interesse ligados à mesa ao vivo. Editar aqui atualiza a mesa
-                    na hora; notas e contexto nunca vão para os jogadores.
-                  </p>
-                </div>
-                <div className="row wrapx" style={{ gap: 8 }}>
-                  <Button
-                    size="sm"
-                    variant={virado ? 'primary' : 'ghost'}
-                    aria-pressed={virado}
-                    icon={<Icon name={virado ? 'eye' : 'eyeoff'} size="sm" />}
-                    onClick={() => {
-                      setVirado((v) => !v);
-                    }}
-                  >
-                    {virado ? 'Desvirar escudo' : 'Virar o escudo'}
-                  </Button>
-                  {!virado && arrumacao.personalizada && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      icon={<Icon name="grid" size="sm" />}
-                      onClick={() => {
-                        arrumacao.restaurar();
-                        setAnuncio('Os cards voltaram ao lugar de sempre.');
-                      }}
-                    >
-                      Restaurar arrumação
-                    </Button>
-                  )}
-                  {!virado && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        confirmar({
-                          titulo: 'Restaurar o modelo do escudo?',
-                          mensagem:
-                            'Ameaças, regras, relógios e segredos voltam ao modelo padrão. O que você anotou some.',
-                          rotulo: 'Restaurar modelo',
-                          aoConfirmar: () => salvarNotas(modeloPadraoDoEscudo()),
-                        });
-                      }}
-                    >
-                      Restaurar modelo
-                    </Button>
-                  )}
-                  {janela}
-                  <Link className="btn red" to={linkDaCampanha(id, 'mesa')}>
-                    <Icon name="map" size="sm" />
-                    Abrir mesa
-                  </Link>
-                </div>
-              </div>
-
-              {virado ? (
-                <div className="col" style={{ gap: 16 }}>
-                  <div className="banner">
-                    <Icon name="eyeoff" size="sm" />
-                    <span>
-                      Escudo virado: salas, pistas, ameaças, relógios e segredos estão ocultos.
-                    </span>
-                  </div>
-                  <SecaoEscudo id="escudo-regras" titulo="Regras na mão" icone="book">
-                    <div className="col escudo-bloco">
-                      <span className="lab">Dificuldade (DT)</span>
-                      {ESCALA_DT_OP2.map((item) => (
-                        <div key={item.dt} className="kv">
-                          <span>{item.nome}</span>
-                          <b>{item.dt}</b>
-                        </div>
-                      ))}
+                      {modoSessao && (
+                        <span className="escudo-selo-sessao" role="status">
+                          <Icon name="play" size="sm" />
+                          <span>
+                            {numeroDaSessao !== null
+                              ? `Sessão ${String(numeroDaSessao)} em andamento`
+                              : 'Modo sessão'}
+                          </span>
+                        </span>
+                      )}
+                      {situacaoNotas === 'salvando' && (
+                        <span className="small muted" role="status">
+                          Salvando…
+                        </span>
+                      )}
+                      {situacaoNotas === 'salvo' && (
+                        <span className="small muted" role="status">
+                          Salvo
+                        </span>
+                      )}
                     </div>
-                  </SecaoEscudo>
-                </div>
-              ) : (
-                (() => {
-                  const secaoGrupo = (
-                    <SecaoEscudo
-                      key="escudo-grupo"
-                      id="escudo-grupo"
-                      titulo={`Grupo (${String(grupo.length)})`}
-                      icone="users"
-                    >
-                      <GrupoDoEscudo grupo={grupo} />
-                      <span className="small muted">
-                        Só leitura: ajuste PV e PD na mesa ou na ficha.
-                      </span>
-                    </SecaoEscudo>
-                  );
-
-                  const secaoSalas = (
-                    <SecaoEscudo
-                      key="escudo-salas"
-                      id="escudo-salas"
-                      titulo={`Salas (${String(escudo.salas.length)})`}
-                      icone="door"
-                    >
-                      <PainelDeSalas
-                        campanhaId={id}
-                        salas={escudo.salas}
-                        pois={escudo.pois}
-                        mapa={escudo.mapa}
-                        aoExecutar={executar}
-                      />
-                    </SecaoEscudo>
-                  );
-
-                  const secaoPistas = (
-                    <SecaoEscudo
-                      key="escudo-pistas"
-                      id="escudo-pistas"
-                      titulo={`Pistas (${String((escudo.pistas ?? []).length + (escudo.pistasDoCaso ?? []).length)})`}
-                      icone="clue"
-                    >
-                      <FerramentaDePistas
-                        campanhaId={id}
-                        pistas={escudo.pistas ?? []}
-                        pistasDoCaso={escudo.pistasDoCaso ?? []}
-                        inventario={escudo.inventario ?? []}
-                        personagens={escudo.personagens ?? []}
-                        temMapa={Boolean(escudo.mapa)}
-                        mapa={escudo.mapa}
-                        enviar={executar}
-                        centroPadrao={
-                          escudo.mapa
-                            ? { x: escudo.mapa.largura / 2, y: escudo.mapa.altura / 2 }
-                            : { x: 200, y: 200 }
-                        }
-                      />
-                    </SecaoEscudo>
-                  );
-
-                  const secaoPois = (
-                    <SecaoEscudo
-                      key="escudo-pois"
-                      id="escudo-pois"
-                      titulo={`Pontos de interesse (${String(escudo.pois.length)})`}
-                      icone="pin"
-                    >
-                      <p className="small muted" style={{ margin: 0 }}>
-                        Lugares clicáveis no mapa. Cada ponto pode pedir perícias e liberar
-                        informações conforme a DT alcançada.
-                      </p>
-                      <EditorPoi
-                        salas={escudo.salas}
-                        pois={escudo.pois}
-                        temMapa={Boolean(escudo.mapa)}
-                        mapa={escudo.mapa}
+                    <p className="muted">
+                      Salas e pontos de interesse ligados à mesa ao vivo. Editar aqui atualiza a
+                      mesa na hora; notas e contexto nunca vão para os jogadores.
+                    </p>
+                    {!virado && (
+                      <SeletorDeCena
                         mapas={escudo.mapas ?? []}
-                        aoExecutar={executar}
-                        centroPadrao={
-                          escudo.mapa
-                            ? { x: escudo.mapa.largura / 2, y: escudo.mapa.altura / 2 }
-                            : { x: 200, y: 200 }
+                        escolhida={cena}
+                        cenaDaMesa={escudo.cenaDaMesa ?? null}
+                        aoEscolher={escolherCena}
+                      />
+                    )}
+                  </div>
+                  <div className="row wrapx" style={{ gap: 8 }}>
+                    {!virado && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={<Icon name="search" size="sm" />}
+                        title="Buscar no Escudo (Ctrl+K)"
+                        aria-keyshortcuts="Control+K Meta+K"
+                        aria-haspopup="dialog"
+                        onClick={() => {
+                          void abrirBusca();
+                        }}
+                      >
+                        Buscar
+                      </Button>
+                    )}
+                    {!virado && (
+                      <Button
+                        size="sm"
+                        variant={modoSessao ? 'primary' : 'ghost'}
+                        aria-pressed={modoSessao}
+                        disabled={!olhandoACenaDaMesa}
+                        title={
+                          olhandoACenaDaMesa
+                            ? 'Abre o que se usa no jogo e põe em cima os NPCs do mapa'
+                            : 'Volte à cena da mesa'
                         }
-                      />
-                    </SecaoEscudo>
-                  );
-
-                  const secaoAmeacas = (
-                    <SecaoEscudo
-                      key="escudo-ameacas"
-                      id="escudo-ameacas"
-                      titulo={`Ameaças e NPCs (${String(notas.ameacas.length)})`}
-                      icone="sword"
+                        icon={<Icon name="play" size="sm" />}
+                        onClick={alternarModoSessao}
+                      >
+                        Modo sessão
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant={virado ? 'primary' : 'ghost'}
+                      aria-pressed={virado}
+                      icon={<Icon name={virado ? 'eye' : 'eyeoff'} size="sm" />}
+                      onClick={() => {
+                        setVirado((v) => !v);
+                      }}
                     >
-                      <FichasCompletasDoMestre
-                        campanhaId={escudo.campanha.id}
-                        campanhaNome={escudo.campanha.nome}
-                      />
-                      <BlocosEditaveis
-                        blocos={notas.ameacas}
-                        comFicha
-                        rotuloAdicionar="Adicionar ameaça ou NPC"
-                        tituloModal="Nova ameaça ou NPC"
-                        placeholderTitulo="Ex.: Vulto na estática, Delegado…"
-                        placeholderTexto="Comportamento, gatilhos e notas rápidas…"
-                        vazio="Nenhuma ameaça ou NPC anotado ainda."
-                        aoMudar={(ameacas) => {
-                          void salvarNotas({ ...notas, ameacas });
+                      {virado ? 'Desvirar escudo' : 'Virar o escudo'}
+                    </Button>
+                    {!virado && arrumacao.personalizada && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={<Icon name="grid" size="sm" />}
+                        onClick={() => {
+                          arrumacao.restaurar();
+                          setAnuncio('Os cards voltaram ao lugar de sempre.');
                         }}
+                      >
+                        Restaurar arrumação
+                      </Button>
+                    )}
+                    {!virado && (
+                      // O que se usa pouco e não deve estar à mão no meio do jogo. Escolher só abre a
+                      // confirmação.
+                      <MenuSuspenso
+                        rotulo="Mais ações do Escudo"
+                        className="ghost"
+                        title="Mais ações do Escudo"
+                        conteudo={
+                          <>
+                            <Icon name="more" size="sm" />
+                            Mais
+                          </>
+                        }
+                        itens={[
+                          {
+                            rotulo: 'Restaurar modelo',
+                            icone: 'refresh',
+                            perigo: true,
+                            aoEscolher: () => {
+                              confirmar({
+                                titulo: 'Restaurar o modelo do escudo?',
+                                mensagem:
+                                  'Ameaças, regras, relógios e segredos voltam ao modelo padrão. O que você anotou some.',
+                                rotulo: 'Restaurar modelo',
+                                aoConfirmar: () => salvarNotas(modeloPadraoDoEscudo()),
+                              });
+                            },
+                          },
+                        ]}
                       />
-                    </SecaoEscudo>
-                  );
+                    )}
+                    {janela}
+                    <BuscaDoEscudo
+                      open={busca !== null && !virado}
+                      onClose={() => {
+                        setBusca(null);
+                      }}
+                      campanhaId={id}
+                      montarResultados={() =>
+                        resultadosDaBusca({
+                          cenas: busca?.cenas ?? [],
+                          cenaMostrada: cena ?? escudo.cenaDaMesa ?? null,
+                          cenaDaMesa: escudo.cenaDaMesa ?? null,
+                          notas,
+                          pistasDoCaso: escudo.pistasDoCaso ?? [],
+                          itens: busca?.itens ?? [],
+                        })
+                      }
+                      aoEscolher={irPara}
+                    />
+                    <Link className="btn red" to={linkDaCampanha(id, 'mesa')}>
+                      <Icon name="map" size="sm" />
+                      Abrir mesa
+                    </Link>
+                  </div>
+                </div>
 
-                  const secaoItens = (
-                    <SecaoEscudo key="escudo-itens" id="escudo-itens" titulo="Itens" icone="layers">
-                      <ItensDoEscudo personagens={escudo.personagens ?? []} />
-                    </SecaoEscudo>
-                  );
+                {!virado && cena && cena !== escudo.cenaDaMesa && (
+                  <FaixaDaCenaFechada
+                    nome={
+                      escudo.mapa?.nome ??
+                      escudo.mapas?.find((m) => m.id === cena)?.nome ??
+                      'a cena'
+                    }
+                    aoVoltar={() => {
+                      escolherCena(null);
+                    }}
+                  />
+                )}
 
-                  const secaoSegredos = (
-                    <SecaoEscudo
-                      key="escudo-segredos"
-                      id="escudo-segredos"
-                      titulo="Segredos e relógios"
-                      icone="clock"
-                    >
-                      <PainelRelogiosESegredos
-                        relogios={notas.relogios}
-                        segredos={notas.segredos}
-                        aoMudarRelogios={(relogios) => {
-                          void salvarNotas({ ...notas, relogios });
-                        }}
-                        aoMudarSegredos={(segredos) => {
-                          void salvarNotas({ ...notas, segredos });
-                        }}
-                      />
-                    </SecaoEscudo>
-                  );
-
-                  const secaoRegras = (
-                    <SecaoEscudo
-                      key="escudo-regras"
-                      id="escudo-regras"
-                      titulo="Regras na mão"
-                      icone="book"
-                    >
+                {virado ? (
+                  <div className="col" style={{ gap: 16 }}>
+                    <div className="banner">
+                      <Icon name="eyeoff" size="sm" />
+                      <span>
+                        Escudo virado: salas, pistas, ameaças, relógios e segredos estão ocultos.
+                      </span>
+                    </div>
+                    <SecaoEscudo id="escudo-regras" titulo="Regras na mão" icone="book">
                       <div className="col escudo-bloco">
                         <span className="lab">Dificuldade (DT)</span>
                         {ESCALA_DT_OP2.map((item) => (
@@ -1271,111 +1544,276 @@ export function Escudo() {
                           </div>
                         ))}
                       </div>
-                      <BlocosEditaveis
-                        blocos={notas.regras}
-                        rotuloAdicionar="Adicionar regra"
-                        tituloModal="Nova regra na mão"
-                        placeholderTitulo="Ex.: Dano por queda, Furtividade…"
-                        placeholderTexto="Resumo rápido para consulta durante a sessão…"
-                        vazio="Nenhum bloco de regra extra."
-                        aoMudar={(regras) => {
-                          void salvarNotas({ ...notas, regras });
+                    </SecaoEscudo>
+                  </div>
+                ) : (
+                  (() => {
+                    const secaoGrupo = (
+                      <SecaoEscudo
+                        key="escudo-grupo"
+                        id="escudo-grupo"
+                        titulo={`Grupo (${String(grupo.length)})`}
+                        icone="users"
+                      >
+                        <GrupoDoEscudo grupo={grupo} />
+                        <span className="small muted">
+                          Só leitura: ajuste PV e PD na mesa ou na ficha.
+                        </span>
+                      </SecaoEscudo>
+                    );
+
+                    const secaoSalas = (
+                      <SecaoEscudo
+                        key="escudo-salas"
+                        id="escudo-salas"
+                        titulo={`Salas (${String(escudo.salas.length)})`}
+                        icone="door"
+                      >
+                        <PainelDeSalas
+                          campanhaId={id}
+                          salas={escudo.salas}
+                          pois={escudo.pois}
+                          mapa={escudo.mapa}
+                          aoExecutar={executar}
+                        />
+                      </SecaoEscudo>
+                    );
+
+                    const secaoPistas = (
+                      <SecaoEscudo
+                        key="escudo-pistas"
+                        id="escudo-pistas"
+                        titulo={`Pistas (${String((escudo.pistas ?? []).length + (escudo.pistasDoCaso ?? []).length)})`}
+                        icone="clue"
+                      >
+                        <FerramentaDePistas
+                          campanhaId={id}
+                          pistas={escudo.pistas ?? []}
+                          pistasDoCaso={escudo.pistasDoCaso ?? []}
+                          inventario={escudo.inventario ?? []}
+                          personagens={escudo.personagens ?? []}
+                          temMapa={Boolean(escudo.mapa)}
+                          mapa={escudo.mapa}
+                          enviar={executar}
+                          centroPadrao={
+                            escudo.mapa
+                              ? { x: escudo.mapa.largura / 2, y: escudo.mapa.altura / 2 }
+                              : { x: 200, y: 200 }
+                          }
+                        />
+                      </SecaoEscudo>
+                    );
+
+                    const secaoPois = (
+                      <SecaoEscudo
+                        key="escudo-pois"
+                        id="escudo-pois"
+                        titulo={`Pontos de interesse (${String(escudo.pois.length)})`}
+                        icone="pin"
+                      >
+                        <p className="small muted" style={{ margin: 0 }}>
+                          Lugares clicáveis no mapa. Cada ponto pode pedir perícias e liberar
+                          informações conforme a DT alcançada.
+                        </p>
+                        <EditorPoi
+                          salas={escudo.salas}
+                          pois={escudo.pois}
+                          temMapa={Boolean(escudo.mapa)}
+                          mapa={escudo.mapa}
+                          mapas={escudo.mapas ?? []}
+                          aoExecutar={executar}
+                          centroPadrao={
+                            escudo.mapa
+                              ? { x: escudo.mapa.largura / 2, y: escudo.mapa.altura / 2 }
+                              : { x: 200, y: 200 }
+                          }
+                        />
+                      </SecaoEscudo>
+                    );
+
+                    const secaoAmeacas = (
+                      <SecaoEscudo
+                        key="escudo-ameacas"
+                        id="escudo-ameacas"
+                        titulo={`Ameaças e NPCs (${String(notas.ameacas.length)})`}
+                        icone="sword"
+                      >
+                        <FichasCompletasDoMestre
+                          campanhaId={escudo.campanha.id}
+                          campanhaNome={escudo.campanha.nome}
+                        />
+                        <NpcsDoEscudo
+                          campanhaId={escudo.campanha.id}
+                          npcs={notas.ameacas}
+                          tokens={escudo.tokens ?? []}
+                          emSessao={modoSessao}
+                          destaque={destaque?.chave ?? null}
+                          aoMudar={(ameacas) => salvarNotas({ ...notas, ameacas })}
+                        />
+                      </SecaoEscudo>
+                    );
+
+                    const secaoItens = (
+                      <SecaoEscudo
+                        key="escudo-itens"
+                        id="escudo-itens"
+                        titulo="Itens"
+                        icone="layers"
+                      >
+                        <ItensDoEscudo
+                          personagens={escudo.personagens ?? []}
+                          destaque={destaque?.chave ?? null}
+                        />
+                      </SecaoEscudo>
+                    );
+
+                    const secaoSegredos = (
+                      <SecaoEscudo
+                        key="escudo-segredos"
+                        id="escudo-segredos"
+                        titulo="Segredos e relógios"
+                        icone="clock"
+                      >
+                        <PainelRelogiosESegredos
+                          relogios={notas.relogios}
+                          segredos={notas.segredos}
+                          aoMudarRelogios={(relogios) => {
+                            void salvarNotas({ ...notas, relogios });
+                          }}
+                          aoMudarSegredos={(segredos) => {
+                            void salvarNotas({ ...notas, segredos });
+                          }}
+                          caminhos={escudo.caminhos ?? {}}
+                          carregarOpcoesDeCaminho={opcoesDeCaminho}
+                        />
+                      </SecaoEscudo>
+                    );
+
+                    const secaoRegras = (
+                      <SecaoEscudo
+                        key="escudo-regras"
+                        id="escudo-regras"
+                        titulo="Regras na mão"
+                        icone="book"
+                      >
+                        <div className="col escudo-bloco">
+                          <span className="lab">Dificuldade (DT)</span>
+                          {ESCALA_DT_OP2.map((item) => (
+                            <div key={item.dt} className="kv">
+                              <span>{item.nome}</span>
+                              <b>{item.dt}</b>
+                            </div>
+                          ))}
+                        </div>
+                        <BlocosEditaveis
+                          blocos={notas.regras}
+                          rotuloAdicionar="Adicionar regra"
+                          tituloModal="Nova regra na mão"
+                          placeholderTitulo="Ex.: Dano por queda, Furtividade…"
+                          placeholderTexto="Resumo rápido para consulta durante a sessão…"
+                          vazio="Nenhum bloco de regra extra."
+                          aoMudar={(regras) => {
+                            void salvarNotas({ ...notas, regras });
+                          }}
+                        />
+                      </SecaoEscudo>
+                    );
+
+                    const secoes: Record<
+                      string,
+                      ReactElement<ComponentProps<typeof SecaoEscudo>>
+                    > = {
+                      'escudo-grupo': secaoGrupo,
+                      'escudo-salas': secaoSalas,
+                      'escudo-pistas': secaoPistas,
+                      'escudo-pois': secaoPois,
+                      'escudo-ameacas': secaoAmeacas,
+                      'escudo-itens': secaoItens,
+                      'escudo-segredos': secaoSegredos,
+                      'escudo-regras': secaoRegras,
+                    };
+                    const marca = (
+                      <div
+                        key="marca"
+                        className="escudo-marca"
+                        aria-hidden="true"
+                        onDragOver={(e) => {
+                          e.preventDefault();
                         }}
                       />
-                    </SecaoEscudo>
-                  );
+                    );
 
-                  const secoes: Record<string, ReactElement<ComponentProps<typeof SecaoEscudo>>> = {
-                    'escudo-grupo': secaoGrupo,
-                    'escudo-salas': secaoSalas,
-                    'escudo-pistas': secaoPistas,
-                    'escudo-pois': secaoPois,
-                    'escudo-ameacas': secaoAmeacas,
-                    'escudo-itens': secaoItens,
-                    'escudo-segredos': secaoSegredos,
-                    'escudo-regras': secaoRegras,
-                  };
-                  const marca = (
-                    <div
-                      key="marca"
-                      className="escudo-marca"
-                      aria-hidden="true"
-                      onDragOver={(e) => {
-                        e.preventDefault();
-                      }}
-                    />
-                  );
-
-                  return (
-                    <>
-                      <p id="escudo-dica-mover" className="sr-only">
-                        Arraste para mudar o card de lugar, ou use as setas.
-                      </p>
-                      <p className="sr-only" role="status">
-                        {anuncio}
-                      </p>
-                      <div
-                        className={cx(
-                          'escudo-grade',
-                          `cols-${String(colunas)}`,
-                          arrastando && 'arrastando',
-                        )}
-                      >
-                        {arrumacao.trilhas.map((trilha, t) => (
-                          <div
-                            key={t}
-                            className="col escudo-trilha"
-                            onDragOver={(e) => {
-                              // O fim da coluna (ou a coluna vazia): o card vai para o final.
-                              if (!arrastando || e.target !== e.currentTarget) return;
-                              e.preventDefault();
-                              if (alvo?.trilha !== t || alvo.indice !== trilha.length) {
-                                setAlvo({ trilha: t, indice: trilha.length });
-                              }
-                            }}
-                            onDrop={(e) => {
-                              if (!arrastando || !alvo) return;
-                              e.preventDefault();
-                              soltarEm(arrastando, alvo.trilha, alvo.indice);
-                              setArrastando(null);
-                              setAlvo(null);
-                            }}
-                          >
-                            {trilha.flatMap((card, i) => {
-                              const secao = secoes[card];
-                              if (!secao) return [];
-                              const nome = secao.props.titulo.replace(/\s*\(\d+\)$/, '');
-                              const elemento = cloneElement(secao, {
-                                aberta: abertas.has(card),
-                                aoAlternar: () => {
-                                  setAbertas((atuais) => {
-                                    const proximas = new Set(atuais);
-                                    if (!proximas.delete(card)) proximas.add(card);
-                                    return proximas;
-                                  });
-                                },
-                                arraste: arrasteDe(card, t, i, nome),
-                              });
-                              return alvo && arrastando && alvo.trilha === t && alvo.indice === i
-                                ? [marca, elemento]
-                                : [elemento];
-                            })}
-                            {alvo &&
-                              arrastando &&
-                              alvo.trilha === t &&
-                              alvo.indice === trilha.length &&
-                              marca}
-                          </div>
-                        ))}
-                      </div>
-                    </>
-                  );
-                })()
-              )}
-            </div>
-          );
-        }}
-      </Async>
-    </div>
+                    return (
+                      <>
+                        <p id="escudo-dica-mover" className="sr-only">
+                          Arraste para mudar o card de lugar, ou use as setas.
+                        </p>
+                        <p className="sr-only" role="status">
+                          {anuncio}
+                        </p>
+                        <div
+                          className={cx(
+                            'escudo-grade',
+                            `cols-${String(colunas)}`,
+                            arrastando && 'arrastando',
+                          )}
+                        >
+                          {arrumacao.trilhas.map((trilha, t) => (
+                            <div
+                              key={t}
+                              className="col escudo-trilha"
+                              onDragOver={(e) => {
+                                // O fim da coluna (ou a coluna vazia): o card vai para o final.
+                                if (!arrastando || e.target !== e.currentTarget) return;
+                                e.preventDefault();
+                                if (alvo?.trilha !== t || alvo.indice !== trilha.length) {
+                                  setAlvo({ trilha: t, indice: trilha.length });
+                                }
+                              }}
+                              onDrop={(e) => {
+                                if (!arrastando || !alvo) return;
+                                e.preventDefault();
+                                soltarEm(arrastando, alvo.trilha, alvo.indice);
+                                setArrastando(null);
+                                setAlvo(null);
+                              }}
+                            >
+                              {trilha.flatMap((card, i) => {
+                                const secao = secoes[card];
+                                if (!secao) return [];
+                                const nome = secao.props.titulo.replace(/\s*\(\d+\)$/, '');
+                                const elemento = cloneElement(secao, {
+                                  aberta: abertas.has(card),
+                                  aoAlternar: () => {
+                                    setAbertas((atuais) => {
+                                      const proximas = new Set(atuais);
+                                      if (!proximas.delete(card)) proximas.add(card);
+                                      return proximas;
+                                    });
+                                  },
+                                  arraste: arrasteDe(card, t, i, nome),
+                                });
+                                return alvo && arrastando && alvo.trilha === t && alvo.indice === i
+                                  ? [marca, elemento]
+                                  : [elemento];
+                              })}
+                              {alvo &&
+                                arrastando &&
+                                alvo.trilha === t &&
+                                alvo.indice === trilha.length &&
+                                marca}
+                            </div>
+                          ))}
+                        </div>
+                      </>
+                    );
+                  })()
+                )}
+              </div>
+            );
+          }}
+        </Async>
+      </div>
+    </SegredosDasInformacoes.Provider>
   );
 }
