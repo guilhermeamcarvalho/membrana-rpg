@@ -1,5 +1,6 @@
-// Textos da página de administração: tamanhos, tempos e a busca nas pessoas.
-import type { PessoaNoAdmin } from '@membrana/shared';
+// Textos da página de administração: tamanhos, tempos, os filtros das pessoas e a atividade dos
+// casos.
+import type { CasoNoAdmin, PessoaNoAdmin } from '@membrana/shared';
 import { partesNoFuso } from '../../app/preferencias.ts';
 import { paraBusca } from '../../casos/formatos.ts';
 
@@ -63,4 +64,68 @@ export function filtrarPessoas<T extends Pick<PessoaNoAdmin, 'nome' | 'email'>>(
   const termo = paraBusca(busca);
   if (!termo) return [...pessoas];
   return pessoas.filter((p) => paraBusca(`${p.nome} ${p.email ?? ''}`).includes(termo));
+}
+
+/** Os filtros rápidos da aba Pessoas, na ordem dos botões. */
+export const FILTROS_DE_PESSOAS = [
+  { id: 'todos', rotulo: 'Todos' },
+  { id: 'reais', rotulo: 'Reais' },
+  { id: 'demo', rotulo: 'Demo' },
+  { id: 'admins', rotulo: 'Admins' },
+  { id: 'bloqueados', rotulo: 'Bloqueados' },
+] as const;
+export type FiltroDePessoas = (typeof FILTROS_DE_PESSOAS)[number]['id'];
+
+type Marcas = Pick<PessoaNoAdmin, 'demo' | 'admin' | 'bloqueadaEm'>;
+const TESTES: Record<FiltroDePessoas, (p: Marcas) => boolean> = {
+  todos: () => true,
+  reais: (p) => !p.demo,
+  demo: (p) => p.demo,
+  admins: (p) => p.admin,
+  bloqueados: (p) => p.bloqueadaEm !== null,
+};
+
+/** As pessoas que passam no filtro rápido ("Reais" é quem não é conta da demo). */
+export function porFiltro<T extends Marcas>(pessoas: readonly T[], filtro: FiltroDePessoas): T[] {
+  return pessoas.filter(TESTES[filtro]);
+}
+
+/** Quantas pessoas cada filtro rápido mostra. */
+export function contarPorFiltro(pessoas: readonly Marcas[]): Record<FiltroDePessoas, number> {
+  const contas = { todos: 0, reais: 0, demo: 0, admins: 0, bloqueados: 0 };
+  for (const { id } of FILTROS_DE_PESSOAS) contas[id] = porFiltro(pessoas, id).length;
+  return contas;
+}
+
+/** A partir daqui, os aparelhos conectados ganham destaque: conta emprestada ou sessões esquecidas. */
+export const MUITOS_APARELHOS = 4;
+export const muitosAparelhos = (sessoes: number) => sessoes >= MUITOS_APARELHOS;
+
+/** "Em nenhum aparelho", "Em 1 aparelho", "Em 3 aparelhos". */
+export function aparelhosEmTexto(sessoes: number): string {
+  if (sessoes === 0) return 'Em nenhum aparelho';
+  return sessoes === 1 ? 'Em 1 aparelho' : `Em ${String(sessoes)} aparelhos`;
+}
+
+/** Com uma sessão de jogo nestes dias, o caso está ativo. */
+const DIAS_DE_ATIVIDADE = 14;
+
+export type AtividadeDoCaso =
+  | { estado: 'encerrado'; rotulo: 'Encerrado' }
+  | { estado: 'demo'; rotulo: 'Demo' }
+  | { estado: 'ativo'; rotulo: 'Ativo' }
+  | { estado: 'parado'; rotulo: 'Parado' }
+  | { estado: 'sem-sessoes'; rotulo: 'Sem sessões' };
+
+/** Encerrado vem antes de tudo; depois, a demo; depois, a última sessão de jogo. */
+export function atividadeDoCaso(
+  caso: Pick<CasoNoAdmin, 'encerradoEm' | 'demo' | 'ultimaSessaoEm'>,
+  agora = Date.now(),
+): AtividadeDoCaso {
+  if (caso.encerradoEm) return { estado: 'encerrado', rotulo: 'Encerrado' };
+  if (caso.demo) return { estado: 'demo', rotulo: 'Demo' };
+  if (!caso.ultimaSessaoEm) return { estado: 'sem-sessoes', rotulo: 'Sem sessões' };
+  return agora - new Date(caso.ultimaSessaoEm).getTime() <= DIAS_DE_ATIVIDADE * DIA
+    ? { estado: 'ativo', rotulo: 'Ativo' }
+    : { estado: 'parado', rotulo: 'Parado' };
 }

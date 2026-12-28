@@ -1,9 +1,9 @@
-// Administração do servidor (/admin): as pessoas, os casos e o próprio servidor. Só quem o script
+// Administração do servidor (/admin): os usuários, os casos e o próprio servidor. Só quem o script
 // `tornar-admin` marcou vê; para os outros, é "Página não encontrada", como no servidor.
 // Daqui o administrador gera uma senha provisória, desconecta alguém e bloqueia ou desbloqueia uma
 // conta. Apagar contas ou casos e mexer no que há dentro de um caso continuam fora, de propósito.
-import { useEffect, useId, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import {
   tituloDaPagina,
   type CasoNoAdmin,
@@ -33,18 +33,49 @@ import {
   useToast,
 } from '../../ui/index.ts';
 import {
+  aparelhosEmTexto,
+  atividadeDoCaso,
   backupAtrasado,
+  contarPorFiltro,
   dataEHoraEmTexto,
   dataEmTexto,
   entradasEmTexto,
   filtrarPessoas,
+  FILTROS_DE_PESSOAS,
   haQuanto,
+  muitosAparelhos,
+  porFiltro,
   tamanhoEmTexto,
+  type FiltroDePessoas,
 } from './formatos.ts';
 import './admin.css';
 
 type Aba = 'pessoas' | 'casos' | 'sistema';
 const ABAS: readonly Aba[] = ['pessoas', 'casos', 'sistema'];
+
+const SEMANA = 7 * 24 * 60 * 60 * 1000;
+
+/** "3 casos" / "1 caso": o número e a palavra no plural certo. */
+const quantos = (n: number, um: string, varios: string) => (
+  <>
+    <b>{n}</b> {n === 1 ? um : varios}
+  </>
+);
+
+/** O resumo compacto no topo de cada aba: números curtos, separados por pontos. */
+function Resumo({ rotulo, itens }: { rotulo: string; itens: ReactNode[] }) {
+  return (
+    <p className="small muted admin-resumo" role="note" aria-label={rotulo}>
+      {itens.map((item, i) => (
+        // A ordem dos itens é fixa em cada aba.
+        <span key={i}>
+          {i > 0 && <span aria-hidden="true"> · </span>}
+          {item}
+        </span>
+      ))}
+    </p>
+  );
+}
 
 const esqueleto = (
   <Card pad className="col">
@@ -96,7 +127,7 @@ function Administracao({ euId }: { euId: string }) {
       <section className="col admin-cabeca">
         <h1 className="h1">Administração</h1>
         <span className="muted">
-          O servidor inteiro: as pessoas, os casos e o próprio servidor.
+          O servidor inteiro: os usuários, os casos e o próprio servidor.
         </span>
       </section>
 
@@ -108,7 +139,7 @@ function Administracao({ euId }: { euId: string }) {
         items={[
           {
             id: 'pessoas',
-            label: 'Pessoas',
+            label: 'Usuários',
             ...(totalDePessoas !== undefined && { count: totalDePessoas }),
           },
           { id: 'casos', label: 'Casos' },
@@ -117,7 +148,7 @@ function Administracao({ euId }: { euId: string }) {
       />
       <TabPanel idBase={idAbas} id={aba} className="col admin-aba">
         {aba === 'pessoas' && (
-          <Async uso={pessoas} esqueleto={esqueleto} falha="Não deu para carregar as pessoas">
+          <Async uso={pessoas} esqueleto={esqueleto} falha="Não deu para carregar os usuários">
             {(lista) => <Pessoas lista={lista} euId={euId} aoMudar={pessoas.recarregar} />}
           </Async>
         )}
@@ -148,7 +179,19 @@ function Administracao({ euId }: { euId: string }) {
   );
 }
 
-/* ---------- Pessoas ---------- */
+/* ---------- Usuários ---------- */
+
+/** O rótulo do botão: o inteiro, e um curto para quando o cartão fica estreito (o CSS escolhe). */
+function Rotulo({ longo, curto }: { longo: string; curto: string }) {
+  return (
+    <>
+      <span className="admin-acao-longo">{longo}</span>
+      <span className="admin-acao-curto" aria-hidden="true">
+        {curto}
+      </span>
+    </>
+  );
+}
 
 function Pessoas({
   lista,
@@ -162,13 +205,21 @@ function Pessoas({
   const avisos = useToast();
   const { confirmar, janela } = useConfirmacao();
   const [busca, setBusca] = useState('');
-  const [enviando, setEnviando] = useState<string | null>(null);
+  // A ação em curso: o botão dela gira, e os outros do mesmo cartão esperam.
+  const [enviando, setEnviando] = useState<{ id: string; caminho: string } | null>(null);
   const [senha, setSenha] = useState<SenhaProvisoriaNoAdmin | null>(null);
+  const [filtro, setFiltro] = useState<FiltroDePessoas>('todos');
   const idBusca = useId();
-  const filtradas = filtrarPessoas(lista, busca);
+  // As contas dos filtros acompanham a busca: dizem quantas aparecem ao apertar cada um.
+  const achadas = filtrarPessoas(lista, busca);
+  const contas = contarPorFiltro(achadas);
+  const filtradas = porFiltro(achadas, filtro);
+  const termo = busca.trim();
+  // A hora da carga basta para o resumo e a atividade; a lista recarrega ao agir.
+  const [agora] = useState(() => Date.now());
 
   async function agir(pessoa: PessoaNoAdmin, caminho: string, sucesso: (r: unknown) => void) {
-    setEnviando(pessoa.id);
+    setEnviando({ id: pessoa.id, caminho });
     try {
       const r = await pedir<unknown>(
         `/api/admin/pessoas/${encodeURIComponent(pessoa.id)}/${caminho}`,
@@ -193,7 +244,7 @@ function Pessoas({
     confirmar({
       titulo: `Gerar uma senha provisória para ${p.nome}?`,
       mensagem:
-        'A senha de agora deixa de valer, e a pessoa sai de todos os aparelhos. Você manda a senha nova por um canal privado; ela troca no Perfil depois.',
+        'A senha de agora deixa de valer, e o usuário sai de todos os aparelhos. Você manda a senha nova por um canal privado; ele troca no Perfil depois.',
       rotulo: 'Gerar senha',
       aoConfirmar: () =>
         agir(p, 'senha', (r) => {
@@ -205,16 +256,18 @@ function Pessoas({
   function encerrarSessoes(p: PessoaNoAdmin) {
     confirmar({
       titulo: `Desconectar ${p.nome} de todos os aparelhos?`,
-      mensagem: 'A pessoa precisa entrar de novo em cada aparelho. Nada da conta é apagado.',
+      mensagem: 'O usuário precisa entrar de novo em cada aparelho. Nada da conta é apagado.',
       rotulo: 'Desconectar',
       aoConfirmar: () =>
         agir(p, 'sessoes/encerrar', (resposta) => {
           const r = resposta as { encerradas: number };
           avisos.show({
             type: 'ok',
-            title: `${p.nome} foi desconectada`,
+            title: `${p.nome} saiu de todos os aparelhos`,
             text:
-              r.encerradas === 1 ? '1 aparelho saiu.' : `${String(r.encerradas)} aparelhos saíram.`,
+              r.encerradas === 1
+                ? '1 aparelho desconectado.'
+                : `${String(r.encerradas)} aparelhos desconectados.`,
           });
         }),
     });
@@ -224,11 +277,11 @@ function Pessoas({
     confirmar({
       titulo: `Bloquear ${p.nome}?`,
       mensagem:
-        'A pessoa sai de todos os aparelhos e não entra mais, nem por senha nem pelo Discord. Os casos e as fichas dela ficam como estão. Dá para desbloquear depois.',
+        'O usuário sai de todos os aparelhos e não entra mais, nem por senha nem pelo Discord. Os casos e as fichas dele ficam como estão. Dá para desbloquear depois.',
       rotulo: 'Bloquear',
       aoConfirmar: () =>
         agir(p, 'bloquear', () => {
-          avisos.show({ type: 'ok', title: `${p.nome} está bloqueada` });
+          avisos.show({ type: 'ok', title: `Conta de ${p.nome} bloqueada` });
         }),
     });
   }
@@ -240,31 +293,72 @@ function Pessoas({
   }
 
   return (
-    <div className="col" style={{ gap: 12 }}>
+    <div className="col admin-secao">
       {janela}
-      <div className="admin-busca">
-        <label htmlFor={idBusca} className="sr-only">
-          Buscar pessoa por nome ou e-mail
-        </label>
-        <Input
-          id={idBusca}
-          type="search"
-          placeholder="Buscar por nome ou e-mail…"
-          value={busca}
-          onChange={(e) => {
-            setBusca(e.target.value);
-          }}
-        />
+      <Resumo
+        rotulo="Resumo dos usuários"
+        itens={[
+          quantos(contarPorFiltro(lista).reais, 'usuário real', 'usuários reais'),
+          quantos(lista.filter((p) => p.sessoes > 0).length, 'conectado agora', 'conectados agora'),
+          quantos(
+            lista.filter((p) => p.ultimoAcessoEm && agora - Date.parse(p.ultimoAcessoEm) <= SEMANA)
+              .length,
+            'entrou nos últimos 7 dias',
+            'entraram nos últimos 7 dias',
+          ),
+        ]}
+      />
+      <div className="row wrapx admin-ferramentas">
+        <div className="admin-busca">
+          <label htmlFor={idBusca} className="sr-only">
+            Buscar usuário por nome ou e-mail
+          </label>
+          <Input
+            id={idBusca}
+            type="search"
+            placeholder="Buscar por nome ou e-mail…"
+            value={busca}
+            onChange={(e) => {
+              setBusca(e.target.value);
+            }}
+          />
+        </div>
+        <div className="row wrapx admin-filtros" role="group" aria-label="Filtrar usuários">
+          {FILTROS_DE_PESSOAS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              className="chip"
+              aria-pressed={filtro === f.id}
+              onClick={() => {
+                setFiltro(f.id);
+              }}
+            >
+              {f.rotulo}
+              <span className="admin-filtro-conta">{contas[f.id]}</span>
+            </button>
+          ))}
+        </div>
       </div>
       {filtradas.length === 0 && (
         <p className="small muted" role="status">
-          Ninguém com “{busca.trim()}”.
+          {termo
+            ? `Nenhum usuário com “${termo}”${filtro === 'todos' ? '' : ' neste filtro'}.`
+            : 'Nenhum usuário neste filtro.'}
         </p>
       )}
-      <ul className="admin-lista" aria-label="Pessoas">
+      <ul className="admin-lista" aria-label="Usuários">
         {filtradas.map((p) => {
           const eu = p.id === euId;
-          const ocupado = enviando === p.id;
+          const ocupado = enviando?.id === p.id;
+          const girando = (caminho: string) => ocupado && enviando.caminho === caminho;
+          // Só aparece o que vale agora: sem forma de entrar ou sem e-mail, não há senha para
+          // trocar; sem aparelho conectado, não há sessão para encerrar.
+          const semEntrada = p.entradas.length === 0;
+          const podeSenha = !semEntrada && p.email !== null;
+          const podeEncerrar = !eu && !semEntrada && p.sessoes > 0;
+          const podeBloquear = !eu && !p.admin;
+          const algumaAcao = podeSenha || podeEncerrar || podeBloquear;
           return (
             <li key={p.id} className="card admin-item">
               <div className="row admin-item-topo">
@@ -275,7 +369,7 @@ function Pessoas({
                     {eu && <Tag>Você</Tag>}
                     {p.admin && <Tag tone="gold">Administrador</Tag>}
                     {p.demo && <Tag tone="blue">Demo</Tag>}
-                    {p.bloqueadaEm && <Tag tone="red">Bloqueada</Tag>}
+                    {p.bloqueadaEm && <Tag tone="red">Bloqueado</Tag>}
                   </div>
                   <span className="small muted admin-quebra">{p.email ?? 'Sem e-mail'}</span>
                 </div>
@@ -286,7 +380,7 @@ function Pessoas({
                   <dd>{entradasEmTexto(p.entradas)}</dd>
                 </div>
                 <div>
-                  <dt>Criada em</dt>
+                  <dt>Criado em</dt>
                   <dd>{dataEmTexto(p.criadaEm)}</dd>
                 </div>
                 <div>
@@ -300,84 +394,102 @@ function Pessoas({
                   </dd>
                 </div>
                 <div>
-                  <dt>Conectada</dt>
+                  <dt>Conectado</dt>
                   <dd>
-                    {p.sessoes === 0
-                      ? 'Em nenhum aparelho'
-                      : p.sessoes === 1
-                        ? 'Em 1 aparelho'
-                        : `Em ${String(p.sessoes)} aparelhos`}
+                    {muitosAparelhos(p.sessoes) ? (
+                      <span
+                        className="admin-alerta"
+                        title="Muitos aparelhos: pode ser conta emprestada ou sessões esquecidas."
+                      >
+                        <Icon name="alert" size="sm" />
+                        {aparelhosEmTexto(p.sessoes)}
+                      </span>
+                    ) : (
+                      aparelhosEmTexto(p.sessoes)
+                    )}
                   </dd>
                 </div>
                 {p.bloqueadaEm && (
                   <div>
-                    <dt>Bloqueada em</dt>
+                    <dt>Bloqueado em</dt>
                     <dd>{dataEHoraEmTexto(p.bloqueadaEm)}</dd>
                   </div>
                 )}
               </dl>
-              {p.demo ? (
-                <p className="small muted">As contas da demo não mudam por aqui.</p>
-              ) : (
-                <div className="row wrapx admin-acoes">
-                  <Button
-                    size="sm"
-                    icon={<Icon name="key" size="sm" />}
-                    disabled={ocupado || !p.email}
-                    title={
-                      !p.email ? 'Só entra pelo Discord: não há senha para trocar.' : undefined
-                    }
-                    aria-label={`Redefinir a senha de ${p.nome}`}
-                    onClick={() => {
-                      redefinirSenha(p);
-                    }}
-                  >
-                    Redefinir senha
-                  </Button>
-                  {!eu && (
-                    <Button
-                      size="sm"
-                      icon={<Icon name="logout" size="sm" />}
-                      disabled={ocupado || p.sessoes === 0}
-                      aria-label={`Encerrar as sessões de ${p.nome}`}
-                      onClick={() => {
-                        encerrarSessoes(p);
-                      }}
-                    >
-                      Encerrar sessões
-                    </Button>
-                  )}
-                  {!eu &&
-                    !p.admin &&
-                    (p.bloqueadaEm ? (
+              <div className="admin-rodape">
+                {p.demo ? (
+                  <p className="small muted row admin-aviso">
+                    <Icon name="lock" size="sm" />
+                    As contas da demo não mudam por aqui.
+                  </p>
+                ) : !algumaAcao ? (
+                  <p className="small muted">Nenhuma ação vale para esta conta.</p>
+                ) : (
+                  <div className="admin-acoes">
+                    {podeSenha && (
                       <Button
                         size="sm"
-                        icon={<Icon name="lock" size="sm" />}
+                        className="admin-acao"
+                        icon={<Icon name="key" size="sm" />}
+                        loading={girando('senha')}
                         disabled={ocupado}
-                        aria-label={`Desbloquear ${p.nome}`}
+                        aria-label={`Redefinir a senha de ${p.nome}`}
                         onClick={() => {
-                          desbloquear(p);
+                          redefinirSenha(p);
                         }}
                       >
-                        Desbloquear
+                        <Rotulo longo="Redefinir senha" curto="Nova senha" />
                       </Button>
-                    ) : (
+                    )}
+                    {podeEncerrar && (
                       <Button
                         size="sm"
-                        variant="ghost"
-                        className="btn-excluir"
-                        icon={<Icon name="lock" size="sm" />}
+                        className="admin-acao"
+                        icon={<Icon name="logout" size="sm" />}
+                        loading={girando('sessoes/encerrar')}
                         disabled={ocupado}
-                        aria-label={`Bloquear ${p.nome}`}
+                        title={aparelhosEmTexto(p.sessoes)}
+                        aria-label={`Desconectar ${p.nome} de todos os aparelhos`}
                         onClick={() => {
-                          bloquear(p);
+                          encerrarSessoes(p);
                         }}
                       >
-                        Bloquear
+                        Desconectar
                       </Button>
-                    ))}
-                </div>
-              )}
+                    )}
+                    {podeBloquear &&
+                      (p.bloqueadaEm ? (
+                        <Button
+                          size="sm"
+                          className="admin-acao"
+                          icon={<Icon name="check" size="sm" />}
+                          loading={girando('desbloquear')}
+                          disabled={ocupado}
+                          aria-label={`Desbloquear ${p.nome}`}
+                          onClick={() => {
+                            desbloquear(p);
+                          }}
+                        >
+                          Desbloquear
+                        </Button>
+                      ) : (
+                        <Button
+                          size="sm"
+                          className="admin-acao admin-acao-perigo"
+                          icon={<Icon name="lock" size="sm" />}
+                          loading={girando('bloquear')}
+                          disabled={ocupado}
+                          aria-label={`Bloquear ${p.nome}`}
+                          onClick={() => {
+                            bloquear(p);
+                          }}
+                        >
+                          Bloquear
+                        </Button>
+                      ))}
+                  </div>
+                )}
+              </div>
             </li>
           );
         })}
@@ -411,7 +523,7 @@ function SenhaGerada({ senha }: { senha: SenhaProvisoriaNoAdmin }) {
   return (
     <div className="col" style={{ gap: 10 }}>
       <p className="small">
-        Mande para {senha.nome} por um canal privado. Ela entra com o e-mail <b>{senha.email}</b> e
+        Mande para {senha.nome} por um canal privado. Ele entra com o e-mail <b>{senha.email}</b> e
         esta senha, e troca no Perfil depois. A senha não aparece de novo.
       </p>
       <div className="row admin-senha">
@@ -440,45 +552,97 @@ function SenhaGerada({ senha }: { senha: SenhaProvisoriaNoAdmin }) {
 /* ---------- Casos ---------- */
 
 function Casos({ lista }: { lista: CasoNoAdmin[] }) {
+  // A hora da carga basta para o resumo e a atividade; a lista recarrega ao agir.
+  const [agora] = useState(() => Date.now());
+  const atividades = new Map(lista.map((c) => [c.id, atividadeDoCaso(c, agora)]));
+  const comEstado = (estado: string) =>
+    lista.filter((c) => atividades.get(c.id)?.estado === estado).length;
   return (
-    <ul className="admin-lista" aria-label="Casos">
-      {lista.map((c) => (
-        <li key={c.id} className="card admin-item">
-          <div className="row wrapx" style={{ gap: 6 }}>
-            {c.numero !== null && <span className="small muted">{numeroDoCaso(c.numero)}</span>}
-            <b>{c.nome}</b>
-            {c.encerradoEm && <Tag>Encerrado</Tag>}
-            {c.demo && <Tag tone="blue">Demo</Tag>}
-          </div>
-          <dl className="admin-dados small">
-            <div>
-              <dt>Mestre</dt>
-              <dd>{c.mestre ?? 'Saiu do caso'}</dd>
-            </div>
-            <div>
-              <dt>Jogadores</dt>
-              <dd>{c.jogadores}</dd>
-            </div>
-            <div>
-              <dt>Conteúdo</dt>
-              <dd>
-                {c.cenas} {c.cenas === 1 ? 'cena' : 'cenas'} · {c.personagens}{' '}
-                {c.personagens === 1 ? 'personagem' : 'personagens'} · {c.pistas}{' '}
-                {c.pistas === 1 ? 'pista' : 'pistas'}
-              </dd>
-            </div>
-            <div>
-              <dt>Última sessão</dt>
-              <dd>{c.ultimaSessaoEm ? dataEmTexto(c.ultimaSessaoEm) : 'Nenhuma ainda'}</dd>
-            </div>
-            <div>
-              <dt>Criado em</dt>
-              <dd>{dataEmTexto(c.criadoEm)}</dd>
-            </div>
-          </dl>
-        </li>
-      ))}
-    </ul>
+    <div className="col admin-secao">
+      <Resumo
+        rotulo="Resumo dos casos"
+        itens={[
+          quantos(lista.length, 'caso', 'casos'),
+          quantos(comEstado('ativo'), 'ativo', 'ativos'),
+          quantos(comEstado('encerrado'), 'encerrado', 'encerrados'),
+        ]}
+      />
+      <ul className="admin-lista" aria-label="Casos">
+        {lista.map((c) => {
+          const atividade = atividades.get(c.id) ?? atividadeDoCaso(c, agora);
+          return (
+            <li key={c.id} className="card admin-item">
+              <div className="row admin-caso-topo">
+                {c.numero !== null && (
+                  <span className="admin-codigo">Nº {numeroDoCaso(c.numero)}</span>
+                )}
+                <b className="grow admin-quebra">{c.nome}</b>
+                <span className="admin-atividade" data-estado={atividade.estado}>
+                  {atividade.rotulo}
+                </span>
+              </div>
+              <dl className="admin-dados small">
+                <div>
+                  <dt>Mestre</dt>
+                  <dd>{c.mestre ?? 'Saiu do caso'}</dd>
+                </div>
+                <div>
+                  <dt>Jogadores</dt>
+                  <dd>{c.jogadores}</dd>
+                </div>
+                <div>
+                  <dt>Conteúdo</dt>
+                  <dd className="admin-contagem">
+                    <span>
+                      {c.cenas} {c.cenas === 1 ? 'cena' : 'cenas'}
+                    </span>{' '}
+                    ·{' '}
+                    <span>
+                      {c.personagens} {c.personagens === 1 ? 'personagem' : 'personagens'}
+                    </span>{' '}
+                    ·{' '}
+                    <span>
+                      {c.pistas} {c.pistas === 1 ? 'pista' : 'pistas'}
+                    </span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Última sessão</dt>
+                  <dd>{c.ultimaSessaoEm ? dataEmTexto(c.ultimaSessaoEm) : 'Nenhuma ainda'}</dd>
+                </div>
+                <div>
+                  <dt>Criado em</dt>
+                  <dd>{dataEmTexto(c.criadoEm)}</dd>
+                </div>
+                {c.encerradoEm && (
+                  <div>
+                    <dt>Encerrado em</dt>
+                    <dd>{dataEmTexto(c.encerradoEm)}</dd>
+                  </div>
+                )}
+              </dl>
+              <div className="row admin-rodape admin-rodape-caso">
+                <code className="small muted admin-id" title="Identificador do caso">
+                  {c.id}
+                </code>
+                {c.meuPapel ? (
+                  <Link
+                    className="btn ghost sm"
+                    to={`/casos/${encodeURIComponent(c.id)}`}
+                    aria-label={`Abrir o dossiê de ${c.nome}`}
+                  >
+                    Abrir dossiê
+                    <Icon name="next" size="sm" />
+                  </Link>
+                ) : (
+                  <span className="small muted">Você não está neste caso</span>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -491,61 +655,81 @@ function Ligado({ ligado }: { ligado: boolean }) {
 function Sistema({ dados }: { dados: SistemaNoAdmin }) {
   const atrasado = backupAtrasado(dados.ultimoBackupEm);
   return (
-    <Card pad className="col">
-      <dl className="admin-dados admin-sistema">
-        <div>
-          <dt>Versão no ar</dt>
-          <dd>
-            <code>{dados.versao}</code>
-          </dd>
-        </div>
-        <div>
-          <dt>Node</dt>
-          <dd>
-            <code>{dados.node}</code>
-          </dd>
-        </div>
-        <div>
-          <dt>Ligado desde</dt>
-          <dd>{dataEHoraEmTexto(dados.ligadoDesde)}</dd>
-        </div>
-        <div>
-          <dt>E-mail (SMTP)</dt>
-          <dd>
-            <Ligado ligado={dados.smtp} />
-          </dd>
-        </div>
-        <div>
-          <dt>Entrar pelo Discord</dt>
-          <dd>
-            <Ligado ligado={dados.discord} />
-          </dd>
-        </div>
-        <div>
-          <dt>Demo (/demo)</dt>
-          <dd>
-            <Ligado ligado={dados.demo} />
-          </dd>
-        </div>
-        <div>
-          <dt>Banco</dt>
-          <dd>{tamanhoEmTexto(dados.bancoBytes)}</dd>
-        </div>
-        <div>
-          <dt>Uploads</dt>
-          <dd>
-            {dados.uploads.arquivos} {dados.uploads.arquivos === 1 ? 'arquivo' : 'arquivos'} ·{' '}
-            {tamanhoEmTexto(dados.uploads.bytes)}
-          </dd>
-        </div>
-        <div>
-          <dt>Último backup</dt>
-          <dd className="row wrapx" style={{ gap: 6 }}>
-            {dados.ultimoBackupEm ? dataEHoraEmTexto(dados.ultimoBackupEm) : 'Sem anotação'}
-            {atrasado && <Tag tone="red">Atrasado: veja os logs do backup</Tag>}
-          </dd>
-        </div>
-      </dl>
-    </Card>
+    <div className="col admin-secao">
+      <Resumo
+        rotulo="Resumo do sistema"
+        itens={[
+          <span
+            key="estado"
+            className="admin-atividade"
+            data-estado={atrasado ? 'alerta' : 'ativo'}
+          >
+            {atrasado ? 'Backup atrasado' : 'Tudo em ordem'}
+          </span>,
+          <>No ar {haQuanto(dados.ligadoDesde)}</>,
+          dados.ultimoBackupEm ? (
+            <>Último backup {haQuanto(dados.ultimoBackupEm)}</>
+          ) : (
+            <>Nenhum backup anotado</>
+          ),
+        ]}
+      />
+      <Card pad className="col">
+        <dl className="admin-dados admin-sistema">
+          <div>
+            <dt>Versão no ar</dt>
+            <dd>
+              <code>{dados.versao}</code>
+            </dd>
+          </div>
+          <div>
+            <dt>Node</dt>
+            <dd>
+              <code>{dados.node}</code>
+            </dd>
+          </div>
+          <div>
+            <dt>Ligado desde</dt>
+            <dd>{dataEHoraEmTexto(dados.ligadoDesde)}</dd>
+          </div>
+          <div>
+            <dt>E-mail (SMTP)</dt>
+            <dd>
+              <Ligado ligado={dados.smtp} />
+            </dd>
+          </div>
+          <div>
+            <dt>Entrar pelo Discord</dt>
+            <dd>
+              <Ligado ligado={dados.discord} />
+            </dd>
+          </div>
+          <div>
+            <dt>Demo (/demo)</dt>
+            <dd>
+              <Ligado ligado={dados.demo} />
+            </dd>
+          </div>
+          <div>
+            <dt>Banco</dt>
+            <dd>{tamanhoEmTexto(dados.bancoBytes)}</dd>
+          </div>
+          <div>
+            <dt>Uploads</dt>
+            <dd>
+              {dados.uploads.arquivos} {dados.uploads.arquivos === 1 ? 'arquivo' : 'arquivos'} ·{' '}
+              {tamanhoEmTexto(dados.uploads.bytes)}
+            </dd>
+          </div>
+          <div>
+            <dt>Último backup</dt>
+            <dd className="row wrapx" style={{ gap: 6 }}>
+              {dados.ultimoBackupEm ? dataEHoraEmTexto(dados.ultimoBackupEm) : 'Sem anotação'}
+              {atrasado && <Tag tone="red">Atrasado: veja os logs do backup</Tag>}
+            </dd>
+          </div>
+        </dl>
+      </Card>
+    </div>
   );
 }

@@ -37,6 +37,8 @@ export interface CasoNoAdmin {
   criadoEm: string;
   encerradoEm: string | null;
   demo: boolean;
+  /** O papel do próprio administrador no caso; nulo se ele não está nele (e não o abre daqui). */
+  meuPapel: 'mestre' | 'jogador' | null;
 }
 
 /** O estado do servidor. */

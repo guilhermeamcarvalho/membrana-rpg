@@ -251,7 +251,7 @@ Com SMTP configurado, o cadastro por e-mail manda um link para confirmar o ender
 
 ## 8. Administrador e página /admin
 
-A página `/admin` mostra as pessoas, os casos e o estado do servidor. Nela, o administrador gera uma senha provisória, desconecta alguém de todos os aparelhos e bloqueia ou desbloqueia uma conta. Apagar contas ou casos continua fora dela.
+A página `/admin` mostra os usuários, os casos e o estado do servidor. Nela, o administrador gera uma senha provisória, desconecta alguém de todos os aparelhos e bloqueia ou desbloqueia uma conta. Apagar contas ou casos continua fora dela.
 
 Ninguém vira administrador pelo app: a conta precisa existir e ser marcada aqui no servidor, uma vez.
 

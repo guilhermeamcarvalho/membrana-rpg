@@ -1,4 +1,4 @@
-// A página de administração (/admin): só quem foi marcado como administrador vê. Ele acha a pessoa,
+// A página de administração (/admin): só quem foi marcado como administrador vê. Ele acha o usuário,
 // gera uma senha provisória, bloqueia a conta (que não entra mais) e desbloqueia.
 import { expect, test } from '@playwright/test';
 import { novoContexto, proximoEmail } from './apoio.ts';
@@ -34,7 +34,7 @@ test('o administrador bloqueia e desbloqueia uma conta, e gera uma senha provis�
     await expect(page.getByRole('heading', { name: 'Administração', level: 1 })).toBeVisible();
 
     // 3. Acha o Rui pela busca e bloqueia.
-    await page.getByRole('searchbox', { name: 'Buscar pessoa por nome ou e-mail' }).fill('rui');
+    await page.getByRole('searchbox', { name: 'Buscar usuário por nome ou e-mail' }).fill('rui');
     await page.getByRole('button', { name: 'Bloquear Rui Batista' }).click();
     await page
       .getByRole('dialog', { name: 'Bloquear Rui Batista?' })

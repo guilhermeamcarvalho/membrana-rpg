@@ -5,7 +5,7 @@
 //   POST /api/admin/pessoas/:id/sessoes/encerrar    desconecta a pessoa de todos os aparelhos
 //   POST /api/admin/pessoas/:id/bloquear            ela não entra mais, e as sessões caem
 //   POST /api/admin/pessoas/:id/desbloquear
-//   GET  /api/admin/casos                           os casos, só para olhar (sem os de treino)
+//   GET  /api/admin/casos                           os casos (sem os de treino) e o seu papel neles
 //   GET  /api/admin/sistema                         versão, e-mail, Discord, banco, uploads, backup
 //
 // Apagar contas ou casos e mexer no que há dentro de um caso continuam fora daqui, de propósito.
@@ -120,7 +120,7 @@ function pessoas(app: FastifyInstance): PessoaNoAdmin[] {
   }));
 }
 
-function casos(app: FastifyInstance): CasoNoAdmin[] {
+function casos(app: FastifyInstance, euId: string): CasoNoAdmin[] {
   const lista = app.db
     .select({
       id: campaigns.id,
@@ -139,7 +139,12 @@ function casos(app: FastifyInstance): CasoNoAdmin[] {
   const ids = lista.map((c) => c.id);
 
   const membros = app.db
-    .select({ campaignId: memberships.campaignId, papel: memberships.papel, nome: users.nome })
+    .select({
+      campaignId: memberships.campaignId,
+      userId: memberships.userId,
+      papel: memberships.papel,
+      nome: users.nome,
+    })
     .from(memberships)
     .innerJoin(users, eq(users.id, memberships.userId))
     .where(inArray(memberships.campaignId, ids))
@@ -198,6 +203,7 @@ function casos(app: FastifyInstance): CasoNoAdmin[] {
       criadoEm: c.criadoEm.toISOString(),
       encerradoEm: iso(c.encerradoEm),
       demo: ehDemo(c.emailDeQuemCriou),
+      meuPapel: doCaso.find((m) => m.userId === euId)?.papel ?? null,
     };
   });
 }
@@ -294,7 +300,7 @@ export const rotasDeAdmin: FastifyPluginAsync<{ versao: string }> = (app, { vers
     return { pessoa: pessoas(app).find((p) => p.id === conta.id) };
   });
 
-  app.get('/admin/casos', admin, () => ({ casos: casos(app) }));
+  app.get('/admin/casos', admin, (request) => ({ casos: casos(app, request.usuario?.id ?? '') }));
 
   app.get('/admin/sistema', admin, async (): Promise<SistemaNoAdmin> => {
     const [banco, wal, arquivos, backup] = await Promise.all([

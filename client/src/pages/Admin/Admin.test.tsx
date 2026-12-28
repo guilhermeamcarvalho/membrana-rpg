@@ -31,11 +31,12 @@ const PESSOAS: PessoaNoAdmin[] = [
     nome: 'Rui Batista',
     email: 'rui@exemplo.com',
     entradas: ['discord', 'email'],
-    sessoes: 2,
+    sessoes: 5,
     casos: { mestre: 1, jogador: 2 },
   }),
   pessoa({ id: 'usr_caio', nome: 'Caio', email: null, entradas: ['discord'] }),
   pessoa({ id: 'usr_demo', nome: 'Mestre da demo', email: 'mestre@demo.membrana.app', demo: true }),
+  pessoa({ id: 'usr_ze', nome: 'Zé Sem Porta', email: null, entradas: [], sessoes: 1 }),
 ];
 
 function montar(rotas: Respostas = {}, caminho = '/admin') {
@@ -51,7 +52,7 @@ function montar(rotas: Respostas = {}, caminho = '/admin') {
 }
 
 const cartao = async (nome: string) => {
-  const lista = await screen.findByRole('list', { name: 'Pessoas' });
+  const lista = await screen.findByRole('list', { name: 'Usuários' });
   const item = within(lista)
     .getAllByRole('listitem')
     .find((li) => within(li).queryByText(nome, { selector: 'b' }));
@@ -88,38 +89,86 @@ describe('Administração', () => {
     );
   });
 
-  it('lista as pessoas com as marcas, a entrada e as ações que valem para cada uma', async () => {
+  it('lista os usuários com as marcas, a entrada e só as ações que valem para cada um', async () => {
     montar();
     const marta = await cartao('Marta');
     expect(within(marta).getByText('Você')).toBeDefined();
     expect(within(marta).getByText('Administrador')).toBeDefined();
     // A própria conta não se desconecta nem se bloqueia.
-    expect(within(marta).queryByRole('button', { name: /Encerrar|Bloquear/ })).toBeNull();
+    expect(within(marta).queryByRole('button', { name: /Desconectar|Bloquear/ })).toBeNull();
 
     const rui = await cartao('Rui Batista');
     expect(rui.textContent).toContain('E-mail e senha · Discord');
     expect(rui.textContent).toContain('Mestra 1 · joga 2');
-    expect(rui.textContent).toContain('Em 2 aparelhos');
-    expect(within(rui).getByRole('button', { name: 'Bloquear Rui Batista' })).toBeDefined();
+    // Muitos aparelhos ganham destaque.
+    expect(within(rui).getByTitle(/Muitos aparelhos/).textContent).toContain('Em 5 aparelhos');
+    // As do dia a dia primeiro; a que tranca a conta por último.
+    expect(
+      within(rui)
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label')),
+    ).toEqual([
+      'Redefinir a senha de Rui Batista',
+      'Desconectar Rui Batista de todos os aparelhos',
+      'Bloquear Rui Batista',
+    ]);
+    expect(within(await cartao('Marta')).queryByTitle(/Muitos aparelhos/)).toBeNull();
 
     const caio = await cartao('Caio');
-    expect(within(caio).getByRole('button', { name: 'Redefinir a senha de Caio' })).toHaveProperty(
-      'disabled',
-      true,
-    );
+    // Só entra pelo Discord e não tem aparelho conectado: nem senha nem sessão para mexer.
+    expect(
+      within(caio)
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Bloquear Caio']);
 
     const demo = await cartao('Mestre da demo');
     expect(demo.textContent).toContain('As contas da demo não mudam por aqui.');
     expect(within(demo).queryByRole('button')).toBeNull();
+
+    // Sem forma de entrar: não há senha para trocar nem sessão para encerrar; bloquear ainda vale.
+    const ze = await cartao('Zé Sem Porta');
+    expect(ze.textContent).toContain('Sem forma de entrar');
+    expect(within(ze).queryByRole('button', { name: /Redefinir|Desconectar/ })).toBeNull();
+    expect(within(ze).getByRole('button', { name: 'Bloquear Zé Sem Porta' })).toBeDefined();
+  });
+
+  it('o resumo e os filtros rápidos, com a conta de cada filtro', async () => {
+    montar();
+    await cartao('Marta');
+    expect(screen.getByLabelText('Resumo dos usuários').textContent).toContain(
+      '4 usuários reais · 3 conectados agora',
+    );
+    const filtros = screen.getByRole('group', { name: 'Filtrar usuários' });
+    const filtro = (nome: string) =>
+      within(filtros).getByRole('button', { name: new RegExp(`^${nome}`) });
+    expect(filtro('Todos').getAttribute('aria-pressed')).toBe('true');
+    expect(filtro('Todos').textContent).toBe('Todos5');
+    expect(filtro('Bloqueados').textContent).toBe('Bloqueados0');
+
+    const nomes = () =>
+      within(screen.getByRole('list', { name: 'Usuários' }))
+        .getAllByRole('listitem')
+        .map((li) => li.querySelector('b')?.textContent);
+    fireEvent.click(filtro('Demo'));
+    expect(filtro('Demo').getAttribute('aria-pressed')).toBe('true');
+    expect(nomes()).toEqual(['Mestre da demo']);
+    fireEvent.click(filtro('Admins'));
+    expect(nomes()).toEqual(['Marta']);
+    fireEvent.click(filtro('Reais'));
+    expect(nomes()).not.toContain('Mestre da demo');
+    expect(nomes()).toHaveLength(4);
+    fireEvent.click(filtro('Bloqueados'));
+    expect(screen.getByText('Nenhum usuário neste filtro.')).toBeDefined();
   });
 
   it('a busca filtra por nome ou e-mail', async () => {
     montar();
     await cartao('Marta');
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar pessoa por nome ou e-mail' }), {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar usuário por nome ou e-mail' }), {
       target: { value: 'rui@' },
     });
-    const lista = screen.getByRole('list', { name: 'Pessoas' });
+    const lista = screen.getByRole('list', { name: 'Usuários' });
     expect(within(lista).getAllByRole('listitem')).toHaveLength(1);
   });
 
@@ -168,7 +217,7 @@ describe('Administração', () => {
       }),
     );
     await waitFor(async () => {
-      expect(within(await cartao('Rui Batista')).getByText('Bloqueada')).toBeDefined();
+      expect(within(await cartao('Rui Batista')).getByText('Bloqueado')).toBeDefined();
     });
     expect(
       within(await cartao('Rui Batista')).getByRole('button', { name: 'Desbloquear Rui Batista' }),
@@ -176,7 +225,7 @@ describe('Administração', () => {
     expect(chamadas.filter((c) => c.url === '/api/admin/pessoas')).toHaveLength(2);
   });
 
-  it('a aba Casos mostra o conteúdo e a última sessão de cada caso', async () => {
+  it('a aba Casos mostra o código, a atividade, o conteúdo e abre o dossiê dos casos do administrador', async () => {
     const caso: CasoNoAdmin = {
       id: 'cmp_1',
       numero: 17,
@@ -190,13 +239,37 @@ describe('Administração', () => {
       criadoEm: '2026-11-02T12:00:00Z',
       encerradoEm: null,
       demo: false,
+      meuPapel: 'mestre',
     };
-    montar({ 'GET /api/admin/casos': json(200, { casos: [caso] }) }, '/admin?aba=casos');
+    const alheio: CasoNoAdmin = {
+      ...caso,
+      id: 'cmp_2',
+      numero: 2,
+      nome: 'A Casa da Rua Doze',
+      mestre: 'Rui Batista',
+      ultimaSessaoEm: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+      meuPapel: null,
+    };
+    montar({ 'GET /api/admin/casos': json(200, { casos: [caso, alheio] }) }, '/admin?aba=casos');
     const lista = await screen.findByRole('list', { name: 'Casos' });
-    const item = within(lista).getByRole('listitem');
-    expect(item.textContent).toContain('O Sinal de Santa Ermida');
-    expect(item.textContent).toContain('4 cenas · 3 personagens · 1 pista');
-    expect(item.textContent).toContain('Nenhuma ainda');
+    const [meu, outro] = within(lista).getAllByRole('listitem') as [HTMLElement, HTMLElement];
+    expect(within(meu).getByText('O Sinal de Santa Ermida', { selector: 'b' })).toBeDefined();
+    expect(within(meu).getByText('Nº 017')).toBeDefined();
+    expect(meu.textContent).toContain('4 cenas · 3 personagens · 1 pista');
+    expect(meu.textContent).toContain('Nenhuma ainda');
+    expect(within(meu).getByText('Sem sessões')).toBeDefined();
+    expect(
+      within(meu)
+        .getByRole('link', { name: 'Abrir o dossiê de O Sinal de Santa Ermida' })
+        .getAttribute('href'),
+    ).toBe('/casos/cmp_1');
+
+    expect(within(outro).getByText('Ativo')).toBeDefined();
+    expect(within(outro).queryByRole('link')).toBeNull();
+    expect(outro.textContent).toContain('Você não está neste caso');
+    expect(screen.getByLabelText('Resumo dos casos').textContent).toContain(
+      '2 casos · 1 ativo · 0 encerrados',
+    );
   });
 
   it('a aba Sistema avisa quando o backup está atrasado', async () => {
@@ -217,5 +290,6 @@ describe('Administração', () => {
     expect(screen.getByText('12 arquivos · 3 MB', { exact: false })).toBeDefined();
     expect(screen.getByText('Sem anotação', { exact: false })).toBeDefined();
     expect(screen.getByText('Atrasado: veja os logs do backup')).toBeDefined();
+    expect(screen.getByLabelText('Resumo do sistema').textContent).toContain('Backup atrasado');
   });
 });

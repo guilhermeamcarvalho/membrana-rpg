@@ -10,7 +10,7 @@ import {
   type PessoaNoAdmin,
   type SistemaNoAdmin,
 } from '@membrana/shared';
-import { campaigns, clues, identities, sessionLog, users } from '../../db/schema.ts';
+import { campaigns, clues, identities, memberships, sessionLog, users } from '../../db/schema.ts';
 import { appDeTeste, casoDeTeste, mapaDeTeste, pessoaLogada } from '../../teste/apoio.ts';
 import { gerarHash } from '../auth/senha.ts';
 import { buscarSessao, criarSessao, INTERVALO_DO_ULTIMO_ACESSO_MS } from '../auth/sessao.ts';
@@ -243,7 +243,19 @@ describe('casos', () => {
       ultimaSessaoEm: em.toISOString(),
       encerradoEm: null,
       demo: false,
+      meuPapel: null,
     });
+  });
+
+  it('diz o papel do administrador nos casos em que ele está, para abrir o dossiê', async () => {
+    const { a, ana, pedir } = await montar();
+    const caso = casoDeTeste(a);
+    a.db
+      .insert(memberships)
+      .values({ campaignId: caso.caso, userId: ana.id, papel: 'jogador' })
+      .run();
+    const { casos } = (await pedir('GET', '/casos')).json<{ casos: CasoNoAdmin[] }>();
+    expect(casos.find((c) => c.id === caso.caso)?.meuPapel).toBe('jogador');
   });
 });
 
