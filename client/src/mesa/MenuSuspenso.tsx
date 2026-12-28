@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { cx, Icon, type NomeDoIcone } from '../ui/index.ts';
+import './menu-suspenso.css';
 
 export type ItemDoMenuSuspenso =
   | {

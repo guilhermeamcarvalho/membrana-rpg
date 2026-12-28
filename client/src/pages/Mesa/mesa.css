@@ -569,14 +569,6 @@
   white-space: nowrap;
 }
 
-.npc-rosto {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  object-fit: cover;
-}
-
 @keyframes npc-entra {
   from {
     opacity: 0;
@@ -597,32 +589,6 @@
   white-space: nowrap;
 }
 
-.prop-pronto {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  align-items: center;
-  padding: 8px 4px;
-  border: 1px solid var(--line-2);
-  background: var(--panel-2);
-  color: var(--text);
-  cursor: pointer;
-}
-
-.prop-pronto:hover {
-  border-color: var(--red);
-}
-
-.prop-pronto:focus-visible {
-  outline: 2px solid var(--focus-ring);
-}
-
-.prop-pronto img {
-  width: 48px;
-  height: 48px;
-  object-fit: contain;
-}
-
 /* Dica flutuante sobre o mapa, abaixo da barra de ferramentas (como escolher um ponto). */
 .mesa-dica {
   position: absolute;
@@ -639,36 +605,6 @@
   background: var(--panel-glass);
   box-shadow: var(--shadow-md);
   white-space: nowrap;
-}
-
-/* Seletor de arte pronta (props e modelos de NPC): categorias e grade com miniaturas. */
-.prontos-categorias {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.prontos-grade {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  max-height: 340px;
-  overflow: auto;
-}
-
-.prop-pronto.on {
-  border-color: var(--red);
-  background: var(--red-a18);
-}
-
-.prop-pronto img.redondo {
-  border-radius: 50%;
-}
-
-.modelo-escolhido {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
 }
 
 /* Desenhando o breu: o cursor vira mira. */
@@ -2687,33 +2623,7 @@
   white-space: nowrap;
 }
 
-.menu-contexto-item {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  min-height: 32px;
-  padding: 4px 8px;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.menu-contexto-item:hover,
-.menu-contexto-item:focus-visible {
-  outline: none;
-  background: var(--white-a06);
-}
-
-@media (pointer: coarse) {
-  .menu-contexto-item {
-    min-height: 44px;
-  }
-}
+/* Os itens do menu de contexto (.menu-contexto-item) ficam em client/src/mesa/menu-suspenso.css. */
 
 /* ---------- Barra agrupada, modo ativo, paleta e atalhos (issue 245) ---------- */
 
@@ -3119,92 +3029,6 @@ button.mesa-combate-pilula:hover {
 
 .mesa-visao .ic {
   opacity: 0.7;
-}
-
-/* O menu que desce de um botão (Visão, sessão, ⋯ do card). */
-.menu-suspenso {
-  position: relative;
-  display: inline-flex;
-}
-
-/* Em posição fixa, fora de tudo (portal): top/bottom e left/right vêm do botão, no componente. */
-.menu-suspenso-lista {
-  position: fixed;
-  z-index: var(--z-res);
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  min-width: 200px;
-  max-width: 280px;
-  padding: 4px;
-  border: 1px solid var(--line-3);
-  border-radius: var(--r);
-  background: var(--panel);
-  box-shadow: var(--shadow-menu);
-  white-space: normal;
-}
-
-.menu-suspenso-lista:focus {
-  outline: none;
-}
-
-.menu-suspenso-titulo {
-  padding: 4px 8px 6px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.menu-suspenso-sep {
-  height: 1px;
-  margin: 4px 0;
-  background: var(--line);
-}
-
-.menu-suspenso-texto {
-  margin: 0;
-  padding: 4px 8px;
-}
-
-.menu-suspenso-online {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
-  padding: 2px 8px 4px;
-  list-style: none;
-}
-
-.menu-suspenso-online li {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.menu-suspenso-marca {
-  display: inline-flex;
-  flex: none;
-  width: 16px;
-}
-
-.menu-suspenso-tecla {
-  padding: 0 5px;
-  border: 1px solid var(--line-2);
-  border-radius: var(--r-sm);
-  color: var(--muted);
-  font: 600 var(--t-2xs) var(--f-ui);
-}
-
-.menu-contexto-item.perigo {
-  color: var(--red-hi);
-}
-
-.menu-contexto-item:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.menu-contexto-item:disabled:hover {
-  background: none;
 }
 
 /* ---------- Aba Ordem: cards arredondados e compactos (refino da issue 246) ---------- */

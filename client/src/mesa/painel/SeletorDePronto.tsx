@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { paraBusca } from '../../casos/formatos.ts';
 import { cx, Input } from '../../ui/index.ts';
 import { urlDaImagem } from '../prontos.ts';
+import './seletor-de-pronto.css';
 
 export interface ItemPronto {
   readonly id: string;

@@ -62,18 +62,102 @@ export interface BlocoDoEscudo {
   investigacao?: InvestigacaoDoNpc | null | undefined;
 }
 
+/**
+ * O que acontece quando um segmento do relógio enche (Cap. 7, "Preparando uma missão": "divida isso em
+ * 3 a 5 passos"). A pista é a que o passo deixa ("o relógio anda: a ameaça faz algo novo, e isso deixa
+ * uma pista nova"); o `rotulo` é o título dela ao ser ligada, para dizer o que era quando ela some.
+ */
+export interface PassoDoRelogio {
+  texto: string;
+  pista?: { pistaId: string; rotulo: string } | undefined;
+}
+
 export interface RelogioDoEscudo {
   id: string;
   titulo: string;
   segmentos: number;
   preenchidos: number;
+  /** Um por segmento, na ordem: `passos[0]` acontece quando o primeiro segmento enche. */
+  passos?: PassoDoRelogio[] | undefined;
 }
+
+/**
+ * A pista de um passo como o servidor a vê agora: achada (alguém está com ela), pendente ou que
+ * sumiu. `mapaId` é a cena onde ela está (nulo: guardada no caso); `aberta` diz se dá para mostrar
+ * ou entregar daqui (a cena está aberta na mesa, ou a pista é do caso).
+ */
+export interface PistaDoPasso {
+  estado: 'achado' | 'pendente' | 'sumiu';
+  /** "Porão · Pista", "Pista do caso"; vazio quando sumiu. */
+  origem: string;
+  /** O título da pista; quando sumiu, o rótulo guardado. */
+  texto: string;
+  mapaId: string | null;
+  /** O nome da cena, para o aviso de cena fechada. */
+  cena?: string | undefined;
+  aberta: boolean;
+}
+
+/** As pistas dos passos dos relógios, pelo id da pista. */
+export type PistasDosPassos = Record<string, PistaDoPasso>;
+
+/** O relógio e o número do passo (1 = o primeiro segmento) que deixa esta pista, se houver. */
+export function passoDaPista(
+  relogios: readonly RelogioDoEscudo[],
+  pistaId: string,
+): { relogio: RelogioDoEscudo; numero: number } | null {
+  for (const relogio of relogios) {
+    const indice = (relogio.passos ?? []).findIndex((p) => p.pista?.pistaId === pistaId);
+    if (indice !== -1) return { relogio, numero: indice + 1 };
+  }
+  return null;
+}
+
+/**
+ * Um caminho até o segredo (Cap. 7, "A regra das três pistas"): a informação exata de um ponto de
+ * interesse ou de um NPC, ou uma pista. Guarda a origem junto do `infoId`, porque os ids das
+ * informações não são únicos no caso (a cópia do NPC e a cena duplicada repetem). O `rotulo` é o que
+ * o caminho mostrava ao ser ligado: diz o que era quando o ponto, o NPC ou a pista some.
+ */
+export type CaminhoDoSegredo =
+  | { tipo: 'poi'; mapaId: string; poiId: string; infoId: string; rotulo: string }
+  | { tipo: 'npc'; npcId: string; infoId: string; rotulo: string }
+  | { tipo: 'pista'; pistaId: string; rotulo: string };
+
+/** Cada conclusão de que a história precisa tem pelo menos três caminhos (Cap. 7). */
+export const CAMINHOS_POR_SEGREDO = 3;
+
+/** Se dois caminhos apontam a mesma coisa (o rótulo e a cena guardada não contam). */
+export function mesmoCaminho(a: CaminhoDoSegredo, b: CaminhoDoSegredo): boolean {
+  if (a.tipo === 'poi') return b.tipo === 'poi' && a.poiId === b.poiId && a.infoId === b.infoId;
+  if (a.tipo === 'npc') return b.tipo === 'npc' && a.npcId === b.npcId && a.infoId === b.infoId;
+  return b.tipo === 'pista' && a.pistaId === b.pistaId;
+}
+
+/**
+ * Um caminho como o servidor o vê agora: achado (a informação foi descoberta, ou alguém tem a
+ * pista), pendente, ou sumiu (o ponto, o NPC, a informação ou a pista não existe mais).
+ */
+export interface CaminhoResolvido {
+  caminho: CaminhoDoSegredo;
+  estado: 'achado' | 'pendente' | 'sumiu';
+  /** De onde vem: "Porão · Rádio", o nome do NPC, "Pista do caso". Vazio quando sumiu. */
+  origem: string;
+  /** O texto da informação ou o título da pista; quando sumiu, o rótulo guardado. */
+  texto: string;
+  periciaId?: string | undefined;
+  nivel?: number | undefined;
+}
+
+/** Os caminhos de cada segredo, pelo id do segredo. */
+export type CaminhosDosSegredos = Record<string, CaminhoResolvido[]>;
 
 export interface SegredoDoEscudo {
   id: string;
   titulo: string;
   texto: string;
   reveladoNaSessao: string | null;
+  caminhos?: CaminhoDoSegredo[] | undefined;
 }
 
 export interface ItemDoRoteiro {
@@ -149,23 +233,58 @@ export const esquemaBlocoDoEscudo = z.object({
   investigacao: esquemaInvestigacaoDoNpc.nullable().optional(),
 });
 
+export const esquemaPassoDoRelogio = z.object({
+  texto: z.string().max(500),
+  pista: z
+    .object({ pistaId: textoId, rotulo: z.string().max(300) })
+    .strict()
+    .optional(),
+});
+
 export const esquemaRelogioDoEscudo = z
   .object({
     id: textoId,
     titulo: tituloCurto,
     segmentos: z.number().int().min(2).max(12),
     preenchidos: z.number().int().min(0).max(12),
+    passos: z.array(esquemaPassoDoRelogio).max(12).optional(),
   })
   .refine((r) => r.preenchidos <= r.segmentos, {
     error: 'Os segmentos preenchidos não podem passar do total.',
     path: ['preenchidos'],
+  })
+  .refine((r) => (r.passos?.length ?? 0) <= r.segmentos, {
+    error: 'O relógio tem um passo por segmento, no máximo.',
+    path: ['passos'],
   });
+
+const rotuloDoCaminho = z.string().max(300);
+
+export const esquemaCaminhoDoSegredo = z.discriminatedUnion('tipo', [
+  z
+    .object({
+      tipo: z.literal('poi'),
+      mapaId: textoId,
+      poiId: textoId,
+      infoId: textoId,
+      rotulo: rotuloDoCaminho,
+    })
+    .strict(),
+  z
+    .object({ tipo: z.literal('npc'), npcId: textoId, infoId: textoId, rotulo: rotuloDoCaminho })
+    .strict(),
+  z.object({ tipo: z.literal('pista'), pistaId: textoId, rotulo: rotuloDoCaminho }).strict(),
+]);
 
 export const esquemaSegredoDoEscudo = z.object({
   id: textoId,
   titulo: tituloCurto,
   texto: textoBloco,
   reveladoNaSessao: z.string().trim().min(1).max(40).nullable(),
+  caminhos: z
+    .array(esquemaCaminhoDoSegredo)
+    .max(12, { error: 'Um segredo tem no máximo 12 caminhos.' })
+    .optional(),
 });
 
 export const esquemaItemDoRoteiro = z.object({

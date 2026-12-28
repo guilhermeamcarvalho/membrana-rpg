@@ -414,7 +414,7 @@ function LinhaDoItem({
   const [entregando, setEntregando] = useState(false);
   const naLista = doMestre(item);
   return (
-    <li className="col escudo-item">
+    <li className="col escudo-item" data-busca={`item:${item.id}`}>
       <div className="row between" style={{ gap: 8, alignItems: 'flex-start' }}>
         <div className="col" style={{ gap: 2, minWidth: 0 }}>
           <b className="small">{item.nome}</b>
@@ -514,7 +514,14 @@ function paginaDoItem(lista: readonly ItemDoMestre[], categoriaAtual: string, it
 
 /* ---------- A seção ---------- */
 
-export function ItensDoEscudo({ personagens }: { personagens: readonly PersonagemNaMesa[] }) {
+export function ItensDoEscudo({
+  personagens,
+  destaque = null,
+}: {
+  personagens: readonly PersonagemNaMesa[];
+  /** O que a busca do Escudo procura agora (`item:<id>`): a lista vai até o item. */
+  destaque?: string | null;
+}) {
   const avisos = useToast();
   const uso = useCarga(URL_DOS_ITENS, (signal) =>
     // Resposta sem a lista (um servidor antigo, sem a rota) vira lista vazia: a página segue.
@@ -529,6 +536,19 @@ export function ItensDoEscudo({ personagens }: { personagens: readonly Personage
 
   const meus = uso.carga.estado === 'pronto' ? uso.carga.dados : [];
   const categorias = [...new Set(meus.map((i) => i.categoria).filter(Boolean))];
+  // A busca do Escudo achou um item: a categoria dele, sem filtro, na página em que ele está.
+  const [destaqueVisto, setDestaqueVisto] = useState<string | null>(null);
+  const buscado = destaque?.startsWith('item:')
+    ? meus.find((i) => `item:${i.id}` === destaque)
+    : undefined;
+  if (buscado && destaque !== destaqueVisto) {
+    setDestaqueVisto(destaque);
+    const grupo =
+      porCategoria(meus).find(([, lista]) => lista.some((i) => i.id === buscado.id))?.[0] ?? TODAS;
+    setEscolhida(grupo);
+    setBusca('');
+    setPaginaPedida(paginaDoItem(meus, grupo, buscado.id));
+  }
 
   async function salvar(dados: Rascunho, id: string | null) {
     const corpo = {

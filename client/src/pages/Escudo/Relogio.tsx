@@ -1,6 +1,12 @@
-// Relógios de segmentos (2 a 12) e lista de segredos do Escudo (#93).
+// Relógios de segmentos (2 a 12), com os passos de cada um, e lista de segredos do Escudo (#93).
 import { useState } from 'react';
-import type { RelogioDoEscudo, SegredoDoEscudo } from '@membrana/shared';
+import type {
+  CaminhosDosSegredos,
+  PassoDoRelogio,
+  PistasDosPassos,
+  RelogioDoEscudo,
+  SegredoDoEscudo,
+} from '@membrana/shared';
 import {
   Button,
   Field,
@@ -12,6 +18,21 @@ import {
   Textarea,
   useConfirmacao,
 } from '../../ui/index.ts';
+import { CaminhosDoSegredo, type OpcoesDeCaminho } from './CaminhosDoSegredo.tsx';
+import {
+  AvisoDoPasso,
+  EditorDosPassos,
+  PassosNoCard,
+  type AtalhosDoPasso,
+} from './PassosDoRelogio.tsx';
+import {
+  chegouNoPasso,
+  gruposDePistas,
+  passosParaGuardar,
+  passosQueSaem,
+  rascunhoDosPassos,
+  type GrupoDePistas,
+} from './passos.ts';
 
 const SEGMENTOS_DISPONIVEIS = [2, 3, 4, 5, 6, 8, 10, 12] as const;
 
@@ -73,11 +94,23 @@ export function PainelRelogiosESegredos({
   segredos,
   aoMudarRelogios,
   aoMudarSegredos,
+  caminhos = {},
+  carregarOpcoesDeCaminho,
+  pistasDosPassos = {},
+  atalhosDoPasso,
 }: {
   relogios: readonly RelogioDoEscudo[];
   segredos: readonly SegredoDoEscudo[];
   aoMudarRelogios: (proximos: RelogioDoEscudo[]) => void;
   aoMudarSegredos: (proximos: SegredoDoEscudo[]) => void;
+  /** Os caminhos de cada segredo, como o servidor os resolveu. */
+  caminhos?: CaminhosDosSegredos;
+  /** As opções da janela "Ligar caminho". Sem ela, os segredos não mostram os caminhos. */
+  carregarOpcoesDeCaminho?: () => Promise<OpcoesDeCaminho>;
+  /** As pistas dos passos, como o servidor as resolveu (onde estão, se alguém já tem). */
+  pistasDosPassos?: PistasDosPassos;
+  /** Os atalhos do aviso do passo. Sem eles, o relógio não avisa ao chegar num passo com pista. */
+  atalhosDoPasso?: AtalhosDoPasso;
 }) {
   const [modalRelogio, setModalRelogio] = useState(false);
   const [tituloRelogio, setTituloRelogio] = useState('');
@@ -87,7 +120,15 @@ export function PainelRelogiosESegredos({
     id: string;
     titulo: string;
     segmentos: string;
+    passos: PassoDoRelogio[];
   } | null>(null);
+  /** As pistas que um passo pode deixar (de todas as cenas e do caso); nulo enquanto lê. */
+  const [pistasParaPassos, setPistasParaPassos] = useState<{
+    grupos: GrupoDePistas[] | null;
+    aviso?: string | undefined;
+  }>({ grupos: null });
+  /** O aviso do passo com pista a que o relógio chegou (ou que o mestre reabriu pela lista). */
+  const [aviso, setAviso] = useState<{ relogioId: string; indice: number } | null>(null);
 
   const [modalSegredo, setModalSegredo] = useState(false);
   const [tituloSegredo, setTituloSegredo] = useState('');
@@ -119,6 +160,12 @@ export function PainelRelogiosESegredos({
   }
 
   function ajustarRelogio(id: string, delta: number) {
+    const rel = relogios.find((r) => r.id === id);
+    if (rel && atalhosDoPasso) {
+      const depois = Math.min(rel.segmentos, Math.max(0, rel.preenchidos + delta));
+      const indice = chegouNoPasso(rel.passos, rel.preenchidos, depois);
+      if (indice !== null) setAviso({ relogioId: id, indice });
+    }
     aoMudarRelogios(
       relogios.map((r) => {
         if (r.id !== id) return r;
@@ -133,14 +180,42 @@ export function PainelRelogiosESegredos({
     const titulo = edicaoRelogio.titulo.trim();
     if (!titulo) return;
     const segmentos = Math.min(12, Math.max(2, Number(edicaoRelogio.segmentos) || 6));
+    const passos = passosParaGuardar(edicaoRelogio.passos, segmentos);
     aoMudarRelogios(
-      relogios.map((r) =>
-        r.id === edicaoRelogio.id
-          ? { ...r, titulo, segmentos, preenchidos: Math.min(r.preenchidos, segmentos) }
-          : r,
-      ),
+      relogios.map((r) => {
+        if (r.id !== edicaoRelogio.id) return r;
+        return {
+          id: r.id,
+          titulo,
+          segmentos,
+          preenchidos: Math.min(r.preenchidos, segmentos),
+          ...(passos && { passos }),
+        };
+      }),
     );
     setEdicaoRelogio(null);
+  }
+
+  function abrirEdicaoDoRelogio(rel: RelogioDoEscudo) {
+    setEdicaoRelogio({
+      id: rel.id,
+      titulo: rel.titulo,
+      segmentos: String(rel.segmentos),
+      passos: rascunhoDosPassos(rel.passos, rel.segmentos),
+    });
+    if (!carregarOpcoesDeCaminho) {
+      setPistasParaPassos({ grupos: [] });
+      return;
+    }
+    setPistasParaPassos({ grupos: null });
+    void carregarOpcoesDeCaminho().then(
+      (opcoes) => {
+        setPistasParaPassos({ grupos: gruposDePistas(opcoes.grupos), aviso: opcoes.aviso });
+      },
+      () => {
+        setPistasParaPassos({ grupos: [], aviso: 'Não deu para ler as pistas do caso.' });
+      },
+    );
   }
 
   function criarSegredo() {
@@ -201,7 +276,12 @@ export function PainelRelogiosESegredos({
         ) : (
           <div className="col" style={{ gap: 8 }}>
             {relogios.map((rel) => (
-              <div key={rel.id} className="mesa-bloco card" style={{ padding: '10px 12px' }}>
+              <div
+                key={rel.id}
+                className="mesa-bloco card"
+                style={{ padding: '10px 12px' }}
+                data-busca={`relogio:${rel.id}`}
+              >
                 <div className="row between" style={{ gap: 10 }}>
                   <div className="row" style={{ gap: 10, minWidth: 0 }}>
                     <MostradorDoRelogio
@@ -245,11 +325,7 @@ export function PainelRelogiosESegredos({
                       aria-label={`Editar ${rel.titulo}`}
                       aria-haspopup="dialog"
                       onClick={() => {
-                        setEdicaoRelogio({
-                          id: rel.id,
-                          titulo: rel.titulo,
-                          segmentos: String(rel.segmentos),
-                        });
+                        abrirEdicaoDoRelogio(rel);
                       }}
                     >
                       Editar
@@ -273,6 +349,28 @@ export function PainelRelogiosESegredos({
                     />
                   </div>
                 </div>
+                <PassosNoCard
+                  relogio={rel}
+                  pistas={pistasDosPassos}
+                  aoEntregarDepois={
+                    atalhosDoPasso
+                      ? (indice) => {
+                          setAviso({ relogioId: rel.id, indice });
+                        }
+                      : undefined
+                  }
+                />
+                {atalhosDoPasso && aviso?.relogioId === rel.id && (
+                  <AvisoDoPasso
+                    relogio={rel}
+                    indice={aviso.indice}
+                    pista={pistasDosPassos[rel.passos?.[aviso.indice]?.pista?.pistaId ?? '']}
+                    atalhos={atalhosDoPasso}
+                    aoFechar={() => {
+                      setAviso(null);
+                    }}
+                  />
+                )}
               </div>
             ))}
           </div>
@@ -300,7 +398,12 @@ export function PainelRelogiosESegredos({
           <div className="col" style={{ gap: 8 }}>
             {segredos.map((seg) => {
               return (
-                <div key={seg.id} className="mesa-bloco card" style={{ padding: '10px 12px' }}>
+                <div
+                  key={seg.id}
+                  className="mesa-bloco card"
+                  style={{ padding: '10px 12px' }}
+                  data-busca={`segredo:${seg.id}`}
+                >
                   <div className="row between" style={{ gap: 8 }}>
                     <div className="row wrapx" style={{ gap: 6, minWidth: 0 }}>
                       <b className="small">{seg.titulo}</b>
@@ -347,6 +450,19 @@ export function PainelRelogiosESegredos({
                     <p className="small muted" style={{ marginTop: 4 }}>
                       {seg.texto}
                     </p>
+                  )}
+                  {carregarOpcoesDeCaminho && (
+                    <CaminhosDoSegredo
+                      segredo={seg}
+                      relogios={relogios}
+                      resolvidos={caminhos[seg.id]}
+                      carregarOpcoes={carregarOpcoesDeCaminho}
+                      aoMudar={(proximos) => {
+                        aoMudarSegredos(
+                          segredos.map((s) => (s.id === seg.id ? { ...s, caminhos: proximos } : s)),
+                        );
+                      }}
+                    />
                   )}
                 </div>
               );
@@ -403,7 +519,12 @@ export function PainelRelogiosESegredos({
               <Select
                 value={edicaoRelogio.segmentos}
                 onChange={(e) => {
-                  setEdicaoRelogio({ ...edicaoRelogio, segmentos: e.target.value });
+                  const segmentos = e.target.value;
+                  setEdicaoRelogio({
+                    ...edicaoRelogio,
+                    segmentos,
+                    passos: rascunhoDosPassos(edicaoRelogio.passos, Number(segmentos)),
+                  });
                 }}
               >
                 {opcoesDeSegmentos(relogioEmEdicao?.segmentos).map((n) => (
@@ -419,6 +540,26 @@ export function PainelRelogiosESegredos({
                 {edicaoRelogio.segmentos}.
               </p>
             )}
+            {(() => {
+              const saem = passosQueSaem(edicaoRelogio.passos, Number(edicaoRelogio.segmentos));
+              if (saem.length === 0) return null;
+              return (
+                <p className="small" role="alert">
+                  {saem.length === 1
+                    ? `O passo ${String(saem[0])} sai do relógio.`
+                    : `Os passos ${saem.slice(0, -1).join(', ')} e ${String(saem.at(-1))} saem do relógio.`}
+                </p>
+              );
+            })()}
+            <EditorDosPassos
+              rascunho={edicaoRelogio.passos}
+              segmentos={Number(edicaoRelogio.segmentos)}
+              grupos={pistasParaPassos.grupos}
+              aviso={pistasParaPassos.aviso}
+              aoMudar={(passos) => {
+                setEdicaoRelogio({ ...edicaoRelogio, passos });
+              }}
+            />
           </form>
         )}
       </Modal>

@@ -3,12 +3,21 @@
 // (o mestre costuma editar o Escudo em outra aba). Todas vão para a aba lateral do mestre; só as
 // que têm ficha (atributos, perícias, PV) entram no combate e na rolagem.
 import { useCallback, useEffect, useState } from 'react';
-import type { BlocoDoEscudo, FichaDeAmeaca, NotasDoEscudo } from '@membrana/shared';
+import type { BlocoDoEscudo, FichaDeAmeaca, NotasDoEscudo, TokenNaMesa } from '@membrana/shared';
 import { ErroDaApi, pedir } from '../auth/api.ts';
 
 export type AmeacaComFicha = BlocoDoEscudo & { ficha: FichaDeAmeaca };
 
 export const temFicha = (a: BlocoDoEscudo): a is AmeacaComFicha => a.ficha != null;
+
+/** Quantos tokens deste NPC estão no mapa: os sem personagem com o mesmo nome (como o combate). */
+export function quantosNoMapa(
+  npc: Pick<BlocoDoEscudo, 'titulo'>,
+  tokens: readonly Pick<TokenNaMesa, 'nome' | 'personagemId'>[],
+): number {
+  const nome = npc.titulo.trim().toLowerCase();
+  return tokens.filter((t) => !t.personagemId && t.nome.trim().toLowerCase() === nome).length;
+}
 
 /**
  * As ameaças do Escudo deste caso, para o mestre; vazio para quem não é (nem pede ao servidor).

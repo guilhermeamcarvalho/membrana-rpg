@@ -3,6 +3,7 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { Icon } from '../ui/index.ts';
 import type { AcaoDoMenu, ItemDoMenu } from './menuDoPalco.ts';
+import './menu-suspenso.css';
 
 export function MenuDeContexto({
   titulo,

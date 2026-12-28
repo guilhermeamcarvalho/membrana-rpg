@@ -4,15 +4,19 @@
 import { periciasDoPoi, type InvestigacaoDoNpc } from '@membrana/shared';
 import { Checkbox, Field, Textarea } from '../ui/index.ts';
 import { QuadroDePericias } from './QuadroDePericias.tsx';
+import type { OrigemDaInformacao } from './segredosDaInformacao.ts';
 
 const VAZIA: InvestigacaoDoNpc = { descricao: '', pericias: [], informacoes: [] };
 
 export function CamposDeInvestigacao({
   investigacao,
+  origem,
   aoMudar,
 }: {
   /** Nulo: o NPC não é investigável. */
   investigacao: InvestigacaoDoNpc | null;
+  /** O NPC já salvo: no Escudo, a informação ligada a um segredo mostra o segredo. */
+  origem?: OrigemDaInformacao | undefined;
   aoMudar: (investigacao: InvestigacaoDoNpc | null) => void;
 }) {
   return (
@@ -45,6 +49,7 @@ export function CamposDeInvestigacao({
           <QuadroDePericias
             pericias={investigacao.pericias}
             informacoes={investigacao.informacoes}
+            origem={origem}
             aoMudar={({ pericias, informacoes }) => {
               const infos = informacoes ?? investigacao.informacoes;
               // Toda perícia de informação entra na lista, como no ponto da mesa (issue 193).
