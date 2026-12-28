@@ -79,6 +79,15 @@ export const users = sqliteTable('users', {
     .$type<Partial<Preferencias>>()
     .notNull()
     .default(sql`'{}'`),
+  /**
+   * Administra o servidor inteiro (página /admin). Só o script `tornar-admin`, rodado no servidor,
+   * liga ou desliga: nada no app dá esse poder.
+   */
+  admin: integer('admin', { mode: 'boolean' }).notNull().default(false),
+  /** Quando um administrador bloqueou a conta: ela não entra, e as sessões dela não valem. */
+  bloqueadoEm: integer('bloqueado_em', { mode: 'timestamp_ms' }),
+  /** A última vez que a pessoa usou o app (atualizada no máximo uma vez por hora). */
+  ultimoAcessoEm: integer('ultimo_acesso_em', { mode: 'timestamp_ms' }),
   criadoEm: criadoEm(),
 });
 

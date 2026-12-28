@@ -8,6 +8,7 @@
 #   uploads/atual/                       espelho de data/uploads
 #   uploads/anteriores/AAAA-MM-DD/       o que foi apagado ou trocado naquele dia (14 dias)
 # Assim, qualquer um dos últimos 14 dias pode ser restaurado (deploy/restaurar.sh).
+# No fim, grava a data em ultimo-backup, ao lado do banco: a página /admin mostra.
 set -Eeuo pipefail
 
 AMBIENTE=${MEMBRANA_AMBIENTE:-/etc/membrana.env}
@@ -82,6 +83,9 @@ for antiga in $(head -n -"$MANTER" <<< "$pastas"); do
   rclone purge "$REMOTO/uploads/anteriores/${antiga%/}"
   echo "  apagado uploads/anteriores/$antiga"
 done
+
+# A página /admin lê daqui quando foi o último backup que deu certo (o app não enxerga o remoto).
+date -u +%Y-%m-%dT%H:%M:%SZ > "$(dirname "$BANCO")/ultimo-backup"
 
 avisar ok
 echo "Backup de $DIA concluído."

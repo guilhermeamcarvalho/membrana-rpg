@@ -21,6 +21,7 @@ import { rotas as rotasDePersonagens } from './http/personagens/index.ts';
 import { rotas as rotasDeUploads } from './http/uploads/index.ts';
 import { rotasDoPerfil } from './http/perfil.ts';
 import { rotas as rotasDoTreino } from './http/treino/index.ts';
+import { rotasDeAdmin } from './http/admin/index.ts';
 import { ligarMestreDoTreino } from './http/treino/mestre-automatico.ts';
 import { criarAvisosDaMesa, type AvisosDaMesa } from './mesa/index.ts';
 import { Mesas } from './mesa/mesas.ts';
@@ -170,6 +171,7 @@ export async function criarApp({
   await app.register(rotasDeUploads, { prefix: '/api' });
   await app.register(rotasDoPerfil, { prefix: '/api' });
   await app.register(rotasDoTreino, { prefix: '/api' });
+  await app.register(rotasDeAdmin, { prefix: '/api', versao: versaoDoApp(config) });
 
   // Mesa ao vivo: carrega o último estado de cada caso em curso e abre o Socket.IO. Ao fechar
   // (SIGTERM do systemd), as conexões caem antes e o que estiver pendente é salvo depois.

@@ -12,7 +12,13 @@ import type { Banco } from '../../db/index.ts';
 import { identities, passwordResets, sessions, users } from '../../db/schema.ts';
 import { ErroDaApi, validar } from '../erros.ts';
 import { gerarHash } from './senha.ts';
-import { buscarUsuario, criarSessao, gravarCookie } from './sessao.ts';
+import {
+  buscarUsuario,
+  CONTA_BLOQUEADA,
+  contaBloqueada,
+  criarSessao,
+  gravarCookie,
+} from './sessao.ts';
 
 /** O link vale 30 minutos. */
 export const VALIDADE_DA_REDEFINICAO_MS = 30 * 60 * 1000;
@@ -153,6 +159,10 @@ export function rotasDeRecuperacao(app: FastifyInstance) {
         .get();
       const email = login?.idExterno ?? conta?.email;
       if (!email) throw LINK_INVALIDO;
+      // Bloqueada: o link não troca a senha nem abre sessão.
+      if (contaBloqueada(app.db, pedido.userId)) {
+        throw new ErroDaApi(403, 'CONTA_BLOQUEADA', CONTA_BLOQUEADA);
+      }
 
       app.db.transaction((tx) => {
         // Marca o uso antes de tudo: dois cliques no mesmo link não trocam a senha duas vezes.

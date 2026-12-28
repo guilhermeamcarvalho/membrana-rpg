@@ -20,6 +20,8 @@ export interface Usuario {
   emailConfirmado?: boolean;
   /** Preferências do Perfil (4.18). Servidor antigo ou teste sem elas: valem os padrões. */
   preferencias?: Preferencias;
+  /** Administra o servidor (página /admin). Marcado só pelo script `tornar-admin`, no servidor. */
+  admin?: boolean;
 }
 
 export type EstadoDaSessao =

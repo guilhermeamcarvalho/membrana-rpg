@@ -43,6 +43,7 @@ const ERROS_DO_DISCORD: Record<string, string> = {
   'discord-indisponivel': 'O login com Discord não está configurado neste servidor.',
   'discord-email-com-senha':
     'Já existe uma conta com o e-mail do seu Discord. Entre com o e-mail e a senha; depois, ligue o Discord no seu perfil.',
+  'conta-bloqueada': 'Esta conta está bloqueada. Fale com quem cuida do servidor.',
 };
 
 /**

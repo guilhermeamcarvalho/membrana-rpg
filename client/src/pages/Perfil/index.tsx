@@ -2,7 +2,7 @@
 // cada preferência salva sozinha na conta e vale em todo o app. Em Privacidade, baixar os dados e
 // excluir a conta (4.19).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import {
   confirmaExclusaoDaConta,
   FUSOS_COMUNS,
@@ -760,6 +760,12 @@ export function Perfil() {
           <h1 className="h1">{usuario.nome}</h1>
           {usuario.email && <span className="muted">{usuario.email}</span>}
         </div>
+        {usuario.admin && (
+          <Link className="btn" to="/admin">
+            <Icon name="shield" size="sm" />
+            Administração
+          </Link>
+        )}
         <Button
           variant="ghost"
           icon={<Icon name="logout" size="sm" />}

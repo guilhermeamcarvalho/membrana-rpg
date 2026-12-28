@@ -1,0 +1,337 @@
+/* Administração do servidor (/admin): pessoas, casos e sistema. */
+.admin {
+  padding-top: var(--s6);
+  padding-bottom: var(--s8);
+  gap: var(--s5);
+}
+
+/* A contagem na aba Pessoas, com os outros números da página. */
+.admin .cnt {
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-cabeca {
+  gap: 6px;
+}
+
+.admin-aba {
+  gap: var(--s4);
+}
+
+/* Cada aba: o resumo, as ferramentas (busca e filtros) e a lista. */
+.admin-secao {
+  gap: var(--s3);
+}
+
+/* O resumo compacto do topo: números alinhados, em destaque leve sobre o texto apagado. */
+.admin-resumo {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-resumo b {
+  color: var(--text-forte);
+  font-weight: 600;
+}
+
+.admin-ferramentas {
+  gap: var(--s3);
+  align-items: center;
+}
+
+.admin-busca {
+  width: 320px;
+  max-width: 100%;
+}
+
+.admin-filtros {
+  gap: 6px;
+}
+
+.admin-filtro-conta {
+  min-width: 1ch;
+  color: var(--muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Os cartões de uma linha da grade têm a mesma altura; o rodapé desce para o pé de cada um. */
+.admin-item {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: var(--s4);
+}
+
+.admin-rodape {
+  display: flex;
+  align-items: center;
+  min-height: calc(36px + var(--s3));
+  margin-top: auto;
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+}
+
+.admin-rodape > p {
+  margin: 0;
+}
+
+.admin-rodape-caso {
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.admin-aviso {
+  gap: 6px;
+  align-items: center;
+}
+
+/* O identificador do caso, para quem precisa procurá-lo nos logs ou no banco. */
+.admin-id {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* O número do caso fica antes do nome, menor e apagado, separado por um fio. */
+.admin-caso-topo {
+  gap: var(--s2);
+  align-items: baseline;
+}
+
+.admin-codigo {
+  flex: none;
+  padding-right: var(--s2);
+  border-right: 1px solid var(--line-2);
+  color: var(--muted);
+  font: 600 var(--t-2xs) / 1.2 var(--f-ui);
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A atividade: um ponto de cor e a palavra, sem o peso de uma etiqueta. */
+.admin-atividade {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  color: var(--muted);
+  font: 600 var(--t-2xs) / 1.2 var(--f-ui);
+  white-space: nowrap;
+}
+
+.admin-atividade::before {
+  width: 7px;
+  height: 7px;
+  border: 1px solid currentcolor;
+  border-radius: 50%;
+  content: '';
+}
+
+.admin-atividade[data-estado='ativo']::before {
+  border-color: var(--green-hi);
+  background: var(--green-hi);
+}
+
+.admin-atividade[data-estado='demo']::before {
+  border-color: var(--blue-hi);
+  background: var(--blue-hi);
+}
+
+.admin-atividade[data-estado='parado']::before {
+  background: var(--muted);
+}
+
+.admin-atividade[data-estado='encerrado']::before {
+  border-color: var(--line-3);
+  background: var(--line-3);
+}
+
+.admin-atividade[data-estado='alerta'] {
+  color: var(--red-soft);
+}
+
+.admin-atividade[data-estado='alerta']::before {
+  background: currentcolor;
+}
+
+/* No resumo, a atividade segue o tamanho da linha. */
+.admin-resumo .admin-atividade {
+  font: inherit;
+  vertical-align: baseline;
+}
+
+/* Muitos aparelhos conectados: o número chama a atenção. */
+.admin-alerta {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--red-soft);
+  font-weight: 600;
+}
+
+.admin-item-topo {
+  gap: var(--s3);
+  align-items: center;
+}
+
+.admin-quebra {
+  overflow-wrap: anywhere;
+}
+
+/* Rótulo à esquerda, valor à direita; no celular, um embaixo do outro. */
+.admin-dados {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.admin-dados > div {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: var(--s2);
+  align-items: baseline;
+}
+
+.admin-dados dt {
+  color: var(--muted);
+}
+
+.admin-dados dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* "3 cenas · 2 personagens · 1 pista": cada parte inteira, a linha só quebra nos pontos. */
+.admin-contagem > span {
+  white-space: nowrap;
+}
+
+.admin-sistema > div {
+  grid-template-columns: 180px minmax(0, 1fr);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-sistema > div:last-child {
+  border-bottom: 0;
+}
+
+/* Os botões do cartão de usuário: uma fileira só, mesma altura e mesmo espaço entre eles. Discretos
+   (borda fina, fundo sutil, ícone e texto no mesmo peso); o Bloquear, contido, só puxa para o
+   vermelho na borda e no texto. Cantos pequenos e pouco recheio, para caber no cartão. */
+.admin-acoes {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--s2);
+  align-items: stretch;
+  min-width: 0;
+}
+
+.admin-acoes .admin-acao {
+  flex: none;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--panel-2);
+  color: var(--text);
+  font: 600 var(--t-sm) / 1 var(--f-ui);
+}
+
+.admin-acoes .admin-acao:hover:not(:disabled):not([aria-disabled='true']) {
+  border-color: var(--line-3);
+  background: var(--panel-3);
+  color: var(--text-forte);
+}
+
+.admin-acoes .admin-acao-perigo {
+  border-color: var(--red-a35);
+  background: transparent;
+  color: var(--red-soft);
+}
+
+.admin-acoes .admin-acao-perigo:hover:not(:disabled):not([aria-disabled='true']) {
+  border-color: var(--red-hi-a60);
+  background: var(--red-a08);
+  color: var(--red-soft);
+}
+
+/* O rótulo curto só entra quando o cartão estreita a ponto de a fileira não caber. */
+.admin-acao-curto {
+  display: none;
+}
+
+.admin-senha {
+  gap: var(--s3);
+  align-items: center;
+}
+
+.admin-senha code {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  font: 600 var(--t-lg) / 1.4 var(--f-doc);
+  letter-spacing: 0.04em;
+  user-select: all;
+}
+
+@media (max-width: 560px) {
+  .admin {
+    padding-top: var(--s4);
+  }
+
+  .admin-dados > div,
+  .admin-sistema > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+/* Cartão estreito: "Redefinir senha" vira "Nova senha", e a letra e o recheio diminuem um pouco. A
+   fileira inteira pede uns 370 px; a folga cobre fontes um pouco mais largas. */
+@container (max-width: 390px) {
+  .admin-acao-longo {
+    display: none;
+  }
+
+  .admin-acao-curto {
+    display: inline;
+  }
+
+  .admin-acoes {
+    gap: 6px;
+  }
+
+  .admin-acoes .admin-acao {
+    padding: 0 8px;
+    font-size: var(--t-xs);
+  }
+}
+
+/* Celular pequeno (360 px): os ícones saem e fica só o texto, que é o que diz a ação. */
+@container (max-width: 315px) {
+  .admin-acoes .admin-acao > .ic {
+    display: none;
+  }
+}
+
+/* No celular, nenhum alvo de toque abaixo de 44 px (#56), como os outros botões pequenos. */
+@media (max-width: 720px) {
+  .admin-acoes .admin-acao {
+    min-height: 44px;
+  }
+}
