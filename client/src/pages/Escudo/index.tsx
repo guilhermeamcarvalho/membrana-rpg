@@ -19,6 +19,7 @@ import {
   modeloPadraoDoEscudo,
   tituloDaPagina,
   type CaminhosDosSegredos,
+  type PistasDosPassos,
   type ComandoDaMesa,
   type EventosDoCliente,
   type EventosDoServidor,
@@ -70,6 +71,7 @@ import { BlocosEditaveis } from './BlocosEditaveis.tsx';
 import { GrupoDoEscudo } from './GrupoDoEscudo.tsx';
 import { ItensDoEscudo } from './Itens.tsx';
 import { PainelRelogiosESegredos } from './Relogio.tsx';
+import type { AtalhosDoPasso } from './PassosDoRelogio.tsx';
 import { FaixaDaCenaFechada, SeletorDeCena, type CenaDoCaso } from './SeletorDeCena.tsx';
 import { NpcsDoEscudo } from './NpcsDoEscudo.tsx';
 import type { OpcoesDeCaminho } from './CaminhosDoSegredo.tsx';
@@ -95,6 +97,8 @@ interface DadosDoEscudo {
   mapas?: CenaDoCaso[];
   /** A cena que está na mesa agora. */
   cenaDaMesa?: string | null;
+  /** O tamanho dela: o passo do relógio põe a pista do caso no centro. */
+  tamanhoDaMesa?: { largura: number; altura: number } | null;
   salas: SalaNaMesa[];
   pois: PoiNaMesa[];
   pistas?: PistaNaMesa[];
@@ -111,6 +115,14 @@ interface DadosDoEscudo {
   tokens?: TokenNaMesa[];
   /** Os caminhos até cada segredo, resolvidos pelo servidor (achado, pendente, sumiu). */
   caminhos?: CaminhosDosSegredos;
+  /** As pistas dos passos dos relógios: onde estão, se a cena está aberta, se alguém já tem. */
+  pistasDosPassos?: PistasDosPassos;
+}
+
+/** O que o servidor manda das ligações: os caminhos dos segredos e as pistas dos passos. */
+interface Ligacoes {
+  caminhos?: CaminhosDosSegredos;
+  pistasDosPassos?: PistasDosPassos;
 }
 
 /** Os eventos da mesa que podem mudar um caminho: informação descoberta, pista entregue ou mexida. */
@@ -922,8 +934,10 @@ export function Escudo() {
   useEffect(() => {
     cargaRef.current = uso.carga;
   }, [uso.carga]);
-  // Sem caminho ligado, os eventos da mesa nem pedem os caminhos ao servidor.
-  const temCaminhos = (dados?.notas?.segredos ?? []).some((s) => (s.caminhos?.length ?? 0) > 0);
+  // Sem caminho ligado nem passo com pista, os eventos da mesa nem pedem as ligações ao servidor.
+  const temCaminhos =
+    (dados?.notas?.segredos ?? []).some((s) => (s.caminhos?.length ?? 0) > 0) ||
+    (dados?.notas?.relogios ?? []).some((r) => (r.passos ?? []).some((p) => p.pista));
   const temCaminhosRef = useRef(temCaminhos);
   useEffect(() => {
     temCaminhosRef.current = temCaminhos;
@@ -1075,14 +1089,14 @@ export function Escudo() {
     function relerCaminhos() {
       window.clearTimeout(releitura);
       releitura = window.setTimeout(() => {
-        void pedir<{ caminhos: CaminhosDosSegredos }>(
+        void pedir<Required<Ligacoes>>(
           `/api/campanhas/${encodeURIComponent(id)}/escudo/caminhos`,
         ).then(
-          ({ caminhos }) => {
+          ({ caminhos, pistasDosPassos }) => {
             if (!ativo) return;
             setAtual((prev) => {
               const base = baseDe(prev);
-              return base ? { ...base, caminhos } : null;
+              return base ? { ...base, caminhos, pistasDosPassos } : null;
             });
           },
           () => {
@@ -1100,9 +1114,13 @@ export function Escudo() {
           if (!base) return null;
           const cenaDaMesa = evento.estado.mapa?.id ?? null;
           const olhando = cenaRef.current === null || cenaRef.current === cenaDaMesa;
+          const mapaDaMesa = evento.estado.mapa;
           return {
             ...base,
             cenaDaMesa,
+            tamanhoDaMesa: mapaDaMesa
+              ? { largura: mapaDaMesa.largura, altura: mapaDaMesa.altura }
+              : null,
             ...(olhando && {
               mapa: evento.estado.mapa,
               salas: evento.estado.salas ?? base.salas,
@@ -1276,6 +1294,7 @@ export function Escudo() {
         tokens?: TokenNaMesa[];
         sessao?: SessaoDeJogo | null;
         caminhos?: CaminhosDosSegredos;
+        pistasDosPassos?: PistasDosPassos;
       }>(`/api/campanhas/${encodeURIComponent(id)}/escudo/comandos${daCena}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -1294,6 +1313,46 @@ export function Escudo() {
     }
   }
 
+  /**
+   * Um comando numa cena que pode não ser a mostrada (a do passo do relógio): `null` é a cena da
+   * mesa. Da resposta, só entra o que é do caso inteiro; a cena mostrada fica como está.
+   */
+  async function executarNaCena(
+    comando: ComandoDaMesa,
+    mapaId: string | null,
+  ): Promise<RespostaDoComando> {
+    const mostrada = cena ?? dados?.cenaDaMesa ?? null;
+    if ((mapaId ?? dados?.cenaDaMesa ?? null) === mostrada) return executar(comando);
+    const naCena = mapaId ? `?cena=${encodeURIComponent(mapaId)}` : '';
+    try {
+      const resposta = await pedir<
+        Ligacoes & { pistasDoCaso?: PistaDoCaso[]; inventario?: ItemDoInventario[] }
+      >(`/api/campanhas/${encodeURIComponent(id)}/escudo/comandos${naCena}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(comando),
+      });
+      const { caminhos, pistasDosPassos, pistasDoCaso, inventario } = resposta;
+      setAtual((prev) => {
+        const base = prev ?? (uso.carga.estado === 'pronto' ? uso.carga.dados : null);
+        if (!base) return null;
+        return {
+          ...base,
+          ...(caminhos && { caminhos }),
+          ...(pistasDosPassos && { pistasDosPassos }),
+          ...(pistasDoCaso && { pistasDoCaso }),
+          ...(inventario && { inventario }),
+        };
+      });
+      return { ok: true };
+    } catch (erro) {
+      return {
+        ok: false,
+        motivo: erro instanceof ErroDaApi ? erro.message : 'Não deu para salvar.',
+      };
+    }
+  }
+
   /** Grava as notas do escudo; devolve o motivo quando não deu (e avisa). */
   async function salvarNotas(proximas: NotasDoEscudo): Promise<string | null> {
     setAtual((prev) => {
@@ -1302,7 +1361,7 @@ export function Escudo() {
     });
     setSituacaoNotas('salvando');
     try {
-      const resposta = await pedir<{ notas: NotasDoEscudo; caminhos?: CaminhosDosSegredos }>(
+      const resposta = await pedir<{ notas: NotasDoEscudo } & Ligacoes>(
         `/api/campanhas/${encodeURIComponent(id)}/escudo/notas`,
         {
           method: 'PUT',
@@ -1310,12 +1369,17 @@ export function Escudo() {
           body: JSON.stringify(proximas),
         },
       );
-      // Ligar ou tirar um caminho muda o que o servidor resolve.
-      const { caminhos } = resposta;
-      if (caminhos) {
+      // Ligar ou tirar um caminho, ou a pista de um passo, muda o que o servidor resolve.
+      const { caminhos, pistasDosPassos } = resposta;
+      if (caminhos || pistasDosPassos) {
         setAtual((prev) => {
           const base = prev ?? (uso.carga.estado === 'pronto' ? uso.carga.dados : null);
-          return base ? { ...base, caminhos } : null;
+          if (!base) return null;
+          return {
+            ...base,
+            ...(caminhos && { caminhos }),
+            ...(pistasDosPassos && { pistasDosPassos }),
+          };
         });
       }
       setSituacaoNotas('salvo');
@@ -1326,6 +1390,34 @@ export function Escudo() {
       avisos.show({ type: 'err', title: 'Não deu para salvar as notas do escudo', text: motivo });
       return motivo;
     }
+  }
+
+  /**
+   * Os atalhos do aviso do passo do relógio: a pista do mapa fica visível na cena dela; a do caso
+   * vai para o centro da cena da mesa, já visível. Entregar é o mesmo envio do card de pistas.
+   */
+  function atalhosDoPasso(escudo: DadosDoEscudo): AtalhosDoPasso {
+    const tamanho = escudo.tamanhoDaMesa;
+    return {
+      personagens: escudo.personagens ?? [],
+      comAlguem: escudo.inventario ?? [],
+      temCenaNaMesa: Boolean(escudo.cenaDaMesa && tamanho),
+      mostrar: (pistaId, onde) =>
+        onde.mapaId === null
+          ? executarNaCena(
+              {
+                type: 'clue.update',
+                pistaId,
+                x: (tamanho?.largura ?? 0) / 2,
+                y: (tamanho?.altura ?? 0) / 2,
+                visivel: true,
+              },
+              null,
+            )
+          : executarNaCena({ type: 'clue.update', pistaId, visivel: true }, onde.mapaId),
+      entregar: (pistaId, personagemId, onde) =>
+        executarNaCena({ type: 'clue.send', pistaId, personagemId }, onde.mapaId),
+    };
   }
 
   // No Escudo, a informação ligada a um segredo mostra o segredo nos editores de ponto e de NPC.
@@ -1685,6 +1777,8 @@ export function Escudo() {
                           }}
                           caminhos={escudo.caminhos ?? {}}
                           carregarOpcoesDeCaminho={opcoesDeCaminho}
+                          pistasDosPassos={escudo.pistasDosPassos ?? {}}
+                          atalhosDoPasso={atalhosDoPasso(escudo)}
                         />
                       </SecaoEscudo>
                     );

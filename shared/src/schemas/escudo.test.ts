@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   CAMINHOS_POR_SEGREDO,
+  esquemaRelogioDoEscudo,
   esquemaSegredoDoEscudo,
   mesmoCaminho,
+  passoDaPista,
   type CaminhoDoSegredo,
 } from './escudo.ts';
 
@@ -62,5 +64,56 @@ describe('caminhos do segredo', () => {
 
   it('a regra das três pistas (Cap. 7)', () => {
     expect(CAMINHOS_POR_SEGREDO).toBe(3);
+  });
+});
+
+const relogio = (extra: Record<string, unknown> = {}) => ({
+  id: 'rel_1',
+  titulo: 'A Membrana afina',
+  segmentos: 4,
+  preenchidos: 0,
+  ...extra,
+});
+
+describe('passos do relógio', () => {
+  it('aceita passos com texto e pista, e o relógio sem passos (como os antigos)', () => {
+    expect(esquemaRelogioDoEscudo.safeParse(relogio()).success).toBe(true);
+    const lido = esquemaRelogioDoEscudo.safeParse(
+      relogio({
+        passos: [
+          { texto: 'As luzes piscam' },
+          { texto: '', pista: { pistaId: 'pst_1', rotulo: 'Fita queimada' } },
+        ],
+      }),
+    );
+    expect(lido.success).toBe(true);
+  });
+
+  it('recusa mais passos que segmentos', () => {
+    const passos = Array.from({ length: 5 }, () => ({ texto: 'x' }));
+    const lido = esquemaRelogioDoEscudo.safeParse(relogio({ passos }));
+    expect(lido.success).toBe(false);
+  });
+
+  it('recusa pista sem o id', () => {
+    const lido = esquemaRelogioDoEscudo.safeParse(
+      relogio({ passos: [{ texto: '', pista: { rotulo: 'Fita' } }] }),
+    );
+    expect(lido.success).toBe(false);
+  });
+
+  it('passoDaPista acha o relógio e o número do passo que traz a pista', () => {
+    const relogios = [
+      esquemaRelogioDoEscudo.parse(relogio()),
+      esquemaRelogioDoEscudo.parse(
+        relogio({
+          id: 'rel_2',
+          titulo: 'O ritual',
+          passos: [{ texto: '' }, { texto: '', pista: { pistaId: 'pst_9', rotulo: 'Vela' } }],
+        }),
+      ),
+    ];
+    expect(passoDaPista(relogios, 'pst_9')).toEqual({ relogio: relogios[1], numero: 2 });
+    expect(passoDaPista(relogios, 'pst_1')).toBeNull();
   });
 });

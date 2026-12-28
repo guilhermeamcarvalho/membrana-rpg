@@ -3,8 +3,13 @@
 // informação exata de um ponto ou de um NPC, ou uma pista. Os caminhos ficam no próprio segredo,
 // nas notas do Escudo; se cada um foi achado, quem diz é o servidor.
 import { useId, useState } from 'react';
-import type { CaminhoDoSegredo, CaminhoResolvido, SegredoDoEscudo } from '@membrana/shared';
-import { mesmoCaminho } from '@membrana/shared';
+import type {
+  CaminhoDoSegredo,
+  CaminhoResolvido,
+  RelogioDoEscudo,
+  SegredoDoEscudo,
+} from '@membrana/shared';
+import { mesmoCaminho, passoDaPista } from '@membrana/shared';
 import { Button, Field, Icon, Input, Modal, Tag } from '../../ui/index.ts';
 import {
   caminhosParaMostrar,
@@ -34,8 +39,11 @@ export function CaminhosDoSegredo({
   resolvidos,
   aoMudar,
   carregarOpcoes,
+  relogios = [],
 }: {
   segredo: SegredoDoEscudo;
+  /** Os relógios do Escudo: o caminho de pista que um passo deixa diz de qual passo vem. */
+  relogios?: readonly RelogioDoEscudo[];
   resolvidos?: readonly CaminhoResolvido[] | undefined;
   aoMudar: (caminhos: CaminhoDoSegredo[]) => void;
   carregarOpcoes: () => Promise<OpcoesDeCaminho>;
@@ -92,12 +100,20 @@ export function CaminhosDoSegredo({
                   c.periciaId !== undefined && c.nivel !== undefined
                     ? `${rotuloPericia(c.periciaId)} · DT ${String(c.nivel)}`
                     : '';
+                const doPasso =
+                  c.caminho.tipo === 'pista' ? passoDaPista(relogios, c.caminho.pistaId) : null;
                 const conteudo = (
                   <>
                     {c.origem && <b>{c.origem}</b>}
                     {detalhe && <span className="muted"> · {detalhe}</span>}
                     {(c.origem || detalhe) && ': '}
                     {c.texto}
+                    {doPasso && (
+                      <span className="muted">
+                        {' '}
+                        · vem no passo {doPasso.numero} de {doPasso.relogio.titulo}
+                      </span>
+                    )}
                   </>
                 );
                 return (

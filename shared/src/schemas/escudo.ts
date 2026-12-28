@@ -62,11 +62,55 @@ export interface BlocoDoEscudo {
   investigacao?: InvestigacaoDoNpc | null | undefined;
 }
 
+/**
+ * O que acontece quando um segmento do relógio enche (Cap. 7, "Preparando uma missão": "divida isso em
+ * 3 a 5 passos"). A pista é a que o passo deixa ("o relógio anda: a ameaça faz algo novo, e isso deixa
+ * uma pista nova"); o `rotulo` é o título dela ao ser ligada, para dizer o que era quando ela some.
+ */
+export interface PassoDoRelogio {
+  texto: string;
+  pista?: { pistaId: string; rotulo: string } | undefined;
+}
+
 export interface RelogioDoEscudo {
   id: string;
   titulo: string;
   segmentos: number;
   preenchidos: number;
+  /** Um por segmento, na ordem: `passos[0]` acontece quando o primeiro segmento enche. */
+  passos?: PassoDoRelogio[] | undefined;
+}
+
+/**
+ * A pista de um passo como o servidor a vê agora: achada (alguém está com ela), pendente ou que
+ * sumiu. `mapaId` é a cena onde ela está (nulo: guardada no caso); `aberta` diz se dá para mostrar
+ * ou entregar daqui (a cena está aberta na mesa, ou a pista é do caso).
+ */
+export interface PistaDoPasso {
+  estado: 'achado' | 'pendente' | 'sumiu';
+  /** "Porão · Pista", "Pista do caso"; vazio quando sumiu. */
+  origem: string;
+  /** O título da pista; quando sumiu, o rótulo guardado. */
+  texto: string;
+  mapaId: string | null;
+  /** O nome da cena, para o aviso de cena fechada. */
+  cena?: string | undefined;
+  aberta: boolean;
+}
+
+/** As pistas dos passos dos relógios, pelo id da pista. */
+export type PistasDosPassos = Record<string, PistaDoPasso>;
+
+/** O relógio e o número do passo (1 = o primeiro segmento) que deixa esta pista, se houver. */
+export function passoDaPista(
+  relogios: readonly RelogioDoEscudo[],
+  pistaId: string,
+): { relogio: RelogioDoEscudo; numero: number } | null {
+  for (const relogio of relogios) {
+    const indice = (relogio.passos ?? []).findIndex((p) => p.pista?.pistaId === pistaId);
+    if (indice !== -1) return { relogio, numero: indice + 1 };
+  }
+  return null;
 }
 
 /**
@@ -189,16 +233,29 @@ export const esquemaBlocoDoEscudo = z.object({
   investigacao: esquemaInvestigacaoDoNpc.nullable().optional(),
 });
 
+export const esquemaPassoDoRelogio = z.object({
+  texto: z.string().max(500),
+  pista: z
+    .object({ pistaId: textoId, rotulo: z.string().max(300) })
+    .strict()
+    .optional(),
+});
+
 export const esquemaRelogioDoEscudo = z
   .object({
     id: textoId,
     titulo: tituloCurto,
     segmentos: z.number().int().min(2).max(12),
     preenchidos: z.number().int().min(0).max(12),
+    passos: z.array(esquemaPassoDoRelogio).max(12).optional(),
   })
   .refine((r) => r.preenchidos <= r.segmentos, {
     error: 'Os segmentos preenchidos não podem passar do total.',
     path: ['preenchidos'],
+  })
+  .refine((r) => (r.passos?.length ?? 0) <= r.segmentos, {
+    error: 'O relógio tem um passo por segmento, no máximo.',
+    path: ['passos'],
   });
 
 const rotuloDoCaminho = z.string().max(300);

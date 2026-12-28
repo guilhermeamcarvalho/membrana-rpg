@@ -139,3 +139,33 @@ describe('caminhos do segredo no card', () => {
     expect((ligar as HTMLButtonElement).disabled).toBe(true);
   });
 });
+
+describe('relógio no segredo', () => {
+  it('o caminho de pista que um passo do relógio deixa diz de qual passo vem', () => {
+    render(
+      <CaminhosDoSegredo
+        segredo={segredo([bilhete])}
+        resolvidos={resolvidos}
+        aoMudar={vi.fn()}
+        carregarOpcoes={vi.fn()}
+        relogios={[
+          {
+            id: 'rel_1',
+            titulo: 'A Membrana afina',
+            segmentos: 4,
+            preenchidos: 0,
+            passos: [
+              { texto: '' },
+              { texto: '' },
+              { texto: '', pista: { pistaId: 'pst_1', rotulo: 'Bilhete' } },
+            ],
+          },
+        ]}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /de 3 caminhos/ }));
+    expect(screen.getByRole('listitem').textContent).toContain(
+      'Pista do caso: Bilhete · vem no passo 3 de A Membrana afina',
+    );
+  });
+});

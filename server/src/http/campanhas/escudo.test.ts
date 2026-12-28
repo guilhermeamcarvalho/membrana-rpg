@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import {
   modeloPadraoDoEscudo,
   type CaminhosDosSegredos,
+  type PistasDosPassos,
   type CampanhaDetalhe,
   type MapaNaMesa,
   type PistaDoCaso,
@@ -406,6 +407,64 @@ describe('caminhos do segredo: o que leva a cada segredo, e o que já foi achado
       cookies: bia.cookies,
     });
     expect(resposta.statusCode).toBeGreaterThanOrEqual(403);
+  });
+});
+
+describe('passos do relógio: a pista que cada passo deixa, onde está e se dá para entregar', () => {
+  it('as notas e o GET dos caminhos dizem a cena da pista e se ela está aberta na mesa', async () => {
+    const { a, ana, caso, porao, comando, escudo } = await montar();
+    const pistaDe = async (dados: object, cena?: string) => {
+      const r = (
+        await comando({ type: 'clue.create', texto: '', ...dados }, cena)
+      ).json<CenaNoEscudo>();
+      return (
+        [...r.pistas, ...r.pistasDoCaso].find(
+          (p) => p.titulo === (dados as { titulo: string }).titulo,
+        )?.id ?? ''
+      );
+    };
+    const naMesa = await pistaDe({ titulo: 'Fita', x: 50, y: 50 });
+    const noPorao = await pistaDe({ titulo: 'Vela', x: 50, y: 50 }, porao);
+    const doCaso = await pistaDe({ titulo: 'Bilhete' });
+    const passo = (pistaId: string) => ({ texto: '', pista: { pistaId, rotulo: pistaId } });
+    const notas = {
+      ...modeloPadraoDoEscudo(),
+      relogios: [
+        {
+          id: 'rel_1',
+          titulo: 'A Membrana afina',
+          segmentos: 4,
+          preenchidos: 0,
+          passos: [{ texto: 'As luzes piscam' }, passo(naMesa), passo(noPorao), passo(doCaso)],
+        },
+      ],
+    };
+    const salvo = await a.inject({
+      method: 'PUT',
+      url: `/api/campanhas/${caso}/escudo/notas`,
+      cookies: ana.cookies,
+      payload: notas,
+    });
+    expect(salvo.statusCode).toBe(200);
+    const doPut = salvo.json<{ pistasDosPassos: PistasDosPassos }>().pistasDosPassos;
+    expect(doPut[naMesa]).toMatchObject({ estado: 'pendente', texto: 'Fita', aberta: true });
+    expect(doPut[noPorao]).toMatchObject({ mapaId: porao, cena: 'Porão', aberta: false });
+    expect(doPut[doCaso]).toMatchObject({ mapaId: null, origem: 'Pista do caso', aberta: true });
+    const { tamanhoDaMesa } = (await escudo(porao)) as Escudo & {
+      tamanhoDaMesa: { largura: number; altura: number } | null;
+    };
+    expect(tamanhoDaMesa?.largura).toBeGreaterThan(0);
+
+    expect((await comando({ type: 'map.activate', mapaId: porao })).statusCode).toBe(200);
+    const relido = (
+      await a.inject({
+        method: 'GET',
+        url: `/api/campanhas/${caso}/escudo/caminhos`,
+        cookies: ana.cookies,
+      })
+    ).json<{ pistasDosPassos: PistasDosPassos }>().pistasDosPassos;
+    expect(relido[noPorao]?.aberta).toBe(true);
+    expect(relido[naMesa]?.aberta).toBe(false);
   });
 });
 

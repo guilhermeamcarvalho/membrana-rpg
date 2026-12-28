@@ -6,7 +6,7 @@ import {
   type PistaNaMesa,
   type PoiNaMesa,
 } from '@membrana/shared';
-import { resolverCaminhos, type CenaParaCaminhos } from './caminhos.ts';
+import { resolverCaminhos, resolverPistasDosPassos, type CenaParaCaminhos } from './caminhos.ts';
 
 const poi = (campos: Partial<PoiNaMesa> & Pick<PoiNaMesa, 'id' | 'nome'>): PoiNaMesa => ({
   salaId: null,
@@ -66,6 +66,7 @@ const porao: CenaParaCaminhos = {
   pois: [radio, doZelador],
   pistas: [pista('pst_mapa', 'Foto molhada')],
   tokens: [{ id: 'tok_zel', nome: ' zelador ', personagemId: null }],
+  aberta: true,
 };
 
 function notasCom(caminhos: CaminhoDoSegredo[]): NotasDoEscudo {
@@ -211,5 +212,77 @@ describe('resolverCaminhos', () => {
   it('segredo sem caminhos fica de fora', () => {
     const notas = { ...modeloPadraoDoEscudo() };
     expect(resolverCaminhos(notas, [porao], [], [])).toEqual({});
+  });
+});
+
+describe('resolverPistasDosPassos', () => {
+  const sotao: CenaParaCaminhos = {
+    mapaId: 'map_sotao',
+    nome: 'Sótão',
+    pois: [],
+    pistas: [pista('pst_sotao', 'Vela apagada')],
+    tokens: [],
+    aberta: false,
+  };
+
+  function notasComPassos(pistaIds: string[]): NotasDoEscudo {
+    const modelo = modeloPadraoDoEscudo();
+    return {
+      ...modelo,
+      relogios: [
+        {
+          id: 'rel_1',
+          titulo: 'A Membrana afina',
+          segmentos: 6,
+          preenchidos: 0,
+          passos: [
+            { texto: 'As luzes piscam' },
+            ...pistaIds.map((pistaId) => ({ texto: '', pista: { pistaId, rotulo: 'Guardado' } })),
+          ],
+        },
+      ],
+    };
+  }
+
+  const pistasDoCaso = [{ id: 'pst_caso', titulo: 'Bilhete', texto: '', notaMestre: '' }];
+
+  it('diz onde está cada pista, se a cena está aberta e se alguém já tem', () => {
+    const r = resolverPistasDosPassos(
+      notasComPassos(['pst_mapa', 'pst_sotao', 'pst_caso']),
+      [porao, sotao],
+      pistasDoCaso,
+      [{ pistaId: 'pst_caso' }],
+    );
+    expect(r['pst_mapa']).toEqual({
+      estado: 'pendente',
+      origem: 'Porão · Pista',
+      texto: 'Foto molhada',
+      mapaId: 'map_porao',
+      cena: 'Porão',
+      aberta: true,
+    });
+    expect(r['pst_sotao']).toMatchObject({ mapaId: 'map_sotao', cena: 'Sótão', aberta: false });
+    expect(r['pst_caso']).toEqual({
+      estado: 'achado',
+      origem: 'Pista do caso',
+      texto: 'Bilhete',
+      mapaId: null,
+      aberta: true,
+    });
+  });
+
+  it('pista apagada some com o rótulo guardado; se alguém tem, segue achada', () => {
+    const r = resolverPistasDosPassos(
+      notasComPassos(['pst_x', 'pst_y']),
+      [porao],
+      [],
+      [{ pistaId: 'pst_y' }],
+    );
+    expect(r['pst_x']).toMatchObject({ estado: 'sumiu', texto: 'Guardado', aberta: false });
+    expect(r['pst_y']).toMatchObject({ estado: 'achado', texto: 'Guardado', aberta: false });
+  });
+
+  it('relógio sem pista nos passos fica de fora', () => {
+    expect(resolverPistasDosPassos(modeloPadraoDoEscudo(), [porao], [], [])).toEqual({});
   });
 });

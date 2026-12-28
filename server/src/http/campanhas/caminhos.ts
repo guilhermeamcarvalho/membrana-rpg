@@ -1,6 +1,6 @@
-// Os caminhos até cada segredo do Escudo (Cap. 7, "A regra das três pistas"), como estão agora no
-// caso: achados, pendentes ou que sumiram. Só calcula: quem chama junta as cenas (abertas da mesa,
-// fechadas do banco) e a posse das pistas.
+// Os caminhos até cada segredo do Escudo (Cap. 7, "A regra das três pistas") e as pistas dos passos
+// dos relógios, como estão agora no caso: achados, pendentes ou que sumiram. Só calcula: quem chama
+// junta as cenas (abertas da mesa, fechadas do banco) e a posse das pistas.
 import type {
   CaminhoDoSegredo,
   CaminhoResolvido,
@@ -8,6 +8,8 @@ import type {
   InformacaoDoPoi,
   NotasDoEscudo,
   PistaDoCaso,
+  PistaDoPasso,
+  PistasDosPassos,
   PistaNaMesa,
   PoiNaMesa,
   TokenNaMesa,
@@ -19,6 +21,42 @@ export interface CenaParaCaminhos {
   pois: readonly PoiNaMesa[];
   pistas: readonly PistaNaMesa[];
   tokens: readonly Pick<TokenNaMesa, 'id' | 'nome' | 'personagemId'>[];
+  /** Aberta na mesa (a de cima ou a de um grupo dividido): dá para mostrar e entregar o que há nela. */
+  aberta: boolean;
+}
+
+/**
+ * Onde a pista está agora (numa cena ou guardada no caso) e se alguém já tem. Apagada, mas com
+ * alguém: segue achada, com o rótulo guardado.
+ */
+function resolverPista(
+  pistaId: string,
+  rotulo: string,
+  cenas: readonly CenaParaCaminhos[],
+  pistasDoCaso: readonly PistaDoCaso[],
+  comPosse: ReadonlySet<string>,
+): PistaDoPasso {
+  const estado = comPosse.has(pistaId) ? 'achado' : 'pendente';
+  for (const cena of cenas) {
+    const noMapa = cena.pistas.find((p) => p.id === pistaId);
+    if (noMapa) {
+      return {
+        estado,
+        origem: `${cena.nome} · Pista`,
+        texto: noMapa.titulo,
+        mapaId: cena.mapaId,
+        cena: cena.nome,
+        aberta: cena.aberta,
+      };
+    }
+  }
+  const guardada = pistasDoCaso.find((p) => p.id === pistaId);
+  if (guardada) {
+    return { estado, origem: 'Pista do caso', texto: guardada.titulo, mapaId: null, aberta: true };
+  }
+  return estado === 'achado'
+    ? { estado, origem: 'Pista entregue', texto: rotulo, mapaId: null, aberta: false }
+    : { estado: 'sumiu', origem: '', texto: rotulo, mapaId: null, aberta: false };
 }
 
 /** Como a mesa junta um token ao NPC do Escudo: sem diferença de maiúsculas e espaços. */
@@ -92,37 +130,39 @@ export function resolverCaminhos(
       return daInformacao(caminho, info, npc.titulo, achado);
     }
 
-    const achada = comPosse.has(caminho.pistaId);
-    for (const cena of cenas) {
-      const noMapa = cena.pistas.find((p) => p.id === caminho.pistaId);
-      if (noMapa) {
-        return {
-          caminho,
-          estado: achada ? 'achado' : 'pendente',
-          origem: `${cena.nome} · Pista`,
-          texto: noMapa.titulo,
-        };
-      }
-    }
-    const guardada = pistasDoCaso.find((p) => p.id === caminho.pistaId);
-    if (guardada) {
-      return {
-        caminho,
-        estado: achada ? 'achado' : 'pendente',
-        origem: 'Pista do caso',
-        texto: guardada.titulo,
-      };
-    }
-    // Apagada, mas alguém ficou com ela: o caminho já foi achado.
-    return achada
-      ? { caminho, estado: 'achado', origem: 'Pista entregue', texto: caminho.rotulo }
-      : sumiu(caminho);
+    const { estado, origem, texto } = resolverPista(
+      caminho.pistaId,
+      caminho.rotulo,
+      cenas,
+      pistasDoCaso,
+      comPosse,
+    );
+    return { caminho, estado, origem, texto };
   }
 
   const resultado: CaminhosDosSegredos = {};
   for (const segredo of notas.segredos) {
     if (segredo.caminhos && segredo.caminhos.length > 0) {
       resultado[segredo.id] = segredo.caminhos.map(resolver);
+    }
+  }
+  return resultado;
+}
+
+/** As pistas que os passos dos relógios deixam, pelo id da pista. Sem nenhuma, um objeto vazio. */
+export function resolverPistasDosPassos(
+  notas: NotasDoEscudo,
+  cenas: readonly CenaParaCaminhos[],
+  pistasDoCaso: readonly PistaDoCaso[],
+  comAlguem: readonly { pistaId: string }[],
+): PistasDosPassos {
+  const comPosse = new Set(comAlguem.map((p) => p.pistaId));
+  const resultado: PistasDosPassos = {};
+  for (const relogio of notas.relogios) {
+    for (const passo of relogio.passos ?? []) {
+      if (!passo.pista || passo.pista.pistaId in resultado) continue;
+      const { pistaId, rotulo } = passo.pista;
+      resultado[pistaId] = resolverPista(pistaId, rotulo, cenas, pistasDoCaso, comPosse);
     }
   }
   return resultado;

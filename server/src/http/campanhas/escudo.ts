@@ -14,6 +14,7 @@ import {
   podeEditarCampanha,
   validarComando,
   type CaminhosDosSegredos,
+  type PistasDosPassos,
   type CenaAberta,
   type ComandoDaMesa,
   type EstadoDaMesa,
@@ -33,7 +34,7 @@ import { usuarioLogado } from '../auth/sessao.ts';
 import { ErroDaApi } from '../erros.ts';
 import { registrarErro } from '../../observabilidade.ts';
 import { limparImagensDePistasOrfas } from '../uploads/imagens.ts';
-import { resolverCaminhos } from './caminhos.ts';
+import { resolverCaminhos, resolverPistasDosPassos } from './caminhos.ts';
 import { campanhaVisivel } from './dados.ts';
 
 function exigirMestreDoCaso(app: FastifyInstance, campanhaId: string, usuario: { id: string }) {
@@ -122,22 +123,32 @@ function mapasDoCaso(app: FastifyInstance, campanhaId: string) {
 }
 
 /**
- * Os caminhos até cada segredo, como estão agora no caso inteiro. Sem caminho ligado, nem lê as
- * cenas.
+ * Os caminhos até cada segredo e as pistas dos passos dos relógios, como estão agora no caso
+ * inteiro. Sem caminho ligado nem passo com pista, nem lê as cenas.
  */
-function caminhosDoCaso(
+function ligacoesDoCaso(
   app: FastifyInstance,
   mesa: Mesa,
   campanhaId: string,
   notas: NotasDoEscudo,
-): CaminhosDosSegredos {
-  if (!notas.segredos.some((s) => (s.caminhos?.length ?? 0) > 0)) return {};
+): { caminhos: CaminhosDosSegredos; pistasDosPassos: PistasDosPassos } {
+  const comCaminhos = notas.segredos.some((s) => (s.caminhos?.length ?? 0) > 0);
+  const comPassos = notas.relogios.some((r) => (r.passos ?? []).some((p) => p.pista));
+  if (!comCaminhos && !comPassos) return { caminhos: {}, pistasDosPassos: {} };
   const cenas = mapasDoCaso(app, campanhaId).map((m) => ({
     mapaId: m.id,
     nome: m.nome,
+    aberta: cenaAberta(mesa.estado, m.id) !== null,
     ...conteudoDaCena(app, mesa, campanhaId, m.id),
   }));
-  return resolverCaminhos(notas, cenas, mesa.estado.pistasDoCaso ?? [], mesa.estado.comAlguem);
+  const pistasDoCaso = mesa.estado.pistasDoCaso ?? [];
+  const { comAlguem } = mesa.estado;
+  return {
+    caminhos: comCaminhos ? resolverCaminhos(notas, cenas, pistasDoCaso, comAlguem) : {},
+    pistasDosPassos: comPassos
+      ? resolverPistasDosPassos(notas, cenas, pistasDoCaso, comAlguem)
+      : {},
+  };
 }
 
 /**
@@ -241,11 +252,15 @@ export function rotaEscudo(app: FastifyInstance) {
       ...daCena(usuario.id, estadoDaCena(mesa, cena)),
       /** A cena que está na mesa agora (a de cima), para o seletor marcar. */
       cenaDaMesa: mesa.estado.mapa?.id ?? null,
+      /** O tamanho dela: o passo do relógio põe a pista do caso no centro dela. */
+      tamanhoDaMesa: mesa.estado.mapa
+        ? { largura: mesa.estado.mapa.largura, altura: mesa.estado.mapa.altura }
+        : null,
       mapas,
       personagens: personagensNaMesa(app.db, campanha.id),
       grupo: grupoNoEscudo(app.db, campanha.id),
       notas,
-      caminhos: caminhosDoCaso(app, mesa, campanha.id, notas),
+      ...ligacoesDoCaso(app, mesa, campanha.id, notas),
     };
   });
 
@@ -264,13 +279,13 @@ export function rotaEscudo(app: FastifyInstance) {
     };
   });
 
-  // Os caminhos até cada segredo: o Escudo relê quando a mesa descobre uma informação ou entrega
-  // uma pista.
+  // Os caminhos até cada segredo e as pistas dos passos: o Escudo relê quando a mesa descobre uma
+  // informação ou entrega uma pista.
   app.get<{ Params: { id: string } }>('/:id/escudo/caminhos', (request) => {
     const usuario = usuarioLogado(request);
     const { campanha } = exigirMestreDoCaso(app, request.params.id, usuario);
     const mesa = app.mesas.obter(campanha.id);
-    return { caminhos: caminhosDoCaso(app, mesa, campanha.id, carregarNotas(app, campanha.id)) };
+    return ligacoesDoCaso(app, mesa, campanha.id, carregarNotas(app, campanha.id));
   });
 
   // Só as notas (ameaças, relógios, segredos): a mesa lê daqui as ameaças da aba do mestre e do
@@ -305,7 +320,7 @@ export function rotaEscudo(app: FastifyInstance) {
     return {
       notas: lido.data,
       atualizadoEm: agora.toISOString(),
-      caminhos: caminhosDoCaso(app, app.mesas.obter(id), id, lido.data),
+      ...ligacoesDoCaso(app, app.mesas.obter(id), id, lido.data),
     };
   });
 
@@ -358,10 +373,10 @@ export function rotaEscudo(app: FastifyInstance) {
       exigirMestreDoCaso(app, id, usuario);
       const mesa = app.mesas.obter(id);
       const cena = cenaPedida(app, mesa, id, request.query.cena);
-      // Uma informação descoberta ou um ponto apagado mudam os caminhos dos segredos.
+      // Uma informação descoberta, um ponto apagado ou uma pista entregue mudam as ligações.
       const comCaminhos = <T extends object>(resposta: T) => ({
         ...resposta,
-        caminhos: caminhosDoCaso(app, mesa, id, carregarNotas(app, id)),
+        ...ligacoesDoCaso(app, mesa, id, carregarNotas(app, id)),
       });
       if (cena.aberta) {
         await aoVivo(app, mesa, usuario, request, cena.mapaId ? { cena: cena.mapaId } : {});
