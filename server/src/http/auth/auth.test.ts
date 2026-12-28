@@ -112,6 +112,7 @@ describe('GET /api/auth/discord/callback', () => {
         email: MARTA.email,
         emailConfirmado: true,
         preferencias: PREFERENCIAS_PADRAO,
+        admin: false,
       },
     });
   });
@@ -186,6 +187,18 @@ describe('GET /api/auth/discord/callback', () => {
     const resposta = await entrar(await montar(), '', 'ruim');
 
     expect(resposta.headers.location).toBe('/entrar?erro=discord-falhou');
+    expect(cookie(resposta, 'membrana_sessao')).toBeUndefined();
+  });
+});
+
+describe('conta bloqueada', () => {
+  it('o Discord volta para /entrar avisando, sem abrir sessão', async () => {
+    const a = await montar();
+    expect((await entrar(a)).statusCode).toBe(302);
+    a.db.update(schema.users).set({ bloqueadoEm: new Date() }).run();
+
+    const resposta = await entrar(a);
+    expect(resposta.headers.location).toBe('/entrar?erro=conta-bloqueada');
     expect(cookie(resposta, 'membrana_sessao')).toBeUndefined();
   });
 });

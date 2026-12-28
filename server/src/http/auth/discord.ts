@@ -10,7 +10,7 @@ import { caminhoSeguro } from '@membrana/shared';
 import type { Config } from '../../config.ts';
 import type { Banco } from '../../db/index.ts';
 import { identities, users } from '../../db/schema.ts';
-import { criarSessao, gravarCookie } from './sessao.ts';
+import { contaBloqueada, criarSessao, gravarCookie } from './sessao.ts';
 
 export interface PerfilDiscord {
   id: string;
@@ -260,6 +260,7 @@ export function rotasDoDiscord(
       const conta = contaDoDiscord(app.db, perfil);
       if ('emailComSenha' in conta) return voltarParaEntrar(reply, 'discord-email-com-senha');
       const { userId } = conta;
+      if (contaBloqueada(app.db, userId)) return voltarParaEntrar(reply, 'conta-bloqueada');
       const token = criarSessao(app.db, userId, guardado.data.manter);
       gravarCookie(reply, config, token, guardado.data.manter);
       return reply.redirect(guardado.data.voltar);

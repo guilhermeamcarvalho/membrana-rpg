@@ -249,6 +249,22 @@ Com SMTP configurado, o cadastro por e-mail manda um link para confirmar o ender
    Usuário ou senha com `@`, `:` ou `/` vão codificados (`%40`, `%3A`, `%2F`).
 3. `sudo systemctl restart membrana` e crie uma conta de teste: o link chega em instantes. Se não chegar, `journalctl -u membrana` mostra o erro do SMTP. O cadastro funciona mesmo com o SMTP fora do ar.
 
+## 8. Administrador e página /admin
+
+A página `/admin` mostra as pessoas, os casos e o estado do servidor. Nela, o administrador gera uma senha provisória, desconecta alguém de todos os aparelhos e bloqueia ou desbloqueia uma conta. Apagar contas ou casos continua fora dela.
+
+Ninguém vira administrador pelo app: a conta precisa existir e ser marcada aqui no servidor, uma vez.
+
+```bash
+BANCO=$(sudo grep -E '^DATABASE_PATH=' /etc/membrana.env | cut -d= -f2-)
+sudo -u membrana env DATABASE_PATH="$BANCO" node /srv/membrana/current/server/src/scripts/tornar-admin.ts voce@exemplo.com
+# Para tirar: o mesmo comando com --tirar no fim.
+```
+
+No próximo carregamento da página, o item **Administração** aparece no menu (no celular, fica no Perfil). Para quem não é administrador, `/admin` responde "Página não encontrada".
+
+O **último backup** que a página mostra vem do arquivo `ultimo-backup`, que o [`backup.sh`](../deploy/backup.sh) grava ao lado do banco quando tudo dá certo. Se a data ficar velha, veja os logs do backup.
+
 ## Servidor montado com o nome antigo (LIMIAR)
 
 O app se chamava LIMIAR. Um servidor preparado antes da troca de nome tem o usuário `limiar`, a pasta `/srv/limiar`, o serviço `limiar` e o comando `limiar-deploy`. Para passar tudo para MEMBRANA de uma vez, depois de a troca de nome estar na `main`:
@@ -281,3 +297,4 @@ Os dados ficam. Quem estava logado precisa entrar de novo, porque o cookie de lo
 | Logs do Caddy | `sudo journalctl -u caddy -n 30 --no-pager` e `/var/log/caddy/membrana.log` |
 | Recarregar o Caddy | `sudo systemctl reload caddy` |
 | Espaço em disco | `df -h /srv` |
+| Tornar alguém administrador | ver [8. Administrador e página /admin](#8-administrador-e-página-admin) |

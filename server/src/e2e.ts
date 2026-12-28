@@ -7,6 +7,7 @@ import { criarApp } from './app.ts';
 import { carregarConfig } from './config.ts';
 import { abrirBanco, migrar } from './db/index.ts';
 import { semear } from './db/seed.ts';
+import { marcarAdmin } from './scripts/tornar-admin.ts';
 import { rngCripto, type Rng } from '@membrana/shared';
 
 const raiz = join(import.meta.dirname, '../..');
@@ -62,6 +63,14 @@ app.post('/e2e/dados', (request, reply) => {
     fila.push((d.valor - 0.5) / d.faces);
   }
   return { naFila: fila.length };
+});
+
+// O mesmo que o script tornar-admin faz no servidor de verdade: marca a conta pelo e-mail.
+app.post('/e2e/admin', (request, reply) => {
+  const { email } = (request.body ?? {}) as { email?: unknown };
+  if (typeof email !== 'string') return reply.status(400).send({ erro: 'Mande { email }.' });
+  const nome = marcarAdmin(db, email, true);
+  return nome === null ? reply.status(404).send({ erro: 'Sem conta.' }) : { nome };
 });
 
 function limpar() {

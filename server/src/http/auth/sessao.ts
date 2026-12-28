@@ -1,7 +1,7 @@
 // Sessão por cookie: vale para o login por Discord e por e-mail.
 // O cookie leva um token aleatório; o banco guarda só o hash dele, com dono e validade.
 import { createHash, randomBytes } from 'node:crypto';
-import { and, eq, gt, lt } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { lerPreferencias, type Preferencias } from '@membrana/shared';
 import type { Config } from '../../config.ts';
@@ -16,6 +16,10 @@ const DIA = 24 * 60 * 60 * 1000;
 export const DURACAO_LONGA_MS = 30 * DIA;
 /** Sem "manter conectado": o cookie some ao fechar o navegador, e o servidor aceita no máximo 1 dia. */
 export const DURACAO_CURTA_MS = DIA;
+/** O último acesso é gravado no máximo uma vez neste intervalo: não escreve no banco a cada pedido. */
+export const INTERVALO_DO_ULTIMO_ACESSO_MS = 60 * 60 * 1000;
+
+export const CONTA_BLOQUEADA = 'Esta conta está bloqueada. Fale com quem cuida do servidor.';
 
 export interface Usuario {
   id: string;
@@ -25,6 +29,8 @@ export interface Usuario {
   emailConfirmado: boolean;
   /** Preferências do Perfil (4.18), já com os padrões no que faltar. */
   preferencias: Preferencias;
+  /** Administra o servidor (página /admin): marcado só pelo script `tornar-admin`. */
+  admin: boolean;
 }
 
 declare module 'fastify' {
@@ -36,7 +42,19 @@ declare module 'fastify' {
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 
+/** Se um administrador bloqueou a conta. */
+export function contaBloqueada(db: Banco, userId: string): boolean {
+  const conta = db
+    .select({ bloqueadoEm: users.bloqueadoEm })
+    .from(users)
+    .where(eq(users.id, userId))
+    .get();
+  return conta?.bloqueadoEm != null;
+}
+
+/** Abre uma sessão; conta bloqueada não entra (quem chama pode avisar antes, do seu jeito). */
 export function criarSessao(db: Banco, userId: string, manter: boolean, agora = Date.now()) {
+  if (contaBloqueada(db, userId)) throw new ErroDaApi(403, 'CONTA_BLOQUEADA', CONTA_BLOQUEADA);
   // Aproveita para limpar as vencidas: são poucas, e assim a tabela não cresce à toa.
   db.delete(sessions)
     .where(lt(sessions.expiraEm, new Date(agora)))
@@ -51,10 +69,17 @@ export function criarSessao(db: Banco, userId: string, manter: boolean, agora = 
       expiraEm: new Date(agora + (manter ? DURACAO_LONGA_MS : DURACAO_CURTA_MS)),
     })
     .run();
+  db.update(users)
+    .set({ ultimoAcessoEm: new Date(agora) })
+    .where(eq(users.id, userId))
+    .run();
   return token;
 }
 
-/** Dono da sessão, se ela existir e não tiver vencido. Renova as longas que passaram da metade. */
+/**
+ * Dono da sessão, se ela existir, não tiver vencido e a conta não estiver bloqueada. Renova as
+ * longas que passaram da metade e anota o último acesso (no máximo uma vez por hora).
+ */
 export function buscarSessao(db: Banco, token: string, agora = Date.now()): Usuario | null {
   const id = hash(token);
   const [achada] = db
@@ -65,15 +90,27 @@ export function buscarSessao(db: Banco, token: string, agora = Date.now()): Usua
         email: users.email,
         emailConfirmadoEm: users.emailConfirmadoEm,
         preferencias: users.preferencias,
+        admin: users.admin,
       },
+      ultimoAcessoEm: users.ultimoAcessoEm,
       expiraEm: sessions.expiraEm,
       manter: sessions.manter,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
-    .where(and(eq(sessions.id, id), gt(sessions.expiraEm, new Date(agora))))
+    .where(
+      and(eq(sessions.id, id), gt(sessions.expiraEm, new Date(agora)), isNull(users.bloqueadoEm)),
+    )
     .all();
   if (!achada) return null;
+
+  const ultimo = achada.ultimoAcessoEm?.getTime() ?? 0;
+  if (agora - ultimo >= INTERVALO_DO_ULTIMO_ACESSO_MS) {
+    db.update(users)
+      .set({ ultimoAcessoEm: new Date(agora) })
+      .where(eq(users.id, achada.usuario.id))
+      .run();
+  }
 
   if (achada.manter && achada.expiraEm.getTime() - agora < DURACAO_LONGA_MS / 2) {
     db.update(sessions)
@@ -98,6 +135,7 @@ export function buscarUsuario(db: Banco, id: string): Usuario | null {
       email: users.email,
       emailConfirmadoEm: users.emailConfirmadoEm,
       preferencias: users.preferencias,
+      admin: users.admin,
     })
     .from(users)
     .where(eq(users.id, id))

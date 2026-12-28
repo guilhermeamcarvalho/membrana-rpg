@@ -37,6 +37,14 @@ const MENU: ItemDoMenu[] = [
   },
 ];
 
+/** Só para quem administra o servidor; no celular, o link fica no Perfil. */
+const ITEM_DA_ADMINISTRACAO: ItemDoMenu = {
+  para: '/admin',
+  rotulo: 'Administração',
+  icone: 'shield',
+  dica: 'Pessoas, casos e o estado do servidor',
+};
+
 // No celular, cinco abas: o Tutorial fica de fora (os treinos são para a tela do computador, e os
 // guias estão no Arquivo).
 const BARRA_DO_CELULAR: ItemDoMenu[] = [
@@ -48,7 +56,7 @@ const BARRA_DO_CELULAR: ItemDoMenu[] = [
 function tituloDaRota(caminho: string): string {
   if (caminho === '/casos/novo') return 'Novo caso';
   if (caminho.startsWith('/casos')) return 'Casos';
-  const item = [...MENU, ...BARRA_DO_CELULAR].find(
+  const item = [...MENU, ...BARRA_DO_CELULAR, ITEM_DA_ADMINISTRACAO].find(
     (i) => i.para !== '/' && caminho.startsWith(i.para),
   );
   return item?.rotulo ?? 'Central';
@@ -111,6 +119,8 @@ export function AppLayout() {
   const caso = useCasoDaUrl();
   const casoAberto = caso.carga.estado === 'pronto' ? caso.carga.dados : null;
   const nome = sessao.estado === 'logado' ? sessao.usuario.nome : '';
+  const menu =
+    sessao.estado === 'logado' && sessao.usuario.admin ? [...MENU, ITEM_DA_ADMINISTRACAO] : MENU;
   const sino = useNotificacoes(sessao.estado === 'logado' ? sessao.usuario.id : '');
   // Criação e Ficha trazem o próprio cabeçalho e a própria barra no celular (celular.tsx).
   const [proprio, setProprio] = useState<CelularProprio>(NADA_PROPRIO);
@@ -125,7 +135,7 @@ export function AppLayout() {
       <header className="top">
         <Marca />
         <nav className="nav" aria-label="Principal">
-          {MENU.map((item) => (
+          {menu.map((item) => (
             <NavLink
               key={item.para}
               to={item.para}

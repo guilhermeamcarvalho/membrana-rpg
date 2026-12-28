@@ -1,9 +1,10 @@
 // Todas as rotas. Cada página é carregada só quando a pessoa chega nela (lazy).
 // Separado do roteador para os testes usarem um MemoryRouter.
 import { lazy, Suspense, type ComponentType } from 'react';
-import { Link, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
 import { ExigirLogin } from '../auth/ExigirLogin.tsx';
 import { AppLayout, CarregandoPagina } from './AppLayout.tsx';
+import { NaoEncontrada } from './NaoEncontrada.tsx';
 
 const RECARREGOU = 'membrana.recarregou-por-versao';
 
@@ -65,6 +66,7 @@ const FichaEmBranco = pagina(() => import('../pages/Ficha/index.tsx'), 'FichaEmB
 const FichaDoPersonagem = pagina(() => import('../pages/Ficha/index.tsx'), 'FichaDoPersonagem');
 const Arquivo = pagina(() => import('../pages/Arquivo/index.tsx'), 'Arquivo');
 const Perfil = pagina(() => import('../pages/Perfil/index.tsx'), 'Perfil');
+const Admin = pagina(() => import('../pages/Admin/index.tsx'), 'Admin');
 const Mesa = pagina(() => import('../pages/Mesa/index.tsx'), 'Mesa');
 const Escudo = pagina(() => import('../pages/Escudo/index.tsx'), 'Escudo');
 const Ficha = lazy(async () => {
@@ -74,17 +76,6 @@ const Ficha = lazy(async () => {
 
 // Só existe no `pnpm dev`: o build de produção nem inclui esta página.
 const Componentes = import.meta.env.DEV ? lazy(() => import('../pages/dev/Componentes.tsx')) : null;
-
-function NaoEncontrada() {
-  return (
-    <div className="wrap" style={{ paddingTop: 64 }}>
-      <h1 className="h2">Página não encontrada</h1>
-      <p className="muted">
-        <Link to="/">Voltar para a Central</Link>
-      </p>
-    </div>
-  );
-}
 
 export function Rotas() {
   return (
@@ -113,6 +104,7 @@ export function Rotas() {
             <Route path="/arquivo" element={<Arquivo />} />
             <Route path="/tutorial" element={<Tutorial />} />
             <Route path="/perfil" element={<Perfil />} />
+            <Route path="/admin" element={<Admin />} />
             <Route path="/campanhas/:id/escudo" element={<Escudo />} />
             <Route path="/campanhas/:id/ficha" element={<Ficha />} />
             <Route path="*" element={<NaoEncontrada />} />

@@ -14,6 +14,7 @@ export * from './preferencias.ts';
 export * from './permissoes.ts';
 export * from './schemas/campanha.ts';
 export * from './schemas/convite.ts';
+export * from './schemas/admin.ts';
 export * from './schemas/escudo.ts';
 export * from './schemas/dossie.ts';
 export * from './schemas/itens.ts';

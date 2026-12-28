@@ -1,0 +1,106 @@
+/* Administração do servidor (/admin): pessoas, casos e sistema. */
+.admin {
+  padding-top: var(--s6);
+  padding-bottom: var(--s8);
+  gap: var(--s5);
+}
+
+.admin-cabeca {
+  gap: 6px;
+}
+
+.admin-aba {
+  gap: var(--s4);
+}
+
+.admin-busca {
+  width: 320px;
+  max-width: 100%;
+}
+
+.admin-lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: var(--s4);
+}
+
+.admin-item-topo {
+  gap: var(--s3);
+  align-items: center;
+}
+
+.admin-quebra {
+  overflow-wrap: anywhere;
+}
+
+/* Rótulo à esquerda, valor à direita; no celular, um embaixo do outro. */
+.admin-dados {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.admin-dados > div {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: var(--s2);
+  align-items: baseline;
+}
+
+.admin-dados dt {
+  color: var(--muted);
+}
+
+.admin-dados dd {
+  margin: 0;
+}
+
+.admin-sistema > div {
+  grid-template-columns: 180px minmax(0, 1fr);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-sistema > div:last-child {
+  border-bottom: 0;
+}
+
+.admin-acoes {
+  gap: var(--s2);
+}
+
+.admin-senha {
+  gap: var(--s3);
+  align-items: center;
+}
+
+.admin-senha code {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  font: 600 var(--t-lg) / 1.4 var(--f-doc);
+  letter-spacing: 0.04em;
+  user-select: all;
+}
+
+@media (max-width: 560px) {
+  .admin {
+    padding-top: var(--s4);
+  }
+
+  .admin-dados > div,
+  .admin-sistema > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}

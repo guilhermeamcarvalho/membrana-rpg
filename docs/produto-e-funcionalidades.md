@@ -32,8 +32,9 @@ Cada requisito abaixo é classificado em um de cinco estados reais:
 | --- | --- | --- |
 | **Mestre** | Quem conduz o caso | Prepara mapas, salas, pontos de interesse, pistas e ameaças; controla o breu, a névoa, o combate e a trilha; narra; vê tudo |
 | **Jogador** | Cada amigo com um personagem | Move o próprio token, investiga, rola testes (virtuais ou físicos), guarda e apresenta pistas |
+| **Administrador** | Quem cuida do servidor | Vê as pessoas, os casos e o estado do servidor em `/admin`; gera senha provisória, desconecta e bloqueia contas. Não entra nos casos de ninguém |
 
-Uma mesma pessoa pode ser mestre num caso e jogador em outro. O papel vale por caso (`memberships`), não por conta.
+Uma mesma pessoa pode ser mestre num caso e jogador em outro. O papel vale por caso (`memberships`), não por conta. O administrador é a exceção: vale para a conta (`users.admin`) e só o script `tornar-admin`, rodado no servidor, liga ou desliga.
 
 ## Glossário
 
@@ -58,7 +59,7 @@ Uma mesma pessoa pode ser mestre num caso e jogador em outro. O papel vale por c
 
 ## Mapa de telas
 
-São 12 rotas principais autenticadas (além das telas de acesso `/entrar`, `/criar-conta`, `/redefinir-senha` e `/c/:codigo`):
+São 13 rotas principais autenticadas (além das telas de acesso `/entrar`, `/criar-conta`, `/redefinir-senha` e `/c/:codigo`):
 
 | Tela | Rota | Para que serve | Quem usa |
 | --- | --- | --- | --- |
@@ -75,6 +76,7 @@ São 12 rotas principais autenticadas (além das telas de acesso `/entrar`, `/cr
 | Escudo do mestre | `/campanhas/:id/escudo` | Painéis privados de salas, pistas, POIs, ameaças/NPCs, itens, segredos/relógios e regras | Mestre |
 | Arquivo | `/arquivo` | Biblioteca pesquisável de regras, 20 perícias, perfis, 17 ocupações, ameaças, desafios e falha crítica | Todos |
 | Perfil | `/perfil` | Conta (e-mail, senha, Discord), aparência (tema e estilo dos dados), modo de dados e mesa, som e privacidade (exportar dados e excluir conta) | Todos |
+| Administração | `/admin` | Pessoas (senha provisória, encerrar sessões, bloquear), casos (só leitura) e sistema (versão, e-mail, Discord, banco, uploads, último backup) | Administrador (para os outros, "Página não encontrada") |
 
 ## Casos, campanhas e sistemas de jogo
 
@@ -193,6 +195,7 @@ São 12 rotas principais autenticadas (além das telas de acesso `/entrar`, `/cr
 | RF-91 | Todos | Barra superior comum (`AppLayout`) com Central, Casos, Personagens, Arquivo, sininho de notificações, “Entrar com código” e Perfil | Navegação consistente em todas as telas (exceto Mesa, que usa barra própria) com sino de novidades | **Feito** |
 | RF-92 | Todos | Login e cadastro por e-mail e senha (Argon2id, 10+ caracteres, confirmação e recuperação opcionais via SMTP) e Discord OAuth na mesma conta | `/entrar`, `/criar-conta`, `/redefinir-senha` e vínculo de Discord no Perfil passam nos testes HTTP e E2E | **Feito** |
 | RF-93 | Todos | Gestão de sessões (`session.start`/`end`), resumo de sessão e privacidade (exportar dados da conta e excluir conta) | Sessões numeram o diário/resumo; Perfil permite baixar JSON dos dados e excluir a conta com confirmação | **Feito** |
+| RF-94 | Administrador | Página de administração do servidor, para não depender do terminal no dia a dia | `/admin` lista pessoas e casos e mostra o sistema; senha provisória, encerrar sessões e bloquear/desbloquear valem no servidor (conta bloqueada não entra por senha, Discord nem link); quem não é administrador recebe 404 (testes HTTP, de tela e E2E) | **Feito** |
 
 ## Matriz de permissões
 

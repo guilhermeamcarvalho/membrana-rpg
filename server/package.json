@@ -9,6 +9,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=.env src/db/migrar.ts",
     "reset-senha": "node --env-file-if-exists=.env src/scripts/reset-senha.ts",
+    "tornar-admin": "node --env-file-if-exists=.env src/scripts/tornar-admin.ts",
     "typecheck": "tsc -p .",
     "sentry:teste": "node --env-file-if-exists=.env src/scripts/testar-sentry.ts"
   },
